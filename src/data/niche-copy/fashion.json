@@ -1,0 +1,1684 @@
+{
+ "niche": "fashion",
+ "version": 1,
+ "categoriesAr": [
+  "الأكثر مبيعاً",
+  "هوديز وسويت شيرت",
+  "بنطلونات",
+  "تيشيرتات"
+ ],
+ "categoriesEn": [
+  "Best Sellers",
+  "Hoodies & Sweatshirts",
+  "Pants",
+  "T-Shirts"
+ ],
+ "variants": [
+  {
+   "id": "fashion-v1",
+   "ar": {
+    "heroTitle": "ملابس يبدأ من هنا",
+    "subtitle": "خامات مريحة وقصّات مظبوطة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "الأكثر مبيعاً",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Clothing Starts Here",
+    "subtitle": "comfortable fabrics and clean cuts — order now with cash on delivery to your door.",
+    "eyebrow": "Best Sellers",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "fashion-v2",
+   "ar": {
+    "heroTitle": "ملابس على مزاجك",
+    "subtitle": "تشكيلة مختارة من ملابس، خامات مريحة وقصّات مظبوطة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "هوديز وسويت شيرت",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Clothing Your Way",
+    "subtitle": "A curated Clothing collection, comfortable fabrics and clean cuts, clear prices at first glance.",
+    "eyebrow": "Hoodies & Sweatshirts",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "fashion-v3",
+   "ar": {
+    "heroTitle": "أحلى ملابس في مكان واحد",
+    "subtitle": "خامات مريحة وقصّات مظبوطة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "بنطلونات",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "The Best Clothing in One Place",
+    "subtitle": "comfortable fabrics and clean cuts and an easy shopping experience from click to delivery.",
+    "eyebrow": "Pants",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "fashion-v4",
+   "ar": {
+    "heroTitle": "ملابس بجودة تليق بيك",
+    "subtitle": "اختر ملابس اللي يناسبك: خامات مريحة وقصّات مظبوطة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "تيشيرتات",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Clothing with Quality You Deserve",
+    "subtitle": "Pick the Clothing that fits you: comfortable fabrics and clean cuts and easy 14-day exchange.",
+    "eyebrow": "T-Shirts",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "fashion-v5",
+   "ar": {
+    "heroTitle": "تشكيلة ملابس مختارة بعناية",
+    "subtitle": "خامات مريحة وقصّات مظبوطة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "الأكثر مبيعاً",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "A Carefully Curated Clothing Collection",
+    "subtitle": "comfortable fabrics and clean cuts — quality you can rely on in every order.",
+    "eyebrow": "Best Sellers",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "fashion-v6",
+   "ar": {
+    "heroTitle": "ملابس لكل يوم وكل مناسبة",
+    "subtitle": "خامات مريحة وقصّات مظبوطة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "هوديز وسويت شيرت",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Clothing for Every Day",
+    "subtitle": "comfortable fabrics and clean cuts — order now with cash on delivery to your door.",
+    "eyebrow": "Hoodies & Sweatshirts",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "fashion-v7",
+   "ar": {
+    "heroTitle": "اكتشف ملابس الجديد",
+    "subtitle": "تشكيلة مختارة من ملابس، خامات مريحة وقصّات مظبوطة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "بنطلونات",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Discover New Clothing",
+    "subtitle": "A curated Clothing collection, comfortable fabrics and clean cuts, clear prices at first glance.",
+    "eyebrow": "Pants",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "fashion-v8",
+   "ar": {
+    "heroTitle": "ملابس بأسعار واضحة",
+    "subtitle": "خامات مريحة وقصّات مظبوطة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "تيشيرتات",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Clothing at Clear Prices",
+    "subtitle": "comfortable fabrics and clean cuts and an easy shopping experience from click to delivery.",
+    "eyebrow": "T-Shirts",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "fashion-v9",
+   "ar": {
+    "heroTitle": "ملابس وصل حديثاً",
+    "subtitle": "اختر ملابس اللي يناسبك: خامات مريحة وقصّات مظبوطة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "الأكثر مبيعاً",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Fresh Clothing Just Arrived",
+    "subtitle": "Pick the Clothing that fits you: comfortable fabrics and clean cuts and easy 14-day exchange.",
+    "eyebrow": "Best Sellers",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "fashion-v10",
+   "ar": {
+    "heroTitle": "أفضل ملابس لهذا الموسم",
+    "subtitle": "خامات مريحة وقصّات مظبوطة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "هوديز وسويت شيرت",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "The Best Clothing This Season",
+    "subtitle": "comfortable fabrics and clean cuts — quality you can rely on in every order.",
+    "eyebrow": "Hoodies & Sweatshirts",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "fashion-v11",
+   "ar": {
+    "heroTitle": "ملابس بذوق هادي وراقي",
+    "subtitle": "خامات مريحة وقصّات مظبوطة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "بنطلونات",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Clothing with Calm Elegant Taste",
+    "subtitle": "comfortable fabrics and clean cuts — order now with cash on delivery to your door.",
+    "eyebrow": "Pants",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "fashion-v12",
+   "ar": {
+    "heroTitle": "ملابس يجمع الجودة والسعر",
+    "subtitle": "تشكيلة مختارة من ملابس، خامات مريحة وقصّات مظبوطة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "تيشيرتات",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Clothing Where Quality Meets Price",
+    "subtitle": "A curated Clothing collection, comfortable fabrics and clean cuts, clear prices at first glance.",
+    "eyebrow": "T-Shirts",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "fashion-v13",
+   "ar": {
+    "heroTitle": "خلي ملابس اختيارك الأول",
+    "subtitle": "خامات مريحة وقصّات مظبوطة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "الأكثر مبيعاً",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Make Clothing Your First Choice",
+    "subtitle": "comfortable fabrics and clean cuts and an easy shopping experience from click to delivery.",
+    "eyebrow": "Best Sellers",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "fashion-v14",
+   "ar": {
+    "heroTitle": "ملابس بتفاصيل مظبوطة",
+    "subtitle": "اختر ملابس اللي يناسبك: خامات مريحة وقصّات مظبوطة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "هوديز وسويت شيرت",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Clothing with Perfect Details",
+    "subtitle": "Pick the Clothing that fits you: comfortable fabrics and clean cuts and easy 14-day exchange.",
+    "eyebrow": "Hoodies & Sweatshirts",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "fashion-v15",
+   "ar": {
+    "heroTitle": "تشكيلة ملابس ما تتفوتش",
+    "subtitle": "خامات مريحة وقصّات مظبوطة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "بنطلونات",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "A Clothing Collection Not to Miss",
+    "subtitle": "comfortable fabrics and clean cuts — quality you can rely on in every order.",
+    "eyebrow": "Pants",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "fashion-v16",
+   "ar": {
+    "heroTitle": "ملابس من القلب لبيتك",
+    "subtitle": "خامات مريحة وقصّات مظبوطة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "تيشيرتات",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Clothing from Our Heart to Your Home",
+    "subtitle": "comfortable fabrics and clean cuts — order now with cash on delivery to your door.",
+    "eyebrow": "T-Shirts",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "fashion-v17",
+   "ar": {
+    "heroTitle": "ملابس عملي وأنيق",
+    "subtitle": "تشكيلة مختارة من ملابس، خامات مريحة وقصّات مظبوطة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "الأكثر مبيعاً",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Practical Elegant Clothing",
+    "subtitle": "A curated Clothing collection, comfortable fabrics and clean cuts, clear prices at first glance.",
+    "eyebrow": "Best Sellers",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "fashion-v18",
+   "ar": {
+    "heroTitle": "أحدث صيحات ملابس",
+    "subtitle": "خامات مريحة وقصّات مظبوطة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "هوديز وسويت شيرت",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "The Latest Clothing Trends",
+    "subtitle": "comfortable fabrics and clean cuts and an easy shopping experience from click to delivery.",
+    "eyebrow": "Hoodies & Sweatshirts",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "fashion-v19",
+   "ar": {
+    "heroTitle": "ملابس يستاهل التجربة",
+    "subtitle": "اختر ملابس اللي يناسبك: خامات مريحة وقصّات مظبوطة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "بنطلونات",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Clothing Worth Trying",
+    "subtitle": "Pick the Clothing that fits you: comfortable fabrics and clean cuts and easy 14-day exchange.",
+    "eyebrow": "Pants",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "fashion-v20",
+   "ar": {
+    "heroTitle": "ملابس بلمسة مختلفة",
+    "subtitle": "خامات مريحة وقصّات مظبوطة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "تيشيرتات",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Clothing with a Different Touch",
+    "subtitle": "comfortable fabrics and clean cuts — quality you can rely on in every order.",
+    "eyebrow": "T-Shirts",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "fashion-v21",
+   "ar": {
+    "heroTitle": "كل ملابس اللي تحتاجه",
+    "subtitle": "خامات مريحة وقصّات مظبوطة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "الأكثر مبيعاً",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "All the Clothing You Need",
+    "subtitle": "comfortable fabrics and clean cuts — order now with cash on delivery to your door.",
+    "eyebrow": "Best Sellers",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "fashion-v22",
+   "ar": {
+    "heroTitle": "ملابس بجودة مضمونة",
+    "subtitle": "تشكيلة مختارة من ملابس، خامات مريحة وقصّات مظبوطة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "هوديز وسويت شيرت",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Clothing with Guaranteed Quality",
+    "subtitle": "A curated Clothing collection, comfortable fabrics and clean cuts, clear prices at first glance.",
+    "eyebrow": "Hoodies & Sweatshirts",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "fashion-v23",
+   "ar": {
+    "heroTitle": "اختيارات ملابس الأذكى",
+    "subtitle": "خامات مريحة وقصّات مظبوطة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "بنطلونات",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "The Smartest Clothing Picks",
+    "subtitle": "comfortable fabrics and clean cuts and an easy shopping experience from click to delivery.",
+    "eyebrow": "Pants",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "fashion-v24",
+   "ar": {
+    "heroTitle": "ملابس لذوقك الخاص",
+    "subtitle": "اختر ملابس اللي يناسبك: خامات مريحة وقصّات مظبوطة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "تيشيرتات",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Clothing for Your Own Taste",
+    "subtitle": "Pick the Clothing that fits you: comfortable fabrics and clean cuts and easy 14-day exchange.",
+    "eyebrow": "T-Shirts",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "fashion-v25",
+   "ar": {
+    "heroTitle": "ملابس بسعر يناسبك",
+    "subtitle": "خامات مريحة وقصّات مظبوطة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "الأكثر مبيعاً",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Clothing at a Price That Fits",
+    "subtitle": "comfortable fabrics and clean cuts — quality you can rely on in every order.",
+    "eyebrow": "Best Sellers",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "fashion-v26",
+   "ar": {
+    "heroTitle": "تشكيلة ملابس المتكاملة",
+    "subtitle": "خامات مريحة وقصّات مظبوطة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "هوديز وسويت شيرت",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "The Complete Clothing Collection",
+    "subtitle": "comfortable fabrics and clean cuts — order now with cash on delivery to your door.",
+    "eyebrow": "Hoodies & Sweatshirts",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "fashion-v27",
+   "ar": {
+    "heroTitle": "ملابس يليق بكل الأذواق",
+    "subtitle": "تشكيلة مختارة من ملابس، خامات مريحة وقصّات مظبوطة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "بنطلونات",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Clothing for Every Taste",
+    "subtitle": "A curated Clothing collection, comfortable fabrics and clean cuts, clear prices at first glance.",
+    "eyebrow": "Pants",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "fashion-v28",
+   "ar": {
+    "heroTitle": "ملابس جديد كل أسبوع",
+    "subtitle": "خامات مريحة وقصّات مظبوطة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "تيشيرتات",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "New Clothing Every Week",
+    "subtitle": "comfortable fabrics and clean cuts and an easy shopping experience from click to delivery.",
+    "eyebrow": "T-Shirts",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "fashion-v29",
+   "ar": {
+    "heroTitle": "ملابس بعناية في كل تفصيلة",
+    "subtitle": "اختر ملابس اللي يناسبك: خامات مريحة وقصّات مظبوطة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "الأكثر مبيعاً",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Clothing Cared for in Every Detail",
+    "subtitle": "Pick the Clothing that fits you: comfortable fabrics and clean cuts and easy 14-day exchange.",
+    "eyebrow": "Best Sellers",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "fashion-v30",
+   "ar": {
+    "heroTitle": "ملابس اختيار العيلة كلها",
+    "subtitle": "خامات مريحة وقصّات مظبوطة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "هوديز وسويت شيرت",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Clothing the Whole Family Chooses",
+    "subtitle": "comfortable fabrics and clean cuts — quality you can rely on in every order.",
+    "eyebrow": "Hoodies & Sweatshirts",
+    "cta": "Pick Yours"
+   }
+  }
+ ],
+ "products": [
+  {
+   "id": "fashion-bank-1",
+   "titleAr": "هودي أوفر سايز قطن ثقيل",
+   "titleEn": "Heavyweight Oversized Hoodie",
+   "descriptionAr": "هودي أوفر سايز قطن ثقيل — خامات مريحة وقصّات مظبوطة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Heavyweight Oversized Hoodie — comfortable fabrics and clean cuts, with fast delivery and cash on delivery.",
+   "price": 850,
+   "compareAtPrice": 1110,
+   "categoryAr": "هوديز وسويت شيرت",
+   "categoryEn": "Hoodies & Sweatshirts",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-2",
+   "titleAr": "تيشيرت قطن أوفر سايز",
+   "titleEn": "Oversized Cotton T-Shirt",
+   "descriptionAr": "تيشيرت قطن أوفر سايز اختيار عملي بجودة مضمونة وخامات مريحة وقصّات مظبوطة.",
+   "descriptionEn": "Oversized Cotton T-Shirt: a practical pick with guaranteed quality and comfortable fabrics and clean cuts.",
+   "price": 450,
+   "categoryAr": "تيشيرتات",
+   "categoryEn": "T-Shirts",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-3",
+   "titleAr": "بنطلون وايد ليج واسع",
+   "titleEn": "Wide-Leg Pants",
+   "descriptionAr": "بنطلون وايد ليج واسع بتفاصيل مدروسة وخامات مريحة وقصّات مظبوطة.",
+   "descriptionEn": "Wide-Leg Pants with thoughtful details and comfortable fabrics and clean cuts.",
+   "price": 780,
+   "categoryAr": "بنطلونات",
+   "categoryEn": "Pants",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-4",
+   "titleAr": "سويت شيرت ميلتون مريح",
+   "titleEn": "Comfort Fleece Sweatshirt",
+   "descriptionAr": "سويت شيرت ميلتون مريح من تشكيلتنا المختارة: خامات مريحة وقصّات مظبوطة وسعر واضح.",
+   "descriptionEn": "Comfort Fleece Sweatshirt from our curated collection: comfortable fabrics and clean cuts at a clear price.",
+   "price": 640,
+   "compareAtPrice": 830,
+   "categoryAr": "هوديز وسويت شيرت",
+   "categoryEn": "Hoodies & Sweatshirts",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-5",
+   "titleAr": "بنطلون كارجو بجيوب جانبية",
+   "titleEn": "Cargo Pants with Side Pockets",
+   "descriptionAr": "بنطلون كارجو بجيوب جانبية — خامات مريحة وقصّات مظبوطة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Cargo Pants with Side Pockets — comfortable fabrics and clean cuts, with fast delivery and cash on delivery.",
+   "price": 820,
+   "categoryAr": "بنطلونات",
+   "categoryEn": "Pants",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-6",
+   "titleAr": "طقم خروج كاجوال قطعتين",
+   "titleEn": "Two-Piece Casual Set",
+   "descriptionAr": "طقم خروج كاجوال قطعتين اختيار عملي بجودة مضمونة وخامات مريحة وقصّات مظبوطة.",
+   "descriptionEn": "Two-Piece Casual Set: a practical pick with guaranteed quality and comfortable fabrics and clean cuts.",
+   "price": 1100,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-7",
+   "titleAr": "عباية سوداء بقصّة انسيابية",
+   "titleEn": "Flowing Black Abaya",
+   "descriptionAr": "عباية سوداء بقصّة انسيابية بتفاصيل مدروسة وخامات مريحة وقصّات مظبوطة.",
+   "descriptionEn": "Flowing Black Abaya with thoughtful details and comfortable fabrics and clean cuts.",
+   "price": 1250,
+   "compareAtPrice": 1630,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-8",
+   "titleAr": "فستان صيفي طويل منقوش",
+   "titleEn": "Printed Long Summer Dress",
+   "descriptionAr": "فستان صيفي طويل منقوش من تشكيلتنا المختارة: خامات مريحة وقصّات مظبوطة وسعر واضح.",
+   "descriptionEn": "Printed Long Summer Dress from our curated collection: comfortable fabrics and clean cuts at a clear price.",
+   "price": 980,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-9",
+   "titleAr": "جاكيت جينز كلاسيك",
+   "titleEn": "Classic Denim Jacket",
+   "descriptionAr": "جاكيت جينز كلاسيك — خامات مريحة وقصّات مظبوطة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Classic Denim Jacket — comfortable fabrics and clean cuts, with fast delivery and cash on delivery.",
+   "price": 980,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-10",
+   "titleAr": "قميص كتان بقصة مريحة",
+   "titleEn": "Relaxed Linen Shirt",
+   "descriptionAr": "قميص كتان بقصة مريحة اختيار عملي بجودة مضمونة وخامات مريحة وقصّات مظبوطة.",
+   "descriptionEn": "Relaxed Linen Shirt: a practical pick with guaranteed quality and comfortable fabrics and clean cuts.",
+   "price": 620,
+   "compareAtPrice": 810,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-11",
+   "titleAr": "جينز بقصة مستقيمة",
+   "titleEn": "Straight-Leg Jeans",
+   "descriptionAr": "جينز بقصة مستقيمة بتفاصيل مدروسة وخامات مريحة وقصّات مظبوطة.",
+   "descriptionEn": "Straight-Leg Jeans with thoughtful details and comfortable fabrics and clean cuts.",
+   "price": 890,
+   "categoryAr": "بنطلونات",
+   "categoryEn": "Pants",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-12",
+   "titleAr": "هودي بسحاب أمامي",
+   "titleEn": "Zip-Up Hoodie",
+   "descriptionAr": "هودي بسحاب أمامي من تشكيلتنا المختارة: خامات مريحة وقصّات مظبوطة وسعر واضح.",
+   "descriptionEn": "Zip-Up Hoodie from our curated collection: comfortable fabrics and clean cuts at a clear price.",
+   "price": 790,
+   "categoryAr": "هوديز وسويت شيرت",
+   "categoryEn": "Hoodies & Sweatshirts",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-13",
+   "titleAr": "تيشيرت بطبعة جرافيك",
+   "titleEn": "Graphic Print T-Shirt",
+   "descriptionAr": "تيشيرت بطبعة جرافيك — خامات مريحة وقصّات مظبوطة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Graphic Print T-Shirt — comfortable fabrics and clean cuts, with fast delivery and cash on delivery.",
+   "price": 480,
+   "compareAtPrice": 620,
+   "categoryAr": "تيشيرتات",
+   "categoryEn": "T-Shirts",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-14",
+   "titleAr": "بنطلون قماش كلاسيك",
+   "titleEn": "Classic Fabric Pants",
+   "descriptionAr": "بنطلون قماش كلاسيك اختيار عملي بجودة مضمونة وخامات مريحة وقصّات مظبوطة.",
+   "descriptionEn": "Classic Fabric Pants: a practical pick with guaranteed quality and comfortable fabrics and clean cuts.",
+   "price": 650,
+   "categoryAr": "بنطلونات",
+   "categoryEn": "Pants",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-15",
+   "titleAr": "تريكو بياقة دائرية",
+   "titleEn": "Crew-Neck Knit Sweater",
+   "descriptionAr": "تريكو بياقة دائرية بتفاصيل مدروسة وخامات مريحة وقصّات مظبوطة.",
+   "descriptionEn": "Crew-Neck Knit Sweater with thoughtful details and comfortable fabrics and clean cuts.",
+   "price": 780,
+   "categoryAr": "هوديز وسويت شيرت",
+   "categoryEn": "Hoodies & Sweatshirts",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-16",
+   "titleAr": "جاكيت كاجوال خفيف",
+   "titleEn": "Light Casual Jacket",
+   "descriptionAr": "جاكيت كاجوال خفيف من تشكيلتنا المختارة: خامات مريحة وقصّات مظبوطة وسعر واضح.",
+   "descriptionEn": "Light Casual Jacket from our curated collection: comfortable fabrics and clean cuts at a clear price.",
+   "price": 1150,
+   "compareAtPrice": 1500,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-17",
+   "titleAr": "طقم رياضي قطعتين",
+   "titleEn": "Two-Piece Tracksuit",
+   "descriptionAr": "طقم رياضي قطعتين — خامات مريحة وقصّات مظبوطة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Two-Piece Tracksuit — comfortable fabrics and clean cuts, with fast delivery and cash on delivery.",
+   "price": 950,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-18",
+   "titleAr": "قميص جينز بأزرار",
+   "titleEn": "Button-Up Denim Shirt",
+   "descriptionAr": "قميص جينز بأزرار اختيار عملي بجودة مضمونة وخامات مريحة وقصّات مظبوطة.",
+   "descriptionEn": "Button-Up Denim Shirt: a practical pick with guaranteed quality and comfortable fabrics and clean cuts.",
+   "price": 640,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-19",
+   "titleAr": "سويت شيرت بياقة عالية",
+   "titleEn": "High-Neck Sweatshirt",
+   "descriptionAr": "سويت شيرت بياقة عالية بتفاصيل مدروسة وخامات مريحة وقصّات مظبوطة.",
+   "descriptionEn": "High-Neck Sweatshirt with thoughtful details and comfortable fabrics and clean cuts.",
+   "price": 690,
+   "compareAtPrice": 900,
+   "categoryAr": "هوديز وسويت شيرت",
+   "categoryEn": "Hoodies & Sweatshirts",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-20",
+   "titleAr": "تيشيرت أساسي قطن مصري",
+   "titleEn": "Egyptian Cotton Basic Tee",
+   "descriptionAr": "تيشيرت أساسي قطن مصري من تشكيلتنا المختارة: خامات مريحة وقصّات مظبوطة وسعر واضح.",
+   "descriptionEn": "Egyptian Cotton Basic Tee from our curated collection: comfortable fabrics and clean cuts at a clear price.",
+   "price": 380,
+   "categoryAr": "تيشيرتات",
+   "categoryEn": "T-Shirts",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-21",
+   "titleAr": "عباية ملونة بأكمام واسعة",
+   "titleEn": "Colored Abaya with Wide Sleeves",
+   "descriptionAr": "عباية ملونة بأكمام واسعة — خامات مريحة وقصّات مظبوطة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Colored Abaya with Wide Sleeves — comfortable fabrics and clean cuts, with fast delivery and cash on delivery.",
+   "price": 1350,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-22",
+   "titleAr": "فستان سهرة بسيط أنيق",
+   "titleEn": "Simple Elegant Evening Dress",
+   "descriptionAr": "فستان سهرة بسيط أنيق اختيار عملي بجودة مضمونة وخامات مريحة وقصّات مظبوطة.",
+   "descriptionEn": "Simple Elegant Evening Dress: a practical pick with guaranteed quality and comfortable fabrics and clean cuts.",
+   "price": 1650,
+   "compareAtPrice": 2150,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-23",
+   "titleAr": "هودي مطبوع على الظهر",
+   "titleEn": "Back-Print Hoodie",
+   "descriptionAr": "هودي مطبوع على الظهر بتفاصيل مدروسة وخامات مريحة وقصّات مظبوطة.",
+   "descriptionEn": "Back-Print Hoodie with thoughtful details and comfortable fabrics and clean cuts.",
+   "price": 880,
+   "categoryAr": "هوديز وسويت شيرت",
+   "categoryEn": "Hoodies & Sweatshirts",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-24",
+   "titleAr": "بنطلون جوجر قطن",
+   "titleEn": "Cotton Jogger Pants",
+   "descriptionAr": "بنطلون جوجر قطن من تشكيلتنا المختارة: خامات مريحة وقصّات مظبوطة وسعر واضح.",
+   "descriptionEn": "Cotton Jogger Pants from our curated collection: comfortable fabrics and clean cuts at a clear price.",
+   "price": 590,
+   "categoryAr": "بنطلونات",
+   "categoryEn": "Pants",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-25",
+   "titleAr": "تيشيرت بولو قطن",
+   "titleEn": "Cotton Polo Shirt",
+   "descriptionAr": "تيشيرت بولو قطن — خامات مريحة وقصّات مظبوطة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Cotton Polo Shirt — comfortable fabrics and clean cuts, with fast delivery and cash on delivery.",
+   "price": 560,
+   "compareAtPrice": 730,
+   "categoryAr": "تيشيرتات",
+   "categoryEn": "T-Shirts",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-26",
+   "titleAr": "معطف شتوي طويل",
+   "titleEn": "Long Winter Coat",
+   "descriptionAr": "معطف شتوي طويل اختيار عملي بجودة مضمونة وخامات مريحة وقصّات مظبوطة.",
+   "descriptionEn": "Long Winter Coat: a practical pick with guaranteed quality and comfortable fabrics and clean cuts.",
+   "price": 1850,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-27",
+   "titleAr": "تنورة بليسيه طويلة",
+   "titleEn": "Long Pleated Skirt",
+   "descriptionAr": "تنورة بليسيه طويلة بتفاصيل مدروسة وخامات مريحة وقصّات مظبوطة.",
+   "descriptionEn": "Long Pleated Skirt with thoughtful details and comfortable fabrics and clean cuts.",
+   "price": 720,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-28",
+   "titleAr": "بلوزة حرير ناعمة",
+   "titleEn": "Soft Silk Blouse",
+   "descriptionAr": "بلوزة حرير ناعمة من تشكيلتنا المختارة: خامات مريحة وقصّات مظبوطة وسعر واضح.",
+   "descriptionEn": "Soft Silk Blouse from our curated collection: comfortable fabrics and clean cuts at a clear price.",
+   "price": 840,
+   "compareAtPrice": 1090,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-29",
+   "titleAr": "شورت صيفي قطن",
+   "titleEn": "Cotton Summer Shorts",
+   "descriptionAr": "شورت صيفي قطن — خامات مريحة وقصّات مظبوطة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Cotton Summer Shorts — comfortable fabrics and clean cuts, with fast delivery and cash on delivery.",
+   "price": 420,
+   "categoryAr": "بنطلونات",
+   "categoryEn": "Pants",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-30",
+   "titleAr": "كارديجان تريكو طويل",
+   "titleEn": "Long Knit Cardigan",
+   "descriptionAr": "كارديجان تريكو طويل اختيار عملي بجودة مضمونة وخامات مريحة وقصّات مظبوطة.",
+   "descriptionEn": "Long Knit Cardigan: a practical pick with guaranteed quality and comfortable fabrics and clean cuts.",
+   "price": 920,
+   "categoryAr": "هوديز وسويت شيرت",
+   "categoryEn": "Hoodies & Sweatshirts",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-31",
+   "titleAr": "بدلة كاجوال قطعتين",
+   "titleEn": "Two-Piece Casual Suit",
+   "descriptionAr": "بدلة كاجوال قطعتين بتفاصيل مدروسة وخامات مريحة وقصّات مظبوطة.",
+   "descriptionEn": "Two-Piece Casual Suit with thoughtful details and comfortable fabrics and clean cuts.",
+   "price": 2400,
+   "compareAtPrice": 3120,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-32",
+   "titleAr": "تيشيرت مخطط كلاسيك",
+   "titleEn": "Classic Striped T-Shirt",
+   "descriptionAr": "تيشيرت مخطط كلاسيك من تشكيلتنا المختارة: خامات مريحة وقصّات مظبوطة وسعر واضح.",
+   "descriptionEn": "Classic Striped T-Shirt from our curated collection: comfortable fabrics and clean cuts at a clear price.",
+   "price": 460,
+   "categoryAr": "تيشيرتات",
+   "categoryEn": "T-Shirts",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-33",
+   "titleAr": "بنطلون كتان صيفي",
+   "titleEn": "Summer Linen Pants",
+   "descriptionAr": "بنطلون كتان صيفي — خامات مريحة وقصّات مظبوطة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Summer Linen Pants — comfortable fabrics and clean cuts, with fast delivery and cash on delivery.",
+   "price": 680,
+   "categoryAr": "بنطلونات",
+   "categoryEn": "Pants",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-34",
+   "titleAr": "هودي فرو داخلي دافئ",
+   "titleEn": "Warm Fleece-Lined Hoodie",
+   "descriptionAr": "هودي فرو داخلي دافئ اختيار عملي بجودة مضمونة وخامات مريحة وقصّات مظبوطة.",
+   "descriptionEn": "Warm Fleece-Lined Hoodie: a practical pick with guaranteed quality and comfortable fabrics and clean cuts.",
+   "price": 990,
+   "compareAtPrice": 1290,
+   "categoryAr": "هوديز وسويت شيرت",
+   "categoryEn": "Hoodies & Sweatshirts",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-35",
+   "titleAr": "فستان كتان يومي",
+   "titleEn": "Everyday Linen Dress",
+   "descriptionAr": "فستان كتان يومي بتفاصيل مدروسة وخامات مريحة وقصّات مظبوطة.",
+   "descriptionEn": "Everyday Linen Dress with thoughtful details and comfortable fabrics and clean cuts.",
+   "price": 890,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-36",
+   "titleAr": "عباية مطرزة على الصدر",
+   "titleEn": "Embroidered Abaya",
+   "descriptionAr": "عباية مطرزة على الصدر من تشكيلتنا المختارة: خامات مريحة وقصّات مظبوطة وسعر واضح.",
+   "descriptionEn": "Embroidered Abaya from our curated collection: comfortable fabrics and clean cuts at a clear price.",
+   "price": 1550,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-37",
+   "titleAr": "قميص أكسفورد رسمي",
+   "titleEn": "Formal Oxford Shirt",
+   "descriptionAr": "قميص أكسفورد رسمي — خامات مريحة وقصّات مظبوطة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Formal Oxford Shirt — comfortable fabrics and clean cuts, with fast delivery and cash on delivery.",
+   "price": 740,
+   "compareAtPrice": 960,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-38",
+   "titleAr": "جاكيت جلد صناعي",
+   "titleEn": "Faux Leather Jacket",
+   "descriptionAr": "جاكيت جلد صناعي اختيار عملي بجودة مضمونة وخامات مريحة وقصّات مظبوطة.",
+   "descriptionEn": "Faux Leather Jacket: a practical pick with guaranteed quality and comfortable fabrics and clean cuts.",
+   "price": 1450,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-39",
+   "titleAr": "طقم بيت قطن مريح",
+   "titleEn": "Comfort Cotton Home Set",
+   "descriptionAr": "طقم بيت قطن مريح بتفاصيل مدروسة وخامات مريحة وقصّات مظبوطة.",
+   "descriptionEn": "Comfort Cotton Home Set with thoughtful details and comfortable fabrics and clean cuts.",
+   "price": 580,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  },
+  {
+   "id": "fashion-bank-40",
+   "titleAr": "تيشيرت ثقيل 240 جرام",
+   "titleEn": "Heavyweight 240gsm Tee",
+   "descriptionAr": "تيشيرت ثقيل 240 جرام من تشكيلتنا المختارة: خامات مريحة وقصّات مظبوطة وسعر واضح.",
+   "descriptionEn": "Heavyweight 240gsm Tee from our curated collection: comfortable fabrics and clean cuts at a clear price.",
+   "price": 520,
+   "compareAtPrice": 680,
+   "categoryAr": "تيشيرتات",
+   "categoryEn": "T-Shirts",
+   "sizes": [
+    "M",
+    "L",
+    "XL",
+    "XXL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "بيج",
+     "hex": "#D6C7AE"
+    }
+   ]
+  }
+ ]
+}

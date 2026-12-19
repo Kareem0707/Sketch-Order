@@ -1,0 +1,1044 @@
+{
+ "niche": "handmade",
+ "version": 1,
+ "categoriesAr": [
+  "سيراميك",
+  "شموع",
+  "هدايا",
+  "خشب ونسيج"
+ ],
+ "categoriesEn": [
+  "Ceramics",
+  "Candles",
+  "Gifts",
+  "Wood & Textile"
+ ],
+ "variants": [
+  {
+   "id": "handmade-v1",
+   "ar": {
+    "heroTitle": "هاند ميد يبدأ من هنا",
+    "subtitle": "كل قطعة فريدة وليها حكاية — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "سيراميك",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Handmade Starts Here",
+    "subtitle": "every piece is unique with a story — order now with cash on delivery to your door.",
+    "eyebrow": "Ceramics",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "handmade-v2",
+   "ar": {
+    "heroTitle": "هاند ميد على مزاجك",
+    "subtitle": "تشكيلة مختارة من هاند ميد، كل قطعة فريدة وليها حكاية، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "شموع",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Handmade Your Way",
+    "subtitle": "A curated Handmade collection, every piece is unique with a story, clear prices at first glance.",
+    "eyebrow": "Candles",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "handmade-v3",
+   "ar": {
+    "heroTitle": "أحلى هاند ميد في مكان واحد",
+    "subtitle": "كل قطعة فريدة وليها حكاية وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "هدايا",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "The Best Handmade in One Place",
+    "subtitle": "every piece is unique with a story and an easy shopping experience from click to delivery.",
+    "eyebrow": "Gifts",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "handmade-v4",
+   "ar": {
+    "heroTitle": "هاند ميد بجودة تليق بيك",
+    "subtitle": "اختر هاند ميد اللي يناسبك: كل قطعة فريدة وليها حكاية واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "خشب ونسيج",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Handmade with Quality You Deserve",
+    "subtitle": "Pick the Handmade that fits you: every piece is unique with a story and easy 14-day exchange.",
+    "eyebrow": "Wood & Textile",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "handmade-v5",
+   "ar": {
+    "heroTitle": "تشكيلة هاند ميد مختارة بعناية",
+    "subtitle": "كل قطعة فريدة وليها حكاية — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "سيراميك",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "A Carefully Curated Handmade Collection",
+    "subtitle": "every piece is unique with a story — quality you can rely on in every order.",
+    "eyebrow": "Ceramics",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "handmade-v6",
+   "ar": {
+    "heroTitle": "هاند ميد لكل يوم وكل مناسبة",
+    "subtitle": "كل قطعة فريدة وليها حكاية — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "شموع",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Handmade for Every Day",
+    "subtitle": "every piece is unique with a story — order now with cash on delivery to your door.",
+    "eyebrow": "Candles",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "handmade-v7",
+   "ar": {
+    "heroTitle": "اكتشف هاند ميد الجديد",
+    "subtitle": "تشكيلة مختارة من هاند ميد، كل قطعة فريدة وليها حكاية، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "هدايا",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Discover New Handmade",
+    "subtitle": "A curated Handmade collection, every piece is unique with a story, clear prices at first glance.",
+    "eyebrow": "Gifts",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "handmade-v8",
+   "ar": {
+    "heroTitle": "هاند ميد بأسعار واضحة",
+    "subtitle": "كل قطعة فريدة وليها حكاية وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "خشب ونسيج",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Handmade at Clear Prices",
+    "subtitle": "every piece is unique with a story and an easy shopping experience from click to delivery.",
+    "eyebrow": "Wood & Textile",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "handmade-v9",
+   "ar": {
+    "heroTitle": "هاند ميد وصل حديثاً",
+    "subtitle": "اختر هاند ميد اللي يناسبك: كل قطعة فريدة وليها حكاية واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "سيراميك",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Fresh Handmade Just Arrived",
+    "subtitle": "Pick the Handmade that fits you: every piece is unique with a story and easy 14-day exchange.",
+    "eyebrow": "Ceramics",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "handmade-v10",
+   "ar": {
+    "heroTitle": "أفضل هاند ميد لهذا الموسم",
+    "subtitle": "كل قطعة فريدة وليها حكاية — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "شموع",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "The Best Handmade This Season",
+    "subtitle": "every piece is unique with a story — quality you can rely on in every order.",
+    "eyebrow": "Candles",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "handmade-v11",
+   "ar": {
+    "heroTitle": "هاند ميد بذوق هادي وراقي",
+    "subtitle": "كل قطعة فريدة وليها حكاية — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "هدايا",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Handmade with Calm Elegant Taste",
+    "subtitle": "every piece is unique with a story — order now with cash on delivery to your door.",
+    "eyebrow": "Gifts",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "handmade-v12",
+   "ar": {
+    "heroTitle": "هاند ميد يجمع الجودة والسعر",
+    "subtitle": "تشكيلة مختارة من هاند ميد، كل قطعة فريدة وليها حكاية، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "خشب ونسيج",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Handmade Where Quality Meets Price",
+    "subtitle": "A curated Handmade collection, every piece is unique with a story, clear prices at first glance.",
+    "eyebrow": "Wood & Textile",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "handmade-v13",
+   "ar": {
+    "heroTitle": "خلي هاند ميد اختيارك الأول",
+    "subtitle": "كل قطعة فريدة وليها حكاية وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "سيراميك",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Make Handmade Your First Choice",
+    "subtitle": "every piece is unique with a story and an easy shopping experience from click to delivery.",
+    "eyebrow": "Ceramics",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "handmade-v14",
+   "ar": {
+    "heroTitle": "هاند ميد بتفاصيل مظبوطة",
+    "subtitle": "اختر هاند ميد اللي يناسبك: كل قطعة فريدة وليها حكاية واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "شموع",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Handmade with Perfect Details",
+    "subtitle": "Pick the Handmade that fits you: every piece is unique with a story and easy 14-day exchange.",
+    "eyebrow": "Candles",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "handmade-v15",
+   "ar": {
+    "heroTitle": "تشكيلة هاند ميد ما تتفوتش",
+    "subtitle": "كل قطعة فريدة وليها حكاية — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "هدايا",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "A Handmade Collection Not to Miss",
+    "subtitle": "every piece is unique with a story — quality you can rely on in every order.",
+    "eyebrow": "Gifts",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "handmade-v16",
+   "ar": {
+    "heroTitle": "هاند ميد من القلب لبيتك",
+    "subtitle": "كل قطعة فريدة وليها حكاية — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "خشب ونسيج",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Handmade from Our Heart to Your Home",
+    "subtitle": "every piece is unique with a story — order now with cash on delivery to your door.",
+    "eyebrow": "Wood & Textile",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "handmade-v17",
+   "ar": {
+    "heroTitle": "هاند ميد عملي وأنيق",
+    "subtitle": "تشكيلة مختارة من هاند ميد، كل قطعة فريدة وليها حكاية، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "سيراميك",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Practical Elegant Handmade",
+    "subtitle": "A curated Handmade collection, every piece is unique with a story, clear prices at first glance.",
+    "eyebrow": "Ceramics",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "handmade-v18",
+   "ar": {
+    "heroTitle": "أحدث صيحات هاند ميد",
+    "subtitle": "كل قطعة فريدة وليها حكاية وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "شموع",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "The Latest Handmade Trends",
+    "subtitle": "every piece is unique with a story and an easy shopping experience from click to delivery.",
+    "eyebrow": "Candles",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "handmade-v19",
+   "ar": {
+    "heroTitle": "هاند ميد يستاهل التجربة",
+    "subtitle": "اختر هاند ميد اللي يناسبك: كل قطعة فريدة وليها حكاية واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "هدايا",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Handmade Worth Trying",
+    "subtitle": "Pick the Handmade that fits you: every piece is unique with a story and easy 14-day exchange.",
+    "eyebrow": "Gifts",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "handmade-v20",
+   "ar": {
+    "heroTitle": "هاند ميد بلمسة مختلفة",
+    "subtitle": "كل قطعة فريدة وليها حكاية — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "خشب ونسيج",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Handmade with a Different Touch",
+    "subtitle": "every piece is unique with a story — quality you can rely on in every order.",
+    "eyebrow": "Wood & Textile",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "handmade-v21",
+   "ar": {
+    "heroTitle": "كل هاند ميد اللي تحتاجه",
+    "subtitle": "كل قطعة فريدة وليها حكاية — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "سيراميك",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "All the Handmade You Need",
+    "subtitle": "every piece is unique with a story — order now with cash on delivery to your door.",
+    "eyebrow": "Ceramics",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "handmade-v22",
+   "ar": {
+    "heroTitle": "هاند ميد بجودة مضمونة",
+    "subtitle": "تشكيلة مختارة من هاند ميد، كل قطعة فريدة وليها حكاية، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "شموع",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Handmade with Guaranteed Quality",
+    "subtitle": "A curated Handmade collection, every piece is unique with a story, clear prices at first glance.",
+    "eyebrow": "Candles",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "handmade-v23",
+   "ar": {
+    "heroTitle": "اختيارات هاند ميد الأذكى",
+    "subtitle": "كل قطعة فريدة وليها حكاية وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "هدايا",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "The Smartest Handmade Picks",
+    "subtitle": "every piece is unique with a story and an easy shopping experience from click to delivery.",
+    "eyebrow": "Gifts",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "handmade-v24",
+   "ar": {
+    "heroTitle": "هاند ميد لذوقك الخاص",
+    "subtitle": "اختر هاند ميد اللي يناسبك: كل قطعة فريدة وليها حكاية واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "خشب ونسيج",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Handmade for Your Own Taste",
+    "subtitle": "Pick the Handmade that fits you: every piece is unique with a story and easy 14-day exchange.",
+    "eyebrow": "Wood & Textile",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "handmade-v25",
+   "ar": {
+    "heroTitle": "هاند ميد بسعر يناسبك",
+    "subtitle": "كل قطعة فريدة وليها حكاية — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "سيراميك",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Handmade at a Price That Fits",
+    "subtitle": "every piece is unique with a story — quality you can rely on in every order.",
+    "eyebrow": "Ceramics",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "handmade-v26",
+   "ar": {
+    "heroTitle": "تشكيلة هاند ميد المتكاملة",
+    "subtitle": "كل قطعة فريدة وليها حكاية — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "شموع",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "The Complete Handmade Collection",
+    "subtitle": "every piece is unique with a story — order now with cash on delivery to your door.",
+    "eyebrow": "Candles",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "handmade-v27",
+   "ar": {
+    "heroTitle": "هاند ميد يليق بكل الأذواق",
+    "subtitle": "تشكيلة مختارة من هاند ميد، كل قطعة فريدة وليها حكاية، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "هدايا",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Handmade for Every Taste",
+    "subtitle": "A curated Handmade collection, every piece is unique with a story, clear prices at first glance.",
+    "eyebrow": "Gifts",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "handmade-v28",
+   "ar": {
+    "heroTitle": "هاند ميد جديد كل أسبوع",
+    "subtitle": "كل قطعة فريدة وليها حكاية وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "خشب ونسيج",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "New Handmade Every Week",
+    "subtitle": "every piece is unique with a story and an easy shopping experience from click to delivery.",
+    "eyebrow": "Wood & Textile",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "handmade-v29",
+   "ar": {
+    "heroTitle": "هاند ميد بعناية في كل تفصيلة",
+    "subtitle": "اختر هاند ميد اللي يناسبك: كل قطعة فريدة وليها حكاية واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "سيراميك",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Handmade Cared for in Every Detail",
+    "subtitle": "Pick the Handmade that fits you: every piece is unique with a story and easy 14-day exchange.",
+    "eyebrow": "Ceramics",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "handmade-v30",
+   "ar": {
+    "heroTitle": "هاند ميد اختيار العيلة كلها",
+    "subtitle": "كل قطعة فريدة وليها حكاية — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "شموع",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Handmade the Whole Family Chooses",
+    "subtitle": "every piece is unique with a story — quality you can rely on in every order.",
+    "eyebrow": "Candles",
+    "cta": "Pick Yours"
+   }
+  }
+ ],
+ "products": [
+  {
+   "id": "handmade-bank-1",
+   "titleAr": "مزهرية سيراميك ملونة",
+   "titleEn": "Colored Ceramic Vase",
+   "descriptionAr": "مزهرية سيراميك ملونة — كل قطعة فريدة وليها حكاية، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Colored Ceramic Vase — every piece is unique with a story, with fast delivery and cash on delivery.",
+   "price": 420,
+   "compareAtPrice": 550,
+   "categoryAr": "سيراميك",
+   "categoryEn": "Ceramics",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-2",
+   "titleAr": "شمعة صويا برائحة اللافندر",
+   "titleEn": "Lavender Soy Candle",
+   "descriptionAr": "شمعة صويا برائحة اللافندر اختيار عملي بجودة مضمونة وكل قطعة فريدة وليها حكاية.",
+   "descriptionEn": "Lavender Soy Candle: a practical pick with guaranteed quality and every piece is unique with a story.",
+   "price": 230,
+   "categoryAr": "شموع",
+   "categoryEn": "Candles",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-3",
+   "titleAr": "صينية خشب طبيعي",
+   "titleEn": "Natural Wood Tray",
+   "descriptionAr": "صينية خشب طبيعي بتفاصيل مدروسة وكل قطعة فريدة وليها حكاية.",
+   "descriptionEn": "Natural Wood Tray with thoughtful details and every piece is unique with a story.",
+   "price": 560,
+   "categoryAr": "خشب ونسيج",
+   "categoryEn": "Wood & Textile",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-4",
+   "titleAr": "شال كروشيه يدوي",
+   "titleEn": "Handmade Crochet Shawl",
+   "descriptionAr": "شال كروشيه يدوي من تشكيلتنا المختارة: كل قطعة فريدة وليها حكاية وسعر واضح.",
+   "descriptionEn": "Handmade Crochet Shawl from our curated collection: every piece is unique with a story at a clear price.",
+   "price": 680,
+   "compareAtPrice": 880,
+   "categoryAr": "خشب ونسيج",
+   "categoryEn": "Wood & Textile",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-5",
+   "titleAr": "بوكس هدية مناسبات",
+   "titleEn": "Occasion Gift Box",
+   "descriptionAr": "بوكس هدية مناسبات — كل قطعة فريدة وليها حكاية، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Occasion Gift Box — every piece is unique with a story, with fast delivery and cash on delivery.",
+   "price": 750,
+   "categoryAr": "هدايا",
+   "categoryEn": "Gifts",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-6",
+   "titleAr": "كوب فخاري مزخرف",
+   "titleEn": "Decorated Clay Mug",
+   "descriptionAr": "كوب فخاري مزخرف اختيار عملي بجودة مضمونة وكل قطعة فريدة وليها حكاية.",
+   "descriptionEn": "Decorated Clay Mug: a practical pick with guaranteed quality and every piece is unique with a story.",
+   "price": 280,
+   "categoryAr": "سيراميك",
+   "categoryEn": "Ceramics",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-7",
+   "titleAr": "لوحة خشبية محفورة",
+   "titleEn": "Engraved Wooden Board",
+   "descriptionAr": "لوحة خشبية محفورة بتفاصيل مدروسة وكل قطعة فريدة وليها حكاية.",
+   "descriptionEn": "Engraved Wooden Board with thoughtful details and every piece is unique with a story.",
+   "price": 640,
+   "compareAtPrice": 830,
+   "categoryAr": "خشب ونسيج",
+   "categoryEn": "Wood & Textile",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-8",
+   "titleAr": "طقم شموع صغيرة ملونة",
+   "titleEn": "Colored Mini Candles Set",
+   "descriptionAr": "طقم شموع صغيرة ملونة من تشكيلتنا المختارة: كل قطعة فريدة وليها حكاية وسعر واضح.",
+   "descriptionEn": "Colored Mini Candles Set from our curated collection: every piece is unique with a story at a clear price.",
+   "price": 340,
+   "categoryAr": "شموع",
+   "categoryEn": "Candles",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-9",
+   "titleAr": "حقيبة قماش مطرزة",
+   "titleEn": "Embroidered Fabric Bag",
+   "descriptionAr": "حقيبة قماش مطرزة — كل قطعة فريدة وليها حكاية، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Embroidered Fabric Bag — every piece is unique with a story, with fast delivery and cash on delivery.",
+   "price": 520,
+   "categoryAr": "خشب ونسيج",
+   "categoryEn": "Wood & Textile",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-10",
+   "titleAr": "إطار صور يدوي",
+   "titleEn": "Handmade Photo Frame",
+   "descriptionAr": "إطار صور يدوي اختيار عملي بجودة مضمونة وكل قطعة فريدة وليها حكاية.",
+   "descriptionEn": "Handmade Photo Frame: a practical pick with guaranteed quality and every piece is unique with a story.",
+   "price": 310,
+   "compareAtPrice": 400,
+   "categoryAr": "هدايا",
+   "categoryEn": "Gifts",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-11",
+   "titleAr": "وعاء تقديم حجري",
+   "titleEn": "Stone Serving Bowl",
+   "descriptionAr": "وعاء تقديم حجري بتفاصيل مدروسة وكل قطعة فريدة وليها حكاية.",
+   "descriptionEn": "Stone Serving Bowl with thoughtful details and every piece is unique with a story.",
+   "price": 590,
+   "categoryAr": "سيراميك",
+   "categoryEn": "Ceramics",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-12",
+   "titleAr": "بطاقة هدية بخط اليد",
+   "titleEn": "Handwritten Gift Card",
+   "descriptionAr": "بطاقة هدية بخط اليد من تشكيلتنا المختارة: كل قطعة فريدة وليها حكاية وسعر واضح.",
+   "descriptionEn": "Handwritten Gift Card from our curated collection: every piece is unique with a story at a clear price.",
+   "price": 120,
+   "categoryAr": "هدايا",
+   "categoryEn": "Gifts",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-13",
+   "titleAr": "طبق سيراميك مرسوم",
+   "titleEn": "Hand-Painted Ceramic Plate",
+   "descriptionAr": "طبق سيراميك مرسوم — كل قطعة فريدة وليها حكاية، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Hand-Painted Ceramic Plate — every piece is unique with a story, with fast delivery and cash on delivery.",
+   "price": 380,
+   "compareAtPrice": 490,
+   "categoryAr": "سيراميك",
+   "categoryEn": "Ceramics",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-14",
+   "titleAr": "شمعة عسل طبيعي",
+   "titleEn": "Natural Beeswax Candle",
+   "descriptionAr": "شمعة عسل طبيعي اختيار عملي بجودة مضمونة وكل قطعة فريدة وليها حكاية.",
+   "descriptionEn": "Natural Beeswax Candle: a practical pick with guaranteed quality and every piece is unique with a story.",
+   "price": 260,
+   "categoryAr": "شموع",
+   "categoryEn": "Candles",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-15",
+   "titleAr": "ساعة حائط خشبية",
+   "titleEn": "Wooden Wall Clock",
+   "descriptionAr": "ساعة حائط خشبية بتفاصيل مدروسة وكل قطعة فريدة وليها حكاية.",
+   "descriptionEn": "Wooden Wall Clock with thoughtful details and every piece is unique with a story.",
+   "price": 720,
+   "categoryAr": "خشب ونسيج",
+   "categoryEn": "Wood & Textile",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-16",
+   "titleAr": "مفرش كروشيه طاولة",
+   "titleEn": "Crochet Table Runner",
+   "descriptionAr": "مفرش كروشيه طاولة من تشكيلتنا المختارة: كل قطعة فريدة وليها حكاية وسعر واضح.",
+   "descriptionEn": "Crochet Table Runner from our curated collection: every piece is unique with a story at a clear price.",
+   "price": 460,
+   "compareAtPrice": 600,
+   "categoryAr": "خشب ونسيج",
+   "categoryEn": "Wood & Textile",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-17",
+   "titleAr": "قلادة خرز يدوية",
+   "titleEn": "Handmade Bead Necklace",
+   "descriptionAr": "قلادة خرز يدوية — كل قطعة فريدة وليها حكاية، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Handmade Bead Necklace — every piece is unique with a story, with fast delivery and cash on delivery.",
+   "price": 340,
+   "categoryAr": "هدايا",
+   "categoryEn": "Gifts",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-18",
+   "titleAr": "سوار خيط ملون",
+   "titleEn": "Colorful Thread Bracelet",
+   "descriptionAr": "سوار خيط ملون اختيار عملي بجودة مضمونة وكل قطعة فريدة وليها حكاية.",
+   "descriptionEn": "Colorful Thread Bracelet: a practical pick with guaranteed quality and every piece is unique with a story.",
+   "price": 180,
+   "categoryAr": "هدايا",
+   "categoryEn": "Gifts",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-19",
+   "titleAr": "دمية كروشيه لينة",
+   "titleEn": "Soft Crochet Doll",
+   "descriptionAr": "دمية كروشيه لينة بتفاصيل مدروسة وكل قطعة فريدة وليها حكاية.",
+   "descriptionEn": "Soft Crochet Doll with thoughtful details and every piece is unique with a story.",
+   "price": 480,
+   "compareAtPrice": 620,
+   "categoryAr": "هدايا",
+   "categoryEn": "Gifts",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-20",
+   "titleAr": "حامل مفاتيح خشبي",
+   "titleEn": "Wooden Key Holder",
+   "descriptionAr": "حامل مفاتيح خشبي من تشكيلتنا المختارة: كل قطعة فريدة وليها حكاية وسعر واضح.",
+   "descriptionEn": "Wooden Key Holder from our curated collection: every piece is unique with a story at a clear price.",
+   "price": 290,
+   "categoryAr": "خشب ونسيج",
+   "categoryEn": "Wood & Textile",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-21",
+   "titleAr": "إبريق فخاري تقليدي",
+   "titleEn": "Traditional Clay Jug",
+   "descriptionAr": "إبريق فخاري تقليدي — كل قطعة فريدة وليها حكاية، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Traditional Clay Jug — every piece is unique with a story, with fast delivery and cash on delivery.",
+   "price": 440,
+   "categoryAr": "سيراميك",
+   "categoryEn": "Ceramics",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-22",
+   "titleAr": "شمعة قهوة وفانيليا",
+   "titleEn": "Coffee Vanilla Candle",
+   "descriptionAr": "شمعة قهوة وفانيليا اختيار عملي بجودة مضمونة وكل قطعة فريدة وليها حكاية.",
+   "descriptionEn": "Coffee Vanilla Candle: a practical pick with guaranteed quality and every piece is unique with a story.",
+   "price": 250,
+   "compareAtPrice": 330,
+   "categoryAr": "شموع",
+   "categoryEn": "Candles",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-23",
+   "titleAr": "علبة خشبية منحوتة",
+   "titleEn": "Carved Wooden Box",
+   "descriptionAr": "علبة خشبية منحوتة بتفاصيل مدروسة وكل قطعة فريدة وليها حكاية.",
+   "descriptionEn": "Carved Wooden Box with thoughtful details and every piece is unique with a story.",
+   "price": 680,
+   "categoryAr": "خشب ونسيج",
+   "categoryEn": "Wood & Textile",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-24",
+   "titleAr": "شنطة خوص يدوية",
+   "titleEn": "Handmade Wicker Bag",
+   "descriptionAr": "شنطة خوص يدوية من تشكيلتنا المختارة: كل قطعة فريدة وليها حكاية وسعر واضح.",
+   "descriptionEn": "Handmade Wicker Bag from our curated collection: every piece is unique with a story at a clear price.",
+   "price": 780,
+   "categoryAr": "خشب ونسيج",
+   "categoryEn": "Wood & Textile",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-25",
+   "titleAr": "وسادة مطرزة يدوياً",
+   "titleEn": "Hand-Embroidered Cushion",
+   "descriptionAr": "وسادة مطرزة يدوياً — كل قطعة فريدة وليها حكاية، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Hand-Embroidered Cushion — every piece is unique with a story, with fast delivery and cash on delivery.",
+   "price": 420,
+   "compareAtPrice": 550,
+   "categoryAr": "خشب ونسيج",
+   "categoryEn": "Wood & Textile",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-26",
+   "titleAr": "طقم أكواب سيراميك",
+   "titleEn": "Ceramic Cups Set",
+   "descriptionAr": "طقم أكواب سيراميك اختيار عملي بجودة مضمونة وكل قطعة فريدة وليها حكاية.",
+   "descriptionEn": "Ceramic Cups Set: a practical pick with guaranteed quality and every piece is unique with a story.",
+   "price": 640,
+   "categoryAr": "سيراميك",
+   "categoryEn": "Ceramics",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-27",
+   "titleAr": "مبخرة فخارية",
+   "titleEn": "Clay Incense Burner",
+   "descriptionAr": "مبخرة فخارية بتفاصيل مدروسة وكل قطعة فريدة وليها حكاية.",
+   "descriptionEn": "Clay Incense Burner with thoughtful details and every piece is unique with a story.",
+   "price": 320,
+   "categoryAr": "سيراميك",
+   "categoryEn": "Ceramics",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-28",
+   "titleAr": "لوحة مكرمية حائطية",
+   "titleEn": "Macrame Wall Hanging",
+   "descriptionAr": "لوحة مكرمية حائطية من تشكيلتنا المختارة: كل قطعة فريدة وليها حكاية وسعر واضح.",
+   "descriptionEn": "Macrame Wall Hanging from our curated collection: every piece is unique with a story at a clear price.",
+   "price": 560,
+   "compareAtPrice": 730,
+   "categoryAr": "خشب ونسيج",
+   "categoryEn": "Wood & Textile",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-29",
+   "titleAr": "شمعة ورد مجفف",
+   "titleEn": "Dried Rose Candle",
+   "descriptionAr": "شمعة ورد مجفف — كل قطعة فريدة وليها حكاية، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Dried Rose Candle — every piece is unique with a story, with fast delivery and cash on delivery.",
+   "price": 270,
+   "categoryAr": "شموع",
+   "categoryEn": "Candles",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-30",
+   "titleAr": "دفتر جلد يدوي",
+   "titleEn": "Handmade Leather Notebook",
+   "descriptionAr": "دفتر جلد يدوي اختيار عملي بجودة مضمونة وكل قطعة فريدة وليها حكاية.",
+   "descriptionEn": "Handmade Leather Notebook: a practical pick with guaranteed quality and every piece is unique with a story.",
+   "price": 480,
+   "categoryAr": "هدايا",
+   "categoryEn": "Gifts",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-31",
+   "titleAr": "خاتم سلك نحاسي",
+   "titleEn": "Copper Wire Ring",
+   "descriptionAr": "خاتم سلك نحاسي بتفاصيل مدروسة وكل قطعة فريدة وليها حكاية.",
+   "descriptionEn": "Copper Wire Ring with thoughtful details and every piece is unique with a story.",
+   "price": 220,
+   "compareAtPrice": 290,
+   "categoryAr": "هدايا",
+   "categoryEn": "Gifts",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-32",
+   "titleAr": "أقراط ريزن ملونة",
+   "titleEn": "Colored Resin Earrings",
+   "descriptionAr": "أقراط ريزن ملونة من تشكيلتنا المختارة: كل قطعة فريدة وليها حكاية وسعر واضح.",
+   "descriptionEn": "Colored Resin Earrings from our curated collection: every piece is unique with a story at a clear price.",
+   "price": 260,
+   "categoryAr": "هدايا",
+   "categoryEn": "Gifts",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-33",
+   "titleAr": "صابون طبيعي يدوي",
+   "titleEn": "Handmade Natural Soap",
+   "descriptionAr": "صابون طبيعي يدوي — كل قطعة فريدة وليها حكاية، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Handmade Natural Soap — every piece is unique with a story, with fast delivery and cash on delivery.",
+   "price": 140,
+   "categoryAr": "هدايا",
+   "categoryEn": "Gifts",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-34",
+   "titleAr": "زيت عطري يدوي التركيب",
+   "titleEn": "Handcrafted Perfume Oil",
+   "descriptionAr": "زيت عطري يدوي التركيب اختيار عملي بجودة مضمونة وكل قطعة فريدة وليها حكاية.",
+   "descriptionEn": "Handcrafted Perfume Oil: a practical pick with guaranteed quality and every piece is unique with a story.",
+   "price": 380,
+   "compareAtPrice": 490,
+   "categoryAr": "هدايا",
+   "categoryEn": "Gifts",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-35",
+   "titleAr": "سجادة نسيج يدوي",
+   "titleEn": "Handwoven Rug",
+   "descriptionAr": "سجادة نسيج يدوي بتفاصيل مدروسة وكل قطعة فريدة وليها حكاية.",
+   "descriptionEn": "Handwoven Rug with thoughtful details and every piece is unique with a story.",
+   "price": 1450,
+   "categoryAr": "خشب ونسيج",
+   "categoryEn": "Wood & Textile",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-36",
+   "titleAr": "بطانية كروشيه دافئة",
+   "titleEn": "Warm Crochet Blanket",
+   "descriptionAr": "بطانية كروشيه دافئة من تشكيلتنا المختارة: كل قطعة فريدة وليها حكاية وسعر واضح.",
+   "descriptionEn": "Warm Crochet Blanket from our curated collection: every piece is unique with a story at a clear price.",
+   "price": 980,
+   "categoryAr": "خشب ونسيج",
+   "categoryEn": "Wood & Textile",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-37",
+   "titleAr": "مزهرية ريزن شفافة",
+   "titleEn": "Clear Resin Vase",
+   "descriptionAr": "مزهرية ريزن شفافة — كل قطعة فريدة وليها حكاية، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Clear Resin Vase — every piece is unique with a story, with fast delivery and cash on delivery.",
+   "price": 520,
+   "compareAtPrice": 680,
+   "categoryAr": "سيراميك",
+   "categoryEn": "Ceramics",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-38",
+   "titleAr": "طقم شموع مناسبات",
+   "titleEn": "Occasion Candles Set",
+   "descriptionAr": "طقم شموع مناسبات اختيار عملي بجودة مضمونة وكل قطعة فريدة وليها حكاية.",
+   "descriptionEn": "Occasion Candles Set: a practical pick with guaranteed quality and every piece is unique with a story.",
+   "price": 460,
+   "categoryAr": "شموع",
+   "categoryEn": "Candles",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-39",
+   "titleAr": "حامل شموع حديدي",
+   "titleEn": "Iron Candle Holder",
+   "descriptionAr": "حامل شموع حديدي بتفاصيل مدروسة وكل قطعة فريدة وليها حكاية.",
+   "descriptionEn": "Iron Candle Holder with thoughtful details and every piece is unique with a story.",
+   "price": 340,
+   "categoryAr": "شموع",
+   "categoryEn": "Candles",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "handmade-bank-40",
+   "titleAr": "بوكس هدية حرفي كامل",
+   "titleEn": "Complete Craft Gift Box",
+   "descriptionAr": "بوكس هدية حرفي كامل من تشكيلتنا المختارة: كل قطعة فريدة وليها حكاية وسعر واضح.",
+   "descriptionEn": "Complete Craft Gift Box from our curated collection: every piece is unique with a story at a clear price.",
+   "price": 1150,
+   "compareAtPrice": 1500,
+   "categoryAr": "هدايا",
+   "categoryEn": "Gifts",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  }
+ ]
+}

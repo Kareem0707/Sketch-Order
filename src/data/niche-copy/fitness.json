@@ -1,0 +1,1484 @@
+{
+ "niche": "fitness",
+ "version": 1,
+ "categoriesAr": [
+  "مكملات",
+  "ملابس رياضية",
+  "معدات",
+  "إكسسوارات تمرين"
+ ],
+ "categoriesEn": [
+  "Supplements",
+  "Sportswear",
+  "Equipment",
+  "Training Accessories"
+ ],
+ "variants": [
+  {
+   "id": "fitness-v1",
+   "ar": {
+    "heroTitle": "رياضة ولياقة يبدأ من هنا",
+    "subtitle": "منتجات أصلية لهدفك الرياضي — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "مكملات",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Fitness & Sport Starts Here",
+    "subtitle": "original products for your fitness goal — order now with cash on delivery to your door.",
+    "eyebrow": "Supplements",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "fitness-v2",
+   "ar": {
+    "heroTitle": "رياضة ولياقة على مزاجك",
+    "subtitle": "تشكيلة مختارة من رياضة ولياقة، منتجات أصلية لهدفك الرياضي، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "ملابس رياضية",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Fitness & Sport Your Way",
+    "subtitle": "A curated Fitness & Sport collection, original products for your fitness goal, clear prices at first glance.",
+    "eyebrow": "Sportswear",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "fitness-v3",
+   "ar": {
+    "heroTitle": "أحلى رياضة ولياقة في مكان واحد",
+    "subtitle": "منتجات أصلية لهدفك الرياضي وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "معدات",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "The Best Fitness & Sport in One Place",
+    "subtitle": "original products for your fitness goal and an easy shopping experience from click to delivery.",
+    "eyebrow": "Equipment",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "fitness-v4",
+   "ar": {
+    "heroTitle": "رياضة ولياقة بجودة تليق بيك",
+    "subtitle": "اختر رياضة ولياقة اللي يناسبك: منتجات أصلية لهدفك الرياضي واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "إكسسوارات تمرين",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Fitness & Sport with Quality You Deserve",
+    "subtitle": "Pick the Fitness & Sport that fits you: original products for your fitness goal and easy 14-day exchange.",
+    "eyebrow": "Training Accessories",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "fitness-v5",
+   "ar": {
+    "heroTitle": "تشكيلة رياضة ولياقة مختارة بعناية",
+    "subtitle": "منتجات أصلية لهدفك الرياضي — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "مكملات",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "A Carefully Curated Fitness & Sport Collection",
+    "subtitle": "original products for your fitness goal — quality you can rely on in every order.",
+    "eyebrow": "Supplements",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "fitness-v6",
+   "ar": {
+    "heroTitle": "رياضة ولياقة لكل يوم وكل مناسبة",
+    "subtitle": "منتجات أصلية لهدفك الرياضي — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "ملابس رياضية",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Fitness & Sport for Every Day",
+    "subtitle": "original products for your fitness goal — order now with cash on delivery to your door.",
+    "eyebrow": "Sportswear",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "fitness-v7",
+   "ar": {
+    "heroTitle": "اكتشف رياضة ولياقة الجديد",
+    "subtitle": "تشكيلة مختارة من رياضة ولياقة، منتجات أصلية لهدفك الرياضي، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "معدات",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Discover New Fitness & Sport",
+    "subtitle": "A curated Fitness & Sport collection, original products for your fitness goal, clear prices at first glance.",
+    "eyebrow": "Equipment",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "fitness-v8",
+   "ar": {
+    "heroTitle": "رياضة ولياقة بأسعار واضحة",
+    "subtitle": "منتجات أصلية لهدفك الرياضي وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "إكسسوارات تمرين",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Fitness & Sport at Clear Prices",
+    "subtitle": "original products for your fitness goal and an easy shopping experience from click to delivery.",
+    "eyebrow": "Training Accessories",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "fitness-v9",
+   "ar": {
+    "heroTitle": "رياضة ولياقة وصل حديثاً",
+    "subtitle": "اختر رياضة ولياقة اللي يناسبك: منتجات أصلية لهدفك الرياضي واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "مكملات",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Fresh Fitness & Sport Just Arrived",
+    "subtitle": "Pick the Fitness & Sport that fits you: original products for your fitness goal and easy 14-day exchange.",
+    "eyebrow": "Supplements",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "fitness-v10",
+   "ar": {
+    "heroTitle": "أفضل رياضة ولياقة لهذا الموسم",
+    "subtitle": "منتجات أصلية لهدفك الرياضي — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "ملابس رياضية",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "The Best Fitness & Sport This Season",
+    "subtitle": "original products for your fitness goal — quality you can rely on in every order.",
+    "eyebrow": "Sportswear",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "fitness-v11",
+   "ar": {
+    "heroTitle": "رياضة ولياقة بذوق هادي وراقي",
+    "subtitle": "منتجات أصلية لهدفك الرياضي — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "معدات",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Fitness & Sport with Calm Elegant Taste",
+    "subtitle": "original products for your fitness goal — order now with cash on delivery to your door.",
+    "eyebrow": "Equipment",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "fitness-v12",
+   "ar": {
+    "heroTitle": "رياضة ولياقة يجمع الجودة والسعر",
+    "subtitle": "تشكيلة مختارة من رياضة ولياقة، منتجات أصلية لهدفك الرياضي، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "إكسسوارات تمرين",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Fitness & Sport Where Quality Meets Price",
+    "subtitle": "A curated Fitness & Sport collection, original products for your fitness goal, clear prices at first glance.",
+    "eyebrow": "Training Accessories",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "fitness-v13",
+   "ar": {
+    "heroTitle": "خلي رياضة ولياقة اختيارك الأول",
+    "subtitle": "منتجات أصلية لهدفك الرياضي وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "مكملات",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Make Fitness & Sport Your First Choice",
+    "subtitle": "original products for your fitness goal and an easy shopping experience from click to delivery.",
+    "eyebrow": "Supplements",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "fitness-v14",
+   "ar": {
+    "heroTitle": "رياضة ولياقة بتفاصيل مظبوطة",
+    "subtitle": "اختر رياضة ولياقة اللي يناسبك: منتجات أصلية لهدفك الرياضي واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "ملابس رياضية",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Fitness & Sport with Perfect Details",
+    "subtitle": "Pick the Fitness & Sport that fits you: original products for your fitness goal and easy 14-day exchange.",
+    "eyebrow": "Sportswear",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "fitness-v15",
+   "ar": {
+    "heroTitle": "تشكيلة رياضة ولياقة ما تتفوتش",
+    "subtitle": "منتجات أصلية لهدفك الرياضي — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "معدات",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "A Fitness & Sport Collection Not to Miss",
+    "subtitle": "original products for your fitness goal — quality you can rely on in every order.",
+    "eyebrow": "Equipment",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "fitness-v16",
+   "ar": {
+    "heroTitle": "رياضة ولياقة من القلب لبيتك",
+    "subtitle": "منتجات أصلية لهدفك الرياضي — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "إكسسوارات تمرين",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Fitness & Sport from Our Heart to Your Home",
+    "subtitle": "original products for your fitness goal — order now with cash on delivery to your door.",
+    "eyebrow": "Training Accessories",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "fitness-v17",
+   "ar": {
+    "heroTitle": "رياضة ولياقة عملي وأنيق",
+    "subtitle": "تشكيلة مختارة من رياضة ولياقة، منتجات أصلية لهدفك الرياضي، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "مكملات",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Practical Elegant Fitness & Sport",
+    "subtitle": "A curated Fitness & Sport collection, original products for your fitness goal, clear prices at first glance.",
+    "eyebrow": "Supplements",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "fitness-v18",
+   "ar": {
+    "heroTitle": "أحدث صيحات رياضة ولياقة",
+    "subtitle": "منتجات أصلية لهدفك الرياضي وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "ملابس رياضية",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "The Latest Fitness & Sport Trends",
+    "subtitle": "original products for your fitness goal and an easy shopping experience from click to delivery.",
+    "eyebrow": "Sportswear",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "fitness-v19",
+   "ar": {
+    "heroTitle": "رياضة ولياقة يستاهل التجربة",
+    "subtitle": "اختر رياضة ولياقة اللي يناسبك: منتجات أصلية لهدفك الرياضي واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "معدات",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Fitness & Sport Worth Trying",
+    "subtitle": "Pick the Fitness & Sport that fits you: original products for your fitness goal and easy 14-day exchange.",
+    "eyebrow": "Equipment",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "fitness-v20",
+   "ar": {
+    "heroTitle": "رياضة ولياقة بلمسة مختلفة",
+    "subtitle": "منتجات أصلية لهدفك الرياضي — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "إكسسوارات تمرين",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Fitness & Sport with a Different Touch",
+    "subtitle": "original products for your fitness goal — quality you can rely on in every order.",
+    "eyebrow": "Training Accessories",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "fitness-v21",
+   "ar": {
+    "heroTitle": "كل رياضة ولياقة اللي تحتاجه",
+    "subtitle": "منتجات أصلية لهدفك الرياضي — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "مكملات",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "All the Fitness & Sport You Need",
+    "subtitle": "original products for your fitness goal — order now with cash on delivery to your door.",
+    "eyebrow": "Supplements",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "fitness-v22",
+   "ar": {
+    "heroTitle": "رياضة ولياقة بجودة مضمونة",
+    "subtitle": "تشكيلة مختارة من رياضة ولياقة، منتجات أصلية لهدفك الرياضي، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "ملابس رياضية",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Fitness & Sport with Guaranteed Quality",
+    "subtitle": "A curated Fitness & Sport collection, original products for your fitness goal, clear prices at first glance.",
+    "eyebrow": "Sportswear",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "fitness-v23",
+   "ar": {
+    "heroTitle": "اختيارات رياضة ولياقة الأذكى",
+    "subtitle": "منتجات أصلية لهدفك الرياضي وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "معدات",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "The Smartest Fitness & Sport Picks",
+    "subtitle": "original products for your fitness goal and an easy shopping experience from click to delivery.",
+    "eyebrow": "Equipment",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "fitness-v24",
+   "ar": {
+    "heroTitle": "رياضة ولياقة لذوقك الخاص",
+    "subtitle": "اختر رياضة ولياقة اللي يناسبك: منتجات أصلية لهدفك الرياضي واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "إكسسوارات تمرين",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Fitness & Sport for Your Own Taste",
+    "subtitle": "Pick the Fitness & Sport that fits you: original products for your fitness goal and easy 14-day exchange.",
+    "eyebrow": "Training Accessories",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "fitness-v25",
+   "ar": {
+    "heroTitle": "رياضة ولياقة بسعر يناسبك",
+    "subtitle": "منتجات أصلية لهدفك الرياضي — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "مكملات",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Fitness & Sport at a Price That Fits",
+    "subtitle": "original products for your fitness goal — quality you can rely on in every order.",
+    "eyebrow": "Supplements",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "fitness-v26",
+   "ar": {
+    "heroTitle": "تشكيلة رياضة ولياقة المتكاملة",
+    "subtitle": "منتجات أصلية لهدفك الرياضي — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "ملابس رياضية",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "The Complete Fitness & Sport Collection",
+    "subtitle": "original products for your fitness goal — order now with cash on delivery to your door.",
+    "eyebrow": "Sportswear",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "fitness-v27",
+   "ar": {
+    "heroTitle": "رياضة ولياقة يليق بكل الأذواق",
+    "subtitle": "تشكيلة مختارة من رياضة ولياقة، منتجات أصلية لهدفك الرياضي، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "معدات",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Fitness & Sport for Every Taste",
+    "subtitle": "A curated Fitness & Sport collection, original products for your fitness goal, clear prices at first glance.",
+    "eyebrow": "Equipment",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "fitness-v28",
+   "ar": {
+    "heroTitle": "رياضة ولياقة جديد كل أسبوع",
+    "subtitle": "منتجات أصلية لهدفك الرياضي وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "إكسسوارات تمرين",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "New Fitness & Sport Every Week",
+    "subtitle": "original products for your fitness goal and an easy shopping experience from click to delivery.",
+    "eyebrow": "Training Accessories",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "fitness-v29",
+   "ar": {
+    "heroTitle": "رياضة ولياقة بعناية في كل تفصيلة",
+    "subtitle": "اختر رياضة ولياقة اللي يناسبك: منتجات أصلية لهدفك الرياضي واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "مكملات",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Fitness & Sport Cared for in Every Detail",
+    "subtitle": "Pick the Fitness & Sport that fits you: original products for your fitness goal and easy 14-day exchange.",
+    "eyebrow": "Supplements",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "fitness-v30",
+   "ar": {
+    "heroTitle": "رياضة ولياقة اختيار العيلة كلها",
+    "subtitle": "منتجات أصلية لهدفك الرياضي — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "ملابس رياضية",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Fitness & Sport the Whole Family Chooses",
+    "subtitle": "original products for your fitness goal — quality you can rely on in every order.",
+    "eyebrow": "Sportswear",
+    "cta": "Pick Yours"
+   }
+  }
+ ],
+ "products": [
+  {
+   "id": "fitness-bank-1",
+   "titleAr": "كرياتين مونوهيدرات 300جم",
+   "titleEn": "Creatine Monohydrate 300g",
+   "descriptionAr": "كرياتين مونوهيدرات 300جم — منتجات أصلية لهدفك الرياضي، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Creatine Monohydrate 300g — original products for your fitness goal, with fast delivery and cash on delivery.",
+   "price": 850,
+   "compareAtPrice": 1110,
+   "categoryAr": "مكملات",
+   "categoryEn": "Supplements",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-2",
+   "titleAr": "أحزمة مقاومة طقم 5",
+   "titleEn": "Resistance Bands Set of 5",
+   "descriptionAr": "أحزمة مقاومة طقم 5 اختيار عملي بجودة مضمونة ومنتجات أصلية لهدفك الرياضي.",
+   "descriptionEn": "Resistance Bands Set of 5: a practical pick with guaranteed quality and original products for your fitness goal.",
+   "price": 380,
+   "categoryAr": "إكسسوارات تمرين",
+   "categoryEn": "Training Accessories",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-3",
+   "titleAr": "بنطلون جوجر تدريب",
+   "titleEn": "Training Jogger Pants",
+   "descriptionAr": "بنطلون جوجر تدريب بتفاصيل مدروسة ومنتجات أصلية لهدفك الرياضي.",
+   "descriptionEn": "Training Jogger Pants with thoughtful details and original products for your fitness goal.",
+   "price": 549,
+   "categoryAr": "ملابس رياضية",
+   "categoryEn": "Sportswear",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-4",
+   "titleAr": "حذاء رفع أثقال",
+   "titleEn": "Weightlifting Shoes",
+   "descriptionAr": "حذاء رفع أثقال من تشكيلتنا المختارة: منتجات أصلية لهدفك الرياضي وسعر واضح.",
+   "descriptionEn": "Weightlifting Shoes from our curated collection: original products for your fitness goal at a clear price.",
+   "price": 1650,
+   "compareAtPrice": 2150,
+   "categoryAr": "ملابس رياضية",
+   "categoryEn": "Sportswear",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-5",
+   "titleAr": "سجادة يوجا سميكة",
+   "titleEn": "Thick Yoga Mat",
+   "descriptionAr": "سجادة يوجا سميكة — منتجات أصلية لهدفك الرياضي، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Thick Yoga Mat — original products for your fitness goal, with fast delivery and cash on delivery.",
+   "price": 520,
+   "categoryAr": "معدات",
+   "categoryEn": "Equipment",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-6",
+   "titleAr": "قفازات تمرين مبطنة",
+   "titleEn": "Padded Training Gloves",
+   "descriptionAr": "قفازات تمرين مبطنة اختيار عملي بجودة مضمونة ومنتجات أصلية لهدفك الرياضي.",
+   "descriptionEn": "Padded Training Gloves: a practical pick with guaranteed quality and original products for your fitness goal.",
+   "price": 280,
+   "categoryAr": "إكسسوارات تمرين",
+   "categoryEn": "Training Accessories",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-7",
+   "titleAr": "مالتي فيتامين رياضي",
+   "titleEn": "Sport Multivitamin",
+   "descriptionAr": "مالتي فيتامين رياضي بتفاصيل مدروسة ومنتجات أصلية لهدفك الرياضي.",
+   "descriptionEn": "Sport Multivitamin with thoughtful details and original products for your fitness goal.",
+   "price": 420,
+   "compareAtPrice": 550,
+   "categoryAr": "مكملات",
+   "categoryEn": "Supplements",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-8",
+   "titleAr": "طقم تدريب هودي وبنطلون",
+   "titleEn": "Hoodie & Pants Training Set",
+   "descriptionAr": "طقم تدريب هودي وبنطلون من تشكيلتنا المختارة: منتجات أصلية لهدفك الرياضي وسعر واضح.",
+   "descriptionEn": "Hoodie & Pants Training Set from our curated collection: original products for your fitness goal at a clear price.",
+   "price": 950,
+   "categoryAr": "ملابس رياضية",
+   "categoryEn": "Sportswear",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-9",
+   "titleAr": "حبل قفز سرعة",
+   "titleEn": "Speed Jump Rope",
+   "descriptionAr": "حبل قفز سرعة — منتجات أصلية لهدفك الرياضي، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Speed Jump Rope — original products for your fitness goal, with fast delivery and cash on delivery.",
+   "price": 220,
+   "categoryAr": "معدات",
+   "categoryEn": "Equipment",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-10",
+   "titleAr": "زجاجة ماء رياضية لتر",
+   "titleEn": "1L Sport Water Bottle",
+   "descriptionAr": "زجاجة ماء رياضية لتر اختيار عملي بجودة مضمونة ومنتجات أصلية لهدفك الرياضي.",
+   "descriptionEn": "1L Sport Water Bottle: a practical pick with guaranteed quality and original products for your fitness goal.",
+   "price": 260,
+   "compareAtPrice": 340,
+   "categoryAr": "إكسسوارات تمرين",
+   "categoryEn": "Training Accessories",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-11",
+   "titleAr": "ساعة تتبع نبض رياضية",
+   "titleEn": "Heart-Rate Sport Watch",
+   "descriptionAr": "ساعة تتبع نبض رياضية بتفاصيل مدروسة ومنتجات أصلية لهدفك الرياضي.",
+   "descriptionEn": "Heart-Rate Sport Watch with thoughtful details and original products for your fitness goal.",
+   "price": 1450,
+   "categoryAr": "إكسسوارات تمرين",
+   "categoryEn": "Training Accessories",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-12",
+   "titleAr": "بار بروتين علبة 12",
+   "titleEn": "Protein Bars Box of 12",
+   "descriptionAr": "بار بروتين علبة 12 من تشكيلتنا المختارة: منتجات أصلية لهدفك الرياضي وسعر واضح.",
+   "descriptionEn": "Protein Bars Box of 12 from our curated collection: original products for your fitness goal at a clear price.",
+   "price": 480,
+   "categoryAr": "مكملات",
+   "categoryEn": "Supplements",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-13",
+   "titleAr": "واي بروتين 1كجم",
+   "titleEn": "Whey Protein 1kg",
+   "descriptionAr": "واي بروتين 1كجم — منتجات أصلية لهدفك الرياضي، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Whey Protein 1kg — original products for your fitness goal, with fast delivery and cash on delivery.",
+   "price": 1850,
+   "compareAtPrice": 2410,
+   "categoryAr": "مكملات",
+   "categoryEn": "Supplements",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-14",
+   "titleAr": "تيشيرت تدريب سريع الجفاف",
+   "titleEn": "Quick-Dry Training Tee",
+   "descriptionAr": "تيشيرت تدريب سريع الجفاف اختيار عملي بجودة مضمونة ومنتجات أصلية لهدفك الرياضي.",
+   "descriptionEn": "Quick-Dry Training Tee: a practical pick with guaranteed quality and original products for your fitness goal.",
+   "price": 420,
+   "categoryAr": "ملابس رياضية",
+   "categoryEn": "Sportswear",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-15",
+   "titleAr": "شورت تدريب خفيف",
+   "titleEn": "Light Training Shorts",
+   "descriptionAr": "شورت تدريب خفيف بتفاصيل مدروسة ومنتجات أصلية لهدفك الرياضي.",
+   "descriptionEn": "Light Training Shorts with thoughtful details and original products for your fitness goal.",
+   "price": 380,
+   "categoryAr": "ملابس رياضية",
+   "categoryEn": "Sportswear",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-16",
+   "titleAr": "دمبل قابل للتعديل",
+   "titleEn": "Adjustable Dumbbell",
+   "descriptionAr": "دمبل قابل للتعديل من تشكيلتنا المختارة: منتجات أصلية لهدفك الرياضي وسعر واضح.",
+   "descriptionEn": "Adjustable Dumbbell from our curated collection: original products for your fitness goal at a clear price.",
+   "price": 1450,
+   "compareAtPrice": 1890,
+   "categoryAr": "معدات",
+   "categoryEn": "Equipment",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-17",
+   "titleAr": "كرة طبية 5كجم",
+   "titleEn": "5kg Medicine Ball",
+   "descriptionAr": "كرة طبية 5كجم — منتجات أصلية لهدفك الرياضي، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "5kg Medicine Ball — original products for your fitness goal, with fast delivery and cash on delivery.",
+   "price": 680,
+   "categoryAr": "معدات",
+   "categoryEn": "Equipment",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-18",
+   "titleAr": "حزام رفع أثقال جلد",
+   "titleEn": "Leather Weightlifting Belt",
+   "descriptionAr": "حزام رفع أثقال جلد اختيار عملي بجودة مضمونة ومنتجات أصلية لهدفك الرياضي.",
+   "descriptionEn": "Leather Weightlifting Belt: a practical pick with guaranteed quality and original products for your fitness goal.",
+   "price": 620,
+   "categoryAr": "إكسسوارات تمرين",
+   "categoryEn": "Training Accessories",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-19",
+   "titleAr": "شراب رياضي مضغوط",
+   "titleEn": "Compression Sport Socks",
+   "descriptionAr": "شراب رياضي مضغوط بتفاصيل مدروسة ومنتجات أصلية لهدفك الرياضي.",
+   "descriptionEn": "Compression Sport Socks with thoughtful details and original products for your fitness goal.",
+   "price": 180,
+   "compareAtPrice": 230,
+   "categoryAr": "ملابس رياضية",
+   "categoryEn": "Sportswear",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-20",
+   "titleAr": "شنطة جيم كبيرة",
+   "titleEn": "Large Gym Bag",
+   "descriptionAr": "شنطة جيم كبيرة من تشكيلتنا المختارة: منتجات أصلية لهدفك الرياضي وسعر واضح.",
+   "descriptionEn": "Large Gym Bag from our curated collection: original products for your fitness goal at a clear price.",
+   "price": 780,
+   "categoryAr": "إكسسوارات تمرين",
+   "categoryEn": "Training Accessories",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-21",
+   "titleAr": "مكمل أوميجا 3",
+   "titleEn": "Omega-3 Supplement",
+   "descriptionAr": "مكمل أوميجا 3 — منتجات أصلية لهدفك الرياضي، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Omega-3 Supplement — original products for your fitness goal, with fast delivery and cash on delivery.",
+   "price": 390,
+   "categoryAr": "مكملات",
+   "categoryEn": "Supplements",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-22",
+   "titleAr": "مغنيسيوم قبل النوم",
+   "titleEn": "Magnesium Before Sleep",
+   "descriptionAr": "مغنيسيوم قبل النوم اختيار عملي بجودة مضمونة ومنتجات أصلية لهدفك الرياضي.",
+   "descriptionEn": "Magnesium Before Sleep: a practical pick with guaranteed quality and original products for your fitness goal.",
+   "price": 350,
+   "compareAtPrice": 460,
+   "categoryAr": "مكملات",
+   "categoryEn": "Supplements",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-23",
+   "titleAr": "ليجنز تدريب نسائي",
+   "titleEn": "Women Training Leggings",
+   "descriptionAr": "ليجنز تدريب نسائي بتفاصيل مدروسة ومنتجات أصلية لهدفك الرياضي.",
+   "descriptionEn": "Women Training Leggings with thoughtful details and original products for your fitness goal.",
+   "price": 560,
+   "categoryAr": "ملابس رياضية",
+   "categoryEn": "Sportswear",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-24",
+   "titleAr": "برا رياضي داعم",
+   "titleEn": "Supportive Sport Bra",
+   "descriptionAr": "برا رياضي داعم من تشكيلتنا المختارة: منتجات أصلية لهدفك الرياضي وسعر واضح.",
+   "descriptionEn": "Supportive Sport Bra from our curated collection: original products for your fitness goal at a clear price.",
+   "price": 480,
+   "categoryAr": "ملابس رياضية",
+   "categoryEn": "Sportswear",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-25",
+   "titleAr": "بنش تمرين قابل للطي",
+   "titleEn": "Foldable Workout Bench",
+   "descriptionAr": "بنش تمرين قابل للطي — منتجات أصلية لهدفك الرياضي، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Foldable Workout Bench — original products for your fitness goal, with fast delivery and cash on delivery.",
+   "price": 3200,
+   "compareAtPrice": 4160,
+   "categoryAr": "معدات",
+   "categoryEn": "Equipment",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-26",
+   "titleAr": "عقلة باب منزلية",
+   "titleEn": "Doorway Pull-Up Bar",
+   "descriptionAr": "عقلة باب منزلية اختيار عملي بجودة مضمونة ومنتجات أصلية لهدفك الرياضي.",
+   "descriptionEn": "Doorway Pull-Up Bar: a practical pick with guaranteed quality and original products for your fitness goal.",
+   "price": 850,
+   "categoryAr": "معدات",
+   "categoryEn": "Equipment",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-27",
+   "titleAr": "أوزان كاحل زوج",
+   "titleEn": "Ankle Weights Pair",
+   "descriptionAr": "أوزان كاحل زوج بتفاصيل مدروسة ومنتجات أصلية لهدفك الرياضي.",
+   "descriptionEn": "Ankle Weights Pair with thoughtful details and original products for your fitness goal.",
+   "price": 420,
+   "categoryAr": "معدات",
+   "categoryEn": "Equipment",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-28",
+   "titleAr": "رول فوم للاستشفاء",
+   "titleEn": "Foam Recovery Roller",
+   "descriptionAr": "رول فوم للاستشفاء من تشكيلتنا المختارة: منتجات أصلية لهدفك الرياضي وسعر واضح.",
+   "descriptionEn": "Foam Recovery Roller from our curated collection: original products for your fitness goal at a clear price.",
+   "price": 380,
+   "compareAtPrice": 490,
+   "categoryAr": "إكسسوارات تمرين",
+   "categoryEn": "Training Accessories",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-29",
+   "titleAr": "منشفة رياضية سريعة الجفاف",
+   "titleEn": "Quick-Dry Sport Towel",
+   "descriptionAr": "منشفة رياضية سريعة الجفاف — منتجات أصلية لهدفك الرياضي، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Quick-Dry Sport Towel — original products for your fitness goal, with fast delivery and cash on delivery.",
+   "price": 190,
+   "categoryAr": "إكسسوارات تمرين",
+   "categoryEn": "Training Accessories",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-30",
+   "titleAr": "شيكر بروتين 700مل",
+   "titleEn": "700ml Protein Shaker",
+   "descriptionAr": "شيكر بروتين 700مل اختيار عملي بجودة مضمونة ومنتجات أصلية لهدفك الرياضي.",
+   "descriptionEn": "700ml Protein Shaker: a practical pick with guaranteed quality and original products for your fitness goal.",
+   "price": 220,
+   "categoryAr": "إكسسوارات تمرين",
+   "categoryEn": "Training Accessories",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-31",
+   "titleAr": "حذاء جري رياضي",
+   "titleEn": "Sport Running Shoes",
+   "descriptionAr": "حذاء جري رياضي بتفاصيل مدروسة ومنتجات أصلية لهدفك الرياضي.",
+   "descriptionEn": "Sport Running Shoes with thoughtful details and original products for your fitness goal.",
+   "price": 1550,
+   "compareAtPrice": 2020,
+   "categoryAr": "ملابس رياضية",
+   "categoryEn": "Sportswear",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-32",
+   "titleAr": "جاكيت رياضي خفيف",
+   "titleEn": "Light Sport Jacket",
+   "descriptionAr": "جاكيت رياضي خفيف من تشكيلتنا المختارة: منتجات أصلية لهدفك الرياضي وسعر واضح.",
+   "descriptionEn": "Light Sport Jacket from our curated collection: original products for your fitness goal at a clear price.",
+   "price": 890,
+   "categoryAr": "ملابس رياضية",
+   "categoryEn": "Sportswear",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-33",
+   "titleAr": "مكمل طاقة قبل التمرين",
+   "titleEn": "Pre-Workout Energy Supplement",
+   "descriptionAr": "مكمل طاقة قبل التمرين — منتجات أصلية لهدفك الرياضي، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Pre-Workout Energy Supplement — original products for your fitness goal, with fast delivery and cash on delivery.",
+   "price": 720,
+   "categoryAr": "مكملات",
+   "categoryEn": "Supplements",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-34",
+   "titleAr": "كولاجين مفاصل",
+   "titleEn": "Joint Collagen",
+   "descriptionAr": "كولاجين مفاصل اختيار عملي بجودة مضمونة ومنتجات أصلية لهدفك الرياضي.",
+   "descriptionEn": "Joint Collagen: a practical pick with guaranteed quality and original products for your fitness goal.",
+   "price": 680,
+   "compareAtPrice": 880,
+   "categoryAr": "مكملات",
+   "categoryEn": "Supplements",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-35",
+   "titleAr": "جهاز مشي منزلي",
+   "titleEn": "Home Treadmill",
+   "descriptionAr": "جهاز مشي منزلي بتفاصيل مدروسة ومنتجات أصلية لهدفك الرياضي.",
+   "descriptionEn": "Home Treadmill with thoughtful details and original products for your fitness goal.",
+   "price": 14500,
+   "categoryAr": "معدات",
+   "categoryEn": "Equipment",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-36",
+   "titleAr": "دراجة ثابتة منزلية",
+   "titleEn": "Home Exercise Bike",
+   "descriptionAr": "دراجة ثابتة منزلية من تشكيلتنا المختارة: منتجات أصلية لهدفك الرياضي وسعر واضح.",
+   "descriptionEn": "Home Exercise Bike from our curated collection: original products for your fitness goal at a clear price.",
+   "price": 6800,
+   "categoryAr": "معدات",
+   "categoryEn": "Equipment",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-37",
+   "titleAr": "طقم دمبلز 20كجم",
+   "titleEn": "20kg Dumbbell Set",
+   "descriptionAr": "طقم دمبلز 20كجم — منتجات أصلية لهدفك الرياضي، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "20kg Dumbbell Set — original products for your fitness goal, with fast delivery and cash on delivery.",
+   "price": 2400,
+   "compareAtPrice": 3120,
+   "categoryAr": "معدات",
+   "categoryEn": "Equipment",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-38",
+   "titleAr": "حقيبة ظهر رياضية",
+   "titleEn": "Sport Backpack",
+   "descriptionAr": "حقيبة ظهر رياضية اختيار عملي بجودة مضمونة ومنتجات أصلية لهدفك الرياضي.",
+   "descriptionEn": "Sport Backpack: a practical pick with guaranteed quality and original products for your fitness goal.",
+   "price": 650,
+   "categoryAr": "إكسسوارات تمرين",
+   "categoryEn": "Training Accessories",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-39",
+   "titleAr": "سوار معصم داعم",
+   "titleEn": "Support Wrist Wrap",
+   "descriptionAr": "سوار معصم داعم بتفاصيل مدروسة ومنتجات أصلية لهدفك الرياضي.",
+   "descriptionEn": "Support Wrist Wrap with thoughtful details and original products for your fitness goal.",
+   "price": 160,
+   "categoryAr": "إكسسوارات تمرين",
+   "categoryEn": "Training Accessories",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  },
+  {
+   "id": "fitness-bank-40",
+   "titleAr": "طقم يوجا كامل",
+   "titleEn": "Complete Yoga Set",
+   "descriptionAr": "طقم يوجا كامل من تشكيلتنا المختارة: منتجات أصلية لهدفك الرياضي وسعر واضح.",
+   "descriptionEn": "Complete Yoga Set from our curated collection: original products for your fitness goal at a clear price.",
+   "price": 980,
+   "compareAtPrice": 1270,
+   "categoryAr": "معدات",
+   "categoryEn": "Equipment",
+   "sizes": [
+    "M",
+    "L",
+    "XL"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "رمادي",
+     "hex": "#757575"
+    }
+   ]
+  }
+ ]
+}

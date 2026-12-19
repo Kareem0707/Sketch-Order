@@ -189,6 +189,7 @@ import {
   type PriceChange,
 } from '../lib/cartPersistence';
 import { fetchStoreSlugTaken } from '../lib/tenantStoreReads';
+import { deriveActiveCategories } from '../lib/activeCategories';
 
 // Easy-orders shared constants (data, not per-template copy):
 // Benefit-strip icons, paired with eo.benefits labels by index.
@@ -674,6 +675,14 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  }
 
  const { storeConfig } = store;
+ // Category tabs from actual resolved products (preferred config
+ // order); a stale/orphaned selection fails safe to الكل so the
+ // grid is never empty while products exist (Task A).
+ const { tabs: liveCategories, active: effectiveCategory } =
+  deriveActiveCategories(storeConfig.products, {
+   selected: selectedCategory,
+   preferredOrder: storeConfig.categories,
+  });
  const templateMeta = templateLite ?? undefined;
  // Hero image for the image-led heroes below (the collectionCard hero
  // and the 'none' fallback): the merchant's uploaded hero image wins,
@@ -1411,7 +1420,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const filteredProducts = storeConfig.products.filter((p) => {
  if (isHiddenProduct(p)) return false; // Module 7: إظهار في المتجر off
  const matchesCategory =
- selectedCategory === 'الكل' || p.category === selectedCategory;
+ effectiveCategory === 'الكل' || p.category === effectiveCategory;
  const matchesSearch =
  searchQuery === '' ||
  p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -1644,7 +1653,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const renderCategoryPills = () => (
   <div className="store-categories border-t border-inherit/20 overflow-x-auto scrollbar-none snap-x scroll-smooth">
    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center gap-2">
-    {storeConfig.categories.map((cat, i) => (
+    {liveCategories.map((cat, i) => (
      <button
       key={i}
       onClick={() => {
@@ -1652,7 +1661,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
        setSelectedCategory(cat);
       }}
       className={`px-4 py-1.5 rounded-full text-xs font-black whitespace-nowrap snap-start transition-all ${
-       selectedCategory === cat
+       effectiveCategory === cat
         ? 'bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:text-[var(--on-acc,#FFFFFF)] shadow-xs'
         : 'bg-inherit hover:bg-slate-500/10 opacity-85 hover:opacity-100'
       }`}
@@ -2134,12 +2143,12 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  >
  {st('الرئيسية')}
  </button>
- {storeConfig.categories.filter((c) => c !== 'الكل').map((c) => (
+ {liveCategories.filter((c) => c !== 'الكل').map((c) => (
  <button
  key={c}
  onClick={() => { playClick(); setSelectedCategory(c); setActivePage('products'); const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
- className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-black ${selectedCategory === c ? 'text-[var(--on-acc,#FFFFFF)]' : 'border border-black/15 hover:border-black'}`}
- style={selectedCategory === c ? { backgroundColor: 'var(--acc, #D9722B)' } : undefined}
+ className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-black ${effectiveCategory === c ? 'text-[var(--on-acc,#FFFFFF)]' : 'border border-black/15 hover:border-black'}`}
+ style={effectiveCategory === c ? { backgroundColor: 'var(--acc, #D9722B)' } : undefined}
  >
  <Bdi>{st(c)}</Bdi>
  {features?.filterPills && (
@@ -2213,11 +2222,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
  </button>
  ))}
- {storeConfig.categories.filter((c) => c !== 'الكل').slice(0, 3).map((c) => (
+ {liveCategories.filter((c) => c !== 'الكل').slice(0, 3).map((c) => (
  <button
  key={c}
  onClick={() => { playClick(); setSelectedCategory(c); setActivePage('products'); window.setTimeout(scrollToProducts, 60); }}
- className={`hidden shrink-0 whitespace-nowrap text-sm font-semibold xl:block ${selectedCategory === c && activePage === 'products' ? 'text-[var(--acc-text,#B85A1B)]' : 'opacity-80 hover:opacity-100'}`}
+ className={`hidden shrink-0 whitespace-nowrap text-sm font-semibold xl:block ${effectiveCategory === c && activePage === 'products' ? 'text-[var(--acc-text,#B85A1B)]' : 'opacity-80 hover:opacity-100'}`}
  >
  <Bdi>{st(c)}</Bdi>
  </button>
@@ -2332,13 +2341,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </button>
  ))}
  <p className="mt-3 px-3 text-[11px] font-black opacity-50">{st('التصنيفات')}</p>
- {storeConfig.categories.filter((c) => c !== 'الكل').map((c) => (
+ {liveCategories.filter((c) => c !== 'الكل').map((c) => (
  <button
  key={c}
  type="button"
  data-store-menu-category={c}
  onClick={() => { playClick(); setSelectedCategory(c); setActivePage('products'); setEoMenuOpen(false); window.setTimeout(scrollToProducts, 60); }}
- className={`rounded-xl px-3 py-2.5 text-start text-sm font-bold ${selectedCategory === c ? 'bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)]' : 'hover:bg-black/5 dark:hover:bg-white/10'}`}
+ className={`rounded-xl px-3 py-2.5 text-start text-sm font-bold ${effectiveCategory === c ? 'bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)]' : 'hover:bg-black/5 dark:hover:bg-white/10'}`}
  >
  <Bdi>{st(c)}</Bdi>
  </button>
@@ -2381,7 +2390,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  featuredName={storeConfig.products[0]?.name}
  featuredPrice={storeConfig.products[0]?.price}
  products={storeConfig.products.slice(0, 4).map((p) => ({ name: p.name, price: p.price, imageUrl: p.imageUrl, originalPrice: p.originalPrice }))}
- categories={storeConfig.categories}
+ categories={liveCategories}
  variant={normalizeHeroArchetype(storeConfig.heroArchetype) ?? heroArchetypeForTemplate(store.templateId)}
  polarity={normalizeHeroArchetype(storeConfig.heroArchetype) ? undefined : heroPolarityForTemplate(store.templateId)}
  displayFont={normalizeDisplayFont(templateLite?.displayFont) ?? 'Cairo'}
@@ -2410,11 +2419,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {showOverlayHeader && (
  <span className="shrink-0 truncate text-sm font-black" style={{ color: 'var(--acc, #D9722B)' }}><Bdi>{storeConfig.storeName}</Bdi></span>
  )}
- {storeConfig.categories.map((cat) => (
+ {liveCategories.map((cat) => (
  <button
  key={cat}
  onClick={() => { playClick(); setSelectedCategory(cat); setActivePage('products'); window.setTimeout(scrollToProducts, 60); }}
- className={`shrink-0 text-sm font-black pb-0.5 border-b-2 whitespace-nowrap ${selectedCategory === cat ? 'border-[var(--acc-text,#B85A1B)] text-[var(--acc-text,#B85A1B)]' : 'border-transparent opacity-85 hover:opacity-100'}`}
+ className={`shrink-0 text-sm font-black pb-0.5 border-b-2 whitespace-nowrap ${effectiveCategory === cat ? 'border-[var(--acc-text,#B85A1B)] text-[var(--acc-text,#B85A1B)]' : 'border-transparent opacity-85 hover:opacity-100'}`}
  >
  <Bdi>{st(cat)}</Bdi>
  </button>
@@ -2426,7 +2435,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {axes.categories === 'tiles' && activePage === 'home' && !(isEasyOrders && (eo.categoryTiles === 'tiles' || eo.categoryTiles === 'circles')) && isSectionOn(storeConfig, 'categoriesBar') && (
  <section className="store-categories max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-6" style={{ order: liveOrderOf('categoriesBar') }}>
  <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
- {storeConfig.categories.filter((c) => c !== 'الكل').map((c) => {
+ {liveCategories.filter((c) => c !== 'الكل').map((c) => {
  const img = storeConfig.products.find((p) => p.category === c)?.imageUrl;
  return (
  <button
@@ -2455,7 +2464,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {activePage === 'home' && axes.categories === 'tiles' && isEasyOrders && (eo.categoryTiles === 'tiles' || eo.categoryTiles === 'circles') && isSectionOn(storeConfig, 'categoriesBar') && (
  <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-6" style={{ order: liveOrderOf('categoriesBar') }}>
  <div className={eo.categoryTiles === 'circles' ? 'flex gap-4 overflow-x-auto pb-1' : 'grid grid-cols-3 lg:grid-cols-4 gap-3 lg:gap-6'}>
- {storeConfig.categories.filter((c) => c !== 'الكل').map((c) => {
+ {liveCategories.filter((c) => c !== 'الكل').map((c) => {
  const img = storeConfig.products.find((p) => p.category === c)?.imageUrl;
  return eo.categoryTiles === 'circles' ? (
  <button
@@ -2539,8 +2548,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
  {activePage === 'home' && features?.storyRings && (
  <Suspense fallback={null}><StoryRings
- rings={featuresModule ? featuresModule.resolveStoryRings(storeConfig.products, storeConfig.categories) : []}
- selected={selectedCategory}
+ rings={featuresModule ? featuresModule.resolveStoryRings(storeConfig.products, liveCategories) : []}
+ selected={effectiveCategory}
  onSelect={(c) => { playClick(); setSelectedCategory(c); setActivePage('products'); const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
  accent={liveAccent}
  /></Suspense>
@@ -2655,11 +2664,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
  {axes.categories === 'text-links' && (activePage === 'home' || activePage === 'products') && ( isSectionOn(storeConfig, 'categoriesBar') && (
  <div className="store-categories flex flex-wrap items-center gap-x-5 gap-y-2">
- {storeConfig.categories.map((cat) => (
+ {liveCategories.map((cat) => (
  <button
  key={cat}
  onClick={() => { playClick(); setSelectedCategory(cat); setActivePage('products'); window.setTimeout(scrollToProducts, 60); }}
- className={`text-sm font-black underline underline-offset-4 ${selectedCategory === cat ? 'text-[var(--acc-text,#B85A1B)]' : 'opacity-70 hover:opacity-100'}`}
+ className={`text-sm font-black underline underline-offset-4 ${effectiveCategory === cat ? 'text-[var(--acc-text,#B85A1B)]' : 'opacity-70 hover:opacity-100'}`}
  >
  <Bdi>{st(cat)}</Bdi>
  </button>
@@ -2669,13 +2678,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {(axes.categories === 'list' || axes.categories === 'select') && (activePage === 'home' || activePage === 'products') && ( isSectionOn(storeConfig, 'categoriesBar') && (
  <div className={`store-categories overflow-x-auto scrollbar-none ${axes.categories === 'list' ? 'lg:hidden' : ''}`}>
  <div className="flex items-center gap-2 py-1">
- {storeConfig.categories.map((cat, i) => (
+ {liveCategories.map((cat, i) => (
  <button
  key={i}
  onClick={() => { playClick(); setSelectedCategory(cat); setActivePage('products'); window.setTimeout(scrollToProducts, 60); }}
- aria-pressed={selectedCategory === cat}
+ aria-pressed={effectiveCategory === cat}
  className={`px-4 py-1.5 rounded-full text-xs font-black whitespace-nowrap transition-all ${
- selectedCategory === cat
+ effectiveCategory === cat
  ? 'bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] shadow-xs'
  : 'border border-inherit/30 opacity-85 hover:opacity-100'
  }`}
@@ -2727,7 +2736,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
 
  <span className="text-xs font-mono font-bold text-[var(--acc-text,#B85A1B)] dark:text-[#E88B4D]">
- {selectedCategory}
+ {effectiveCategory}
  </span>
  {isEasyOrders && (eo.sortable ?? false) && (
  <div data-store-sort className="flex min-w-0 flex-wrap gap-1.5" role="group" aria-label={st('ترتيب المنتجات')}>
@@ -2764,13 +2773,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <h3 className="font-black text-base mb-3">{st('العروض والخصومات')}</h3>
  {renderMarketRow(eoVisibleProducts)}
  </div>
- ) : selectedCategory !== 'الكل' ? (
+ ) : effectiveCategory !== 'الكل' ? (
  <div>
- <h3 className="font-black text-base mb-3">{selectedCategory}</h3>
+ <h3 className="font-black text-base mb-3">{effectiveCategory}</h3>
  {renderMarketRow(eoVisibleProducts)}
  </div>
  ) : (
- storeConfig.categories.filter((c) => c !== 'الكل').map((c) => {
+ liveCategories.filter((c) => c !== 'الكل').map((c) => {
  const rowProds = eoVisibleProducts.filter((p) => p.category === c);
  if (rowProds.length === 0) return null;
  return (
@@ -2799,11 +2808,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <aside className="hidden lg:block w-48 shrink-0">
  <p className="font-black text-sm mb-3">{st('التصنيفات')}</p>
  <div className="space-y-2">
- {storeConfig.categories.map((cat) => (
+ {liveCategories.map((cat) => (
  <button
  key={cat}
  onClick={() => { playClick(); setSelectedCategory(cat); setActivePage('products'); window.setTimeout(scrollToProducts, 60); }}
- className={`block text-sm font-black ${selectedCategory === cat ? 'text-[var(--acc-text,#B85A1B)]' : 'opacity-60 hover:opacity-100'}`}
+ className={`block text-sm font-black ${effectiveCategory === cat ? 'text-[var(--acc-text,#B85A1B)]' : 'opacity-60 hover:opacity-100'}`}
  >
  <Bdi>{st(cat)}</Bdi>
  </button>
@@ -2811,7 +2820,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
  </aside>
  )}
- <ProductsShell key={features?.filterPills ? `filter-${selectedCategory}` : 'grid'} {...(axes.products === 'carousel' ? { accent: liveAccent, viewportDesktop: true } : {})} className={`reveal-instant store-products ${axes.products === 'carousel' ? 'flex-1 min-w-0' : features?.masonry ? 'tf-masonry' : productGridClass} ${features?.filterPills ? 'tf-filter-in' : ''}`}>
+ <ProductsShell key={features?.filterPills ? `filter-${effectiveCategory}` : 'grid'} {...(axes.products === 'carousel' ? { accent: liveAccent, viewportDesktop: true } : {})} className={`reveal-instant store-products ${axes.products === 'carousel' ? 'flex-1 min-w-0' : features?.masonry ? 'tf-masonry' : productGridClass} ${features?.filterPills ? 'tf-filter-in' : ''}`}>
  {eoVisibleProducts.map((prod, prodIdx) => {
  const isWish = wishlist.includes(prod.id);
  if (isEasyOrders) {

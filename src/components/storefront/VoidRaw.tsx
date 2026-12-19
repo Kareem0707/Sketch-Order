@@ -8,6 +8,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { FlaskConical, Layers, Plus } from 'lucide-react';
 import type { CustomProduct } from '../../types';
+import { deriveActiveCategories, filterByActiveCategory } from '../../lib/activeCategories';
 import { useStoreLanguage, type StoreLanguage } from './storeLanguage';
 import { deriveSpecialAccentTokens } from '../../utils/special-color-tokens';
 import { usePrefersReducedMotion } from '../special/primitives/hooks';
@@ -94,14 +95,26 @@ export const VoidRaw: React.FC<VoidRawProps> = (props) => {
   const commerce = useSpecialCommerce(props, lang, t, tokens, INK);
 
   const visible = useMemo(() => products.filter((p) => p.visible !== false), [products]);
-  const categories = useMemo(
-    () => ['ALL', ...Array.from(new Set(visible.map((p) => p.category).filter(Boolean)))],
-    [visible]);
-  const shown = filter === 'ALL' ? visible : visible.filter((p) => p.category === filter);
+  // Tabs from actual resolved products; stale selection fails
+  // safe to ALL (zero empty grids, Task A).
+  const { tabs: categories, active: activeFilter } = useMemo(
+    () => deriveActiveCategories(visible, { allLabel: 'ALL', selected: filter }),
+    [visible, filter],
+  );
+  const shown = filterByActiveCategory(visible, activeFilter, 'ALL');
   const featured = visible[0];
-  const tops = visible.filter((p) => /هودي|تيشيرت/.test(p.category));
-  const bottoms = visible.filter((p) => /كارجو|بناطيل/.test(p.category));
-  const layers = visible.filter((p) => /جاكيت|طبقات/.test(p.category));
+  // Outfit slots: native category groups when present; adapted
+  // catalogs fall back to the first actual categories so no slot
+  // renders empty (Task A).
+  const byCategory = (category: string | undefined) =>
+    category ? visible.filter((p) => p.category === category) : [];
+  const actualCats = categories.filter((c) => c !== 'ALL');
+  const topsRaw = visible.filter((p) => /هودي|تيشيرت/.test(p.category));
+  const bottomsRaw = visible.filter((p) => /كارجو|بناطيل/.test(p.category));
+  const layersRaw = visible.filter((p) => /جاكيت|طبقات/.test(p.category));
+  const tops = topsRaw.length ? topsRaw : byCategory(actualCats[0]);
+  const bottoms = bottomsRaw.length ? bottomsRaw : byCategory(actualCats[1] ?? actualCats[0]);
+  const layers = layersRaw.length ? layersRaw : byCategory(actualCats[2] ?? actualCats[0]);
   const [topId, setTopId] = useState('');
   const [bottomId, setBottomId] = useState('');
   const [layerId, setLayerId] = useState('');

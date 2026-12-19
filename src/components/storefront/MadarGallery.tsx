@@ -43,6 +43,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CartItem, CustomProduct } from '../../types';
+import { deriveActiveCategories } from '../../lib/activeCategories';
 import {
   MADAR_CONFIG,
   type BundleResult,
@@ -79,7 +80,9 @@ export interface MadarGalleryProps {
   onBackToHome?: () => void;
 }
 
-type FilterKey = 'all' | 'فوتوكروميك' | 'طبية' | 'شمسية' | 'facefit';
+// 'all'/'facefit' are modes; other values are actual product
+// categories derived at render (native: فوتوكروميك/طبية/شمسية).
+type FilterKey = string;
 
 type TrackItem =
   | { key: string; kind: 'intro' }
@@ -87,7 +90,9 @@ type TrackItem =
   | { key: string; kind: 'manifesto' }
   | { key: string; kind: 'watch'; product: CustomProduct };
 
-const FILTERS: { id: Exclude<FilterKey, 'facefit'>; label: string }[] = [
+// Preferred native order/labels only — rendered tabs derive from
+// the resolved frame products (Task A).
+const FILTERS: { id: string; label: string }[] = [
   { id: 'all', label: 'الكل' },
   { id: 'فوتوكروميك', label: 'فوتوكروميك' },
   { id: 'طبية', label: 'طبية' },
@@ -188,6 +193,24 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
 
   // ---- state ------------------------------------------------------------
   const [filter, setFilter] = useState<FilterKey>('all');
+  const { tabs: filterTabs, active: derivedFilter } = useMemo(
+    () =>
+      deriveActiveCategories(
+        frameEntries.map((entry) => entry.product),
+        {
+          allLabel: 'all',
+          selected: filter === 'facefit' ? 'all' : filter,
+          preferredOrder: FILTERS.map((f) => f.id),
+        },
+      ),
+    [frameEntries, filter],
+  );
+  const activeFilter = filter === 'facefit' ? 'facefit' : derivedFilter;
+  const filterTabDefs = filterTabs.map((id) => ({
+    id,
+    label:
+      FILTERS.find((f) => f.id === id)?.label ?? (id === 'all' ? 'الكل' : id),
+  }));
   const [enterTick, setEnterTick] = useState(0);
   const [activeIdx, setActiveIdx] = useState(1); // desktop: nearest focal card
   const [mobileActive, setMobileActive] = useState(1);
@@ -241,11 +264,11 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
   // ---- track items ------------------------------------------------------
   const items = useMemo<TrackItem[]>(() => {
     const frames =
-      filter === 'all'
+      activeFilter === 'all'
         ? frameEntries
-        : filter === 'facefit'
+        : activeFilter === 'facefit'
           ? frameEntries.filter((e) => faceIds.includes(e.frame.productId))
-          : frameEntries.filter((e) => e.frame.category === filter);
+          : frameEntries.filter((e) => e.product.category === activeFilter);
     const list: TrackItem[] = [{ key: 'intro', kind: 'intro' }];
     frames.forEach((e) =>
       list.push({
@@ -256,14 +279,14 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
       }),
     );
     list.push({ key: 'manifesto', kind: 'manifesto' });
-    if (filter === 'all') {
+    if (activeFilter === 'all') {
       watches.forEach((w) =>
         list.push({ key: w.id, kind: 'watch', product: w }),
       );
     }
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter, frameEntries, watches, faceIds]);
+  }, [activeFilter, frameEntries, watches, faceIds]);
 
   const itemsRef = useRef(items);
   itemsRef.current = items;
@@ -545,7 +568,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
   useEffect(() => {
     const measure = () => {
       const wrap = filterWrapRef.current;
-      const idx = FILTERS.findIndex((f) => f.id === (filter === 'facefit' ? 'all' : filter));
+      const idx = filterTabDefs.findIndex((f) => f.id === (activeFilter === 'facefit' ? 'all' : activeFilter));
       const btn = filterBtnRefs.current[idx >= 0 ? idx : 0];
       if (!wrap || !btn) return;
       const wr = wrap.getBoundingClientRect();
@@ -555,7 +578,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
     measure();
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, [filter, isMobile]);
+  }, [activeFilter, filterTabDefs, isMobile]);
 
   // ---- cart pulse -------------------------------------------------------
   const prevCountRef = useRef(cartCount);
@@ -1535,9 +1558,9 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
           style={{ left: capsule.x, width: capsule.w || 0 }}
           aria-hidden
         />
-        {FILTERS.map((f, i) => {
+        {filterTabDefs.map((f, i) => {
           const isActive =
-            filter === f.id || (filter === 'facefit' && f.id === 'all');
+            activeFilter === f.id || (activeFilter === 'facefit' && f.id === 'all');
           return (
             <button
               key={f.id}
@@ -1661,9 +1684,9 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
         </div>
         {/* swipeable category pills */}
         <div className="flex gap-2 overflow-x-auto madar-no-scrollbar px-4 mt-4 pb-1">
-          {FILTERS.map((f) => {
+          {filterTabDefs.map((f) => {
             const isActive =
-              filter === f.id || (filter === 'facefit' && f.id === 'all');
+              activeFilter === f.id || (activeFilter === 'facefit' && f.id === 'all');
             return (
               <button
                 key={f.id}

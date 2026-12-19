@@ -52,6 +52,7 @@ import {
 import { safeUrl } from '../utils/safe-url';
 import {
   ensureNicheEngineLoaded,
+  getLoadedNicheCopyBank,
   getLoadedNicheEngine,
   publishBrandPreview,
   queueBrandPreviewMediaWipe,
@@ -742,9 +743,19 @@ const urlsEqual = (a: BrandPreviewUrls, b: BrandPreviewUrls): boolean =>
  */
 function ensureNicheEngineForState(): void {
   const { data } = state;
-  if (!data.niche || getLoadedNicheEngine()) return;
+  if (!data.niche) return;
+  // Engine + this niche's lazy copy bank (Task A) both gate the
+  // adapted look; a niche switch reloads the bank for the new niche.
+  const loadedEngine = getLoadedNicheEngine();
+  if (
+    loadedEngine &&
+    getLoadedNicheCopyBank(data.niche) &&
+    loadedEngine.isNicheMediaBankLoaded(data.niche)
+  ) {
+    return;
+  }
   if (data.nicheMatchImages === false && data.smartComplete !== true) return;
-  void ensureNicheEngineLoaded().then((engine) => {
+  void ensureNicheEngineLoaded(data.niche).then((engine) => {
     if (!engine) return;
     const urls = deriveNicheUrls(state.data, state.urls);
     if (urlsEqual(urls, state.urls)) {
@@ -1154,11 +1165,11 @@ export async function awaitBrandPreviewUrls(
   // same timeout) instead of importing without the niche look.
   if (
     state.data.niche &&
-    !getLoadedNicheEngine() &&
+    (!getLoadedNicheEngine() || !getLoadedNicheCopyBank(state.data.niche)) &&
     (state.data.nicheMatchImages !== false || state.data.smartComplete === true)
   ) {
     await Promise.race([
-      ensureNicheEngineLoaded(),
+      ensureNicheEngineLoaded(state.data.niche),
       new Promise((resolve) => window.setTimeout(resolve, timeoutMs)),
     ]);
     const urls = deriveNicheUrls(state.data, state.urls);

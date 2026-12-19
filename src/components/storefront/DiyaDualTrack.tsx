@@ -45,6 +45,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CartItem, CustomProduct } from '../../types';
+import { deriveActiveCategories, filterByActiveCategory } from '../../lib/activeCategories';
 import {
   DIYA_CONFIG,
   codShipping,
@@ -86,6 +87,8 @@ type RailTab = 'explore' | 'light' | 'search' | 'dims';
 
 const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية', 'الغربية', 'المنوفية', 'البحيرة', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'مطروح', 'الوادي الجديد', 'شمال سيناء', 'جنوب سيناء'];
 
+// Preferred native tab order only — rendered tabs derive from the
+// actual resolved products (Task A zero empty grids).
 const FILTERS = ['الكل', 'الأباجورات', 'النجف المعلق', 'أباليك الحائط', 'قطع منزلية'];
 
 const KELVIN_LABEL: Record<number, string> = {
@@ -313,12 +316,17 @@ export const DiyaDualTrack: React.FC<DiyaDualTrackProps> = ({
     }
   };
 
-  const filtered = useMemo(
+  const { tabs: filterTabs, active: activeFilter } = useMemo(
     () =>
-      filter === 'الكل'
-        ? products
-        : products.filter((p) => p.category === filter),
+      deriveActiveCategories(products, {
+        selected: filter,
+        preferredOrder: FILTERS,
+      }),
     [products, filter],
+  );
+  const filtered = useMemo(
+    () => filterByActiveCategory(products, activeFilter),
+    [products, activeFilter],
   );
 
   const searchResults = useMemo(() => {
@@ -613,13 +621,13 @@ export const DiyaDualTrack: React.FC<DiyaDualTrackProps> = ({
             </p>
           </div>
           <div className="diya-filter-bar">
-            {FILTERS.map((f) => (
+            {filterTabs.map((f) => (
               <button
                 key={f}
                 type="button"
-                className={`diya-filter-pill ${filter === f ? 'diya-filter-on' : ''}`}
+                className={`diya-filter-pill ${activeFilter === f ? 'diya-filter-on' : ''}`}
                 style={
-                  filter === f
+                  activeFilter === f
                     ? { backgroundColor: accent, color: onAccText }
                     : undefined
                 }
@@ -912,13 +920,13 @@ export const DiyaDualTrack: React.FC<DiyaDualTrackProps> = ({
                 </p>
               </div>
               <div className="diya-filter-bar">
-                {FILTERS.map((f) => (
+                {filterTabs.map((f) => (
                   <button
                     key={f}
                     type="button"
-                    className={`diya-filter-pill ${filter === f ? 'diya-filter-on' : ''}`}
+                    className={`diya-filter-pill ${activeFilter === f ? 'diya-filter-on' : ''}`}
                     style={
-                      filter === f
+                      activeFilter === f
                         ? { backgroundColor: accent, color: onAccText }
                         : undefined
                     }

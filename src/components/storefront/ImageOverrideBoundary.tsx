@@ -1,5 +1,6 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import { imageOverrideKey } from '../../../config/image-overrides';
+import { nextNicheImageFallbackLite } from '../../lib/brandPreviewRegistry';
 
 // Replaces every visible image whose original src matches an
 // override key (query-insensitive): <img> src/srcset, <picture>
@@ -22,6 +23,11 @@ interface TrackedImage {
   srcset?: string | null;
   appliedSrc?: string;
   appliedSrcset?: string | null;
+  /** Verified niche-bank replacement after an img error, and the
+   *  override value it replaced (a niche switch invalidates it). */
+  nicheFallback?: string;
+  nicheFallbackFor?: string;
+  nicheTried?: string[];
   href?: string | null;
   xlinkHref?: string | null;
   appliedHref?: string;
@@ -138,6 +144,18 @@ export const ImageOverrideBoundary: React.FC<{
         const identity = t.src || firstSrcsetUrl(t.srcset);
         tagOriginal(img, identity);
         const rep = replacementFor(identity);
+        if (t.nicheFallback && rep !== t.nicheFallbackFor) {
+          t.nicheFallback = undefined;
+          t.nicheFallbackFor = undefined;
+          t.nicheTried = undefined;
+        }
+        if (t.nicheFallback && cur === t.nicheFallback) {
+          // Error-fallback replacement is showing; never reset it
+          // back to the failed override value.
+          t.appliedSrc = rep;
+          t.appliedSrcset = null;
+          return;
+        }
         if (rep) {
           if (cur !== rep) img.setAttribute('src', rep);
           if (img.hasAttribute('srcset')) img.removeAttribute('srcset');
@@ -380,10 +398,38 @@ export const ImageOverrideBoundary: React.FC<{
       window.clearTimeout(timer);
       timer = window.setTimeout(apply, 60);
     });
+    // Niche image onError fallback for raw paradigm/Special <img>
+    // surfaces (SmartStoreImage handles its own): swap a failed
+    // adapted image for the next verified niche-bank image,
+    // excluding everything visible/tried, capped per element.
+    // Merchant logo/uploads return null from the lite helper.
+    const onImgError = (event: Event) => {
+      const img = event.target;
+      if (!(img instanceof HTMLImageElement)) return;
+      if (img.closest('[data-copy-locked]')) return;
+      if (img.hasAttribute('data-smart-store-image')) return;
+      const failed = img.getAttribute('src') || img.currentSrc || '';
+      if (!failed) return;
+      const t = track(img);
+      const tried = [...(t.nicheTried ?? []), failed];
+      if (tried.length > 5) return;
+      const visible = [...root.querySelectorAll('img')]
+        .map((el) => el.getAttribute('src') ?? '')
+        .filter(Boolean);
+      const next = nextNicheImageFallbackLite(failed, [...visible, ...tried]);
+      if (!next || tried.includes(next)) return;
+      t.nicheTried = tried;
+      t.nicheFallback = next;
+      t.nicheFallbackFor = replacementFor(t.src) ?? failed;
+      img.removeAttribute('srcset');
+      img.setAttribute('src', next);
+    };
+    root.addEventListener('error', onImgError, true);
     apply();
     return () => {
       observer?.disconnect();
       window.clearTimeout(timer);
+      root.removeEventListener('error', onImgError, true);
     };
   }, [overrides, heroImage, heroDefault]);
   return (

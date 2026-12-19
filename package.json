@@ -17,7 +17,8 @@
     "verify:images": "rolldown scripts/verify-unique-images.ts -o /tmp/verify-unique-images.mjs && node /tmp/verify-unique-images.mjs",
     "audit:prod": "npm audit --omit=dev",
     "verify:structural": "rolldown scripts/structural-diversity.ts -o /tmp/structural-diversity.mjs && node /tmp/structural-diversity.mjs",
-    "verify:brand-preview": "rolldown scripts/brand-preview-153.ts --no-codeSplitting -o /tmp/brand-preview-153.mjs && node /tmp/brand-preview-153.mjs"
+    "verify:brand-preview": "rolldown scripts/brand-preview-153.ts --no-codeSplitting -o /tmp/brand-preview-153.mjs && node /tmp/brand-preview-153.mjs",
+    "verify:task-a": "rolldown scripts/verify-task-a.ts --no-codeSplitting -o /tmp/verify-task-a.mjs && node /tmp/verify-task-a.mjs"
   },
   "dependencies": {
     "@emailjs/browser": "^5.0.3",

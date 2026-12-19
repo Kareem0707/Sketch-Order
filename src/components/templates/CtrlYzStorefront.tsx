@@ -15,6 +15,10 @@ import {
 import type { CustomProduct, CartItem } from '../../types';
 import { playClick, playCashSound } from '../../utils/soundEffects';
 import { useBodyScrollLock } from '../../utils/bodyScrollLock';
+import {
+  deriveActiveCategories,
+  filterByActiveCategory,
+} from '../../lib/activeCategories';
 
 // All 39 Products from CTRL YZ
 export const CTRL_YZ_ALL_PRODUCTS: CustomProduct[] = Array.from({ length: 39 }).map((_, idx) => {
@@ -72,13 +76,19 @@ export const CtrlYzStorefront: React.FC<CtrlYzStorefrontProps> = ({
   const [localCart, setLocalCart] = useState<CartItem[]>(cartItems);
   const activeCart = cartItems.length > 0 ? cartItems : localCart;
 
-  const categories = ['الكل', 'هوديز أوفر سايز 3D', 'تيشرتات ستريت وير', 'كولكشن الشارع 2026'];
+  // Tabs from actual resolved products (preferred native order);
+  // stale selection fails safe to الكل (Task A).
+  const { tabs: categories, active: activeCategory } =
+    deriveActiveCategories(products, {
+      selected: selectedCategory,
+      preferredOrder: ['هوديز أوفر سايز 3D', 'تيشرتات ستريت وير', 'كولكشن الشارع 2026'],
+    });
 
-  const filtered = products.filter((p) => {
-    const matchCat = selectedCategory === 'الكل' || p.category === selectedCategory;
-    const matchSearch = searchQuery === '' || p.name.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchCat && matchSearch;
-  });
+  const filtered = filterByActiveCategory(products, activeCategory).filter(
+    (p) =>
+      searchQuery === '' ||
+      p.name.toLowerCase().includes(searchQuery.toLowerCase()),
+  );
 
   const handleProductClick = (product: CustomProduct) => {
     playClick();
@@ -303,7 +313,7 @@ export const CtrlYzStorefront: React.FC<CtrlYzStorefrontProps> = ({
                   setSelectedCategory(cat);
                 }}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all ${
-                  selectedCategory === cat
+                  activeCategory === cat
                     ? 'bg-[#38BDF8] text-black shadow-md shadow-[#38BDF8]/20 font-black'
                     : 'bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10'
                 }`}

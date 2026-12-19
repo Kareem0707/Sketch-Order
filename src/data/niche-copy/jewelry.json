@@ -1,0 +1,1404 @@
+{
+ "niche": "jewelry",
+ "version": 1,
+ "categoriesAr": [
+  "خواتم",
+  "سلاسل",
+  "أساور",
+  "طقم هدايا"
+ ],
+ "categoriesEn": [
+  "Rings",
+  "Necklaces",
+  "Bracelets",
+  "Gift Sets"
+ ],
+ "variants": [
+  {
+   "id": "jewelry-v1",
+   "ar": {
+    "heroTitle": "مجوهرات يبدأ من هنا",
+    "subtitle": "تشطيب نظيف وتصميم يدوم — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "خواتم",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Jewelry Starts Here",
+    "subtitle": "clean finishing and lasting design — order now with cash on delivery to your door.",
+    "eyebrow": "Rings",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "jewelry-v2",
+   "ar": {
+    "heroTitle": "مجوهرات على مزاجك",
+    "subtitle": "تشكيلة مختارة من مجوهرات، تشطيب نظيف وتصميم يدوم، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "سلاسل",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Jewelry Your Way",
+    "subtitle": "A curated Jewelry collection, clean finishing and lasting design, clear prices at first glance.",
+    "eyebrow": "Necklaces",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "jewelry-v3",
+   "ar": {
+    "heroTitle": "أحلى مجوهرات في مكان واحد",
+    "subtitle": "تشطيب نظيف وتصميم يدوم وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "أساور",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "The Best Jewelry in One Place",
+    "subtitle": "clean finishing and lasting design and an easy shopping experience from click to delivery.",
+    "eyebrow": "Bracelets",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "jewelry-v4",
+   "ar": {
+    "heroTitle": "مجوهرات بجودة تليق بيك",
+    "subtitle": "اختر مجوهرات اللي يناسبك: تشطيب نظيف وتصميم يدوم واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "طقم هدايا",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Jewelry with Quality You Deserve",
+    "subtitle": "Pick the Jewelry that fits you: clean finishing and lasting design and easy 14-day exchange.",
+    "eyebrow": "Gift Sets",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "jewelry-v5",
+   "ar": {
+    "heroTitle": "تشكيلة مجوهرات مختارة بعناية",
+    "subtitle": "تشطيب نظيف وتصميم يدوم — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "خواتم",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "A Carefully Curated Jewelry Collection",
+    "subtitle": "clean finishing and lasting design — quality you can rely on in every order.",
+    "eyebrow": "Rings",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "jewelry-v6",
+   "ar": {
+    "heroTitle": "مجوهرات لكل يوم وكل مناسبة",
+    "subtitle": "تشطيب نظيف وتصميم يدوم — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "سلاسل",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Jewelry for Every Day",
+    "subtitle": "clean finishing and lasting design — order now with cash on delivery to your door.",
+    "eyebrow": "Necklaces",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "jewelry-v7",
+   "ar": {
+    "heroTitle": "اكتشف مجوهرات الجديد",
+    "subtitle": "تشكيلة مختارة من مجوهرات، تشطيب نظيف وتصميم يدوم، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "أساور",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Discover New Jewelry",
+    "subtitle": "A curated Jewelry collection, clean finishing and lasting design, clear prices at first glance.",
+    "eyebrow": "Bracelets",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "jewelry-v8",
+   "ar": {
+    "heroTitle": "مجوهرات بأسعار واضحة",
+    "subtitle": "تشطيب نظيف وتصميم يدوم وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "طقم هدايا",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Jewelry at Clear Prices",
+    "subtitle": "clean finishing and lasting design and an easy shopping experience from click to delivery.",
+    "eyebrow": "Gift Sets",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "jewelry-v9",
+   "ar": {
+    "heroTitle": "مجوهرات وصل حديثاً",
+    "subtitle": "اختر مجوهرات اللي يناسبك: تشطيب نظيف وتصميم يدوم واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "خواتم",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Fresh Jewelry Just Arrived",
+    "subtitle": "Pick the Jewelry that fits you: clean finishing and lasting design and easy 14-day exchange.",
+    "eyebrow": "Rings",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "jewelry-v10",
+   "ar": {
+    "heroTitle": "أفضل مجوهرات لهذا الموسم",
+    "subtitle": "تشطيب نظيف وتصميم يدوم — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "سلاسل",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "The Best Jewelry This Season",
+    "subtitle": "clean finishing and lasting design — quality you can rely on in every order.",
+    "eyebrow": "Necklaces",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "jewelry-v11",
+   "ar": {
+    "heroTitle": "مجوهرات بذوق هادي وراقي",
+    "subtitle": "تشطيب نظيف وتصميم يدوم — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "أساور",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Jewelry with Calm Elegant Taste",
+    "subtitle": "clean finishing and lasting design — order now with cash on delivery to your door.",
+    "eyebrow": "Bracelets",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "jewelry-v12",
+   "ar": {
+    "heroTitle": "مجوهرات يجمع الجودة والسعر",
+    "subtitle": "تشكيلة مختارة من مجوهرات، تشطيب نظيف وتصميم يدوم، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "طقم هدايا",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Jewelry Where Quality Meets Price",
+    "subtitle": "A curated Jewelry collection, clean finishing and lasting design, clear prices at first glance.",
+    "eyebrow": "Gift Sets",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "jewelry-v13",
+   "ar": {
+    "heroTitle": "خلي مجوهرات اختيارك الأول",
+    "subtitle": "تشطيب نظيف وتصميم يدوم وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "خواتم",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Make Jewelry Your First Choice",
+    "subtitle": "clean finishing and lasting design and an easy shopping experience from click to delivery.",
+    "eyebrow": "Rings",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "jewelry-v14",
+   "ar": {
+    "heroTitle": "مجوهرات بتفاصيل مظبوطة",
+    "subtitle": "اختر مجوهرات اللي يناسبك: تشطيب نظيف وتصميم يدوم واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "سلاسل",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Jewelry with Perfect Details",
+    "subtitle": "Pick the Jewelry that fits you: clean finishing and lasting design and easy 14-day exchange.",
+    "eyebrow": "Necklaces",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "jewelry-v15",
+   "ar": {
+    "heroTitle": "تشكيلة مجوهرات ما تتفوتش",
+    "subtitle": "تشطيب نظيف وتصميم يدوم — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "أساور",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "A Jewelry Collection Not to Miss",
+    "subtitle": "clean finishing and lasting design — quality you can rely on in every order.",
+    "eyebrow": "Bracelets",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "jewelry-v16",
+   "ar": {
+    "heroTitle": "مجوهرات من القلب لبيتك",
+    "subtitle": "تشطيب نظيف وتصميم يدوم — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "طقم هدايا",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Jewelry from Our Heart to Your Home",
+    "subtitle": "clean finishing and lasting design — order now with cash on delivery to your door.",
+    "eyebrow": "Gift Sets",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "jewelry-v17",
+   "ar": {
+    "heroTitle": "مجوهرات عملي وأنيق",
+    "subtitle": "تشكيلة مختارة من مجوهرات، تشطيب نظيف وتصميم يدوم، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "خواتم",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Practical Elegant Jewelry",
+    "subtitle": "A curated Jewelry collection, clean finishing and lasting design, clear prices at first glance.",
+    "eyebrow": "Rings",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "jewelry-v18",
+   "ar": {
+    "heroTitle": "أحدث صيحات مجوهرات",
+    "subtitle": "تشطيب نظيف وتصميم يدوم وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "سلاسل",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "The Latest Jewelry Trends",
+    "subtitle": "clean finishing and lasting design and an easy shopping experience from click to delivery.",
+    "eyebrow": "Necklaces",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "jewelry-v19",
+   "ar": {
+    "heroTitle": "مجوهرات يستاهل التجربة",
+    "subtitle": "اختر مجوهرات اللي يناسبك: تشطيب نظيف وتصميم يدوم واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "أساور",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Jewelry Worth Trying",
+    "subtitle": "Pick the Jewelry that fits you: clean finishing and lasting design and easy 14-day exchange.",
+    "eyebrow": "Bracelets",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "jewelry-v20",
+   "ar": {
+    "heroTitle": "مجوهرات بلمسة مختلفة",
+    "subtitle": "تشطيب نظيف وتصميم يدوم — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "طقم هدايا",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Jewelry with a Different Touch",
+    "subtitle": "clean finishing and lasting design — quality you can rely on in every order.",
+    "eyebrow": "Gift Sets",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "jewelry-v21",
+   "ar": {
+    "heroTitle": "كل مجوهرات اللي تحتاجه",
+    "subtitle": "تشطيب نظيف وتصميم يدوم — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "خواتم",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "All the Jewelry You Need",
+    "subtitle": "clean finishing and lasting design — order now with cash on delivery to your door.",
+    "eyebrow": "Rings",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "jewelry-v22",
+   "ar": {
+    "heroTitle": "مجوهرات بجودة مضمونة",
+    "subtitle": "تشكيلة مختارة من مجوهرات، تشطيب نظيف وتصميم يدوم، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "سلاسل",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Jewelry with Guaranteed Quality",
+    "subtitle": "A curated Jewelry collection, clean finishing and lasting design, clear prices at first glance.",
+    "eyebrow": "Necklaces",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "jewelry-v23",
+   "ar": {
+    "heroTitle": "اختيارات مجوهرات الأذكى",
+    "subtitle": "تشطيب نظيف وتصميم يدوم وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "أساور",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "The Smartest Jewelry Picks",
+    "subtitle": "clean finishing and lasting design and an easy shopping experience from click to delivery.",
+    "eyebrow": "Bracelets",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "jewelry-v24",
+   "ar": {
+    "heroTitle": "مجوهرات لذوقك الخاص",
+    "subtitle": "اختر مجوهرات اللي يناسبك: تشطيب نظيف وتصميم يدوم واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "طقم هدايا",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Jewelry for Your Own Taste",
+    "subtitle": "Pick the Jewelry that fits you: clean finishing and lasting design and easy 14-day exchange.",
+    "eyebrow": "Gift Sets",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "jewelry-v25",
+   "ar": {
+    "heroTitle": "مجوهرات بسعر يناسبك",
+    "subtitle": "تشطيب نظيف وتصميم يدوم — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "خواتم",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Jewelry at a Price That Fits",
+    "subtitle": "clean finishing and lasting design — quality you can rely on in every order.",
+    "eyebrow": "Rings",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "jewelry-v26",
+   "ar": {
+    "heroTitle": "تشكيلة مجوهرات المتكاملة",
+    "subtitle": "تشطيب نظيف وتصميم يدوم — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "سلاسل",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "The Complete Jewelry Collection",
+    "subtitle": "clean finishing and lasting design — order now with cash on delivery to your door.",
+    "eyebrow": "Necklaces",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "jewelry-v27",
+   "ar": {
+    "heroTitle": "مجوهرات يليق بكل الأذواق",
+    "subtitle": "تشكيلة مختارة من مجوهرات، تشطيب نظيف وتصميم يدوم، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "أساور",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Jewelry for Every Taste",
+    "subtitle": "A curated Jewelry collection, clean finishing and lasting design, clear prices at first glance.",
+    "eyebrow": "Bracelets",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "jewelry-v28",
+   "ar": {
+    "heroTitle": "مجوهرات جديد كل أسبوع",
+    "subtitle": "تشطيب نظيف وتصميم يدوم وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "طقم هدايا",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "New Jewelry Every Week",
+    "subtitle": "clean finishing and lasting design and an easy shopping experience from click to delivery.",
+    "eyebrow": "Gift Sets",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "jewelry-v29",
+   "ar": {
+    "heroTitle": "مجوهرات بعناية في كل تفصيلة",
+    "subtitle": "اختر مجوهرات اللي يناسبك: تشطيب نظيف وتصميم يدوم واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "خواتم",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Jewelry Cared for in Every Detail",
+    "subtitle": "Pick the Jewelry that fits you: clean finishing and lasting design and easy 14-day exchange.",
+    "eyebrow": "Rings",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "jewelry-v30",
+   "ar": {
+    "heroTitle": "مجوهرات اختيار العيلة كلها",
+    "subtitle": "تشطيب نظيف وتصميم يدوم — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "سلاسل",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Jewelry the Whole Family Chooses",
+    "subtitle": "clean finishing and lasting design — quality you can rely on in every order.",
+    "eyebrow": "Necklaces",
+    "cta": "Pick Yours"
+   }
+  }
+ ],
+ "products": [
+  {
+   "id": "jewelry-bank-1",
+   "titleAr": "خاتم فضة بحجر أزرق",
+   "titleEn": "Silver Ring with Blue Stone",
+   "descriptionAr": "خاتم فضة بحجر أزرق — تشطيب نظيف وتصميم يدوم، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Silver Ring with Blue Stone — clean finishing and lasting design, with fast delivery and cash on delivery.",
+   "price": 950,
+   "compareAtPrice": 1240,
+   "categoryAr": "خواتم",
+   "categoryEn": "Rings",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-2",
+   "titleAr": "سوار لؤلؤ طبيعي",
+   "titleEn": "Natural Pearl Bracelet",
+   "descriptionAr": "سوار لؤلؤ طبيعي اختيار عملي بجودة مضمونة وتشطيب نظيف وتصميم يدوم.",
+   "descriptionEn": "Natural Pearl Bracelet: a practical pick with guaranteed quality and clean finishing and lasting design.",
+   "price": 1250,
+   "categoryAr": "أساور",
+   "categoryEn": "Bracelets",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-3",
+   "titleAr": "قلادة قلب دهب",
+   "titleEn": "Gold Heart Pendant",
+   "descriptionAr": "قلادة قلب دهب بتفاصيل مدروسة وتشطيب نظيف وتصميم يدوم.",
+   "descriptionEn": "Gold Heart Pendant with thoughtful details and clean finishing and lasting design.",
+   "price": 5400,
+   "categoryAr": "سلاسل",
+   "categoryEn": "Necklaces",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-4",
+   "titleAr": "حلق دهب صغير",
+   "titleEn": "Small Gold Earrings",
+   "descriptionAr": "حلق دهب صغير من تشكيلتنا المختارة: تشطيب نظيف وتصميم يدوم وسعر واضح.",
+   "descriptionEn": "Small Gold Earrings from our curated collection: clean finishing and lasting design at a clear price.",
+   "price": 2800,
+   "compareAtPrice": 3640,
+   "categoryAr": "طقم هدايا",
+   "categoryEn": "Gift Sets",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-5",
+   "titleAr": "سلسلة فضة إيطالي",
+   "titleEn": "Italian Silver Chain",
+   "descriptionAr": "سلسلة فضة إيطالي — تشطيب نظيف وتصميم يدوم، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Italian Silver Chain — clean finishing and lasting design, with fast delivery and cash on delivery.",
+   "price": 1100,
+   "categoryAr": "سلاسل",
+   "categoryEn": "Necklaces",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-6",
+   "titleAr": "طقم دهب هندي كامل",
+   "titleEn": "Complete Indian Gold Set",
+   "descriptionAr": "طقم دهب هندي كامل اختيار عملي بجودة مضمونة وتشطيب نظيف وتصميم يدوم.",
+   "descriptionEn": "Complete Indian Gold Set: a practical pick with guaranteed quality and clean finishing and lasting design.",
+   "price": 18500,
+   "categoryAr": "طقم هدايا",
+   "categoryEn": "Gift Sets",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-7",
+   "titleAr": "خاتم ألماس مينيمال",
+   "titleEn": "Minimal Diamond Ring",
+   "descriptionAr": "خاتم ألماس مينيمال بتفاصيل مدروسة وتشطيب نظيف وتصميم يدوم.",
+   "descriptionEn": "Minimal Diamond Ring with thoughtful details and clean finishing and lasting design.",
+   "price": 12500,
+   "compareAtPrice": 16250,
+   "categoryAr": "خواتم",
+   "categoryEn": "Rings",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-8",
+   "titleAr": "سوار دهب مضفر",
+   "titleEn": "Braided Gold Bracelet",
+   "descriptionAr": "سوار دهب مضفر من تشكيلتنا المختارة: تشطيب نظيف وتصميم يدوم وسعر واضح.",
+   "descriptionEn": "Braided Gold Bracelet from our curated collection: clean finishing and lasting design at a clear price.",
+   "price": 6900,
+   "categoryAr": "أساور",
+   "categoryEn": "Bracelets",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-9",
+   "titleAr": "بروش زهرة مرصع",
+   "titleEn": "Studded Flower Brooch",
+   "descriptionAr": "بروش زهرة مرصع — تشطيب نظيف وتصميم يدوم، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Studded Flower Brooch — clean finishing and lasting design, with fast delivery and cash on delivery.",
+   "price": 1450,
+   "categoryAr": "طقم هدايا",
+   "categoryEn": "Gift Sets",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-10",
+   "titleAr": "قلادة فضة بحرف",
+   "titleEn": "Silver Initial Pendant",
+   "descriptionAr": "قلادة فضة بحرف اختيار عملي بجودة مضمونة وتشطيب نظيف وتصميم يدوم.",
+   "descriptionEn": "Silver Initial Pendant: a practical pick with guaranteed quality and clean finishing and lasting design.",
+   "price": 850,
+   "compareAtPrice": 1110,
+   "categoryAr": "سلاسل",
+   "categoryEn": "Necklaces",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-11",
+   "titleAr": "حلق حجر ملون",
+   "titleEn": "Colored Stone Earrings",
+   "descriptionAr": "حلق حجر ملون بتفاصيل مدروسة وتشطيب نظيف وتصميم يدوم.",
+   "descriptionEn": "Colored Stone Earrings with thoughtful details and clean finishing and lasting design.",
+   "price": 720,
+   "categoryAr": "طقم هدايا",
+   "categoryEn": "Gift Sets",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-12",
+   "titleAr": "علبة هدية مجوهرات فاخرة",
+   "titleEn": "Luxury Jewelry Gift Box",
+   "descriptionAr": "علبة هدية مجوهرات فاخرة من تشكيلتنا المختارة: تشطيب نظيف وتصميم يدوم وسعر واضح.",
+   "descriptionEn": "Luxury Jewelry Gift Box from our curated collection: clean finishing and lasting design at a clear price.",
+   "price": 450,
+   "categoryAr": "طقم هدايا",
+   "categoryEn": "Gift Sets",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-13",
+   "titleAr": "خاتم خطوبة دهب",
+   "titleEn": "Gold Engagement Ring",
+   "descriptionAr": "خاتم خطوبة دهب — تشطيب نظيف وتصميم يدوم، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Gold Engagement Ring — clean finishing and lasting design, with fast delivery and cash on delivery.",
+   "price": 8900,
+   "compareAtPrice": 11570,
+   "categoryAr": "خواتم",
+   "categoryEn": "Rings",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-14",
+   "titleAr": "سوار فضة بحبات",
+   "titleEn": "Beaded Silver Bracelet",
+   "descriptionAr": "سوار فضة بحبات اختيار عملي بجودة مضمونة وتشطيب نظيف وتصميم يدوم.",
+   "descriptionEn": "Beaded Silver Bracelet: a practical pick with guaranteed quality and clean finishing and lasting design.",
+   "price": 780,
+   "categoryAr": "أساور",
+   "categoryEn": "Bracelets",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-15",
+   "titleAr": "سلسلة دهب رفيعة",
+   "titleEn": "Thin Gold Chain",
+   "descriptionAr": "سلسلة دهب رفيعة بتفاصيل مدروسة وتشطيب نظيف وتصميم يدوم.",
+   "descriptionEn": "Thin Gold Chain with thoughtful details and clean finishing and lasting design.",
+   "price": 4600,
+   "categoryAr": "سلاسل",
+   "categoryEn": "Necklaces",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-16",
+   "titleAr": "قلادة لؤلؤ كلاسيك",
+   "titleEn": "Classic Pearl Necklace",
+   "descriptionAr": "قلادة لؤلؤ كلاسيك من تشكيلتنا المختارة: تشطيب نظيف وتصميم يدوم وسعر واضح.",
+   "descriptionEn": "Classic Pearl Necklace from our curated collection: clean finishing and lasting design at a clear price.",
+   "price": 2100,
+   "compareAtPrice": 2730,
+   "categoryAr": "سلاسل",
+   "categoryEn": "Necklaces",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-17",
+   "titleAr": "خاتم فضة عريض رجالي",
+   "titleEn": "Wide Silver Men Ring",
+   "descriptionAr": "خاتم فضة عريض رجالي — تشطيب نظيف وتصميم يدوم، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Wide Silver Men Ring — clean finishing and lasting design, with fast delivery and cash on delivery.",
+   "price": 1150,
+   "categoryAr": "خواتم",
+   "categoryEn": "Rings",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-18",
+   "titleAr": "أسورة دهب أطفال",
+   "titleEn": "Gold Kids Bangle",
+   "descriptionAr": "أسورة دهب أطفال اختيار عملي بجودة مضمونة وتشطيب نظيف وتصميم يدوم.",
+   "descriptionEn": "Gold Kids Bangle: a practical pick with guaranteed quality and clean finishing and lasting design.",
+   "price": 3200,
+   "categoryAr": "أساور",
+   "categoryEn": "Bracelets",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-19",
+   "titleAr": "حلق لؤلؤ طبيعي",
+   "titleEn": "Natural Pearl Earrings",
+   "descriptionAr": "حلق لؤلؤ طبيعي بتفاصيل مدروسة وتشطيب نظيف وتصميم يدوم.",
+   "descriptionEn": "Natural Pearl Earrings with thoughtful details and clean finishing and lasting design.",
+   "price": 980,
+   "compareAtPrice": 1270,
+   "categoryAr": "طقم هدايا",
+   "categoryEn": "Gift Sets",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-20",
+   "titleAr": "طقم فضة كامل",
+   "titleEn": "Complete Silver Set",
+   "descriptionAr": "طقم فضة كامل من تشكيلتنا المختارة: تشطيب نظيف وتصميم يدوم وسعر واضح.",
+   "descriptionEn": "Complete Silver Set from our curated collection: clean finishing and lasting design at a clear price.",
+   "price": 3400,
+   "categoryAr": "طقم هدايا",
+   "categoryEn": "Gift Sets",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-21",
+   "titleAr": "خاتم حجر عقيق",
+   "titleEn": "Agate Stone Ring",
+   "descriptionAr": "خاتم حجر عقيق — تشطيب نظيف وتصميم يدوم، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Agate Stone Ring — clean finishing and lasting design, with fast delivery and cash on delivery.",
+   "price": 890,
+   "categoryAr": "خواتم",
+   "categoryEn": "Rings",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-22",
+   "titleAr": "سوار جلد بمشبك فضة",
+   "titleEn": "Leather Bracelet Silver Clasp",
+   "descriptionAr": "سوار جلد بمشبك فضة اختيار عملي بجودة مضمونة وتشطيب نظيف وتصميم يدوم.",
+   "descriptionEn": "Leather Bracelet Silver Clasp: a practical pick with guaranteed quality and clean finishing and lasting design.",
+   "price": 650,
+   "compareAtPrice": 850,
+   "categoryAr": "أساور",
+   "categoryEn": "Bracelets",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-23",
+   "titleAr": "قلادة عين حامية",
+   "titleEn": "Evil Eye Pendant",
+   "descriptionAr": "قلادة عين حامية بتفاصيل مدروسة وتشطيب نظيف وتصميم يدوم.",
+   "descriptionEn": "Evil Eye Pendant with thoughtful details and clean finishing and lasting design.",
+   "price": 720,
+   "categoryAr": "سلاسل",
+   "categoryEn": "Necklaces",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-24",
+   "titleAr": "دبلة دهب بسيطة",
+   "titleEn": "Simple Gold Wedding Band",
+   "descriptionAr": "دبلة دهب بسيطة من تشكيلتنا المختارة: تشطيب نظيف وتصميم يدوم وسعر واضح.",
+   "descriptionEn": "Simple Gold Wedding Band from our curated collection: clean finishing and lasting design at a clear price.",
+   "price": 6800,
+   "categoryAr": "خواتم",
+   "categoryEn": "Rings",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-25",
+   "titleAr": "سلسلة فضة بحلقات",
+   "titleEn": "Silver Link Chain",
+   "descriptionAr": "سلسلة فضة بحلقات — تشطيب نظيف وتصميم يدوم، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Silver Link Chain — clean finishing and lasting design, with fast delivery and cash on delivery.",
+   "price": 1320,
+   "compareAtPrice": 1720,
+   "categoryAr": "سلاسل",
+   "categoryEn": "Necklaces",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-26",
+   "titleAr": "حلق دهب بحجر زمرد",
+   "titleEn": "Gold Emerald Earrings",
+   "descriptionAr": "حلق دهب بحجر زمرد اختيار عملي بجودة مضمونة وتشطيب نظيف وتصميم يدوم.",
+   "descriptionEn": "Gold Emerald Earrings: a practical pick with guaranteed quality and clean finishing and lasting design.",
+   "price": 5400,
+   "categoryAr": "طقم هدايا",
+   "categoryEn": "Gift Sets",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-27",
+   "titleAr": "طقم هدية فضة ولؤلؤ",
+   "titleEn": "Silver Pearl Gift Set",
+   "descriptionAr": "طقم هدية فضة ولؤلؤ بتفاصيل مدروسة وتشطيب نظيف وتصميم يدوم.",
+   "descriptionEn": "Silver Pearl Gift Set with thoughtful details and clean finishing and lasting design.",
+   "price": 2600,
+   "categoryAr": "طقم هدايا",
+   "categoryEn": "Gift Sets",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-28",
+   "titleAr": "خاتم قابل للتعديل",
+   "titleEn": "Adjustable Ring",
+   "descriptionAr": "خاتم قابل للتعديل من تشكيلتنا المختارة: تشطيب نظيف وتصميم يدوم وسعر واضح.",
+   "descriptionEn": "Adjustable Ring from our curated collection: clean finishing and lasting design at a clear price.",
+   "price": 580,
+   "compareAtPrice": 750,
+   "categoryAr": "خواتم",
+   "categoryEn": "Rings",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-29",
+   "titleAr": "سوار تنس مرصع",
+   "titleEn": "Studded Tennis Bracelet",
+   "descriptionAr": "سوار تنس مرصع — تشطيب نظيف وتصميم يدوم، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Studded Tennis Bracelet — clean finishing and lasting design, with fast delivery and cash on delivery.",
+   "price": 1850,
+   "categoryAr": "أساور",
+   "categoryEn": "Bracelets",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-30",
+   "titleAr": "قلادة مفتاح فضة",
+   "titleEn": "Silver Key Pendant",
+   "descriptionAr": "قلادة مفتاح فضة اختيار عملي بجودة مضمونة وتشطيب نظيف وتصميم يدوم.",
+   "descriptionEn": "Silver Key Pendant: a practical pick with guaranteed quality and clean finishing and lasting design.",
+   "price": 790,
+   "categoryAr": "سلاسل",
+   "categoryEn": "Necklaces",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-31",
+   "titleAr": "بروش فراشة ملون",
+   "titleEn": "Colorful Butterfly Brooch",
+   "descriptionAr": "بروش فراشة ملون بتفاصيل مدروسة وتشطيب نظيف وتصميم يدوم.",
+   "descriptionEn": "Colorful Butterfly Brooch with thoughtful details and clean finishing and lasting design.",
+   "price": 680,
+   "compareAtPrice": 880,
+   "categoryAr": "طقم هدايا",
+   "categoryEn": "Gift Sets",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-32",
+   "titleAr": "خاتم دهب بحجر فيروز",
+   "titleEn": "Gold Turquoise Ring",
+   "descriptionAr": "خاتم دهب بحجر فيروز من تشكيلتنا المختارة: تشطيب نظيف وتصميم يدوم وسعر واضح.",
+   "descriptionEn": "Gold Turquoise Ring from our curated collection: clean finishing and lasting design at a clear price.",
+   "price": 4200,
+   "categoryAr": "خواتم",
+   "categoryEn": "Rings",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-33",
+   "titleAr": "أسورة فضة محفورة",
+   "titleEn": "Engraved Silver Bangle",
+   "descriptionAr": "أسورة فضة محفورة — تشطيب نظيف وتصميم يدوم، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Engraved Silver Bangle — clean finishing and lasting design, with fast delivery and cash on delivery.",
+   "price": 940,
+   "categoryAr": "أساور",
+   "categoryEn": "Bracelets",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-34",
+   "titleAr": "سلسلة خرز طبيعي",
+   "titleEn": "Natural Bead Necklace",
+   "descriptionAr": "سلسلة خرز طبيعي اختيار عملي بجودة مضمونة وتشطيب نظيف وتصميم يدوم.",
+   "descriptionEn": "Natural Bead Necklace: a practical pick with guaranteed quality and clean finishing and lasting design.",
+   "price": 560,
+   "compareAtPrice": 730,
+   "categoryAr": "سلاسل",
+   "categoryEn": "Necklaces",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-35",
+   "titleAr": "حلق فضة دائري كبير",
+   "titleEn": "Large Silver Hoop Earrings",
+   "descriptionAr": "حلق فضة دائري كبير بتفاصيل مدروسة وتشطيب نظيف وتصميم يدوم.",
+   "descriptionEn": "Large Silver Hoop Earrings with thoughtful details and clean finishing and lasting design.",
+   "price": 640,
+   "categoryAr": "طقم هدايا",
+   "categoryEn": "Gift Sets",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-36",
+   "titleAr": "طقم دهب أطفال هدية",
+   "titleEn": "Gold Kids Gift Set",
+   "descriptionAr": "طقم دهب أطفال هدية من تشكيلتنا المختارة: تشطيب نظيف وتصميم يدوم وسعر واضح.",
+   "descriptionEn": "Gold Kids Gift Set from our curated collection: clean finishing and lasting design at a clear price.",
+   "price": 4800,
+   "categoryAr": "طقم هدايا",
+   "categoryEn": "Gift Sets",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-37",
+   "titleAr": "قلادة نجمة دهب",
+   "titleEn": "Gold Star Pendant",
+   "descriptionAr": "قلادة نجمة دهب — تشطيب نظيف وتصميم يدوم، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Gold Star Pendant — clean finishing and lasting design, with fast delivery and cash on delivery.",
+   "price": 3900,
+   "compareAtPrice": 5070,
+   "categoryAr": "سلاسل",
+   "categoryEn": "Necklaces",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-38",
+   "titleAr": "خاتم فضة بتصميم هندسي",
+   "titleEn": "Geometric Silver Ring",
+   "descriptionAr": "خاتم فضة بتصميم هندسي اختيار عملي بجودة مضمونة وتشطيب نظيف وتصميم يدوم.",
+   "descriptionEn": "Geometric Silver Ring: a practical pick with guaranteed quality and clean finishing and lasting design.",
+   "price": 820,
+   "categoryAr": "خواتم",
+   "categoryEn": "Rings",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-39",
+   "titleAr": "سوار دهب رفيع يومي",
+   "titleEn": "Thin Daily Gold Bracelet",
+   "descriptionAr": "سوار دهب رفيع يومي بتفاصيل مدروسة وتشطيب نظيف وتصميم يدوم.",
+   "descriptionEn": "Thin Daily Gold Bracelet with thoughtful details and clean finishing and lasting design.",
+   "price": 5100,
+   "categoryAr": "أساور",
+   "categoryEn": "Bracelets",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  },
+  {
+   "id": "jewelry-bank-40",
+   "titleAr": "علبة حفظ مجوهرات جلد",
+   "titleEn": "Leather Jewelry Case",
+   "descriptionAr": "علبة حفظ مجوهرات جلد من تشكيلتنا المختارة: تشطيب نظيف وتصميم يدوم وسعر واضح.",
+   "descriptionEn": "Leather Jewelry Case from our curated collection: clean finishing and lasting design at a clear price.",
+   "price": 620,
+   "compareAtPrice": 810,
+   "categoryAr": "طقم هدايا",
+   "categoryEn": "Gift Sets",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    }
+   ]
+  }
+ ]
+}

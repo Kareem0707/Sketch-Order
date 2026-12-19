@@ -1,0 +1,1124 @@
+{
+ "niche": "food",
+ "version": 1,
+ "categoriesAr": [
+  "الأكثر طلباً",
+  "أطباق رئيسية",
+  "مشروبات",
+  "حلويات"
+ ],
+ "categoriesEn": [
+  "Most Ordered",
+  "Main Dishes",
+  "Drinks",
+  "Desserts"
+ ],
+ "variants": [
+  {
+   "id": "food-v1",
+   "ar": {
+    "heroTitle": "أكل طازج يبدأ من هنا",
+    "subtitle": "مكونات طازجة وتجهيز يومي — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "الأكثر طلباً",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Fresh Food Starts Here",
+    "subtitle": "fresh ingredients prepared daily — order now with cash on delivery to your door.",
+    "eyebrow": "Most Ordered",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "food-v2",
+   "ar": {
+    "heroTitle": "أكل طازج على مزاجك",
+    "subtitle": "تشكيلة مختارة من أكل طازج، مكونات طازجة وتجهيز يومي، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "أطباق رئيسية",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Fresh Food Your Way",
+    "subtitle": "A curated Fresh Food collection, fresh ingredients prepared daily, clear prices at first glance.",
+    "eyebrow": "Main Dishes",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "food-v3",
+   "ar": {
+    "heroTitle": "أحلى أكل طازج في مكان واحد",
+    "subtitle": "مكونات طازجة وتجهيز يومي وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "مشروبات",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "The Best Fresh Food in One Place",
+    "subtitle": "fresh ingredients prepared daily and an easy shopping experience from click to delivery.",
+    "eyebrow": "Drinks",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "food-v4",
+   "ar": {
+    "heroTitle": "أكل طازج بجودة تليق بيك",
+    "subtitle": "اختر أكل طازج اللي يناسبك: مكونات طازجة وتجهيز يومي واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "حلويات",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Fresh Food with Quality You Deserve",
+    "subtitle": "Pick the Fresh Food that fits you: fresh ingredients prepared daily and easy 14-day exchange.",
+    "eyebrow": "Desserts",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "food-v5",
+   "ar": {
+    "heroTitle": "تشكيلة أكل طازج مختارة بعناية",
+    "subtitle": "مكونات طازجة وتجهيز يومي — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "الأكثر طلباً",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "A Carefully Curated Fresh Food Collection",
+    "subtitle": "fresh ingredients prepared daily — quality you can rely on in every order.",
+    "eyebrow": "Most Ordered",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "food-v6",
+   "ar": {
+    "heroTitle": "أكل طازج لكل يوم وكل مناسبة",
+    "subtitle": "مكونات طازجة وتجهيز يومي — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "أطباق رئيسية",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Fresh Food for Every Day",
+    "subtitle": "fresh ingredients prepared daily — order now with cash on delivery to your door.",
+    "eyebrow": "Main Dishes",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "food-v7",
+   "ar": {
+    "heroTitle": "اكتشف أكل طازج الجديد",
+    "subtitle": "تشكيلة مختارة من أكل طازج، مكونات طازجة وتجهيز يومي، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "مشروبات",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Discover New Fresh Food",
+    "subtitle": "A curated Fresh Food collection, fresh ingredients prepared daily, clear prices at first glance.",
+    "eyebrow": "Drinks",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "food-v8",
+   "ar": {
+    "heroTitle": "أكل طازج بأسعار واضحة",
+    "subtitle": "مكونات طازجة وتجهيز يومي وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "حلويات",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Fresh Food at Clear Prices",
+    "subtitle": "fresh ingredients prepared daily and an easy shopping experience from click to delivery.",
+    "eyebrow": "Desserts",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "food-v9",
+   "ar": {
+    "heroTitle": "أكل طازج وصل حديثاً",
+    "subtitle": "اختر أكل طازج اللي يناسبك: مكونات طازجة وتجهيز يومي واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "الأكثر طلباً",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Fresh Fresh Food Just Arrived",
+    "subtitle": "Pick the Fresh Food that fits you: fresh ingredients prepared daily and easy 14-day exchange.",
+    "eyebrow": "Most Ordered",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "food-v10",
+   "ar": {
+    "heroTitle": "أفضل أكل طازج لهذا الموسم",
+    "subtitle": "مكونات طازجة وتجهيز يومي — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "أطباق رئيسية",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "The Best Fresh Food This Season",
+    "subtitle": "fresh ingredients prepared daily — quality you can rely on in every order.",
+    "eyebrow": "Main Dishes",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "food-v11",
+   "ar": {
+    "heroTitle": "أكل طازج بذوق هادي وراقي",
+    "subtitle": "مكونات طازجة وتجهيز يومي — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "مشروبات",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Fresh Food with Calm Elegant Taste",
+    "subtitle": "fresh ingredients prepared daily — order now with cash on delivery to your door.",
+    "eyebrow": "Drinks",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "food-v12",
+   "ar": {
+    "heroTitle": "أكل طازج يجمع الجودة والسعر",
+    "subtitle": "تشكيلة مختارة من أكل طازج، مكونات طازجة وتجهيز يومي، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "حلويات",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Fresh Food Where Quality Meets Price",
+    "subtitle": "A curated Fresh Food collection, fresh ingredients prepared daily, clear prices at first glance.",
+    "eyebrow": "Desserts",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "food-v13",
+   "ar": {
+    "heroTitle": "خلي أكل طازج اختيارك الأول",
+    "subtitle": "مكونات طازجة وتجهيز يومي وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "الأكثر طلباً",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Make Fresh Food Your First Choice",
+    "subtitle": "fresh ingredients prepared daily and an easy shopping experience from click to delivery.",
+    "eyebrow": "Most Ordered",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "food-v14",
+   "ar": {
+    "heroTitle": "أكل طازج بتفاصيل مظبوطة",
+    "subtitle": "اختر أكل طازج اللي يناسبك: مكونات طازجة وتجهيز يومي واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "أطباق رئيسية",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Fresh Food with Perfect Details",
+    "subtitle": "Pick the Fresh Food that fits you: fresh ingredients prepared daily and easy 14-day exchange.",
+    "eyebrow": "Main Dishes",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "food-v15",
+   "ar": {
+    "heroTitle": "تشكيلة أكل طازج ما تتفوتش",
+    "subtitle": "مكونات طازجة وتجهيز يومي — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "مشروبات",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "A Fresh Food Collection Not to Miss",
+    "subtitle": "fresh ingredients prepared daily — quality you can rely on in every order.",
+    "eyebrow": "Drinks",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "food-v16",
+   "ar": {
+    "heroTitle": "أكل طازج من القلب لبيتك",
+    "subtitle": "مكونات طازجة وتجهيز يومي — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "حلويات",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Fresh Food from Our Heart to Your Home",
+    "subtitle": "fresh ingredients prepared daily — order now with cash on delivery to your door.",
+    "eyebrow": "Desserts",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "food-v17",
+   "ar": {
+    "heroTitle": "أكل طازج عملي وأنيق",
+    "subtitle": "تشكيلة مختارة من أكل طازج، مكونات طازجة وتجهيز يومي، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "الأكثر طلباً",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Practical Elegant Fresh Food",
+    "subtitle": "A curated Fresh Food collection, fresh ingredients prepared daily, clear prices at first glance.",
+    "eyebrow": "Most Ordered",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "food-v18",
+   "ar": {
+    "heroTitle": "أحدث صيحات أكل طازج",
+    "subtitle": "مكونات طازجة وتجهيز يومي وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "أطباق رئيسية",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "The Latest Fresh Food Trends",
+    "subtitle": "fresh ingredients prepared daily and an easy shopping experience from click to delivery.",
+    "eyebrow": "Main Dishes",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "food-v19",
+   "ar": {
+    "heroTitle": "أكل طازج يستاهل التجربة",
+    "subtitle": "اختر أكل طازج اللي يناسبك: مكونات طازجة وتجهيز يومي واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "مشروبات",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Fresh Food Worth Trying",
+    "subtitle": "Pick the Fresh Food that fits you: fresh ingredients prepared daily and easy 14-day exchange.",
+    "eyebrow": "Drinks",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "food-v20",
+   "ar": {
+    "heroTitle": "أكل طازج بلمسة مختلفة",
+    "subtitle": "مكونات طازجة وتجهيز يومي — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "حلويات",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Fresh Food with a Different Touch",
+    "subtitle": "fresh ingredients prepared daily — quality you can rely on in every order.",
+    "eyebrow": "Desserts",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "food-v21",
+   "ar": {
+    "heroTitle": "كل أكل طازج اللي تحتاجه",
+    "subtitle": "مكونات طازجة وتجهيز يومي — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "الأكثر طلباً",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "All the Fresh Food You Need",
+    "subtitle": "fresh ingredients prepared daily — order now with cash on delivery to your door.",
+    "eyebrow": "Most Ordered",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "food-v22",
+   "ar": {
+    "heroTitle": "أكل طازج بجودة مضمونة",
+    "subtitle": "تشكيلة مختارة من أكل طازج، مكونات طازجة وتجهيز يومي، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "أطباق رئيسية",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Fresh Food with Guaranteed Quality",
+    "subtitle": "A curated Fresh Food collection, fresh ingredients prepared daily, clear prices at first glance.",
+    "eyebrow": "Main Dishes",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "food-v23",
+   "ar": {
+    "heroTitle": "اختيارات أكل طازج الأذكى",
+    "subtitle": "مكونات طازجة وتجهيز يومي وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "مشروبات",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "The Smartest Fresh Food Picks",
+    "subtitle": "fresh ingredients prepared daily and an easy shopping experience from click to delivery.",
+    "eyebrow": "Drinks",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "food-v24",
+   "ar": {
+    "heroTitle": "أكل طازج لذوقك الخاص",
+    "subtitle": "اختر أكل طازج اللي يناسبك: مكونات طازجة وتجهيز يومي واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "حلويات",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Fresh Food for Your Own Taste",
+    "subtitle": "Pick the Fresh Food that fits you: fresh ingredients prepared daily and easy 14-day exchange.",
+    "eyebrow": "Desserts",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "food-v25",
+   "ar": {
+    "heroTitle": "أكل طازج بسعر يناسبك",
+    "subtitle": "مكونات طازجة وتجهيز يومي — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "الأكثر طلباً",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Fresh Food at a Price That Fits",
+    "subtitle": "fresh ingredients prepared daily — quality you can rely on in every order.",
+    "eyebrow": "Most Ordered",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "food-v26",
+   "ar": {
+    "heroTitle": "تشكيلة أكل طازج المتكاملة",
+    "subtitle": "مكونات طازجة وتجهيز يومي — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "أطباق رئيسية",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "The Complete Fresh Food Collection",
+    "subtitle": "fresh ingredients prepared daily — order now with cash on delivery to your door.",
+    "eyebrow": "Main Dishes",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "food-v27",
+   "ar": {
+    "heroTitle": "أكل طازج يليق بكل الأذواق",
+    "subtitle": "تشكيلة مختارة من أكل طازج، مكونات طازجة وتجهيز يومي، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "مشروبات",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Fresh Food for Every Taste",
+    "subtitle": "A curated Fresh Food collection, fresh ingredients prepared daily, clear prices at first glance.",
+    "eyebrow": "Drinks",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "food-v28",
+   "ar": {
+    "heroTitle": "أكل طازج جديد كل أسبوع",
+    "subtitle": "مكونات طازجة وتجهيز يومي وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "حلويات",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "New Fresh Food Every Week",
+    "subtitle": "fresh ingredients prepared daily and an easy shopping experience from click to delivery.",
+    "eyebrow": "Desserts",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "food-v29",
+   "ar": {
+    "heroTitle": "أكل طازج بعناية في كل تفصيلة",
+    "subtitle": "اختر أكل طازج اللي يناسبك: مكونات طازجة وتجهيز يومي واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "الأكثر طلباً",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Fresh Food Cared for in Every Detail",
+    "subtitle": "Pick the Fresh Food that fits you: fresh ingredients prepared daily and easy 14-day exchange.",
+    "eyebrow": "Most Ordered",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "food-v30",
+   "ar": {
+    "heroTitle": "أكل طازج اختيار العيلة كلها",
+    "subtitle": "مكونات طازجة وتجهيز يومي — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "أطباق رئيسية",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Fresh Food the Whole Family Chooses",
+    "subtitle": "fresh ingredients prepared daily — quality you can rely on in every order.",
+    "eyebrow": "Main Dishes",
+    "cta": "Pick Yours"
+   }
+  }
+ ],
+ "products": [
+  {
+   "id": "food-bank-1",
+   "titleAr": "برجر سماش دبل بيف بلدي",
+   "titleEn": "Double Smash Beef Burger",
+   "descriptionAr": "برجر سماش دبل بيف بلدي — مكونات طازجة وتجهيز يومي، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Double Smash Beef Burger — fresh ingredients prepared daily, with fast delivery and cash on delivery.",
+   "price": 185,
+   "compareAtPrice": 240,
+   "categoryAr": "أطباق رئيسية",
+   "categoryEn": "Main Dishes",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-2",
+   "titleAr": "بيتزا مارجريتا على الحطب",
+   "titleEn": "Wood-Fired Margherita Pizza",
+   "descriptionAr": "بيتزا مارجريتا على الحطب اختيار عملي بجودة مضمونة ومكونات طازجة وتجهيز يومي.",
+   "descriptionEn": "Wood-Fired Margherita Pizza: a practical pick with guaranteed quality and fresh ingredients prepared daily.",
+   "price": 220,
+   "categoryAr": "أطباق رئيسية",
+   "categoryEn": "Main Dishes",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-3",
+   "titleAr": "بن مختص 250جم تحميص متوسط",
+   "titleEn": "Specialty Coffee Beans 250g",
+   "descriptionAr": "بن مختص 250جم تحميص متوسط بتفاصيل مدروسة ومكونات طازجة وتجهيز يومي.",
+   "descriptionEn": "Specialty Coffee Beans 250g with thoughtful details and fresh ingredients prepared daily.",
+   "price": 320,
+   "categoryAr": "مشروبات",
+   "categoryEn": "Drinks",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-4",
+   "titleAr": "ماتشا لاتيه مثلج",
+   "titleEn": "Iced Matcha Latte",
+   "descriptionAr": "ماتشا لاتيه مثلج من تشكيلتنا المختارة: مكونات طازجة وتجهيز يومي وسعر واضح.",
+   "descriptionEn": "Iced Matcha Latte from our curated collection: fresh ingredients prepared daily at a clear price.",
+   "price": 140,
+   "compareAtPrice": 180,
+   "categoryAr": "مشروبات",
+   "categoryEn": "Drinks",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-5",
+   "titleAr": "كيك شوكولاتة بلجيكية",
+   "titleEn": "Belgian Chocolate Cake",
+   "descriptionAr": "كيك شوكولاتة بلجيكية — مكونات طازجة وتجهيز يومي، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Belgian Chocolate Cake — fresh ingredients prepared daily, with fast delivery and cash on delivery.",
+   "price": 160,
+   "categoryAr": "حلويات",
+   "categoryEn": "Desserts",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-6",
+   "titleAr": "كومبو فرايد تشيكن",
+   "titleEn": "Fried Chicken Combo",
+   "descriptionAr": "كومبو فرايد تشيكن اختيار عملي بجودة مضمونة ومكونات طازجة وتجهيز يومي.",
+   "descriptionEn": "Fried Chicken Combo: a practical pick with guaranteed quality and fresh ingredients prepared daily.",
+   "price": 260,
+   "categoryAr": "الأكثر طلباً",
+   "categoryEn": "Most Ordered",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-7",
+   "titleAr": "شاورما دجاج بالثومية",
+   "titleEn": "Chicken Shawarma with Garlic Sauce",
+   "descriptionAr": "شاورما دجاج بالثومية بتفاصيل مدروسة ومكونات طازجة وتجهيز يومي.",
+   "descriptionEn": "Chicken Shawarma with Garlic Sauce with thoughtful details and fresh ingredients prepared daily.",
+   "price": 95,
+   "compareAtPrice": 120,
+   "categoryAr": "أطباق رئيسية",
+   "categoryEn": "Main Dishes",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-8",
+   "titleAr": "شاورما لحم بالطحينة",
+   "titleEn": "Beef Shawarma with Tahini",
+   "descriptionAr": "شاورما لحم بالطحينة من تشكيلتنا المختارة: مكونات طازجة وتجهيز يومي وسعر واضح.",
+   "descriptionEn": "Beef Shawarma with Tahini from our curated collection: fresh ingredients prepared daily at a clear price.",
+   "price": 120,
+   "categoryAr": "أطباق رئيسية",
+   "categoryEn": "Main Dishes",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-9",
+   "titleAr": "طبق مشويات مشكل",
+   "titleEn": "Mixed Grill Platter",
+   "descriptionAr": "طبق مشويات مشكل — مكونات طازجة وتجهيز يومي، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Mixed Grill Platter — fresh ingredients prepared daily, with fast delivery and cash on delivery.",
+   "price": 320,
+   "categoryAr": "أطباق رئيسية",
+   "categoryEn": "Main Dishes",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-10",
+   "titleAr": "كرواسون زبدة فرنسي",
+   "titleEn": "French Butter Croissant",
+   "descriptionAr": "كرواسون زبدة فرنسي اختيار عملي بجودة مضمونة ومكونات طازجة وتجهيز يومي.",
+   "descriptionEn": "French Butter Croissant: a practical pick with guaranteed quality and fresh ingredients prepared daily.",
+   "price": 55,
+   "compareAtPrice": 70,
+   "categoryAr": "حلويات",
+   "categoryEn": "Desserts",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-11",
+   "titleAr": "قهوة عربية بالهيل 500جم",
+   "titleEn": "Arabic Coffee with Cardamom 500g",
+   "descriptionAr": "قهوة عربية بالهيل 500جم بتفاصيل مدروسة ومكونات طازجة وتجهيز يومي.",
+   "descriptionEn": "Arabic Coffee with Cardamom 500g with thoughtful details and fresh ingredients prepared daily.",
+   "price": 450,
+   "categoryAr": "مشروبات",
+   "categoryEn": "Drinks",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-12",
+   "titleAr": "شاي أخضر ياباني 100جم",
+   "titleEn": "Japanese Green Tea 100g",
+   "descriptionAr": "شاي أخضر ياباني 100جم من تشكيلتنا المختارة: مكونات طازجة وتجهيز يومي وسعر واضح.",
+   "descriptionEn": "Japanese Green Tea 100g from our curated collection: fresh ingredients prepared daily at a clear price.",
+   "price": 380,
+   "categoryAr": "مشروبات",
+   "categoryEn": "Drinks",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-13",
+   "titleAr": "ستيك مدخن على الفحم",
+   "titleEn": "Charcoal-Smoked Steak",
+   "descriptionAr": "ستيك مدخن على الفحم — مكونات طازجة وتجهيز يومي، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Charcoal-Smoked Steak — fresh ingredients prepared daily, with fast delivery and cash on delivery.",
+   "price": 480,
+   "compareAtPrice": 620,
+   "categoryAr": "أطباق رئيسية",
+   "categoryEn": "Main Dishes",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-14",
+   "titleAr": "سلة خضار طازج 5كجم",
+   "titleEn": "Fresh Vegetable Basket 5kg",
+   "descriptionAr": "سلة خضار طازج 5كجم اختيار عملي بجودة مضمونة ومكونات طازجة وتجهيز يومي.",
+   "descriptionEn": "Fresh Vegetable Basket 5kg: a practical pick with guaranteed quality and fresh ingredients prepared daily.",
+   "price": 180,
+   "categoryAr": "الأكثر طلباً",
+   "categoryEn": "Most Ordered",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-15",
+   "titleAr": "بوكس فواكه موسمية 3كجم",
+   "titleEn": "Seasonal Fruit Box 3kg",
+   "descriptionAr": "بوكس فواكه موسمية 3كجم بتفاصيل مدروسة ومكونات طازجة وتجهيز يومي.",
+   "descriptionEn": "Seasonal Fruit Box 3kg with thoughtful details and fresh ingredients prepared daily.",
+   "price": 220,
+   "categoryAr": "الأكثر طلباً",
+   "categoryEn": "Most Ordered",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-16",
+   "titleAr": "تشيز كيك فراولة",
+   "titleEn": "Strawberry Cheesecake",
+   "descriptionAr": "تشيز كيك فراولة من تشكيلتنا المختارة: مكونات طازجة وتجهيز يومي وسعر واضح.",
+   "descriptionEn": "Strawberry Cheesecake from our curated collection: fresh ingredients prepared daily at a clear price.",
+   "price": 150,
+   "compareAtPrice": 200,
+   "categoryAr": "حلويات",
+   "categoryEn": "Desserts",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-17",
+   "titleAr": "عصير برتقال فريش",
+   "titleEn": "Fresh Orange Juice",
+   "descriptionAr": "عصير برتقال فريش — مكونات طازجة وتجهيز يومي، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Fresh Orange Juice — fresh ingredients prepared daily, with fast delivery and cash on delivery.",
+   "price": 70,
+   "categoryAr": "مشروبات",
+   "categoryEn": "Drinks",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-18",
+   "titleAr": "خبز صاج طازج 5 أرغفة",
+   "titleEn": "Fresh Saj Bread 5 Loaves",
+   "descriptionAr": "خبز صاج طازج 5 أرغفة اختيار عملي بجودة مضمونة ومكونات طازجة وتجهيز يومي.",
+   "descriptionEn": "Fresh Saj Bread 5 Loaves: a practical pick with guaranteed quality and fresh ingredients prepared daily.",
+   "price": 60,
+   "categoryAr": "الأكثر طلباً",
+   "categoryEn": "Most Ordered",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-19",
+   "titleAr": "سوشي رول سلمون 8 قطع",
+   "titleEn": "Salmon Sushi Roll 8 Pieces",
+   "descriptionAr": "سوشي رول سلمون 8 قطع بتفاصيل مدروسة ومكونات طازجة وتجهيز يومي.",
+   "descriptionEn": "Salmon Sushi Roll 8 Pieces with thoughtful details and fresh ingredients prepared daily.",
+   "price": 340,
+   "compareAtPrice": 440,
+   "categoryAr": "أطباق رئيسية",
+   "categoryEn": "Main Dishes",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-20",
+   "titleAr": "باستا ألفريدو بالدجاج",
+   "titleEn": "Chicken Alfredo Pasta",
+   "descriptionAr": "باستا ألفريدو بالدجاج من تشكيلتنا المختارة: مكونات طازجة وتجهيز يومي وسعر واضح.",
+   "descriptionEn": "Chicken Alfredo Pasta from our curated collection: fresh ingredients prepared daily at a clear price.",
+   "price": 210,
+   "categoryAr": "أطباق رئيسية",
+   "categoryEn": "Main Dishes",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-21",
+   "titleAr": "سلطة سيزر بالدجاج",
+   "titleEn": "Chicken Caesar Salad",
+   "descriptionAr": "سلطة سيزر بالدجاج — مكونات طازجة وتجهيز يومي، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Chicken Caesar Salad — fresh ingredients prepared daily, with fast delivery and cash on delivery.",
+   "price": 150,
+   "categoryAr": "أطباق رئيسية",
+   "categoryEn": "Main Dishes",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-22",
+   "titleAr": "شوربة عدس بالليمون",
+   "titleEn": "Lentil Soup with Lemon",
+   "descriptionAr": "شوربة عدس بالليمون اختيار عملي بجودة مضمونة ومكونات طازجة وتجهيز يومي.",
+   "descriptionEn": "Lentil Soup with Lemon: a practical pick with guaranteed quality and fresh ingredients prepared daily.",
+   "price": 80,
+   "compareAtPrice": 100,
+   "categoryAr": "أطباق رئيسية",
+   "categoryEn": "Main Dishes",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-23",
+   "titleAr": "كفتة مشوية على الفحم",
+   "titleEn": "Charcoal-Grilled Kofta",
+   "descriptionAr": "كفتة مشوية على الفحم بتفاصيل مدروسة ومكونات طازجة وتجهيز يومي.",
+   "descriptionEn": "Charcoal-Grilled Kofta with thoughtful details and fresh ingredients prepared daily.",
+   "price": 240,
+   "categoryAr": "أطباق رئيسية",
+   "categoryEn": "Main Dishes",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-24",
+   "titleAr": "طاجن ورق عنب باللحم",
+   "titleEn": "Stuffed Vine Leaves with Meat",
+   "descriptionAr": "طاجن ورق عنب باللحم من تشكيلتنا المختارة: مكونات طازجة وتجهيز يومي وسعر واضح.",
+   "descriptionEn": "Stuffed Vine Leaves with Meat from our curated collection: fresh ingredients prepared daily at a clear price.",
+   "price": 260,
+   "categoryAr": "أطباق رئيسية",
+   "categoryEn": "Main Dishes",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-25",
+   "titleAr": "سمبوسة جبن مقرمشة",
+   "titleEn": "Crispy Cheese Sambousek",
+   "descriptionAr": "سمبوسة جبن مقرمشة — مكونات طازجة وتجهيز يومي، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Crispy Cheese Sambousek — fresh ingredients prepared daily, with fast delivery and cash on delivery.",
+   "price": 90,
+   "compareAtPrice": 120,
+   "categoryAr": "الأكثر طلباً",
+   "categoryEn": "Most Ordered",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-26",
+   "titleAr": "كنافة نابلسية بالجبن",
+   "titleEn": "Nabulsi Cheese Kunafa",
+   "descriptionAr": "كنافة نابلسية بالجبن اختيار عملي بجودة مضمونة ومكونات طازجة وتجهيز يومي.",
+   "descriptionEn": "Nabulsi Cheese Kunafa: a practical pick with guaranteed quality and fresh ingredients prepared daily.",
+   "price": 180,
+   "categoryAr": "حلويات",
+   "categoryEn": "Desserts",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-27",
+   "titleAr": "بسبوسة بالمكسرات",
+   "titleEn": "Basbousa with Nuts",
+   "descriptionAr": "بسبوسة بالمكسرات بتفاصيل مدروسة ومكونات طازجة وتجهيز يومي.",
+   "descriptionEn": "Basbousa with Nuts with thoughtful details and fresh ingredients prepared daily.",
+   "price": 120,
+   "categoryAr": "حلويات",
+   "categoryEn": "Desserts",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-28",
+   "titleAr": "أم علي بالمكسرات",
+   "titleEn": "Om Ali with Nuts",
+   "descriptionAr": "أم علي بالمكسرات من تشكيلتنا المختارة: مكونات طازجة وتجهيز يومي وسعر واضح.",
+   "descriptionEn": "Om Ali with Nuts from our curated collection: fresh ingredients prepared daily at a clear price.",
+   "price": 140,
+   "compareAtPrice": 180,
+   "categoryAr": "حلويات",
+   "categoryEn": "Desserts",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-29",
+   "titleAr": "ليموناضة نعناع مثلجة",
+   "titleEn": "Iced Mint Lemonade",
+   "descriptionAr": "ليموناضة نعناع مثلجة — مكونات طازجة وتجهيز يومي، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Iced Mint Lemonade — fresh ingredients prepared daily, with fast delivery and cash on delivery.",
+   "price": 65,
+   "categoryAr": "مشروبات",
+   "categoryEn": "Drinks",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-30",
+   "titleAr": "سموثي مانجو طبيعي",
+   "titleEn": "Natural Mango Smoothie",
+   "descriptionAr": "سموثي مانجو طبيعي اختيار عملي بجودة مضمونة ومكونات طازجة وتجهيز يومي.",
+   "descriptionEn": "Natural Mango Smoothie: a practical pick with guaranteed quality and fresh ingredients prepared daily.",
+   "price": 110,
+   "categoryAr": "مشروبات",
+   "categoryEn": "Drinks",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-31",
+   "titleAr": "إسبريسو دبل شوت",
+   "titleEn": "Double Espresso",
+   "descriptionAr": "إسبريسو دبل شوت بتفاصيل مدروسة ومكونات طازجة وتجهيز يومي.",
+   "descriptionEn": "Double Espresso with thoughtful details and fresh ingredients prepared daily.",
+   "price": 60,
+   "compareAtPrice": 80,
+   "categoryAr": "مشروبات",
+   "categoryEn": "Drinks",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-32",
+   "titleAr": "لاتيه كراميل مثلج",
+   "titleEn": "Iced Caramel Latte",
+   "descriptionAr": "لاتيه كراميل مثلج من تشكيلتنا المختارة: مكونات طازجة وتجهيز يومي وسعر واضح.",
+   "descriptionEn": "Iced Caramel Latte from our curated collection: fresh ingredients prepared daily at a clear price.",
+   "price": 120,
+   "categoryAr": "مشروبات",
+   "categoryEn": "Drinks",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-33",
+   "titleAr": "بيتزا بيبروني كبيرة",
+   "titleEn": "Large Pepperoni Pizza",
+   "descriptionAr": "بيتزا بيبروني كبيرة — مكونات طازجة وتجهيز يومي، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Large Pepperoni Pizza — fresh ingredients prepared daily, with fast delivery and cash on delivery.",
+   "price": 320,
+   "categoryAr": "أطباق رئيسية",
+   "categoryEn": "Main Dishes",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-34",
+   "titleAr": "برجر مشروم وسويس",
+   "titleEn": "Mushroom Swiss Burger",
+   "descriptionAr": "برجر مشروم وسويس اختيار عملي بجودة مضمونة ومكونات طازجة وتجهيز يومي.",
+   "descriptionEn": "Mushroom Swiss Burger: a practical pick with guaranteed quality and fresh ingredients prepared daily.",
+   "price": 210,
+   "compareAtPrice": 270,
+   "categoryAr": "أطباق رئيسية",
+   "categoryEn": "Main Dishes",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-35",
+   "titleAr": "فراخ مشوية نصف",
+   "titleEn": "Half Grilled Chicken",
+   "descriptionAr": "فراخ مشوية نصف بتفاصيل مدروسة ومكونات طازجة وتجهيز يومي.",
+   "descriptionEn": "Half Grilled Chicken with thoughtful details and fresh ingredients prepared daily.",
+   "price": 230,
+   "categoryAr": "أطباق رئيسية",
+   "categoryEn": "Main Dishes",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-36",
+   "titleAr": "أرز بسمتي بالخلطة",
+   "titleEn": "Spiced Basmati Rice",
+   "descriptionAr": "أرز بسمتي بالخلطة من تشكيلتنا المختارة: مكونات طازجة وتجهيز يومي وسعر واضح.",
+   "descriptionEn": "Spiced Basmati Rice from our curated collection: fresh ingredients prepared daily at a clear price.",
+   "price": 90,
+   "categoryAr": "أطباق رئيسية",
+   "categoryEn": "Main Dishes",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-37",
+   "titleAr": "بطاطس مقرمشة بالبابريكا",
+   "titleEn": "Crispy Paprika Fries",
+   "descriptionAr": "بطاطس مقرمشة بالبابريكا — مكونات طازجة وتجهيز يومي، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Crispy Paprika Fries — fresh ingredients prepared daily, with fast delivery and cash on delivery.",
+   "price": 75,
+   "compareAtPrice": 100,
+   "categoryAr": "الأكثر طلباً",
+   "categoryEn": "Most Ordered",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-38",
+   "titleAr": "صوص ثومية إضافي",
+   "titleEn": "Extra Garlic Sauce",
+   "descriptionAr": "صوص ثومية إضافي اختيار عملي بجودة مضمونة ومكونات طازجة وتجهيز يومي.",
+   "descriptionEn": "Extra Garlic Sauce: a practical pick with guaranteed quality and fresh ingredients prepared daily.",
+   "price": 25,
+   "categoryAr": "الأكثر طلباً",
+   "categoryEn": "Most Ordered",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-39",
+   "titleAr": "تيراميسو كلاسيك",
+   "titleEn": "Classic Tiramisu",
+   "descriptionAr": "تيراميسو كلاسيك بتفاصيل مدروسة ومكونات طازجة وتجهيز يومي.",
+   "descriptionEn": "Classic Tiramisu with thoughtful details and fresh ingredients prepared daily.",
+   "price": 170,
+   "categoryAr": "حلويات",
+   "categoryEn": "Desserts",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "food-bank-40",
+   "titleAr": "براونيز شوكولاتة داكنة",
+   "titleEn": "Dark Chocolate Brownie",
+   "descriptionAr": "براونيز شوكولاتة داكنة من تشكيلتنا المختارة: مكونات طازجة وتجهيز يومي وسعر واضح.",
+   "descriptionEn": "Dark Chocolate Brownie from our curated collection: fresh ingredients prepared daily at a clear price.",
+   "price": 95,
+   "compareAtPrice": 120,
+   "categoryAr": "حلويات",
+   "categoryEn": "Desserts",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  }
+ ]
+}

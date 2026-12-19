@@ -43,6 +43,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { CartItem, CustomProduct } from '../../types';
+import { deriveActiveCategories } from '../../lib/activeCategories';
 import {
   NAWAH_CONFIG,
   codShipping,
@@ -270,17 +271,38 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
 
   const rowsById = useMemo(() => new Map(rows.map((r) => [r.product.id, r])), [rows]);
 
+  // Tabs from actual resolved products (preferred native order);
+  // stale selection fails safe to الكل (Task A).
+  const { tabs: categoryTabs, active: activeCategory } = useMemo(
+    () =>
+      deriveActiveCategories(
+        rows.map((r) => r.product),
+        { selected: category, preferredOrder: CATEGORIES },
+      ),
+    [rows, category],
+  );
   const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = { 'الكل': rows.filter((r) => r.isSku).length };
-    CATEGORIES.slice(1).forEach((c) => {
-      counts[c] = rows.filter((r) => r.isSku && r.product.category === c).length;
+    const native =
+      categoryTabs.length > 0 &&
+      categoryTabs.every((c) =>
+        (CATEGORIES as readonly string[]).includes(c),
+      );
+    const counts: Record<string, number> = {
+      'الكل': native ? rows.filter((r) => r.isSku).length : rows.length,
+    };
+    categoryTabs.slice(1).forEach((c) => {
+      counts[c] = rows.filter(
+        (r) => (!native || r.isSku) && r.product.category === c,
+      ).length;
     });
     return counts;
-  }, [rows]);
+  }, [rows, categoryTabs]);
 
   const filteredRows = useMemo(() => {
     const base =
-      category === 'الكل' ? rows : rows.filter((r) => r.product.category === category);
+      activeCategory === 'الكل'
+        ? rows
+        : rows.filter((r) => r.product.category === activeCategory);
     if (!sortKey) return base;
     const stockOf = (r: RowData) => r.sku?.stock ?? 99;
     const sorted = [...base];
@@ -291,7 +313,7 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
     });
     if (sortDir === -1) sorted.reverse();
     return sorted;
-  }, [rows, category, sortKey, sortDir]);
+  }, [rows, activeCategory, sortKey, sortDir]);
 
   const filteredSkuCount = useMemo(
     () => filteredRows.filter((r) => r.isSku).length,
@@ -545,7 +567,7 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
     setPaletteOpen(false);
     setMobileSearchOpen(false);
     setPaletteQuery('');
-    if (!CATEGORIES.includes(row.product.category as (typeof CATEGORIES)[number])) {
+    if (!categoryTabs.includes(row.product.category)) {
       setCategory('الكل');
     } else if (row.product.category !== category) {
       setCategory(row.product.category);
@@ -1411,12 +1433,12 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
               aria-hidden="true"
             />
           )}
-          {CATEGORIES.map((c) => (
+          {categoryTabs.map((c) => (
             <button
               key={c}
               type="button"
-              data-active={category === c}
-              className={`nawah-tab ${category === c ? 'nawah-tab-active' : ''}`}
+              data-active={activeCategory === c}
+              className={`nawah-tab ${activeCategory === c ? 'nawah-tab-active' : ''}`}
               onClick={() => {
                 setCategory(c);
                 setExpandedId(null);
@@ -1524,18 +1546,18 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
         </header>
 
         <div className="nawah-m-pills">
-          {CATEGORIES.map((c) => (
+          {categoryTabs.map((c) => (
             <button
               key={c}
               type="button"
-              className={`nawah-m-pill ${category === c ? 'nawah-m-pill-active' : ''}`}
+              className={`nawah-m-pill ${activeCategory === c ? 'nawah-m-pill-active' : ''}`}
               onClick={() => {
                 setCategory(c);
                 setExpandedId(null);
               }}
-              aria-pressed={category === c}
+              aria-pressed={activeCategory === c}
             >
-              {MOBILE_CATEGORY_LABELS[c]} [{categoryCounts[c] ?? 0}]
+              {MOBILE_CATEGORY_LABELS[c] ?? c} [{categoryCounts[c] ?? 0}]
             </button>
           ))}
         </div>

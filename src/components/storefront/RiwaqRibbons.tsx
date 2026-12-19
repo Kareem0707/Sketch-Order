@@ -53,6 +53,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CartItem, CustomProduct } from '../../types';
+import { deriveActiveCategories } from '../../lib/activeCategories';
 import {
   RIWAQ_CONFIG,
   prepaidPrice,
@@ -169,31 +170,53 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
     [byId, products],
   );
 
-  /** Ribbon groups: explicit category first, pool items by name keyword. */
-  const ribbonGroups = useMemo(
-    () =>
-      RIWAQ_CONFIG.ribbons.map((def) => ({
+  /** Ribbon groups: explicit category first, pool items by name
+   *  keyword; empty native ribbons never render. Adapted catalogs
+   *  (no native ribbon matches) derive groups from the actual
+   *  product categories instead (Task A zero empty grids). */
+  const ribbonGroups = useMemo(() => {
+    const native = RIWAQ_CONFIG.ribbons
+      .map((def) => ({
         def,
         items: products.filter(
           (p) =>
             p.category === def.category ||
             def.matchNames.some((k) => p.name.includes(k)),
         ),
-      })),
-    [products],
-  );
+      }))
+      .filter((group) => group.items.length > 0);
+    if (native.length > 0) return native;
+    const base = RIWAQ_CONFIG.ribbons[0];
+    return deriveActiveCategories(products).categories.map(
+      (category, index) => ({
+        def: {
+          ...base,
+          id: `adapted-${index + 1}`,
+          index: String(index + 1).padStart(2, '0'),
+          titleAr: category,
+          taglineAr: category,
+          category,
+          matchNames: [],
+          count: 0,
+        },
+        items: products.filter((p) => p.category === category),
+      }),
+    );
+  }, [products]);
   /** Pool furniture with no ribbon home (chairs / sofas / tables). */
   const leftover = useMemo(
     () =>
-      products.filter(
+      ribbonGroups.some((group) => group.def.id.startsWith('adapted-'))
+        ? []
+        : products.filter(
         (p) =>
           !RIWAQ_CONFIG.ribbons.some(
             (def) =>
               p.category === def.category ||
               def.matchNames.some((k) => p.name.includes(k)),
           ),
-      ),
-    [products],
+        ),
+    [products, ribbonGroups],
   );
 
   // --- hero bundle math (verified anchors) ---
@@ -410,7 +433,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
         {/* ribbon nav */}
         <div className="mx-auto w-full max-w-6xl px-3 pb-2.5 @[40rem]:px-4">
           <div className="flex gap-1.5 overflow-x-auto">
-            {RIWAQ_CONFIG.ribbons.map((def) => {
+            {ribbonGroups.map(({ def }) => {
               const Icon = RIBBON_ICONS[def.id] ?? Sparkles;
               const count = ribbonGroups.find((g) => g.def.id === def.id)?.items.length ?? 0;
               return (

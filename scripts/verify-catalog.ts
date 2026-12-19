@@ -29,6 +29,8 @@ import {
   templateDisplayName,
 } from '../src/components/studioData';
 import { canonicalPhotoKey } from '../src/components/productPools';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 
 const failures: string[] = [];
 const fail = (msg: string) => failures.push(msg);
@@ -55,7 +57,9 @@ const NAMED_BANNED_TITLES: Record<string, RegExp> = {
 const ARABIC = /[\u0600-\u06FF]/;
 // CAT-2 (Pass A): banned catalog copy — escaped so this file itself
 // never contains the literal word (repo grep must stay 0).
-const BANNED_COPY = /\u0645\u062d\u062a\u0634\u0645\u0629/;
+// Task A: both spellings banned in UI/catalog/copy (the shorter
+// form is a prefix of the longer, so one pattern covers both).
+const BANNED_COPY = /\u0645\u062d\u062a\u0634\u0645/;
 let bannedCopyHits = 0;
 const sentenceCount = (text: string): number =>
   (text
@@ -196,6 +200,55 @@ const displayNames = STUDIO_TEMPLATES.map((t) => templateDisplayName(t.nameEn));
 if (new Set(displayNames).size !== displayNames.length) fail('template display names not unique');
 if (displayNames.some((n) => ARABIC.test(n) || /\s/.test(n))) {
   fail('template display name not English one-word');
+}
+
+// Task A UI/catalog ban scan: visible copy surfaces + copy banks
+// must never carry the banned label (use عبايات وفساتين). Internal
+// classifier keyword arrays in nicheMediaEngine may keep the
+// merchant-typed term so classification still matches it — those
+// lines are scoped out, every other engine line is scanned.
+{
+  const scanRoots = [
+    'src/components',
+    'src/data',
+    'src/i18n',
+    'src/context',
+    'config',
+    'index.html',
+  ];
+  const scanFile = (path: string): void => {
+    const text = readFileSync(path, 'utf8');
+    text.split('\n').forEach((line, index) => {
+      if (BANNED_COPY.test(line)) {
+        bannedCopyHits++;
+        fail(`banned copy in UI/catalog ${path}:${index + 1}`);
+      }
+    });
+  };
+  const walk = (path: string): void => {
+    const stat = statSync(path);
+    if (stat.isDirectory()) {
+      for (const entry of readdirSync(path)) walk(join(path, entry));
+    } else if (/\.(ts|tsx|json|html|css)$/.test(path)) {
+      scanFile(path);
+    }
+  };
+  for (const root of scanRoots) walk(root);
+  const enginePath = 'src/utils/nicheMediaEngine.ts';
+  readFileSync(enginePath, 'utf8')
+    .split('\n')
+    .forEach((line, index) => {
+      if (!BANNED_COPY.test(line)) return;
+      // Classifier keyword lines only: niche/subStyle keyword
+      // arrays and tone-keyword pairs.
+      const classifierLine =
+        /^\s*(fashion|modest_editorial): \[/.test(line) ||
+        /\['modest', \[/.test(line);
+      if (!classifierLine) {
+        bannedCopyHits++;
+        fail(`banned copy in engine copy ${enginePath}:${index + 1}`);
+      }
+    });
 }
 
 const stats = {

@@ -904,7 +904,20 @@ function makeDescription(
       return text;
     }
   }
-  const text = `${core} — اختيار مميز من قسم ${cat} بجودة موثوقة وسعر عادل.`;
+  // Fallback must stay unique too (same core title can claim two
+  // slots in one template): walk benefit variants until unused.
+  for (let attempt = 0; attempt <= benefits.length; attempt++) {
+    const benefit = benefits[(hashOf(seed) + attempt) % benefits.length];
+    const text =
+      attempt === 0
+        ? `${core} — اختيار مميز من قسم ${cat} بجودة موثوقة وسعر عادل.`
+        : `${core} — اختيار مميز من قسم ${cat}: ${benefit}، بجودة موثوقة وسعر عادل.`;
+    if (!usedDescriptions.has(text)) {
+      usedDescriptions.add(text);
+      return text;
+    }
+  }
+  const text = `${core} — اختيار مميز من قسم ${cat} بجودة موثوقة وسعر عادل، مع توصيل سريع ودفع عند الاستلام.`;
   usedDescriptions.add(text);
   return text;
 }

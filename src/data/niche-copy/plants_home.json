@@ -1,0 +1,1124 @@
+{
+ "niche": "plants_home",
+ "version": 1,
+ "categoriesAr": [
+  "نباتات داخلية",
+  "أصص ومزهريات",
+  "ديكور",
+  "أثاث صغير"
+ ],
+ "categoriesEn": [
+  "Indoor Plants",
+  "Pots & Vases",
+  "Decor",
+  "Small Furniture"
+ ],
+ "variants": [
+  {
+   "id": "plants_home-v1",
+   "ar": {
+    "heroTitle": "نباتات وديكور يبدأ من هنا",
+    "subtitle": "قطع بسيطة تغير شكل المكان — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "نباتات داخلية",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Plants & Decor Starts Here",
+    "subtitle": "simple pieces that transform the space — order now with cash on delivery to your door.",
+    "eyebrow": "Indoor Plants",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "plants_home-v2",
+   "ar": {
+    "heroTitle": "نباتات وديكور على مزاجك",
+    "subtitle": "تشكيلة مختارة من نباتات وديكور، قطع بسيطة تغير شكل المكان، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "أصص ومزهريات",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Plants & Decor Your Way",
+    "subtitle": "A curated Plants & Decor collection, simple pieces that transform the space, clear prices at first glance.",
+    "eyebrow": "Pots & Vases",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "plants_home-v3",
+   "ar": {
+    "heroTitle": "أحلى نباتات وديكور في مكان واحد",
+    "subtitle": "قطع بسيطة تغير شكل المكان وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "ديكور",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "The Best Plants & Decor in One Place",
+    "subtitle": "simple pieces that transform the space and an easy shopping experience from click to delivery.",
+    "eyebrow": "Decor",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "plants_home-v4",
+   "ar": {
+    "heroTitle": "نباتات وديكور بجودة تليق بيك",
+    "subtitle": "اختر نباتات وديكور اللي يناسبك: قطع بسيطة تغير شكل المكان واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "أثاث صغير",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Plants & Decor with Quality You Deserve",
+    "subtitle": "Pick the Plants & Decor that fits you: simple pieces that transform the space and easy 14-day exchange.",
+    "eyebrow": "Small Furniture",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "plants_home-v5",
+   "ar": {
+    "heroTitle": "تشكيلة نباتات وديكور مختارة بعناية",
+    "subtitle": "قطع بسيطة تغير شكل المكان — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "نباتات داخلية",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "A Carefully Curated Plants & Decor Collection",
+    "subtitle": "simple pieces that transform the space — quality you can rely on in every order.",
+    "eyebrow": "Indoor Plants",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "plants_home-v6",
+   "ar": {
+    "heroTitle": "نباتات وديكور لكل يوم وكل مناسبة",
+    "subtitle": "قطع بسيطة تغير شكل المكان — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "أصص ومزهريات",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Plants & Decor for Every Day",
+    "subtitle": "simple pieces that transform the space — order now with cash on delivery to your door.",
+    "eyebrow": "Pots & Vases",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "plants_home-v7",
+   "ar": {
+    "heroTitle": "اكتشف نباتات وديكور الجديد",
+    "subtitle": "تشكيلة مختارة من نباتات وديكور، قطع بسيطة تغير شكل المكان، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "ديكور",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Discover New Plants & Decor",
+    "subtitle": "A curated Plants & Decor collection, simple pieces that transform the space, clear prices at first glance.",
+    "eyebrow": "Decor",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "plants_home-v8",
+   "ar": {
+    "heroTitle": "نباتات وديكور بأسعار واضحة",
+    "subtitle": "قطع بسيطة تغير شكل المكان وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "أثاث صغير",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Plants & Decor at Clear Prices",
+    "subtitle": "simple pieces that transform the space and an easy shopping experience from click to delivery.",
+    "eyebrow": "Small Furniture",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "plants_home-v9",
+   "ar": {
+    "heroTitle": "نباتات وديكور وصل حديثاً",
+    "subtitle": "اختر نباتات وديكور اللي يناسبك: قطع بسيطة تغير شكل المكان واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "نباتات داخلية",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Fresh Plants & Decor Just Arrived",
+    "subtitle": "Pick the Plants & Decor that fits you: simple pieces that transform the space and easy 14-day exchange.",
+    "eyebrow": "Indoor Plants",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "plants_home-v10",
+   "ar": {
+    "heroTitle": "أفضل نباتات وديكور لهذا الموسم",
+    "subtitle": "قطع بسيطة تغير شكل المكان — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "أصص ومزهريات",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "The Best Plants & Decor This Season",
+    "subtitle": "simple pieces that transform the space — quality you can rely on in every order.",
+    "eyebrow": "Pots & Vases",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "plants_home-v11",
+   "ar": {
+    "heroTitle": "نباتات وديكور بذوق هادي وراقي",
+    "subtitle": "قطع بسيطة تغير شكل المكان — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "ديكور",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Plants & Decor with Calm Elegant Taste",
+    "subtitle": "simple pieces that transform the space — order now with cash on delivery to your door.",
+    "eyebrow": "Decor",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "plants_home-v12",
+   "ar": {
+    "heroTitle": "نباتات وديكور يجمع الجودة والسعر",
+    "subtitle": "تشكيلة مختارة من نباتات وديكور، قطع بسيطة تغير شكل المكان، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "أثاث صغير",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Plants & Decor Where Quality Meets Price",
+    "subtitle": "A curated Plants & Decor collection, simple pieces that transform the space, clear prices at first glance.",
+    "eyebrow": "Small Furniture",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "plants_home-v13",
+   "ar": {
+    "heroTitle": "خلي نباتات وديكور اختيارك الأول",
+    "subtitle": "قطع بسيطة تغير شكل المكان وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "نباتات داخلية",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Make Plants & Decor Your First Choice",
+    "subtitle": "simple pieces that transform the space and an easy shopping experience from click to delivery.",
+    "eyebrow": "Indoor Plants",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "plants_home-v14",
+   "ar": {
+    "heroTitle": "نباتات وديكور بتفاصيل مظبوطة",
+    "subtitle": "اختر نباتات وديكور اللي يناسبك: قطع بسيطة تغير شكل المكان واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "أصص ومزهريات",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Plants & Decor with Perfect Details",
+    "subtitle": "Pick the Plants & Decor that fits you: simple pieces that transform the space and easy 14-day exchange.",
+    "eyebrow": "Pots & Vases",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "plants_home-v15",
+   "ar": {
+    "heroTitle": "تشكيلة نباتات وديكور ما تتفوتش",
+    "subtitle": "قطع بسيطة تغير شكل المكان — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "ديكور",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "A Plants & Decor Collection Not to Miss",
+    "subtitle": "simple pieces that transform the space — quality you can rely on in every order.",
+    "eyebrow": "Decor",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "plants_home-v16",
+   "ar": {
+    "heroTitle": "نباتات وديكور من القلب لبيتك",
+    "subtitle": "قطع بسيطة تغير شكل المكان — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "أثاث صغير",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Plants & Decor from Our Heart to Your Home",
+    "subtitle": "simple pieces that transform the space — order now with cash on delivery to your door.",
+    "eyebrow": "Small Furniture",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "plants_home-v17",
+   "ar": {
+    "heroTitle": "نباتات وديكور عملي وأنيق",
+    "subtitle": "تشكيلة مختارة من نباتات وديكور، قطع بسيطة تغير شكل المكان، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "نباتات داخلية",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Practical Elegant Plants & Decor",
+    "subtitle": "A curated Plants & Decor collection, simple pieces that transform the space, clear prices at first glance.",
+    "eyebrow": "Indoor Plants",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "plants_home-v18",
+   "ar": {
+    "heroTitle": "أحدث صيحات نباتات وديكور",
+    "subtitle": "قطع بسيطة تغير شكل المكان وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "أصص ومزهريات",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "The Latest Plants & Decor Trends",
+    "subtitle": "simple pieces that transform the space and an easy shopping experience from click to delivery.",
+    "eyebrow": "Pots & Vases",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "plants_home-v19",
+   "ar": {
+    "heroTitle": "نباتات وديكور يستاهل التجربة",
+    "subtitle": "اختر نباتات وديكور اللي يناسبك: قطع بسيطة تغير شكل المكان واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "ديكور",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Plants & Decor Worth Trying",
+    "subtitle": "Pick the Plants & Decor that fits you: simple pieces that transform the space and easy 14-day exchange.",
+    "eyebrow": "Decor",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "plants_home-v20",
+   "ar": {
+    "heroTitle": "نباتات وديكور بلمسة مختلفة",
+    "subtitle": "قطع بسيطة تغير شكل المكان — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "أثاث صغير",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Plants & Decor with a Different Touch",
+    "subtitle": "simple pieces that transform the space — quality you can rely on in every order.",
+    "eyebrow": "Small Furniture",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "plants_home-v21",
+   "ar": {
+    "heroTitle": "كل نباتات وديكور اللي تحتاجه",
+    "subtitle": "قطع بسيطة تغير شكل المكان — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "نباتات داخلية",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "All the Plants & Decor You Need",
+    "subtitle": "simple pieces that transform the space — order now with cash on delivery to your door.",
+    "eyebrow": "Indoor Plants",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "plants_home-v22",
+   "ar": {
+    "heroTitle": "نباتات وديكور بجودة مضمونة",
+    "subtitle": "تشكيلة مختارة من نباتات وديكور، قطع بسيطة تغير شكل المكان، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "أصص ومزهريات",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Plants & Decor with Guaranteed Quality",
+    "subtitle": "A curated Plants & Decor collection, simple pieces that transform the space, clear prices at first glance.",
+    "eyebrow": "Pots & Vases",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "plants_home-v23",
+   "ar": {
+    "heroTitle": "اختيارات نباتات وديكور الأذكى",
+    "subtitle": "قطع بسيطة تغير شكل المكان وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "ديكور",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "The Smartest Plants & Decor Picks",
+    "subtitle": "simple pieces that transform the space and an easy shopping experience from click to delivery.",
+    "eyebrow": "Decor",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "plants_home-v24",
+   "ar": {
+    "heroTitle": "نباتات وديكور لذوقك الخاص",
+    "subtitle": "اختر نباتات وديكور اللي يناسبك: قطع بسيطة تغير شكل المكان واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "أثاث صغير",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Plants & Decor for Your Own Taste",
+    "subtitle": "Pick the Plants & Decor that fits you: simple pieces that transform the space and easy 14-day exchange.",
+    "eyebrow": "Small Furniture",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "plants_home-v25",
+   "ar": {
+    "heroTitle": "نباتات وديكور بسعر يناسبك",
+    "subtitle": "قطع بسيطة تغير شكل المكان — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "نباتات داخلية",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Plants & Decor at a Price That Fits",
+    "subtitle": "simple pieces that transform the space — quality you can rely on in every order.",
+    "eyebrow": "Indoor Plants",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "plants_home-v26",
+   "ar": {
+    "heroTitle": "تشكيلة نباتات وديكور المتكاملة",
+    "subtitle": "قطع بسيطة تغير شكل المكان — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "أصص ومزهريات",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "The Complete Plants & Decor Collection",
+    "subtitle": "simple pieces that transform the space — order now with cash on delivery to your door.",
+    "eyebrow": "Pots & Vases",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "plants_home-v27",
+   "ar": {
+    "heroTitle": "نباتات وديكور يليق بكل الأذواق",
+    "subtitle": "تشكيلة مختارة من نباتات وديكور، قطع بسيطة تغير شكل المكان، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "ديكور",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Plants & Decor for Every Taste",
+    "subtitle": "A curated Plants & Decor collection, simple pieces that transform the space, clear prices at first glance.",
+    "eyebrow": "Decor",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "plants_home-v28",
+   "ar": {
+    "heroTitle": "نباتات وديكور جديد كل أسبوع",
+    "subtitle": "قطع بسيطة تغير شكل المكان وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "أثاث صغير",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "New Plants & Decor Every Week",
+    "subtitle": "simple pieces that transform the space and an easy shopping experience from click to delivery.",
+    "eyebrow": "Small Furniture",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "plants_home-v29",
+   "ar": {
+    "heroTitle": "نباتات وديكور بعناية في كل تفصيلة",
+    "subtitle": "اختر نباتات وديكور اللي يناسبك: قطع بسيطة تغير شكل المكان واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "نباتات داخلية",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Plants & Decor Cared for in Every Detail",
+    "subtitle": "Pick the Plants & Decor that fits you: simple pieces that transform the space and easy 14-day exchange.",
+    "eyebrow": "Indoor Plants",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "plants_home-v30",
+   "ar": {
+    "heroTitle": "نباتات وديكور اختيار العيلة كلها",
+    "subtitle": "قطع بسيطة تغير شكل المكان — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "أصص ومزهريات",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Plants & Decor the Whole Family Chooses",
+    "subtitle": "simple pieces that transform the space — quality you can rely on in every order.",
+    "eyebrow": "Pots & Vases",
+    "cta": "Pick Yours"
+   }
+  }
+ ],
+ "products": [
+  {
+   "id": "plants_home-bank-1",
+   "titleAr": "نبات عصاري في أصيص خزفي",
+   "titleEn": "Succulent in Ceramic Pot",
+   "descriptionAr": "نبات عصاري في أصيص خزفي — قطع بسيطة تغير شكل المكان، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Succulent in Ceramic Pot — simple pieces that transform the space, with fast delivery and cash on delivery.",
+   "price": 220,
+   "compareAtPrice": 290,
+   "categoryAr": "نباتات داخلية",
+   "categoryEn": "Indoor Plants",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-2",
+   "titleAr": "كرسي لاونج مريح",
+   "titleEn": "Comfort Lounge Chair",
+   "descriptionAr": "كرسي لاونج مريح اختيار عملي بجودة مضمونة وقطع بسيطة تغير شكل المكان.",
+   "descriptionEn": "Comfort Lounge Chair: a practical pick with guaranteed quality and simple pieces that transform the space.",
+   "price": 4200,
+   "categoryAr": "أثاث صغير",
+   "categoryEn": "Small Furniture",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-3",
+   "titleAr": "طاولة قهوة خشب طبيعي",
+   "titleEn": "Natural Wood Coffee Table",
+   "descriptionAr": "طاولة قهوة خشب طبيعي بتفاصيل مدروسة وقطع بسيطة تغير شكل المكان.",
+   "descriptionEn": "Natural Wood Coffee Table with thoughtful details and simple pieces that transform the space.",
+   "price": 1850,
+   "categoryAr": "أثاث صغير",
+   "categoryEn": "Small Furniture",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-4",
+   "titleAr": "مصباح طاولة مودرن",
+   "titleEn": "Modern Table Lamp",
+   "descriptionAr": "مصباح طاولة مودرن من تشكيلتنا المختارة: قطع بسيطة تغير شكل المكان وسعر واضح.",
+   "descriptionEn": "Modern Table Lamp from our curated collection: simple pieces that transform the space at a clear price.",
+   "price": 850,
+   "compareAtPrice": 1110,
+   "categoryAr": "ديكور",
+   "categoryEn": "Decor",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-5",
+   "titleAr": "كنبة قماش مريحة",
+   "titleEn": "Comfort Fabric Sofa",
+   "descriptionAr": "كنبة قماش مريحة — قطع بسيطة تغير شكل المكان، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Comfort Fabric Sofa — simple pieces that transform the space, with fast delivery and cash on delivery.",
+   "price": 9500,
+   "categoryAr": "أثاث صغير",
+   "categoryEn": "Small Furniture",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-6",
+   "titleAr": "لوحة جدارية تجريدية",
+   "titleEn": "Abstract Wall Art",
+   "descriptionAr": "لوحة جدارية تجريدية اختيار عملي بجودة مضمونة وقطع بسيطة تغير شكل المكان.",
+   "descriptionEn": "Abstract Wall Art: a practical pick with guaranteed quality and simple pieces that transform the space.",
+   "price": 1200,
+   "categoryAr": "ديكور",
+   "categoryEn": "Decor",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-7",
+   "titleAr": "باقة ورد طبيعي",
+   "titleEn": "Natural Flower Bouquet",
+   "descriptionAr": "باقة ورد طبيعي بتفاصيل مدروسة وقطع بسيطة تغير شكل المكان.",
+   "descriptionEn": "Natural Flower Bouquet with thoughtful details and simple pieces that transform the space.",
+   "price": 650,
+   "compareAtPrice": 850,
+   "categoryAr": "نباتات داخلية",
+   "categoryEn": "Indoor Plants",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-8",
+   "titleAr": "رفوف خشبية حائطية",
+   "titleEn": "Wooden Wall Shelves",
+   "descriptionAr": "رفوف خشبية حائطية من تشكيلتنا المختارة: قطع بسيطة تغير شكل المكان وسعر واضح.",
+   "descriptionEn": "Wooden Wall Shelves from our curated collection: simple pieces that transform the space at a clear price.",
+   "price": 1450,
+   "categoryAr": "ديكور",
+   "categoryEn": "Decor",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-9",
+   "titleAr": "سماد عضوي للنباتات",
+   "titleEn": "Organic Plant Fertilizer",
+   "descriptionAr": "سماد عضوي للنباتات — قطع بسيطة تغير شكل المكان، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Organic Plant Fertilizer — simple pieces that transform the space, with fast delivery and cash on delivery.",
+   "price": 180,
+   "categoryAr": "نباتات داخلية",
+   "categoryEn": "Indoor Plants",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-10",
+   "titleAr": "إبريق ري نحاسي",
+   "titleEn": "Copper Watering Can",
+   "descriptionAr": "إبريق ري نحاسي اختيار عملي بجودة مضمونة وقطع بسيطة تغير شكل المكان.",
+   "descriptionEn": "Copper Watering Can: a practical pick with guaranteed quality and simple pieces that transform the space.",
+   "price": 420,
+   "compareAtPrice": 550,
+   "categoryAr": "نباتات داخلية",
+   "categoryEn": "Indoor Plants",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-11",
+   "titleAr": "شمعة معطرة للبيت",
+   "titleEn": "Home Scented Candle",
+   "descriptionAr": "شمعة معطرة للبيت بتفاصيل مدروسة وقطع بسيطة تغير شكل المكان.",
+   "descriptionEn": "Home Scented Candle with thoughtful details and simple pieces that transform the space.",
+   "price": 260,
+   "categoryAr": "ديكور",
+   "categoryEn": "Decor",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-12",
+   "titleAr": "نبات معلق متدلي",
+   "titleEn": "Trailing Hanging Plant",
+   "descriptionAr": "نبات معلق متدلي من تشكيلتنا المختارة: قطع بسيطة تغير شكل المكان وسعر واضح.",
+   "descriptionEn": "Trailing Hanging Plant from our curated collection: simple pieces that transform the space at a clear price.",
+   "price": 340,
+   "categoryAr": "نباتات داخلية",
+   "categoryEn": "Indoor Plants",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-13",
+   "titleAr": "مونستيرا في أصيص كبير",
+   "titleEn": "Monstera in Large Pot",
+   "descriptionAr": "مونستيرا في أصيص كبير — قطع بسيطة تغير شكل المكان، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Monstera in Large Pot — simple pieces that transform the space, with fast delivery and cash on delivery.",
+   "price": 780,
+   "compareAtPrice": 1010,
+   "categoryAr": "نباتات داخلية",
+   "categoryEn": "Indoor Plants",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-14",
+   "titleAr": "فيكس ليراتا داخلي",
+   "titleEn": "Indoor Fiddle Leaf Fig",
+   "descriptionAr": "فيكس ليراتا داخلي اختيار عملي بجودة مضمونة وقطع بسيطة تغير شكل المكان.",
+   "descriptionEn": "Indoor Fiddle Leaf Fig: a practical pick with guaranteed quality and simple pieces that transform the space.",
+   "price": 950,
+   "categoryAr": "نباتات داخلية",
+   "categoryEn": "Indoor Plants",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-15",
+   "titleAr": "أصيص خزفي ملون",
+   "titleEn": "Colored Ceramic Pot",
+   "descriptionAr": "أصيص خزفي ملون بتفاصيل مدروسة وقطع بسيطة تغير شكل المكان.",
+   "descriptionEn": "Colored Ceramic Pot with thoughtful details and simple pieces that transform the space.",
+   "price": 280,
+   "categoryAr": "أصص ومزهريات",
+   "categoryEn": "Pots & Vases",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-16",
+   "titleAr": "مزهرية زجاجية طويلة",
+   "titleEn": "Tall Glass Vase",
+   "descriptionAr": "مزهرية زجاجية طويلة من تشكيلتنا المختارة: قطع بسيطة تغير شكل المكان وسعر واضح.",
+   "descriptionEn": "Tall Glass Vase from our curated collection: simple pieces that transform the space at a clear price.",
+   "price": 390,
+   "compareAtPrice": 510,
+   "categoryAr": "أصص ومزهريات",
+   "categoryEn": "Pots & Vases",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-17",
+   "titleAr": "مرآة جدارية دائرية",
+   "titleEn": "Round Wall Mirror",
+   "descriptionAr": "مرآة جدارية دائرية — قطع بسيطة تغير شكل المكان، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Round Wall Mirror — simple pieces that transform the space, with fast delivery and cash on delivery.",
+   "price": 1100,
+   "categoryAr": "ديكور",
+   "categoryEn": "Decor",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-18",
+   "titleAr": "سجادة قطن منسوجة",
+   "titleEn": "Woven Cotton Rug",
+   "descriptionAr": "سجادة قطن منسوجة اختيار عملي بجودة مضمونة وقطع بسيطة تغير شكل المكان.",
+   "descriptionEn": "Woven Cotton Rug: a practical pick with guaranteed quality and simple pieces that transform the space.",
+   "price": 1650,
+   "categoryAr": "ديكور",
+   "categoryEn": "Decor",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-19",
+   "titleAr": "وسادة ديكور مخملية",
+   "titleEn": "Velvet Decor Cushion",
+   "descriptionAr": "وسادة ديكور مخملية بتفاصيل مدروسة وقطع بسيطة تغير شكل المكان.",
+   "descriptionEn": "Velvet Decor Cushion with thoughtful details and simple pieces that transform the space.",
+   "price": 320,
+   "compareAtPrice": 420,
+   "categoryAr": "ديكور",
+   "categoryEn": "Decor",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-20",
+   "titleAr": "طاولة جانبية معدنية",
+   "titleEn": "Metal Side Table",
+   "descriptionAr": "طاولة جانبية معدنية من تشكيلتنا المختارة: قطع بسيطة تغير شكل المكان وسعر واضح.",
+   "descriptionEn": "Metal Side Table from our curated collection: simple pieces that transform the space at a clear price.",
+   "price": 980,
+   "categoryAr": "أثاث صغير",
+   "categoryEn": "Small Furniture",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-21",
+   "titleAr": "مكتبة خشبية صغيرة",
+   "titleEn": "Small Wooden Bookshelf",
+   "descriptionAr": "مكتبة خشبية صغيرة — قطع بسيطة تغير شكل المكان، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Small Wooden Bookshelf — simple pieces that transform the space, with fast delivery and cash on delivery.",
+   "price": 2400,
+   "categoryAr": "أثاث صغير",
+   "categoryEn": "Small Furniture",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-22",
+   "titleAr": "كرسي مكتب مريح",
+   "titleEn": "Comfort Office Chair",
+   "descriptionAr": "كرسي مكتب مريح اختيار عملي بجودة مضمونة وقطع بسيطة تغير شكل المكان.",
+   "descriptionEn": "Comfort Office Chair: a practical pick with guaranteed quality and simple pieces that transform the space.",
+   "price": 3200,
+   "compareAtPrice": 4160,
+   "categoryAr": "أثاث صغير",
+   "categoryEn": "Small Furniture",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-23",
+   "titleAr": "إضاءة أرضية قوسية",
+   "titleEn": "Arc Floor Lamp",
+   "descriptionAr": "إضاءة أرضية قوسية بتفاصيل مدروسة وقطع بسيطة تغير شكل المكان.",
+   "descriptionEn": "Arc Floor Lamp with thoughtful details and simple pieces that transform the space.",
+   "price": 1750,
+   "categoryAr": "ديكور",
+   "categoryEn": "Decor",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-24",
+   "titleAr": "نبات بامبو الحظ",
+   "titleEn": "Lucky Bamboo Plant",
+   "descriptionAr": "نبات بامبو الحظ من تشكيلتنا المختارة: قطع بسيطة تغير شكل المكان وسعر واضح.",
+   "descriptionEn": "Lucky Bamboo Plant from our curated collection: simple pieces that transform the space at a clear price.",
+   "price": 240,
+   "categoryAr": "نباتات داخلية",
+   "categoryEn": "Indoor Plants",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-25",
+   "titleAr": "صبار صغير للمكتب",
+   "titleEn": "Small Desk Cactus",
+   "descriptionAr": "صبار صغير للمكتب — قطع بسيطة تغير شكل المكان، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Small Desk Cactus — simple pieces that transform the space, with fast delivery and cash on delivery.",
+   "price": 150,
+   "compareAtPrice": 200,
+   "categoryAr": "نباتات داخلية",
+   "categoryEn": "Indoor Plants",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-26",
+   "titleAr": "أصيص تعليق حائطي",
+   "titleEn": "Wall Hanging Pot",
+   "descriptionAr": "أصيص تعليق حائطي اختيار عملي بجودة مضمونة وقطع بسيطة تغير شكل المكان.",
+   "descriptionEn": "Wall Hanging Pot: a practical pick with guaranteed quality and simple pieces that transform the space.",
+   "price": 260,
+   "categoryAr": "أصص ومزهريات",
+   "categoryEn": "Pots & Vases",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-27",
+   "titleAr": "سلة تخزين خوص",
+   "titleEn": "Wicker Storage Basket",
+   "descriptionAr": "سلة تخزين خوص بتفاصيل مدروسة وقطع بسيطة تغير شكل المكان.",
+   "descriptionEn": "Wicker Storage Basket with thoughtful details and simple pieces that transform the space.",
+   "price": 420,
+   "categoryAr": "ديكور",
+   "categoryEn": "Decor",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-28",
+   "titleAr": "ستارة كتان طبيعية",
+   "titleEn": "Natural Linen Curtain",
+   "descriptionAr": "ستارة كتان طبيعية من تشكيلتنا المختارة: قطع بسيطة تغير شكل المكان وسعر واضح.",
+   "descriptionEn": "Natural Linen Curtain from our curated collection: simple pieces that transform the space at a clear price.",
+   "price": 890,
+   "compareAtPrice": 1160,
+   "categoryAr": "ديكور",
+   "categoryEn": "Decor",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-29",
+   "titleAr": "مفرش طاولة قطن",
+   "titleEn": "Cotton Table Runner",
+   "descriptionAr": "مفرش طاولة قطن — قطع بسيطة تغير شكل المكان، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Cotton Table Runner — simple pieces that transform the space, with fast delivery and cash on delivery.",
+   "price": 340,
+   "categoryAr": "ديكور",
+   "categoryEn": "Decor",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-30",
+   "titleAr": "وحدة تخزين قماشية",
+   "titleEn": "Fabric Storage Unit",
+   "descriptionAr": "وحدة تخزين قماشية اختيار عملي بجودة مضمونة وقطع بسيطة تغير شكل المكان.",
+   "descriptionEn": "Fabric Storage Unit: a practical pick with guaranteed quality and simple pieces that transform the space.",
+   "price": 760,
+   "categoryAr": "أثاث صغير",
+   "categoryEn": "Small Furniture",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-31",
+   "titleAr": "نبات ريحان للمطبخ",
+   "titleEn": "Kitchen Basil Plant",
+   "descriptionAr": "نبات ريحان للمطبخ بتفاصيل مدروسة وقطع بسيطة تغير شكل المكان.",
+   "descriptionEn": "Kitchen Basil Plant with thoughtful details and simple pieces that transform the space.",
+   "price": 120,
+   "compareAtPrice": 160,
+   "categoryAr": "نباتات داخلية",
+   "categoryEn": "Indoor Plants",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-32",
+   "titleAr": "أعشاب عطرية مجموعة",
+   "titleEn": "Aromatic Herb Set",
+   "descriptionAr": "أعشاب عطرية مجموعة من تشكيلتنا المختارة: قطع بسيطة تغير شكل المكان وسعر واضح.",
+   "descriptionEn": "Aromatic Herb Set from our curated collection: simple pieces that transform the space at a clear price.",
+   "price": 380,
+   "categoryAr": "نباتات داخلية",
+   "categoryEn": "Indoor Plants",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-33",
+   "titleAr": "مزهرية فخارية ريفية",
+   "titleEn": "Rustic Clay Vase",
+   "descriptionAr": "مزهرية فخارية ريفية — قطع بسيطة تغير شكل المكان، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Rustic Clay Vase — simple pieces that transform the space, with fast delivery and cash on delivery.",
+   "price": 460,
+   "categoryAr": "أصص ومزهريات",
+   "categoryEn": "Pots & Vases",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-34",
+   "titleAr": "لوحة نباتية مؤطرة",
+   "titleEn": "Framed Botanical Print",
+   "descriptionAr": "لوحة نباتية مؤطرة اختيار عملي بجودة مضمونة وقطع بسيطة تغير شكل المكان.",
+   "descriptionEn": "Framed Botanical Print: a practical pick with guaranteed quality and simple pieces that transform the space.",
+   "price": 680,
+   "compareAtPrice": 880,
+   "categoryAr": "ديكور",
+   "categoryEn": "Decor",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-35",
+   "titleAr": "مصباح سقف معلق",
+   "titleEn": "Pendant Ceiling Lamp",
+   "descriptionAr": "مصباح سقف معلق بتفاصيل مدروسة وقطع بسيطة تغير شكل المكان.",
+   "descriptionEn": "Pendant Ceiling Lamp with thoughtful details and simple pieces that transform the space.",
+   "price": 1350,
+   "categoryAr": "ديكور",
+   "categoryEn": "Decor",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-36",
+   "titleAr": "بوف قماشي دائري",
+   "titleEn": "Round Fabric Pouf",
+   "descriptionAr": "بوف قماشي دائري من تشكيلتنا المختارة: قطع بسيطة تغير شكل المكان وسعر واضح.",
+   "descriptionEn": "Round Fabric Pouf from our curated collection: simple pieces that transform the space at a clear price.",
+   "price": 820,
+   "categoryAr": "أثاث صغير",
+   "categoryEn": "Small Furniture",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-37",
+   "titleAr": "طقم أصص خزفية 3 قطع",
+   "titleEn": "Ceramic Pot Set 3 Pieces",
+   "descriptionAr": "طقم أصص خزفية 3 قطع — قطع بسيطة تغير شكل المكان، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Ceramic Pot Set 3 Pieces — simple pieces that transform the space, with fast delivery and cash on delivery.",
+   "price": 540,
+   "compareAtPrice": 700,
+   "categoryAr": "أصص ومزهريات",
+   "categoryEn": "Pots & Vases",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-38",
+   "titleAr": "نبات سانسيفيريا طويل",
+   "titleEn": "Tall Snake Plant",
+   "descriptionAr": "نبات سانسيفيريا طويل اختيار عملي بجودة مضمونة وقطع بسيطة تغير شكل المكان.",
+   "descriptionEn": "Tall Snake Plant: a practical pick with guaranteed quality and simple pieces that transform the space.",
+   "price": 620,
+   "categoryAr": "نباتات داخلية",
+   "categoryEn": "Indoor Plants",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-39",
+   "titleAr": "رذاذ عناية بالأوراق",
+   "titleEn": "Leaf Care Spray",
+   "descriptionAr": "رذاذ عناية بالأوراق بتفاصيل مدروسة وقطع بسيطة تغير شكل المكان.",
+   "descriptionEn": "Leaf Care Spray with thoughtful details and simple pieces that transform the space.",
+   "price": 140,
+   "categoryAr": "نباتات داخلية",
+   "categoryEn": "Indoor Plants",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "plants_home-bank-40",
+   "titleAr": "تربة زراعية جاهزة 5كجم",
+   "titleEn": "Ready Potting Soil 5kg",
+   "descriptionAr": "تربة زراعية جاهزة 5كجم من تشكيلتنا المختارة: قطع بسيطة تغير شكل المكان وسعر واضح.",
+   "descriptionEn": "Ready Potting Soil 5kg from our curated collection: simple pieces that transform the space at a clear price.",
+   "price": 160,
+   "compareAtPrice": 210,
+   "categoryAr": "نباتات داخلية",
+   "categoryEn": "Indoor Plants",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  }
+ ]
+}

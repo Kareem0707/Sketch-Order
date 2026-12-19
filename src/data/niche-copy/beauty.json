@@ -1,0 +1,1044 @@
+{
+ "niche": "beauty",
+ "version": 1,
+ "categoriesAr": [
+  "عناية بالبشرة",
+  "مكياج",
+  "عناية بالشعر",
+  "عناية بالجسم"
+ ],
+ "categoriesEn": [
+  "Skincare",
+  "Makeup",
+  "Hair Care",
+  "Body Care"
+ ],
+ "variants": [
+  {
+   "id": "beauty-v1",
+   "ar": {
+    "heroTitle": "عناية ومكياج يبدأ من هنا",
+    "subtitle": "منتجات أصلية تناسب بشرتك — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "عناية بالبشرة",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Beauty Care Starts Here",
+    "subtitle": "original products for your skin — order now with cash on delivery to your door.",
+    "eyebrow": "Skincare",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "beauty-v2",
+   "ar": {
+    "heroTitle": "عناية ومكياج على مزاجك",
+    "subtitle": "تشكيلة مختارة من عناية ومكياج، منتجات أصلية تناسب بشرتك، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "مكياج",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Beauty Care Your Way",
+    "subtitle": "A curated Beauty Care collection, original products for your skin, clear prices at first glance.",
+    "eyebrow": "Makeup",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "beauty-v3",
+   "ar": {
+    "heroTitle": "أحلى عناية ومكياج في مكان واحد",
+    "subtitle": "منتجات أصلية تناسب بشرتك وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "عناية بالشعر",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "The Best Beauty Care in One Place",
+    "subtitle": "original products for your skin and an easy shopping experience from click to delivery.",
+    "eyebrow": "Hair Care",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "beauty-v4",
+   "ar": {
+    "heroTitle": "عناية ومكياج بجودة تليق بيك",
+    "subtitle": "اختر عناية ومكياج اللي يناسبك: منتجات أصلية تناسب بشرتك واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "عناية بالجسم",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Beauty Care with Quality You Deserve",
+    "subtitle": "Pick the Beauty Care that fits you: original products for your skin and easy 14-day exchange.",
+    "eyebrow": "Body Care",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "beauty-v5",
+   "ar": {
+    "heroTitle": "تشكيلة عناية ومكياج مختارة بعناية",
+    "subtitle": "منتجات أصلية تناسب بشرتك — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "عناية بالبشرة",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "A Carefully Curated Beauty Care Collection",
+    "subtitle": "original products for your skin — quality you can rely on in every order.",
+    "eyebrow": "Skincare",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "beauty-v6",
+   "ar": {
+    "heroTitle": "عناية ومكياج لكل يوم وكل مناسبة",
+    "subtitle": "منتجات أصلية تناسب بشرتك — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "مكياج",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Beauty Care for Every Day",
+    "subtitle": "original products for your skin — order now with cash on delivery to your door.",
+    "eyebrow": "Makeup",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "beauty-v7",
+   "ar": {
+    "heroTitle": "اكتشف عناية ومكياج الجديد",
+    "subtitle": "تشكيلة مختارة من عناية ومكياج، منتجات أصلية تناسب بشرتك، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "عناية بالشعر",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Discover New Beauty Care",
+    "subtitle": "A curated Beauty Care collection, original products for your skin, clear prices at first glance.",
+    "eyebrow": "Hair Care",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "beauty-v8",
+   "ar": {
+    "heroTitle": "عناية ومكياج بأسعار واضحة",
+    "subtitle": "منتجات أصلية تناسب بشرتك وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "عناية بالجسم",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Beauty Care at Clear Prices",
+    "subtitle": "original products for your skin and an easy shopping experience from click to delivery.",
+    "eyebrow": "Body Care",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "beauty-v9",
+   "ar": {
+    "heroTitle": "عناية ومكياج وصل حديثاً",
+    "subtitle": "اختر عناية ومكياج اللي يناسبك: منتجات أصلية تناسب بشرتك واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "عناية بالبشرة",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Fresh Beauty Care Just Arrived",
+    "subtitle": "Pick the Beauty Care that fits you: original products for your skin and easy 14-day exchange.",
+    "eyebrow": "Skincare",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "beauty-v10",
+   "ar": {
+    "heroTitle": "أفضل عناية ومكياج لهذا الموسم",
+    "subtitle": "منتجات أصلية تناسب بشرتك — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "مكياج",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "The Best Beauty Care This Season",
+    "subtitle": "original products for your skin — quality you can rely on in every order.",
+    "eyebrow": "Makeup",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "beauty-v11",
+   "ar": {
+    "heroTitle": "عناية ومكياج بذوق هادي وراقي",
+    "subtitle": "منتجات أصلية تناسب بشرتك — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "عناية بالشعر",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Beauty Care with Calm Elegant Taste",
+    "subtitle": "original products for your skin — order now with cash on delivery to your door.",
+    "eyebrow": "Hair Care",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "beauty-v12",
+   "ar": {
+    "heroTitle": "عناية ومكياج يجمع الجودة والسعر",
+    "subtitle": "تشكيلة مختارة من عناية ومكياج، منتجات أصلية تناسب بشرتك، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "عناية بالجسم",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Beauty Care Where Quality Meets Price",
+    "subtitle": "A curated Beauty Care collection, original products for your skin, clear prices at first glance.",
+    "eyebrow": "Body Care",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "beauty-v13",
+   "ar": {
+    "heroTitle": "خلي عناية ومكياج اختيارك الأول",
+    "subtitle": "منتجات أصلية تناسب بشرتك وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "عناية بالبشرة",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Make Beauty Care Your First Choice",
+    "subtitle": "original products for your skin and an easy shopping experience from click to delivery.",
+    "eyebrow": "Skincare",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "beauty-v14",
+   "ar": {
+    "heroTitle": "عناية ومكياج بتفاصيل مظبوطة",
+    "subtitle": "اختر عناية ومكياج اللي يناسبك: منتجات أصلية تناسب بشرتك واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "مكياج",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Beauty Care with Perfect Details",
+    "subtitle": "Pick the Beauty Care that fits you: original products for your skin and easy 14-day exchange.",
+    "eyebrow": "Makeup",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "beauty-v15",
+   "ar": {
+    "heroTitle": "تشكيلة عناية ومكياج ما تتفوتش",
+    "subtitle": "منتجات أصلية تناسب بشرتك — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "عناية بالشعر",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "A Beauty Care Collection Not to Miss",
+    "subtitle": "original products for your skin — quality you can rely on in every order.",
+    "eyebrow": "Hair Care",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "beauty-v16",
+   "ar": {
+    "heroTitle": "عناية ومكياج من القلب لبيتك",
+    "subtitle": "منتجات أصلية تناسب بشرتك — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "عناية بالجسم",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Beauty Care from Our Heart to Your Home",
+    "subtitle": "original products for your skin — order now with cash on delivery to your door.",
+    "eyebrow": "Body Care",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "beauty-v17",
+   "ar": {
+    "heroTitle": "عناية ومكياج عملي وأنيق",
+    "subtitle": "تشكيلة مختارة من عناية ومكياج، منتجات أصلية تناسب بشرتك، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "عناية بالبشرة",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Practical Elegant Beauty Care",
+    "subtitle": "A curated Beauty Care collection, original products for your skin, clear prices at first glance.",
+    "eyebrow": "Skincare",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "beauty-v18",
+   "ar": {
+    "heroTitle": "أحدث صيحات عناية ومكياج",
+    "subtitle": "منتجات أصلية تناسب بشرتك وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "مكياج",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "The Latest Beauty Care Trends",
+    "subtitle": "original products for your skin and an easy shopping experience from click to delivery.",
+    "eyebrow": "Makeup",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "beauty-v19",
+   "ar": {
+    "heroTitle": "عناية ومكياج يستاهل التجربة",
+    "subtitle": "اختر عناية ومكياج اللي يناسبك: منتجات أصلية تناسب بشرتك واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "عناية بالشعر",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Beauty Care Worth Trying",
+    "subtitle": "Pick the Beauty Care that fits you: original products for your skin and easy 14-day exchange.",
+    "eyebrow": "Hair Care",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "beauty-v20",
+   "ar": {
+    "heroTitle": "عناية ومكياج بلمسة مختلفة",
+    "subtitle": "منتجات أصلية تناسب بشرتك — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "عناية بالجسم",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Beauty Care with a Different Touch",
+    "subtitle": "original products for your skin — quality you can rely on in every order.",
+    "eyebrow": "Body Care",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "beauty-v21",
+   "ar": {
+    "heroTitle": "كل عناية ومكياج اللي تحتاجه",
+    "subtitle": "منتجات أصلية تناسب بشرتك — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "عناية بالبشرة",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "All the Beauty Care You Need",
+    "subtitle": "original products for your skin — order now with cash on delivery to your door.",
+    "eyebrow": "Skincare",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "beauty-v22",
+   "ar": {
+    "heroTitle": "عناية ومكياج بجودة مضمونة",
+    "subtitle": "تشكيلة مختارة من عناية ومكياج، منتجات أصلية تناسب بشرتك، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "مكياج",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Beauty Care with Guaranteed Quality",
+    "subtitle": "A curated Beauty Care collection, original products for your skin, clear prices at first glance.",
+    "eyebrow": "Makeup",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "beauty-v23",
+   "ar": {
+    "heroTitle": "اختيارات عناية ومكياج الأذكى",
+    "subtitle": "منتجات أصلية تناسب بشرتك وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "عناية بالشعر",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "The Smartest Beauty Care Picks",
+    "subtitle": "original products for your skin and an easy shopping experience from click to delivery.",
+    "eyebrow": "Hair Care",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "beauty-v24",
+   "ar": {
+    "heroTitle": "عناية ومكياج لذوقك الخاص",
+    "subtitle": "اختر عناية ومكياج اللي يناسبك: منتجات أصلية تناسب بشرتك واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "عناية بالجسم",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Beauty Care for Your Own Taste",
+    "subtitle": "Pick the Beauty Care that fits you: original products for your skin and easy 14-day exchange.",
+    "eyebrow": "Body Care",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "beauty-v25",
+   "ar": {
+    "heroTitle": "عناية ومكياج بسعر يناسبك",
+    "subtitle": "منتجات أصلية تناسب بشرتك — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "عناية بالبشرة",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Beauty Care at a Price That Fits",
+    "subtitle": "original products for your skin — quality you can rely on in every order.",
+    "eyebrow": "Skincare",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "beauty-v26",
+   "ar": {
+    "heroTitle": "تشكيلة عناية ومكياج المتكاملة",
+    "subtitle": "منتجات أصلية تناسب بشرتك — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "مكياج",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "The Complete Beauty Care Collection",
+    "subtitle": "original products for your skin — order now with cash on delivery to your door.",
+    "eyebrow": "Makeup",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "beauty-v27",
+   "ar": {
+    "heroTitle": "عناية ومكياج يليق بكل الأذواق",
+    "subtitle": "تشكيلة مختارة من عناية ومكياج، منتجات أصلية تناسب بشرتك، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "عناية بالشعر",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Beauty Care for Every Taste",
+    "subtitle": "A curated Beauty Care collection, original products for your skin, clear prices at first glance.",
+    "eyebrow": "Hair Care",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "beauty-v28",
+   "ar": {
+    "heroTitle": "عناية ومكياج جديد كل أسبوع",
+    "subtitle": "منتجات أصلية تناسب بشرتك وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "عناية بالجسم",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "New Beauty Care Every Week",
+    "subtitle": "original products for your skin and an easy shopping experience from click to delivery.",
+    "eyebrow": "Body Care",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "beauty-v29",
+   "ar": {
+    "heroTitle": "عناية ومكياج بعناية في كل تفصيلة",
+    "subtitle": "اختر عناية ومكياج اللي يناسبك: منتجات أصلية تناسب بشرتك واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "عناية بالبشرة",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Beauty Care Cared for in Every Detail",
+    "subtitle": "Pick the Beauty Care that fits you: original products for your skin and easy 14-day exchange.",
+    "eyebrow": "Skincare",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "beauty-v30",
+   "ar": {
+    "heroTitle": "عناية ومكياج اختيار العيلة كلها",
+    "subtitle": "منتجات أصلية تناسب بشرتك — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "مكياج",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Beauty Care the Whole Family Chooses",
+    "subtitle": "original products for your skin — quality you can rely on in every order.",
+    "eyebrow": "Makeup",
+    "cta": "Pick Yours"
+   }
+  }
+ ],
+ "products": [
+  {
+   "id": "beauty-bank-1",
+   "titleAr": "تونر ماء ورد طبيعي",
+   "titleEn": "Natural Rose Water Toner",
+   "descriptionAr": "تونر ماء ورد طبيعي — منتجات أصلية تناسب بشرتك، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Natural Rose Water Toner — original products for your skin, with fast delivery and cash on delivery.",
+   "price": 190,
+   "compareAtPrice": 250,
+   "categoryAr": "عناية بالبشرة",
+   "categoryEn": "Skincare",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-2",
+   "titleAr": "واقي شمس خفيف SPF50",
+   "titleEn": "Light Sunscreen SPF50",
+   "descriptionAr": "واقي شمس خفيف SPF50 اختيار عملي بجودة مضمونة ومنتجات أصلية تناسب بشرتك.",
+   "descriptionEn": "Light Sunscreen SPF50: a practical pick with guaranteed quality and original products for your skin.",
+   "price": 340,
+   "categoryAr": "عناية بالبشرة",
+   "categoryEn": "Skincare",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-3",
+   "titleAr": "أحمر شفاه ثابت",
+   "titleEn": "Long-Lasting Lipstick",
+   "descriptionAr": "أحمر شفاه ثابت بتفاصيل مدروسة ومنتجات أصلية تناسب بشرتك.",
+   "descriptionEn": "Long-Lasting Lipstick with thoughtful details and original products for your skin.",
+   "price": 280,
+   "categoryAr": "مكياج",
+   "categoryEn": "Makeup",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-4",
+   "titleAr": "ماسكارا مكثفة",
+   "titleEn": "Volumizing Mascara",
+   "descriptionAr": "ماسكارا مكثفة من تشكيلتنا المختارة: منتجات أصلية تناسب بشرتك وسعر واضح.",
+   "descriptionEn": "Volumizing Mascara from our curated collection: original products for your skin at a clear price.",
+   "price": 320,
+   "compareAtPrice": 420,
+   "categoryAr": "مكياج",
+   "categoryEn": "Makeup",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-5",
+   "titleAr": "زيت أرجان للشعر",
+   "titleEn": "Argan Hair Oil",
+   "descriptionAr": "زيت أرجان للشعر — منتجات أصلية تناسب بشرتك، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Argan Hair Oil — original products for your skin, with fast delivery and cash on delivery.",
+   "price": 380,
+   "categoryAr": "عناية بالشعر",
+   "categoryEn": "Hair Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-6",
+   "titleAr": "شامبو خالٍ من السلفات",
+   "titleEn": "Sulfate-Free Shampoo",
+   "descriptionAr": "شامبو خالٍ من السلفات اختيار عملي بجودة مضمونة ومنتجات أصلية تناسب بشرتك.",
+   "descriptionEn": "Sulfate-Free Shampoo: a practical pick with guaranteed quality and original products for your skin.",
+   "price": 260,
+   "categoryAr": "عناية بالشعر",
+   "categoryEn": "Hair Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-7",
+   "titleAr": "لوشن جسم بالفانيليا",
+   "titleEn": "Vanilla Body Lotion",
+   "descriptionAr": "لوشن جسم بالفانيليا بتفاصيل مدروسة ومنتجات أصلية تناسب بشرتك.",
+   "descriptionEn": "Vanilla Body Lotion with thoughtful details and original products for your skin.",
+   "price": 240,
+   "compareAtPrice": 310,
+   "categoryAr": "عناية بالجسم",
+   "categoryEn": "Body Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-8",
+   "titleAr": "مقشر سكر طبيعي",
+   "titleEn": "Natural Sugar Scrub",
+   "descriptionAr": "مقشر سكر طبيعي من تشكيلتنا المختارة: منتجات أصلية تناسب بشرتك وسعر واضح.",
+   "descriptionEn": "Natural Sugar Scrub from our curated collection: original products for your skin at a clear price.",
+   "price": 210,
+   "categoryAr": "عناية بالجسم",
+   "categoryEn": "Body Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-9",
+   "titleAr": "طقم فرش مكياج احترافي",
+   "titleEn": "Professional Makeup Brush Set",
+   "descriptionAr": "طقم فرش مكياج احترافي — منتجات أصلية تناسب بشرتك، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Professional Makeup Brush Set — original products for your skin, with fast delivery and cash on delivery.",
+   "price": 450,
+   "categoryAr": "مكياج",
+   "categoryEn": "Makeup",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-10",
+   "titleAr": "ماسك طين وردي",
+   "titleEn": "Pink Clay Mask",
+   "descriptionAr": "ماسك طين وردي اختيار عملي بجودة مضمونة ومنتجات أصلية تناسب بشرتك.",
+   "descriptionEn": "Pink Clay Mask: a practical pick with guaranteed quality and original products for your skin.",
+   "price": 260,
+   "compareAtPrice": 340,
+   "categoryAr": "عناية بالبشرة",
+   "categoryEn": "Skincare",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-11",
+   "titleAr": "بوكس عناية هدية",
+   "titleEn": "Beauty Care Gift Box",
+   "descriptionAr": "بوكس عناية هدية بتفاصيل مدروسة ومنتجات أصلية تناسب بشرتك.",
+   "descriptionEn": "Beauty Care Gift Box with thoughtful details and original products for your skin.",
+   "price": 780,
+   "categoryAr": "عناية بالجسم",
+   "categoryEn": "Body Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-12",
+   "titleAr": "معطر شعر خفيف",
+   "titleEn": "Light Hair Perfume",
+   "descriptionAr": "معطر شعر خفيف من تشكيلتنا المختارة: منتجات أصلية تناسب بشرتك وسعر واضح.",
+   "descriptionEn": "Light Hair Perfume from our curated collection: original products for your skin at a clear price.",
+   "price": 300,
+   "categoryAr": "عناية بالشعر",
+   "categoryEn": "Hair Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-13",
+   "titleAr": "سيروم فيتامين سي",
+   "titleEn": "Vitamin C Serum",
+   "descriptionAr": "سيروم فيتامين سي — منتجات أصلية تناسب بشرتك، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Vitamin C Serum — original products for your skin, with fast delivery and cash on delivery.",
+   "price": 420,
+   "compareAtPrice": 550,
+   "categoryAr": "عناية بالبشرة",
+   "categoryEn": "Skincare",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-14",
+   "titleAr": "كريم ترطيب عميق",
+   "titleEn": "Deep Moisturizing Cream",
+   "descriptionAr": "كريم ترطيب عميق اختيار عملي بجودة مضمونة ومنتجات أصلية تناسب بشرتك.",
+   "descriptionEn": "Deep Moisturizing Cream: a practical pick with guaranteed quality and original products for your skin.",
+   "price": 310,
+   "categoryAr": "عناية بالبشرة",
+   "categoryEn": "Skincare",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-15",
+   "titleAr": "غسول وجه لطيف",
+   "titleEn": "Gentle Face Wash",
+   "descriptionAr": "غسول وجه لطيف بتفاصيل مدروسة ومنتجات أصلية تناسب بشرتك.",
+   "descriptionEn": "Gentle Face Wash with thoughtful details and original products for your skin.",
+   "price": 230,
+   "categoryAr": "عناية بالبشرة",
+   "categoryEn": "Skincare",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-16",
+   "titleAr": "كريم أساس خفيف",
+   "titleEn": "Light Foundation",
+   "descriptionAr": "كريم أساس خفيف من تشكيلتنا المختارة: منتجات أصلية تناسب بشرتك وسعر واضح.",
+   "descriptionEn": "Light Foundation from our curated collection: original products for your skin at a clear price.",
+   "price": 360,
+   "compareAtPrice": 470,
+   "categoryAr": "مكياج",
+   "categoryEn": "Makeup",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-17",
+   "titleAr": "بلاشر وردي طبيعي",
+   "titleEn": "Natural Pink Blush",
+   "descriptionAr": "بلاشر وردي طبيعي — منتجات أصلية تناسب بشرتك، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Natural Pink Blush — original products for your skin, with fast delivery and cash on delivery.",
+   "price": 240,
+   "categoryAr": "مكياج",
+   "categoryEn": "Makeup",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-18",
+   "titleAr": "آيلاينر ثابت مقاوم للماء",
+   "titleEn": "Waterproof Eyeliner",
+   "descriptionAr": "آيلاينر ثابت مقاوم للماء اختيار عملي بجودة مضمونة ومنتجات أصلية تناسب بشرتك.",
+   "descriptionEn": "Waterproof Eyeliner: a practical pick with guaranteed quality and original products for your skin.",
+   "price": 220,
+   "categoryAr": "مكياج",
+   "categoryEn": "Makeup",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-19",
+   "titleAr": "ظلال عيون ترابية",
+   "titleEn": "Earthy Eyeshadow Palette",
+   "descriptionAr": "ظلال عيون ترابية بتفاصيل مدروسة ومنتجات أصلية تناسب بشرتك.",
+   "descriptionEn": "Earthy Eyeshadow Palette with thoughtful details and original products for your skin.",
+   "price": 480,
+   "compareAtPrice": 620,
+   "categoryAr": "مكياج",
+   "categoryEn": "Makeup",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-20",
+   "titleAr": "ماسك شعر بالكيراتين",
+   "titleEn": "Keratin Hair Mask",
+   "descriptionAr": "ماسك شعر بالكيراتين من تشكيلتنا المختارة: منتجات أصلية تناسب بشرتك وسعر واضح.",
+   "descriptionEn": "Keratin Hair Mask from our curated collection: original products for your skin at a clear price.",
+   "price": 340,
+   "categoryAr": "عناية بالشعر",
+   "categoryEn": "Hair Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-21",
+   "titleAr": "بلسم شعر مرطب",
+   "titleEn": "Moisturizing Hair Conditioner",
+   "descriptionAr": "بلسم شعر مرطب — منتجات أصلية تناسب بشرتك، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Moisturizing Hair Conditioner — original products for your skin, with fast delivery and cash on delivery.",
+   "price": 250,
+   "categoryAr": "عناية بالشعر",
+   "categoryEn": "Hair Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-22",
+   "titleAr": "زيت جسم باللوز",
+   "titleEn": "Almond Body Oil",
+   "descriptionAr": "زيت جسم باللوز اختيار عملي بجودة مضمونة ومنتجات أصلية تناسب بشرتك.",
+   "descriptionEn": "Almond Body Oil: a practical pick with guaranteed quality and original products for your skin.",
+   "price": 290,
+   "compareAtPrice": 380,
+   "categoryAr": "عناية بالجسم",
+   "categoryEn": "Body Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-23",
+   "titleAr": "كريم يدين مغذي",
+   "titleEn": "Nourishing Hand Cream",
+   "descriptionAr": "كريم يدين مغذي بتفاصيل مدروسة ومنتجات أصلية تناسب بشرتك.",
+   "descriptionEn": "Nourishing Hand Cream with thoughtful details and original products for your skin.",
+   "price": 160,
+   "categoryAr": "عناية بالجسم",
+   "categoryEn": "Body Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-24",
+   "titleAr": "مزيل مكياج لطيف",
+   "titleEn": "Gentle Makeup Remover",
+   "descriptionAr": "مزيل مكياج لطيف من تشكيلتنا المختارة: منتجات أصلية تناسب بشرتك وسعر واضح.",
+   "descriptionEn": "Gentle Makeup Remover from our curated collection: original products for your skin at a clear price.",
+   "price": 210,
+   "categoryAr": "عناية بالبشرة",
+   "categoryEn": "Skincare",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-25",
+   "titleAr": "قطن إزالة مكياج عضوي",
+   "titleEn": "Organic Makeup Cotton Pads",
+   "descriptionAr": "قطن إزالة مكياج عضوي — منتجات أصلية تناسب بشرتك، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Organic Makeup Cotton Pads — original products for your skin, with fast delivery and cash on delivery.",
+   "price": 90,
+   "compareAtPrice": 120,
+   "categoryAr": "عناية بالبشرة",
+   "categoryEn": "Skincare",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-26",
+   "titleAr": "سيروم هيالورونيك",
+   "titleEn": "Hyaluronic Acid Serum",
+   "descriptionAr": "سيروم هيالورونيك اختيار عملي بجودة مضمونة ومنتجات أصلية تناسب بشرتك.",
+   "descriptionEn": "Hyaluronic Acid Serum: a practical pick with guaranteed quality and original products for your skin.",
+   "price": 460,
+   "categoryAr": "عناية بالبشرة",
+   "categoryEn": "Skincare",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-27",
+   "titleAr": "كريم عين للهالات",
+   "titleEn": "Dark Circle Eye Cream",
+   "descriptionAr": "كريم عين للهالات بتفاصيل مدروسة ومنتجات أصلية تناسب بشرتك.",
+   "descriptionEn": "Dark Circle Eye Cream with thoughtful details and original products for your skin.",
+   "price": 380,
+   "categoryAr": "عناية بالبشرة",
+   "categoryEn": "Skincare",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-28",
+   "titleAr": "بودرة تثبيت شفافة",
+   "titleEn": "Translucent Setting Powder",
+   "descriptionAr": "بودرة تثبيت شفافة من تشكيلتنا المختارة: منتجات أصلية تناسب بشرتك وسعر واضح.",
+   "descriptionEn": "Translucent Setting Powder from our curated collection: original products for your skin at a clear price.",
+   "price": 300,
+   "compareAtPrice": 390,
+   "categoryAr": "مكياج",
+   "categoryEn": "Makeup",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-29",
+   "titleAr": "ملمع شفاه طبيعي",
+   "titleEn": "Natural Lip Gloss",
+   "descriptionAr": "ملمع شفاه طبيعي — منتجات أصلية تناسب بشرتك، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Natural Lip Gloss — original products for your skin, with fast delivery and cash on delivery.",
+   "price": 200,
+   "categoryAr": "مكياج",
+   "categoryEn": "Makeup",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-30",
+   "titleAr": "قلم حواجب دقيق",
+   "titleEn": "Precise Eyebrow Pencil",
+   "descriptionAr": "قلم حواجب دقيق اختيار عملي بجودة مضمونة ومنتجات أصلية تناسب بشرتك.",
+   "descriptionEn": "Precise Eyebrow Pencil: a practical pick with guaranteed quality and original products for your skin.",
+   "price": 180,
+   "categoryAr": "مكياج",
+   "categoryEn": "Makeup",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-31",
+   "titleAr": "شامبو ضد القشرة",
+   "titleEn": "Anti-Dandruff Shampoo",
+   "descriptionAr": "شامبو ضد القشرة بتفاصيل مدروسة ومنتجات أصلية تناسب بشرتك.",
+   "descriptionEn": "Anti-Dandruff Shampoo with thoughtful details and original products for your skin.",
+   "price": 270,
+   "compareAtPrice": 350,
+   "categoryAr": "عناية بالشعر",
+   "categoryEn": "Hair Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-32",
+   "titleAr": "سيروم شعر ضد التقصف",
+   "titleEn": "Anti-Split Hair Serum",
+   "descriptionAr": "سيروم شعر ضد التقصف من تشكيلتنا المختارة: منتجات أصلية تناسب بشرتك وسعر واضح.",
+   "descriptionEn": "Anti-Split Hair Serum from our curated collection: original products for your skin at a clear price.",
+   "price": 330,
+   "categoryAr": "عناية بالشعر",
+   "categoryEn": "Hair Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-33",
+   "titleAr": "زبدة جسم بالشيا",
+   "titleEn": "Shea Body Butter",
+   "descriptionAr": "زبدة جسم بالشيا — منتجات أصلية تناسب بشرتك، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Shea Body Butter — original products for your skin, with fast delivery and cash on delivery.",
+   "price": 320,
+   "categoryAr": "عناية بالجسم",
+   "categoryEn": "Body Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-34",
+   "titleAr": "صابون طبيعي بالعسل",
+   "titleEn": "Natural Honey Soap",
+   "descriptionAr": "صابون طبيعي بالعسل اختيار عملي بجودة مضمونة ومنتجات أصلية تناسب بشرتك.",
+   "descriptionEn": "Natural Honey Soap: a practical pick with guaranteed quality and original products for your skin.",
+   "price": 120,
+   "compareAtPrice": 160,
+   "categoryAr": "عناية بالجسم",
+   "categoryEn": "Body Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-35",
+   "titleAr": "مقشر شفاه بالسكر",
+   "titleEn": "Sugar Lip Scrub",
+   "descriptionAr": "مقشر شفاه بالسكر بتفاصيل مدروسة ومنتجات أصلية تناسب بشرتك.",
+   "descriptionEn": "Sugar Lip Scrub with thoughtful details and original products for your skin.",
+   "price": 130,
+   "categoryAr": "عناية بالبشرة",
+   "categoryEn": "Skincare",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-36",
+   "titleAr": "ماسك وجه ورقي مرطب",
+   "titleEn": "Hydrating Sheet Mask",
+   "descriptionAr": "ماسك وجه ورقي مرطب من تشكيلتنا المختارة: منتجات أصلية تناسب بشرتك وسعر واضح.",
+   "descriptionEn": "Hydrating Sheet Mask from our curated collection: original products for your skin at a clear price.",
+   "price": 85,
+   "categoryAr": "عناية بالبشرة",
+   "categoryEn": "Skincare",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-37",
+   "titleAr": "كريم تفتيح ليلي",
+   "titleEn": "Night Brightening Cream",
+   "descriptionAr": "كريم تفتيح ليلي — منتجات أصلية تناسب بشرتك، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Night Brightening Cream — original products for your skin, with fast delivery and cash on delivery.",
+   "price": 410,
+   "compareAtPrice": 530,
+   "categoryAr": "عناية بالبشرة",
+   "categoryEn": "Skincare",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-38",
+   "titleAr": "طقم عناية أظافر",
+   "titleEn": "Nail Care Set",
+   "descriptionAr": "طقم عناية أظافر اختيار عملي بجودة مضمونة ومنتجات أصلية تناسب بشرتك.",
+   "descriptionEn": "Nail Care Set: a practical pick with guaranteed quality and original products for your skin.",
+   "price": 280,
+   "categoryAr": "عناية بالجسم",
+   "categoryEn": "Body Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-39",
+   "titleAr": "طلاء أظافر سريع الجفاف",
+   "titleEn": "Quick-Dry Nail Polish",
+   "descriptionAr": "طلاء أظافر سريع الجفاف بتفاصيل مدروسة ومنتجات أصلية تناسب بشرتك.",
+   "descriptionEn": "Quick-Dry Nail Polish with thoughtful details and original products for your skin.",
+   "price": 140,
+   "categoryAr": "مكياج",
+   "categoryEn": "Makeup",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "beauty-bank-40",
+   "titleAr": "بخاخ تثبيت مكياج",
+   "titleEn": "Makeup Setting Spray",
+   "descriptionAr": "بخاخ تثبيت مكياج من تشكيلتنا المختارة: منتجات أصلية تناسب بشرتك وسعر واضح.",
+   "descriptionEn": "Makeup Setting Spray from our curated collection: original products for your skin at a clear price.",
+   "price": 290,
+   "compareAtPrice": 380,
+   "categoryAr": "مكياج",
+   "categoryEn": "Makeup",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  }
+ ]
+}

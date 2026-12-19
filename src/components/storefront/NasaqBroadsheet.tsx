@@ -48,6 +48,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CartItem, CustomProduct } from '../../types';
+import { deriveActiveCategories, filterByActiveCategory } from '../../lib/activeCategories';
 import { formatDateArLatin } from '../../utils/format-numbers';
 import {
   NASAQ_CONFIG,
@@ -220,12 +221,20 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
     [cover],
   );
 
-  const filteredProducts = useMemo(
+  // Section tabs from actual resolved products (preferred native
+  // section order); stale section fails safe to all (Task A).
+  const { tabs: sectionTabs, active: activeSectionTab } = useMemo(
     () =>
-      activeSection === 'all'
-        ? products
-        : products.filter((p) => p.category === activeSection),
+      deriveActiveCategories(products, {
+        allLabel: 'all',
+        selected: activeSection,
+        preferredOrder: NASAQ_CONFIG.sections.map((section) => section.id),
+      }),
     [products, activeSection],
+  );
+  const filteredProducts = useMemo(
+    () => filterByActiveCategory(products, activeSectionTab, 'all'),
+    [products, activeSectionTab],
   );
 
   const todayAr = useMemo(
@@ -658,20 +667,21 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
           </p>
           <h2 className="mt-2 text-2xl font-black leading-snug">كل قطع العدد</h2>
           <div className="mt-3 flex flex-wrap gap-1.5">
-            {NASAQ_CONFIG.sections.map((s) => (
+            {sectionTabs.map((tab) => (
               <button
-                key={s.id}
+                key={tab}
                 type="button"
-                onClick={() => setActiveSection(s.id)}
+                onClick={() => setActiveSection(tab)}
                 className="rounded-full px-3.5 py-1.5 text-xs font-black transition-all"
                 style={
-                  activeSection === s.id
+                  activeSectionTab === tab
                     ? { backgroundColor: '#1C1A17', color: '#F7F3EB' }
                     : { backgroundColor: '#FFFFFF', color: '#1C1A17', border: '1px solid rgba(28,26,23,0.25)' }
                 }
-                aria-pressed={activeSection === s.id}
+                aria-pressed={activeSectionTab === tab}
               >
-                {s.labelAr}
+                {NASAQ_CONFIG.sections.find((section) => section.id === tab)
+                  ?.labelAr ?? tab}
               </button>
             ))}
           </div>

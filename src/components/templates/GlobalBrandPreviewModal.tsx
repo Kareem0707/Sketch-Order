@@ -143,7 +143,7 @@ const NICHE_SUBSTYLES: Record<string, Array<{ id: string; label: string }>> = {
   fashion: [
     { id: 'streetwear_oversized', label: 'ستريت وير' },
     { id: 'classic_atelier', label: 'كلاسيك' },
-    { id: 'modest_editorial', label: 'محتشم' },
+    { id: 'modest_editorial', label: 'عبايات وفساتين' },
     { id: 'sportswear', label: 'رياضي' },
   ],
   food: [
@@ -231,7 +231,7 @@ function analyzeNicheLocallyInline(storeName: string, description: string): Nich
   let subStyle = '';
   if (best.id === 'fashion') {
     if (/ستريت|street|هودي|oversize|اوفر/.test(hay)) subStyle = 'streetwear_oversized';
-    else if (/محتشم|حجاب|عباي|modest/.test(hay)) subStyle = 'modest_editorial';
+    else if (/حجاب|عباي|فساتين|modest|abaya/.test(hay)) subStyle = 'modest_editorial';
     else if (/كلاسيك|بدل|classic|رياض|sport/.test(hay)) subStyle = 'classic_atelier';
   } else if (best.id === 'food') {
     if (/قهوة|كافيه|coffee|بن/.test(hay)) subStyle = 'specialty_coffee';
@@ -311,6 +311,9 @@ function mapEngineAnalysis(
       description: prod.description
         ? cleanAnalyzeText(prod.description, ANALYZE_CAPS.productDescription)
         : '',
+      ...(prod.compareAtPrice && prod.compareAtPrice > prod.price
+        ? { compareAt: prod.compareAtPrice }
+        : {}),
     }))
     .filter((prod) => prod.title && !URL_LIKE_RE.test(prod.title))
     .slice(0, ANALYZE_CAPS.products);
@@ -838,6 +841,10 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
             storeName,
             description: brief,
             turnstileToken: token,
+            // Gemini customizes copy/products for this merchant;
+            // Arabic-first surface (no English hero leak).
+            lang: 'ar',
+            customize: true,
           }),
           signal: controller.signal,
         });

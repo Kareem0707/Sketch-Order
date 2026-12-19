@@ -13,11 +13,12 @@
 //     secondary, 6 categories -> capped 4, 15 products -> capped
 //     12, contact, socials, accent, font) applies to 153/153:
 //     prepend = 12 merchant + 20 template = 32 products,
-//     only_mine = 12; merchant fields land, own product upload
+//     only_mine = 16 (Task A product floor tops 12 merchant rows
+//     up to the 16 target); merchant fields land, own upload
 //     wins the image slot, compareAt only becomes originalPrice
 //     when it is above the price;
 //   - niche mode: the lazy niche engine loads, per-template niche
-//     hero/secondary/12 product images resolve for 153/153 with
+//     hero/secondary/20 unique product images resolve for 153/153 with
 //     neighbouring templates getting different slices, and
 //     smartComplete tops 1 merchant product up to a 4-product head
 //     while stamping brandNiche + the mapped config niche;
@@ -154,8 +155,8 @@ for (const meta of STUDIO_TEMPLATES) {
     { ...fullPreview, productMergeMode: 'only_mine' },
     fullUrls,
   );
-  if (onlyMine.products.length === 12 && onlyMine.categories.length === 4) onlyMineApplied++;
-  else fail(`${meta.id}: only_mine ${onlyMine.products.length} products / ${onlyMine.categories.length} categories, expected 12/4`);
+  if (onlyMine.products.length === 16 && onlyMine.categories.length === 4) onlyMineApplied++;
+  else fail(`${meta.id}: only_mine ${onlyMine.products.length} products / ${onlyMine.categories.length} categories, expected 16/4`);
 
   const lite = mergePreviewProductsLite(
     DEFAULT_PRODUCTS_MAP[meta.id] ?? [],
@@ -194,7 +195,7 @@ if (engine) {
   };
   for (const meta of STUDIO_TEMPLATES) {
     const urls = nicheUrlsForTemplateLite(meta.id, nichePreview, emptyUrls);
-    if (urls.hero && urls.secondary && urls.products.length === 12) {
+    if (urls.hero && urls.secondary && urls.products.length === 20 && new Set(urls.products).size === 20) {
       nicheResolved++;
       nicheHeroes.add(urls.hero);
     } else {
@@ -272,6 +273,6 @@ if (failures.length) {
 }
 console.log(
   '\nPASS: brand preview denominators 153 across catalog/gallery/lite, ' +
-    'empty preview no-op, full profile prepend 32 / only_mine 12, ' +
+    'empty preview no-op, full profile prepend 32 / only_mine 16 (floor), ' +
     'caps 4 categories / 12 products, niche + smartComplete on all 153.',
 );

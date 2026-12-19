@@ -55,6 +55,10 @@ import { StoreLanguagePill, useStoreLanguage, type StoreLanguage } from './store
 import { SketchBadge } from '../footer/SketchBadge';
 import { SketchSelect } from '../ui/SketchSelect';
 import { EGYPT_GOVERNORATES } from '../../lib/governorates';
+import {
+  deriveActiveCategories,
+  filterByActiveCategory,
+} from '../../lib/activeCategories';
 import { useShippingSettings } from './shippingSettingsContext';
 import { AutoFitText } from './AutoFitText';
 import { codShipping } from '../templateFeatures';
@@ -413,7 +417,15 @@ const INFERNO_CSS = `
 @media (prefers-reduced-motion:reduce){.inferno-hero-pizza,.inferno-glow,.inferno-cue{animation:none}}
 `;
 
-type MenuFilter = 'ALL' | 'SIGNATURE' | 'CLASSIC';
+// Native menu categories; anything else means an adapted catalog
+// whose tabs derive from the actual products (Task A).
+const NATIVE_MENU_CATEGORIES = new Set([
+  'SIGNATURE',
+  'CLASSIC',
+  'SIDES',
+  'DESSERTS',
+  'DRINKS',
+]);
 
 export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
   const {
@@ -490,18 +502,54 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
     return () => window.clearInterval(id);
   }, []);
 
-  const [filter, setFilter] = useState<MenuFilter>('ALL');
-  // Menu grid = pizzas only (6 SIGNATURE + 6 CLASSIC): ALL shows
-  // exactly those 12. Sides/desserts/drinks stay in the catalog
-  // products (Studio / merchant portal), never in the menu grid.
-  const visible = useMemo(() => {
-    const pizzas = products.filter((p) =>
-      ['SIGNATURE', 'CLASSIC'].includes(p.category.toUpperCase()),
-    );
-    return filter === 'ALL'
-      ? pizzas
-      : pizzas.filter((p) => p.category.toUpperCase() === filter);
+  const [filter, setFilter] = useState<string>('ALL');
+  // Native catalog: menu grid = pizzas only (6 SIGNATURE + 6
+  // CLASSIC), ALL shows exactly those 12, tabs SIGNATURE/CLASSIC —
+  // untouched. Adapted catalog (brand-preview niche products):
+  // tabs derive from the actual resolved products, ALL is the
+  // default and shows 12-20 niche products, a stale tab fails safe
+  // to ALL, and the cart customizer treats rows as non-pizza
+  // (Regular, no crust upcharge). Zero empty grids either way.
+  const menu = useMemo(() => {
+    const resolved = products.filter((p) => p.visible !== false);
+    const nativeOnly =
+      resolved.length > 0 &&
+      resolved.every((p) =>
+        NATIVE_MENU_CATEGORIES.has(p.category.trim().toUpperCase()),
+      );
+    if (nativeOnly) {
+      const pizzas = resolved.filter((p) =>
+        ['SIGNATURE', 'CLASSIC'].includes(p.category.toUpperCase()),
+      );
+      const tabs = ['ALL', 'SIGNATURE', 'CLASSIC'].filter(
+        (tab) =>
+          tab === 'ALL' ||
+          pizzas.some((p) => p.category.toUpperCase() === tab),
+      );
+      const active = tabs.includes(filter) ? filter : 'ALL';
+      return {
+        tabs,
+        active,
+        visible:
+          active === 'ALL'
+            ? pizzas
+            : pizzas.filter((p) => p.category.toUpperCase() === active),
+      };
+    }
+    const derived = deriveActiveCategories(resolved, {
+      allLabel: 'ALL',
+      selected: filter,
+    });
+    return {
+      tabs: derived.tabs,
+      active: derived.active,
+      visible: filterByActiveCategory(resolved, derived.active, 'ALL').slice(
+        0,
+        20,
+      ),
+    };
   }, [products, filter]);
+  const visible = menu.visible;
 
   const [active, setActive] = useState<CustomProduct | null>(null);
   const [size, setSize] = useState<'Regular' | 'Large'>('Regular');
@@ -655,7 +703,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
     ) : (
       <>
         <span className="block text-white">
-          The Perfect <span style={{ color: specialTokens.accentText }}>Bite.</span>
+          The First <span style={{ color: specialTokens.accentText }}>Bite.</span>
         </span>
         <span className="block text-white">Fresh Out of the Brick Oven.</span>
       </>
@@ -1039,30 +1087,34 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
               {t.menuSub}
             </p>
           </div>
-          <div className="mt-8 flex items-center justify-center gap-2">
-            {(
-              [
-                ['ALL', t.all],
-                ['SIGNATURE', t.signature],
-                ['CLASSIC', t.classic],
-              ] as [MenuFilter, string][]
-            ).map(([key, label]) => (
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-2 px-2">
+            {menu.tabs.map((key) => {
+              const label =
+                key === 'ALL'
+                  ? t.all
+                  : key === 'SIGNATURE'
+                    ? t.signature
+                    : key === 'CLASSIC'
+                      ? t.classic
+                      : key;
+              return (
               <button
                 key={key}
                 type="button"
-                aria-pressed={filter === key}
+                aria-pressed={menu.active === key}
                 data-inferno-filter={key}
                 onClick={() => setFilter(key)}
                 className={`rounded-full px-5 py-2 text-[12px] font-extrabold tracking-[0.14em] transition-colors ${
-                  filter === key
+                  menu.active === key
                     ? 'text-white'
                     : 'border border-white/15 text-white/65 hover:border-white/40 hover:text-white'
                 }`}
-                style={filter === key ? { backgroundColor: BASIL } : undefined}
+                style={menu.active === key ? { backgroundColor: BASIL } : undefined}
               >
                 {label}
               </button>
-            ))}
+              );
+            })}
           </div>
           <div
             className={`mt-10 grid ${desktop ? 'grid-cols-4 gap-5 px-4' : 'grid-cols-2 gap-3'}`}
@@ -1073,6 +1125,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                 key={p.id}
                 type="button"
                 onClick={() => openCustomizer(p)}
+                aria-label={`${t.addToCart}: ${productName(p)}`}
                 data-inferno-card={p.id}
                 className="group overflow-hidden rounded-2xl border border-white/[0.07] bg-[#121214] text-start transition-colors hover:border-white/20"
               >

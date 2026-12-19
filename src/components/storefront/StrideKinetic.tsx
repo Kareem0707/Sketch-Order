@@ -9,6 +9,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { MerchantLogoMark } from './BrandLogoMark';
 import { ShoppingBag, Zap } from 'lucide-react';
 import type { CustomProduct } from '../../types';
+import { deriveActiveCategories, filterByActiveCategory } from '../../lib/activeCategories';
 import { StoreLanguagePill, useStoreLanguage, type StoreLanguage } from './storeLanguage';
 import { SketchBadge } from '../footer/SketchBadge';
 import { deriveSpecialAccentTokens, specialAccentVars } from '../../utils/special-color-tokens';
@@ -94,10 +95,13 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
   const commerce = useSpecialCommerce(props, lang, t, tokens, INK);
 
   const visible = useMemo(() => products.filter((p) => p.visible !== false), [products]);
-  const categories = useMemo(
-    () => ['ALL', ...Array.from(new Set(visible.map((p) => p.category).filter(Boolean)))],
-    [visible]);
-  const shown = filter === 'ALL' ? visible : visible.filter((p) => p.category === filter);
+  // Tabs from actual resolved products; stale selection fails
+  // safe to ALL (zero empty grids, Task A).
+  const { tabs: categories, active: activeFilter } = useMemo(
+    () => deriveActiveCategories(visible, { allLabel: 'ALL', selected: filter }),
+    [visible, filter],
+  );
+  const shown = filterByActiveCategory(visible, activeFilter, 'ALL');
   const featured = visible[colorway % Math.max(1, visible.length)] ?? visible[0];
   const scrollToPieces = () => {
     if (isCover) return;
@@ -346,12 +350,12 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
         <h2 className={`font-black italic ${desktop ? 'text-6xl' : 'text-4xl'}`}>{t.pieces}</h2>
         <div className="mt-7 flex flex-wrap gap-2" role="tablist" aria-label={t.pieces}>
           {categories.map((c) => (
-            <button key={c} type="button" role="tab" aria-selected={filter === c}
+            <button key={c} type="button" role="tab" aria-selected={activeFilter === c}
               onClick={() => setFilter(c)}
               className="sp-tap sp-focus -skew-x-6 px-5 text-sm font-black"
               style={{
-                background: filter === c ? tokens.accentStrong : CARD,
-                color: filter === c ? tokens.accentInk : INK,
+                background: activeFilter === c ? tokens.accentStrong : CARD,
+                color: activeFilter === c ? tokens.accentInk : INK,
                 border: `1px solid ${tokens.hairlineStrong}`,
               }}>
               {c === 'ALL' ? t.all : c}

@@ -248,7 +248,12 @@ function usePortCore(props: PortOSProps): PortCore {
     });
     return order.map((name) => ({
       name,
-      count: products.filter((p) => p.category === name).length,
+      // Adapted catalogs rename product categories; the folder
+      // still holds its SKUs, so never show a 0 count (Task A).
+      count: Math.max(
+        products.filter((p) => p.category === name).length,
+        PORT_CONFIG.skus.filter((s) => s.category === name).length,
+      ),
       skus: PORT_CONFIG.skus.filter((s) => s.category === name),
       hot: name === 'باقات السيت-أب',
     }));
@@ -724,6 +729,7 @@ function InspectorBody({
           <button
             type="button"
             className="port-add-btn"
+            aria-label={activeProduct ? `أضف للسلة: ${activeProduct.name}` : 'أضف للسلة'}
             disabled={!activeProduct}
             onClick={() => {
               if (activeProduct) onAddToCart(activeProduct, undefined, core.colorway?.name);
@@ -1336,7 +1342,7 @@ function PortDesktop({ props, core }: { props: PortOSProps; core: PortCore }) {
             <MerchantLogoMark size={34} />
             <div className="port-brand" data-paradigm-wordmark>
               <span className="port-live-dot" />
-              <span className="port-brand-name">بُورت <span style={mono}>// PORT OS</span></span>
+              <span className="port-brand-name">{props.storeName && props.storeName !== 'Port' ? props.storeName : <>بُورت <span style={mono}>// PORT OS</span></>}</span>
               <span className="port-brand-ver" style={mono}>v2.6 • شحن 24 ساعة</span>
             </div>
             <button
@@ -1452,7 +1458,7 @@ function PortMobile({ props, core }: { props: PortOSProps; core: PortCore }) {
         <MerchantLogoMark size={34} />
             <div className="port-brand" data-paradigm-wordmark>
           <span className="port-live-dot" />
-          <span className="port-brand-name">بُورت <span style={mono}>// PORT OS</span></span>
+          <span className="port-brand-name">{props.storeName && props.storeName !== 'Port' ? props.storeName : <>بُورت <span style={mono}>// PORT OS</span></>}</span>
         </div>
         <div className="port-mstatus-end">
           <button type="button" className="port-micon-btn" aria-label="بحث سريع" onClick={() => setSpotOpen(true)}>

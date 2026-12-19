@@ -1,0 +1,1044 @@
+{
+ "niche": "digital",
+ "version": 1,
+ "categoriesAr": [
+  "كورسات",
+  "اشتراكات",
+  "قوالب",
+  "كتب إلكترونية"
+ ],
+ "categoriesEn": [
+  "Courses",
+  "Subscriptions",
+  "Templates",
+  "E-Books"
+ ],
+ "variants": [
+  {
+   "id": "digital-v1",
+   "ar": {
+    "heroTitle": "منتجات رقمية يبدأ من هنا",
+    "subtitle": "توصيل فوري وبدء من غير انتظار — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "كورسات",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Digital Products Starts Here",
+    "subtitle": "instant delivery, start right away — order now with cash on delivery to your door.",
+    "eyebrow": "Courses",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "digital-v2",
+   "ar": {
+    "heroTitle": "منتجات رقمية على مزاجك",
+    "subtitle": "تشكيلة مختارة من منتجات رقمية، توصيل فوري وبدء من غير انتظار، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "اشتراكات",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Digital Products Your Way",
+    "subtitle": "A curated Digital Products collection, instant delivery, start right away, clear prices at first glance.",
+    "eyebrow": "Subscriptions",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "digital-v3",
+   "ar": {
+    "heroTitle": "أحلى منتجات رقمية في مكان واحد",
+    "subtitle": "توصيل فوري وبدء من غير انتظار وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "قوالب",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "The Best Digital Products in One Place",
+    "subtitle": "instant delivery, start right away and an easy shopping experience from click to delivery.",
+    "eyebrow": "Templates",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "digital-v4",
+   "ar": {
+    "heroTitle": "منتجات رقمية بجودة تليق بيك",
+    "subtitle": "اختر منتجات رقمية اللي يناسبك: توصيل فوري وبدء من غير انتظار واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "كتب إلكترونية",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Digital Products with Quality You Deserve",
+    "subtitle": "Pick the Digital Products that fits you: instant delivery, start right away and easy 14-day exchange.",
+    "eyebrow": "E-Books",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "digital-v5",
+   "ar": {
+    "heroTitle": "تشكيلة منتجات رقمية مختارة بعناية",
+    "subtitle": "توصيل فوري وبدء من غير انتظار — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "كورسات",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "A Carefully Curated Digital Products Collection",
+    "subtitle": "instant delivery, start right away — quality you can rely on in every order.",
+    "eyebrow": "Courses",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "digital-v6",
+   "ar": {
+    "heroTitle": "منتجات رقمية لكل يوم وكل مناسبة",
+    "subtitle": "توصيل فوري وبدء من غير انتظار — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "اشتراكات",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Digital Products for Every Day",
+    "subtitle": "instant delivery, start right away — order now with cash on delivery to your door.",
+    "eyebrow": "Subscriptions",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "digital-v7",
+   "ar": {
+    "heroTitle": "اكتشف منتجات رقمية الجديد",
+    "subtitle": "تشكيلة مختارة من منتجات رقمية، توصيل فوري وبدء من غير انتظار، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "قوالب",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Discover New Digital Products",
+    "subtitle": "A curated Digital Products collection, instant delivery, start right away, clear prices at first glance.",
+    "eyebrow": "Templates",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "digital-v8",
+   "ar": {
+    "heroTitle": "منتجات رقمية بأسعار واضحة",
+    "subtitle": "توصيل فوري وبدء من غير انتظار وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "كتب إلكترونية",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Digital Products at Clear Prices",
+    "subtitle": "instant delivery, start right away and an easy shopping experience from click to delivery.",
+    "eyebrow": "E-Books",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "digital-v9",
+   "ar": {
+    "heroTitle": "منتجات رقمية وصل حديثاً",
+    "subtitle": "اختر منتجات رقمية اللي يناسبك: توصيل فوري وبدء من غير انتظار واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "كورسات",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Fresh Digital Products Just Arrived",
+    "subtitle": "Pick the Digital Products that fits you: instant delivery, start right away and easy 14-day exchange.",
+    "eyebrow": "Courses",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "digital-v10",
+   "ar": {
+    "heroTitle": "أفضل منتجات رقمية لهذا الموسم",
+    "subtitle": "توصيل فوري وبدء من غير انتظار — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "اشتراكات",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "The Best Digital Products This Season",
+    "subtitle": "instant delivery, start right away — quality you can rely on in every order.",
+    "eyebrow": "Subscriptions",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "digital-v11",
+   "ar": {
+    "heroTitle": "منتجات رقمية بذوق هادي وراقي",
+    "subtitle": "توصيل فوري وبدء من غير انتظار — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "قوالب",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Digital Products with Calm Elegant Taste",
+    "subtitle": "instant delivery, start right away — order now with cash on delivery to your door.",
+    "eyebrow": "Templates",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "digital-v12",
+   "ar": {
+    "heroTitle": "منتجات رقمية يجمع الجودة والسعر",
+    "subtitle": "تشكيلة مختارة من منتجات رقمية، توصيل فوري وبدء من غير انتظار، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "كتب إلكترونية",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Digital Products Where Quality Meets Price",
+    "subtitle": "A curated Digital Products collection, instant delivery, start right away, clear prices at first glance.",
+    "eyebrow": "E-Books",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "digital-v13",
+   "ar": {
+    "heroTitle": "خلي منتجات رقمية اختيارك الأول",
+    "subtitle": "توصيل فوري وبدء من غير انتظار وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "كورسات",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Make Digital Products Your First Choice",
+    "subtitle": "instant delivery, start right away and an easy shopping experience from click to delivery.",
+    "eyebrow": "Courses",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "digital-v14",
+   "ar": {
+    "heroTitle": "منتجات رقمية بتفاصيل مظبوطة",
+    "subtitle": "اختر منتجات رقمية اللي يناسبك: توصيل فوري وبدء من غير انتظار واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "اشتراكات",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Digital Products with Perfect Details",
+    "subtitle": "Pick the Digital Products that fits you: instant delivery, start right away and easy 14-day exchange.",
+    "eyebrow": "Subscriptions",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "digital-v15",
+   "ar": {
+    "heroTitle": "تشكيلة منتجات رقمية ما تتفوتش",
+    "subtitle": "توصيل فوري وبدء من غير انتظار — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "قوالب",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "A Digital Products Collection Not to Miss",
+    "subtitle": "instant delivery, start right away — quality you can rely on in every order.",
+    "eyebrow": "Templates",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "digital-v16",
+   "ar": {
+    "heroTitle": "منتجات رقمية من القلب لبيتك",
+    "subtitle": "توصيل فوري وبدء من غير انتظار — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "كتب إلكترونية",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Digital Products from Our Heart to Your Home",
+    "subtitle": "instant delivery, start right away — order now with cash on delivery to your door.",
+    "eyebrow": "E-Books",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "digital-v17",
+   "ar": {
+    "heroTitle": "منتجات رقمية عملي وأنيق",
+    "subtitle": "تشكيلة مختارة من منتجات رقمية، توصيل فوري وبدء من غير انتظار، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "كورسات",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Practical Elegant Digital Products",
+    "subtitle": "A curated Digital Products collection, instant delivery, start right away, clear prices at first glance.",
+    "eyebrow": "Courses",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "digital-v18",
+   "ar": {
+    "heroTitle": "أحدث صيحات منتجات رقمية",
+    "subtitle": "توصيل فوري وبدء من غير انتظار وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "اشتراكات",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "The Latest Digital Products Trends",
+    "subtitle": "instant delivery, start right away and an easy shopping experience from click to delivery.",
+    "eyebrow": "Subscriptions",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "digital-v19",
+   "ar": {
+    "heroTitle": "منتجات رقمية يستاهل التجربة",
+    "subtitle": "اختر منتجات رقمية اللي يناسبك: توصيل فوري وبدء من غير انتظار واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "قوالب",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Digital Products Worth Trying",
+    "subtitle": "Pick the Digital Products that fits you: instant delivery, start right away and easy 14-day exchange.",
+    "eyebrow": "Templates",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "digital-v20",
+   "ar": {
+    "heroTitle": "منتجات رقمية بلمسة مختلفة",
+    "subtitle": "توصيل فوري وبدء من غير انتظار — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "كتب إلكترونية",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Digital Products with a Different Touch",
+    "subtitle": "instant delivery, start right away — quality you can rely on in every order.",
+    "eyebrow": "E-Books",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "digital-v21",
+   "ar": {
+    "heroTitle": "كل منتجات رقمية اللي تحتاجه",
+    "subtitle": "توصيل فوري وبدء من غير انتظار — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "كورسات",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "All the Digital Products You Need",
+    "subtitle": "instant delivery, start right away — order now with cash on delivery to your door.",
+    "eyebrow": "Courses",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "digital-v22",
+   "ar": {
+    "heroTitle": "منتجات رقمية بجودة مضمونة",
+    "subtitle": "تشكيلة مختارة من منتجات رقمية، توصيل فوري وبدء من غير انتظار، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "اشتراكات",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Digital Products with Guaranteed Quality",
+    "subtitle": "A curated Digital Products collection, instant delivery, start right away, clear prices at first glance.",
+    "eyebrow": "Subscriptions",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "digital-v23",
+   "ar": {
+    "heroTitle": "اختيارات منتجات رقمية الأذكى",
+    "subtitle": "توصيل فوري وبدء من غير انتظار وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "قوالب",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "The Smartest Digital Products Picks",
+    "subtitle": "instant delivery, start right away and an easy shopping experience from click to delivery.",
+    "eyebrow": "Templates",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "digital-v24",
+   "ar": {
+    "heroTitle": "منتجات رقمية لذوقك الخاص",
+    "subtitle": "اختر منتجات رقمية اللي يناسبك: توصيل فوري وبدء من غير انتظار واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "كتب إلكترونية",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Digital Products for Your Own Taste",
+    "subtitle": "Pick the Digital Products that fits you: instant delivery, start right away and easy 14-day exchange.",
+    "eyebrow": "E-Books",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "digital-v25",
+   "ar": {
+    "heroTitle": "منتجات رقمية بسعر يناسبك",
+    "subtitle": "توصيل فوري وبدء من غير انتظار — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "كورسات",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Digital Products at a Price That Fits",
+    "subtitle": "instant delivery, start right away — quality you can rely on in every order.",
+    "eyebrow": "Courses",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "digital-v26",
+   "ar": {
+    "heroTitle": "تشكيلة منتجات رقمية المتكاملة",
+    "subtitle": "توصيل فوري وبدء من غير انتظار — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "اشتراكات",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "The Complete Digital Products Collection",
+    "subtitle": "instant delivery, start right away — order now with cash on delivery to your door.",
+    "eyebrow": "Subscriptions",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "digital-v27",
+   "ar": {
+    "heroTitle": "منتجات رقمية يليق بكل الأذواق",
+    "subtitle": "تشكيلة مختارة من منتجات رقمية، توصيل فوري وبدء من غير انتظار، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "قوالب",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Digital Products for Every Taste",
+    "subtitle": "A curated Digital Products collection, instant delivery, start right away, clear prices at first glance.",
+    "eyebrow": "Templates",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "digital-v28",
+   "ar": {
+    "heroTitle": "منتجات رقمية جديد كل أسبوع",
+    "subtitle": "توصيل فوري وبدء من غير انتظار وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "كتب إلكترونية",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "New Digital Products Every Week",
+    "subtitle": "instant delivery, start right away and an easy shopping experience from click to delivery.",
+    "eyebrow": "E-Books",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "digital-v29",
+   "ar": {
+    "heroTitle": "منتجات رقمية بعناية في كل تفصيلة",
+    "subtitle": "اختر منتجات رقمية اللي يناسبك: توصيل فوري وبدء من غير انتظار واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "كورسات",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Digital Products Cared for in Every Detail",
+    "subtitle": "Pick the Digital Products that fits you: instant delivery, start right away and easy 14-day exchange.",
+    "eyebrow": "Courses",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "digital-v30",
+   "ar": {
+    "heroTitle": "منتجات رقمية اختيار العيلة كلها",
+    "subtitle": "توصيل فوري وبدء من غير انتظار — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "اشتراكات",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Digital Products the Whole Family Chooses",
+    "subtitle": "instant delivery, start right away — quality you can rely on in every order.",
+    "eyebrow": "Subscriptions",
+    "cta": "Pick Yours"
+   }
+  }
+ ],
+ "products": [
+  {
+   "id": "digital-bank-1",
+   "titleAr": "كورس تسويق رقمي عملي",
+   "titleEn": "Practical Digital Marketing Course",
+   "descriptionAr": "كورس تسويق رقمي عملي — توصيل فوري وبدء من غير انتظار، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Practical Digital Marketing Course — instant delivery, start right away, with fast delivery and cash on delivery.",
+   "price": 850,
+   "compareAtPrice": 1110,
+   "categoryAr": "كورسات",
+   "categoryEn": "Courses",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-2",
+   "titleAr": "اشتراك تصميم احترافي شهر",
+   "titleEn": "Professional Design Subscription 1 Month",
+   "descriptionAr": "اشتراك تصميم احترافي شهر اختيار عملي بجودة مضمونة وتوصيل فوري وبدء من غير انتظار.",
+   "descriptionEn": "Professional Design Subscription 1 Month: a practical pick with guaranteed quality and instant delivery, start right away.",
+   "price": 420,
+   "categoryAr": "اشتراكات",
+   "categoryEn": "Subscriptions",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-3",
+   "titleAr": "قالب سيرة ذاتية حديث",
+   "titleEn": "Modern CV Template",
+   "descriptionAr": "قالب سيرة ذاتية حديث بتفاصيل مدروسة وتوصيل فوري وبدء من غير انتظار.",
+   "descriptionEn": "Modern CV Template with thoughtful details and instant delivery, start right away.",
+   "price": 250,
+   "categoryAr": "قوالب",
+   "categoryEn": "Templates",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-4",
+   "titleAr": "كتاب إلكتروني ريادة أعمال",
+   "titleEn": "Entrepreneurship E-Book",
+   "descriptionAr": "كتاب إلكتروني ريادة أعمال من تشكيلتنا المختارة: توصيل فوري وبدء من غير انتظار وسعر واضح.",
+   "descriptionEn": "Entrepreneurship E-Book from our curated collection: instant delivery, start right away at a clear price.",
+   "price": 220,
+   "compareAtPrice": 290,
+   "categoryAr": "كتب إلكترونية",
+   "categoryEn": "E-Books",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-5",
+   "titleAr": "حزمة أيقونات تصميم",
+   "titleEn": "Design Icons Pack",
+   "descriptionAr": "حزمة أيقونات تصميم — توصيل فوري وبدء من غير انتظار، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Design Icons Pack — instant delivery, start right away, with fast delivery and cash on delivery.",
+   "price": 380,
+   "categoryAr": "قوالب",
+   "categoryEn": "Templates",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-6",
+   "titleAr": "كورس لغة إنجليزية تفاعلي",
+   "titleEn": "Interactive English Course",
+   "descriptionAr": "كورس لغة إنجليزية تفاعلي اختيار عملي بجودة مضمونة وتوصيل فوري وبدء من غير انتظار.",
+   "descriptionEn": "Interactive English Course: a practical pick with guaranteed quality and instant delivery, start right away.",
+   "price": 750,
+   "categoryAr": "كورسات",
+   "categoryEn": "Courses",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-7",
+   "titleAr": "قالب متجر جاهز للتعديل",
+   "titleEn": "Ready Store Template",
+   "descriptionAr": "قالب متجر جاهز للتعديل بتفاصيل مدروسة وتوصيل فوري وبدء من غير انتظار.",
+   "descriptionEn": "Ready Store Template with thoughtful details and instant delivery, start right away.",
+   "price": 950,
+   "compareAtPrice": 1240,
+   "categoryAr": "قوالب",
+   "categoryEn": "Templates",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-8",
+   "titleAr": "اشتراك مكتبة صوتية سنة",
+   "titleEn": "Audiobook Library 1 Year",
+   "descriptionAr": "اشتراك مكتبة صوتية سنة من تشكيلتنا المختارة: توصيل فوري وبدء من غير انتظار وسعر واضح.",
+   "descriptionEn": "Audiobook Library 1 Year from our curated collection: instant delivery, start right away at a clear price.",
+   "price": 600,
+   "categoryAr": "اشتراكات",
+   "categoryEn": "Subscriptions",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-9",
+   "titleAr": "باقة كورسات برمجة كاملة",
+   "titleEn": "Complete Programming Courses Bundle",
+   "descriptionAr": "باقة كورسات برمجة كاملة — توصيل فوري وبدء من غير انتظار، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Complete Programming Courses Bundle — instant delivery, start right away, with fast delivery and cash on delivery.",
+   "price": 1800,
+   "categoryAr": "كورسات",
+   "categoryEn": "Courses",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-10",
+   "titleAr": "دليل مصور لصناعة المحتوى",
+   "titleEn": "Illustrated Content Creation Guide",
+   "descriptionAr": "دليل مصور لصناعة المحتوى اختيار عملي بجودة مضمونة وتوصيل فوري وبدء من غير انتظار.",
+   "descriptionEn": "Illustrated Content Creation Guide: a practical pick with guaranteed quality and instant delivery, start right away.",
+   "price": 320,
+   "compareAtPrice": 420,
+   "categoryAr": "كتب إلكترونية",
+   "categoryEn": "E-Books",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-11",
+   "titleAr": "قوالب سوشيال ميديا 100 تصميم",
+   "titleEn": "Social Media Templates 100 Designs",
+   "descriptionAr": "قوالب سوشيال ميديا 100 تصميم بتفاصيل مدروسة وتوصيل فوري وبدء من غير انتظار.",
+   "descriptionEn": "Social Media Templates 100 Designs with thoughtful details and instant delivery, start right away.",
+   "price": 480,
+   "categoryAr": "قوالب",
+   "categoryEn": "Templates",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-12",
+   "titleAr": "كورس إدارة مشاريع مصغر",
+   "titleEn": "Mini Project Management Course",
+   "descriptionAr": "كورس إدارة مشاريع مصغر من تشكيلتنا المختارة: توصيل فوري وبدء من غير انتظار وسعر واضح.",
+   "descriptionEn": "Mini Project Management Course from our curated collection: instant delivery, start right away at a clear price.",
+   "price": 650,
+   "categoryAr": "كورسات",
+   "categoryEn": "Courses",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-13",
+   "titleAr": "كورس تصوير بالموبايل",
+   "titleEn": "Mobile Photography Course",
+   "descriptionAr": "كورس تصوير بالموبايل — توصيل فوري وبدء من غير انتظار، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Mobile Photography Course — instant delivery, start right away, with fast delivery and cash on delivery.",
+   "price": 580,
+   "compareAtPrice": 750,
+   "categoryAr": "كورسات",
+   "categoryEn": "Courses",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-14",
+   "titleAr": "اشتراك أدوات ذكاء اصطناعي",
+   "titleEn": "AI Tools Subscription",
+   "descriptionAr": "اشتراك أدوات ذكاء اصطناعي اختيار عملي بجودة مضمونة وتوصيل فوري وبدء من غير انتظار.",
+   "descriptionEn": "AI Tools Subscription: a practical pick with guaranteed quality and instant delivery, start right away.",
+   "price": 720,
+   "categoryAr": "اشتراكات",
+   "categoryEn": "Subscriptions",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-15",
+   "titleAr": "قالب عرض تقديمي احترافي",
+   "titleEn": "Professional Presentation Template",
+   "descriptionAr": "قالب عرض تقديمي احترافي بتفاصيل مدروسة وتوصيل فوري وبدء من غير انتظار.",
+   "descriptionEn": "Professional Presentation Template with thoughtful details and instant delivery, start right away.",
+   "price": 300,
+   "categoryAr": "قوالب",
+   "categoryEn": "Templates",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-16",
+   "titleAr": "كتاب إلكتروني إنتاجية",
+   "titleEn": "Productivity E-Book",
+   "descriptionAr": "كتاب إلكتروني إنتاجية من تشكيلتنا المختارة: توصيل فوري وبدء من غير انتظار وسعر واضح.",
+   "descriptionEn": "Productivity E-Book from our curated collection: instant delivery, start right away at a clear price.",
+   "price": 190,
+   "compareAtPrice": 250,
+   "categoryAr": "كتب إلكترونية",
+   "categoryEn": "E-Books",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-17",
+   "titleAr": "حزمة خطوط عربية",
+   "titleEn": "Arabic Fonts Pack",
+   "descriptionAr": "حزمة خطوط عربية — توصيل فوري وبدء من غير انتظار، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Arabic Fonts Pack — instant delivery, start right away, with fast delivery and cash on delivery.",
+   "price": 420,
+   "categoryAr": "قوالب",
+   "categoryEn": "Templates",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-18",
+   "titleAr": "كورس مونتاج فيديو",
+   "titleEn": "Video Editing Course",
+   "descriptionAr": "كورس مونتاج فيديو اختيار عملي بجودة مضمونة وتوصيل فوري وبدء من غير انتظار.",
+   "descriptionEn": "Video Editing Course: a practical pick with guaranteed quality and instant delivery, start right away.",
+   "price": 890,
+   "categoryAr": "كورسات",
+   "categoryEn": "Courses",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-19",
+   "titleAr": "اشتراك تخزين سحابي سنة",
+   "titleEn": "Cloud Storage 1 Year",
+   "descriptionAr": "اشتراك تخزين سحابي سنة بتفاصيل مدروسة وتوصيل فوري وبدء من غير انتظار.",
+   "descriptionEn": "Cloud Storage 1 Year with thoughtful details and instant delivery, start right away.",
+   "price": 540,
+   "compareAtPrice": 700,
+   "categoryAr": "اشتراكات",
+   "categoryEn": "Subscriptions",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-20",
+   "titleAr": "قالب فاتورة أعمال",
+   "titleEn": "Business Invoice Template",
+   "descriptionAr": "قالب فاتورة أعمال من تشكيلتنا المختارة: توصيل فوري وبدء من غير انتظار وسعر واضح.",
+   "descriptionEn": "Business Invoice Template from our curated collection: instant delivery, start right away at a clear price.",
+   "price": 180,
+   "categoryAr": "قوالب",
+   "categoryEn": "Templates",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-21",
+   "titleAr": "كورس إكسل احترافي",
+   "titleEn": "Professional Excel Course",
+   "descriptionAr": "كورس إكسل احترافي — توصيل فوري وبدء من غير انتظار، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Professional Excel Course — instant delivery, start right away, with fast delivery and cash on delivery.",
+   "price": 620,
+   "categoryAr": "كورسات",
+   "categoryEn": "Courses",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-22",
+   "titleAr": "دليل تسويق بالمحتوى",
+   "titleEn": "Content Marketing Guide",
+   "descriptionAr": "دليل تسويق بالمحتوى اختيار عملي بجودة مضمونة وتوصيل فوري وبدء من غير انتظار.",
+   "descriptionEn": "Content Marketing Guide: a practical pick with guaranteed quality and instant delivery, start right away.",
+   "price": 280,
+   "compareAtPrice": 360,
+   "categoryAr": "كتب إلكترونية",
+   "categoryEn": "E-Books",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-23",
+   "titleAr": "حزمة صور مخزون",
+   "titleEn": "Stock Photos Pack",
+   "descriptionAr": "حزمة صور مخزون بتفاصيل مدروسة وتوصيل فوري وبدء من غير انتظار.",
+   "descriptionEn": "Stock Photos Pack with thoughtful details and instant delivery, start right away.",
+   "price": 460,
+   "categoryAr": "قوالب",
+   "categoryEn": "Templates",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-24",
+   "titleAr": "كورس رسم رقمي",
+   "titleEn": "Digital Drawing Course",
+   "descriptionAr": "كورس رسم رقمي من تشكيلتنا المختارة: توصيل فوري وبدء من غير انتظار وسعر واضح.",
+   "descriptionEn": "Digital Drawing Course from our curated collection: instant delivery, start right away at a clear price.",
+   "price": 780,
+   "categoryAr": "كورسات",
+   "categoryEn": "Courses",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-25",
+   "titleAr": "اشتراك موسيقى شهر",
+   "titleEn": "Music Subscription 1 Month",
+   "descriptionAr": "اشتراك موسيقى شهر — توصيل فوري وبدء من غير انتظار، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Music Subscription 1 Month — instant delivery, start right away, with fast delivery and cash on delivery.",
+   "price": 150,
+   "compareAtPrice": 200,
+   "categoryAr": "اشتراكات",
+   "categoryEn": "Subscriptions",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-26",
+   "titleAr": "قالب موقع شخصي",
+   "titleEn": "Personal Website Template",
+   "descriptionAr": "قالب موقع شخصي اختيار عملي بجودة مضمونة وتوصيل فوري وبدء من غير انتظار.",
+   "descriptionEn": "Personal Website Template: a practical pick with guaranteed quality and instant delivery, start right away.",
+   "price": 850,
+   "categoryAr": "قوالب",
+   "categoryEn": "Templates",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-27",
+   "titleAr": "كتاب إلكتروني استثمار",
+   "titleEn": "Investing E-Book",
+   "descriptionAr": "كتاب إلكتروني استثمار بتفاصيل مدروسة وتوصيل فوري وبدء من غير انتظار.",
+   "descriptionEn": "Investing E-Book with thoughtful details and instant delivery, start right away.",
+   "price": 240,
+   "categoryAr": "كتب إلكترونية",
+   "categoryEn": "E-Books",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-28",
+   "titleAr": "كورس لغة ألمانية",
+   "titleEn": "German Language Course",
+   "descriptionAr": "كورس لغة ألمانية من تشكيلتنا المختارة: توصيل فوري وبدء من غير انتظار وسعر واضح.",
+   "descriptionEn": "German Language Course from our curated collection: instant delivery, start right away at a clear price.",
+   "price": 820,
+   "compareAtPrice": 1070,
+   "categoryAr": "كورسات",
+   "categoryEn": "Courses",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-29",
+   "titleAr": "باقة قوالب متاجر",
+   "titleEn": "Store Templates Bundle",
+   "descriptionAr": "باقة قوالب متاجر — توصيل فوري وبدء من غير انتظار، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Store Templates Bundle — instant delivery, start right away, with fast delivery and cash on delivery.",
+   "price": 1450,
+   "categoryAr": "قوالب",
+   "categoryEn": "Templates",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-30",
+   "titleAr": "دليل عمل حر للمبتدئين",
+   "titleEn": "Freelancing Beginner Guide",
+   "descriptionAr": "دليل عمل حر للمبتدئين اختيار عملي بجودة مضمونة وتوصيل فوري وبدء من غير انتظار.",
+   "descriptionEn": "Freelancing Beginner Guide: a practical pick with guaranteed quality and instant delivery, start right away.",
+   "price": 260,
+   "categoryAr": "كتب إلكترونية",
+   "categoryEn": "E-Books",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-31",
+   "titleAr": "كورس ذكاء اصطناعي تطبيقي",
+   "titleEn": "Applied AI Course",
+   "descriptionAr": "كورس ذكاء اصطناعي تطبيقي بتفاصيل مدروسة وتوصيل فوري وبدء من غير انتظار.",
+   "descriptionEn": "Applied AI Course with thoughtful details and instant delivery, start right away.",
+   "price": 1200,
+   "compareAtPrice": 1560,
+   "categoryAr": "كورسات",
+   "categoryEn": "Courses",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-32",
+   "titleAr": "اشتراك برامج مكتبية سنة",
+   "titleEn": "Office Software 1 Year",
+   "descriptionAr": "اشتراك برامج مكتبية سنة من تشكيلتنا المختارة: توصيل فوري وبدء من غير انتظار وسعر واضح.",
+   "descriptionEn": "Office Software 1 Year from our curated collection: instant delivery, start right away at a clear price.",
+   "price": 980,
+   "categoryAr": "اشتراكات",
+   "categoryEn": "Subscriptions",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-33",
+   "titleAr": "قالب خطة عمل",
+   "titleEn": "Business Plan Template",
+   "descriptionAr": "قالب خطة عمل — توصيل فوري وبدء من غير انتظار، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Business Plan Template — instant delivery, start right away, with fast delivery and cash on delivery.",
+   "price": 340,
+   "categoryAr": "قوالب",
+   "categoryEn": "Templates",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-34",
+   "titleAr": "كتاب إلكتروني طبخ صحي",
+   "titleEn": "Healthy Cooking E-Book",
+   "descriptionAr": "كتاب إلكتروني طبخ صحي اختيار عملي بجودة مضمونة وتوصيل فوري وبدء من غير انتظار.",
+   "descriptionEn": "Healthy Cooking E-Book: a practical pick with guaranteed quality and instant delivery, start right away.",
+   "price": 180,
+   "compareAtPrice": 230,
+   "categoryAr": "كتب إلكترونية",
+   "categoryEn": "E-Books",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-35",
+   "titleAr": "حزمة مؤثرات صوتية",
+   "titleEn": "Sound Effects Pack",
+   "descriptionAr": "حزمة مؤثرات صوتية بتفاصيل مدروسة وتوصيل فوري وبدء من غير انتظار.",
+   "descriptionEn": "Sound Effects Pack with thoughtful details and instant delivery, start right away.",
+   "price": 390,
+   "categoryAr": "قوالب",
+   "categoryEn": "Templates",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-36",
+   "titleAr": "كورس بيع أونلاين",
+   "titleEn": "Online Selling Course",
+   "descriptionAr": "كورس بيع أونلاين من تشكيلتنا المختارة: توصيل فوري وبدء من غير انتظار وسعر واضح.",
+   "descriptionEn": "Online Selling Course from our curated collection: instant delivery, start right away at a clear price.",
+   "price": 940,
+   "categoryAr": "كورسات",
+   "categoryEn": "Courses",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-37",
+   "titleAr": "اشتراك تعلم لغات سنة",
+   "titleEn": "Language Learning 1 Year",
+   "descriptionAr": "اشتراك تعلم لغات سنة — توصيل فوري وبدء من غير انتظار، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Language Learning 1 Year — instant delivery, start right away, with fast delivery and cash on delivery.",
+   "price": 1100,
+   "compareAtPrice": 1430,
+   "categoryAr": "اشتراكات",
+   "categoryEn": "Subscriptions",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-38",
+   "titleAr": "قوالب بريد تسويقي",
+   "titleEn": "Email Marketing Templates",
+   "descriptionAr": "قوالب بريد تسويقي اختيار عملي بجودة مضمونة وتوصيل فوري وبدء من غير انتظار.",
+   "descriptionEn": "Email Marketing Templates: a practical pick with guaranteed quality and instant delivery, start right away.",
+   "price": 360,
+   "categoryAr": "قوالب",
+   "categoryEn": "Templates",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-39",
+   "titleAr": "دليل تصوير منتجات",
+   "titleEn": "Product Photography Guide",
+   "descriptionAr": "دليل تصوير منتجات بتفاصيل مدروسة وتوصيل فوري وبدء من غير انتظار.",
+   "descriptionEn": "Product Photography Guide with thoughtful details and instant delivery, start right away.",
+   "price": 300,
+   "categoryAr": "كتب إلكترونية",
+   "categoryEn": "E-Books",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "digital-bank-40",
+   "titleAr": "باقة رقمية شاملة",
+   "titleEn": "Complete Digital Bundle",
+   "descriptionAr": "باقة رقمية شاملة من تشكيلتنا المختارة: توصيل فوري وبدء من غير انتظار وسعر واضح.",
+   "descriptionEn": "Complete Digital Bundle from our curated collection: instant delivery, start right away at a clear price.",
+   "price": 2200,
+   "compareAtPrice": 2860,
+   "categoryAr": "كورسات",
+   "categoryEn": "Courses",
+   "sizes": [
+    "رقمي"
+   ],
+   "colors": []
+  }
+ ]
+}

@@ -1,0 +1,1084 @@
+{
+ "niche": "perfume",
+ "version": 1,
+ "categoriesAr": [
+  "عطور رجالي",
+  "عطور حريمي",
+  "عود وبخور",
+  "طقم هدايا"
+ ],
+ "categoriesEn": [
+  "Men Perfumes",
+  "Women Perfumes",
+  "Oud & Incense",
+  "Gift Sets"
+ ],
+ "variants": [
+  {
+   "id": "perfume-v1",
+   "ar": {
+    "heroTitle": "عطور يبدأ من هنا",
+    "subtitle": "ثبات عالٍ وفوحان واضح — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "عطور رجالي",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Perfumes Starts Here",
+    "subtitle": "long-lasting sillage — order now with cash on delivery to your door.",
+    "eyebrow": "Men Perfumes",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "perfume-v2",
+   "ar": {
+    "heroTitle": "عطور على مزاجك",
+    "subtitle": "تشكيلة مختارة من عطور، ثبات عالٍ وفوحان واضح، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "عطور حريمي",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Perfumes Your Way",
+    "subtitle": "A curated Perfumes collection, long-lasting sillage, clear prices at first glance.",
+    "eyebrow": "Women Perfumes",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "perfume-v3",
+   "ar": {
+    "heroTitle": "أحلى عطور في مكان واحد",
+    "subtitle": "ثبات عالٍ وفوحان واضح وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "عود وبخور",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "The Best Perfumes in One Place",
+    "subtitle": "long-lasting sillage and an easy shopping experience from click to delivery.",
+    "eyebrow": "Oud & Incense",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "perfume-v4",
+   "ar": {
+    "heroTitle": "عطور بجودة تليق بيك",
+    "subtitle": "اختر عطور اللي يناسبك: ثبات عالٍ وفوحان واضح واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "طقم هدايا",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Perfumes with Quality You Deserve",
+    "subtitle": "Pick the Perfumes that fits you: long-lasting sillage and easy 14-day exchange.",
+    "eyebrow": "Gift Sets",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "perfume-v5",
+   "ar": {
+    "heroTitle": "تشكيلة عطور مختارة بعناية",
+    "subtitle": "ثبات عالٍ وفوحان واضح — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "عطور رجالي",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "A Carefully Curated Perfumes Collection",
+    "subtitle": "long-lasting sillage — quality you can rely on in every order.",
+    "eyebrow": "Men Perfumes",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "perfume-v6",
+   "ar": {
+    "heroTitle": "عطور لكل يوم وكل مناسبة",
+    "subtitle": "ثبات عالٍ وفوحان واضح — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "عطور حريمي",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Perfumes for Every Day",
+    "subtitle": "long-lasting sillage — order now with cash on delivery to your door.",
+    "eyebrow": "Women Perfumes",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "perfume-v7",
+   "ar": {
+    "heroTitle": "اكتشف عطور الجديد",
+    "subtitle": "تشكيلة مختارة من عطور، ثبات عالٍ وفوحان واضح، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "عود وبخور",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Discover New Perfumes",
+    "subtitle": "A curated Perfumes collection, long-lasting sillage, clear prices at first glance.",
+    "eyebrow": "Oud & Incense",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "perfume-v8",
+   "ar": {
+    "heroTitle": "عطور بأسعار واضحة",
+    "subtitle": "ثبات عالٍ وفوحان واضح وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "طقم هدايا",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Perfumes at Clear Prices",
+    "subtitle": "long-lasting sillage and an easy shopping experience from click to delivery.",
+    "eyebrow": "Gift Sets",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "perfume-v9",
+   "ar": {
+    "heroTitle": "عطور وصل حديثاً",
+    "subtitle": "اختر عطور اللي يناسبك: ثبات عالٍ وفوحان واضح واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "عطور رجالي",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Fresh Perfumes Just Arrived",
+    "subtitle": "Pick the Perfumes that fits you: long-lasting sillage and easy 14-day exchange.",
+    "eyebrow": "Men Perfumes",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "perfume-v10",
+   "ar": {
+    "heroTitle": "أفضل عطور لهذا الموسم",
+    "subtitle": "ثبات عالٍ وفوحان واضح — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "عطور حريمي",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "The Best Perfumes This Season",
+    "subtitle": "long-lasting sillage — quality you can rely on in every order.",
+    "eyebrow": "Women Perfumes",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "perfume-v11",
+   "ar": {
+    "heroTitle": "عطور بذوق هادي وراقي",
+    "subtitle": "ثبات عالٍ وفوحان واضح — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "عود وبخور",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Perfumes with Calm Elegant Taste",
+    "subtitle": "long-lasting sillage — order now with cash on delivery to your door.",
+    "eyebrow": "Oud & Incense",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "perfume-v12",
+   "ar": {
+    "heroTitle": "عطور يجمع الجودة والسعر",
+    "subtitle": "تشكيلة مختارة من عطور، ثبات عالٍ وفوحان واضح، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "طقم هدايا",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Perfumes Where Quality Meets Price",
+    "subtitle": "A curated Perfumes collection, long-lasting sillage, clear prices at first glance.",
+    "eyebrow": "Gift Sets",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "perfume-v13",
+   "ar": {
+    "heroTitle": "خلي عطور اختيارك الأول",
+    "subtitle": "ثبات عالٍ وفوحان واضح وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "عطور رجالي",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Make Perfumes Your First Choice",
+    "subtitle": "long-lasting sillage and an easy shopping experience from click to delivery.",
+    "eyebrow": "Men Perfumes",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "perfume-v14",
+   "ar": {
+    "heroTitle": "عطور بتفاصيل مظبوطة",
+    "subtitle": "اختر عطور اللي يناسبك: ثبات عالٍ وفوحان واضح واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "عطور حريمي",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Perfumes with Perfect Details",
+    "subtitle": "Pick the Perfumes that fits you: long-lasting sillage and easy 14-day exchange.",
+    "eyebrow": "Women Perfumes",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "perfume-v15",
+   "ar": {
+    "heroTitle": "تشكيلة عطور ما تتفوتش",
+    "subtitle": "ثبات عالٍ وفوحان واضح — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "عود وبخور",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "A Perfumes Collection Not to Miss",
+    "subtitle": "long-lasting sillage — quality you can rely on in every order.",
+    "eyebrow": "Oud & Incense",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "perfume-v16",
+   "ar": {
+    "heroTitle": "عطور من القلب لبيتك",
+    "subtitle": "ثبات عالٍ وفوحان واضح — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "طقم هدايا",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Perfumes from Our Heart to Your Home",
+    "subtitle": "long-lasting sillage — order now with cash on delivery to your door.",
+    "eyebrow": "Gift Sets",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "perfume-v17",
+   "ar": {
+    "heroTitle": "عطور عملي وأنيق",
+    "subtitle": "تشكيلة مختارة من عطور، ثبات عالٍ وفوحان واضح، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "عطور رجالي",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Practical Elegant Perfumes",
+    "subtitle": "A curated Perfumes collection, long-lasting sillage, clear prices at first glance.",
+    "eyebrow": "Men Perfumes",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "perfume-v18",
+   "ar": {
+    "heroTitle": "أحدث صيحات عطور",
+    "subtitle": "ثبات عالٍ وفوحان واضح وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "عطور حريمي",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "The Latest Perfumes Trends",
+    "subtitle": "long-lasting sillage and an easy shopping experience from click to delivery.",
+    "eyebrow": "Women Perfumes",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "perfume-v19",
+   "ar": {
+    "heroTitle": "عطور يستاهل التجربة",
+    "subtitle": "اختر عطور اللي يناسبك: ثبات عالٍ وفوحان واضح واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "عود وبخور",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Perfumes Worth Trying",
+    "subtitle": "Pick the Perfumes that fits you: long-lasting sillage and easy 14-day exchange.",
+    "eyebrow": "Oud & Incense",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "perfume-v20",
+   "ar": {
+    "heroTitle": "عطور بلمسة مختلفة",
+    "subtitle": "ثبات عالٍ وفوحان واضح — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "طقم هدايا",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Perfumes with a Different Touch",
+    "subtitle": "long-lasting sillage — quality you can rely on in every order.",
+    "eyebrow": "Gift Sets",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "perfume-v21",
+   "ar": {
+    "heroTitle": "كل عطور اللي تحتاجه",
+    "subtitle": "ثبات عالٍ وفوحان واضح — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "عطور رجالي",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "All the Perfumes You Need",
+    "subtitle": "long-lasting sillage — order now with cash on delivery to your door.",
+    "eyebrow": "Men Perfumes",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "perfume-v22",
+   "ar": {
+    "heroTitle": "عطور بجودة مضمونة",
+    "subtitle": "تشكيلة مختارة من عطور، ثبات عالٍ وفوحان واضح، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "عطور حريمي",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Perfumes with Guaranteed Quality",
+    "subtitle": "A curated Perfumes collection, long-lasting sillage, clear prices at first glance.",
+    "eyebrow": "Women Perfumes",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "perfume-v23",
+   "ar": {
+    "heroTitle": "اختيارات عطور الأذكى",
+    "subtitle": "ثبات عالٍ وفوحان واضح وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "عود وبخور",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "The Smartest Perfumes Picks",
+    "subtitle": "long-lasting sillage and an easy shopping experience from click to delivery.",
+    "eyebrow": "Oud & Incense",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "perfume-v24",
+   "ar": {
+    "heroTitle": "عطور لذوقك الخاص",
+    "subtitle": "اختر عطور اللي يناسبك: ثبات عالٍ وفوحان واضح واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "طقم هدايا",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Perfumes for Your Own Taste",
+    "subtitle": "Pick the Perfumes that fits you: long-lasting sillage and easy 14-day exchange.",
+    "eyebrow": "Gift Sets",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "perfume-v25",
+   "ar": {
+    "heroTitle": "عطور بسعر يناسبك",
+    "subtitle": "ثبات عالٍ وفوحان واضح — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "عطور رجالي",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Perfumes at a Price That Fits",
+    "subtitle": "long-lasting sillage — quality you can rely on in every order.",
+    "eyebrow": "Men Perfumes",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "perfume-v26",
+   "ar": {
+    "heroTitle": "تشكيلة عطور المتكاملة",
+    "subtitle": "ثبات عالٍ وفوحان واضح — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "عطور حريمي",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "The Complete Perfumes Collection",
+    "subtitle": "long-lasting sillage — order now with cash on delivery to your door.",
+    "eyebrow": "Women Perfumes",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "perfume-v27",
+   "ar": {
+    "heroTitle": "عطور يليق بكل الأذواق",
+    "subtitle": "تشكيلة مختارة من عطور، ثبات عالٍ وفوحان واضح، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "عود وبخور",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Perfumes for Every Taste",
+    "subtitle": "A curated Perfumes collection, long-lasting sillage, clear prices at first glance.",
+    "eyebrow": "Oud & Incense",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "perfume-v28",
+   "ar": {
+    "heroTitle": "عطور جديد كل أسبوع",
+    "subtitle": "ثبات عالٍ وفوحان واضح وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "طقم هدايا",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "New Perfumes Every Week",
+    "subtitle": "long-lasting sillage and an easy shopping experience from click to delivery.",
+    "eyebrow": "Gift Sets",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "perfume-v29",
+   "ar": {
+    "heroTitle": "عطور بعناية في كل تفصيلة",
+    "subtitle": "اختر عطور اللي يناسبك: ثبات عالٍ وفوحان واضح واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "عطور رجالي",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Perfumes Cared for in Every Detail",
+    "subtitle": "Pick the Perfumes that fits you: long-lasting sillage and easy 14-day exchange.",
+    "eyebrow": "Men Perfumes",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "perfume-v30",
+   "ar": {
+    "heroTitle": "عطور اختيار العيلة كلها",
+    "subtitle": "ثبات عالٍ وفوحان واضح — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "عطور حريمي",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Perfumes the Whole Family Chooses",
+    "subtitle": "long-lasting sillage — quality you can rely on in every order.",
+    "eyebrow": "Women Perfumes",
+    "cta": "Pick Yours"
+   }
+  }
+ ],
+ "products": [
+  {
+   "id": "perfume-bank-1",
+   "titleAr": "عطر عود شرقي مركز 100مل",
+   "titleEn": "Oriental Oud Perfume 100ml",
+   "descriptionAr": "عطر عود شرقي مركز 100مل — ثبات عالٍ وفوحان واضح، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Oriental Oud Perfume 100ml — long-lasting sillage, with fast delivery and cash on delivery.",
+   "price": 1450,
+   "compareAtPrice": 1890,
+   "categoryAr": "عود وبخور",
+   "categoryEn": "Oud & Incense",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-2",
+   "titleAr": "عطر عنبر وجلد 100مل",
+   "titleEn": "Amber & Leather Perfume 100ml",
+   "descriptionAr": "عطر عنبر وجلد 100مل اختيار عملي بجودة مضمونة وثبات عالٍ وفوحان واضح.",
+   "descriptionEn": "Amber & Leather Perfume 100ml: a practical pick with guaranteed quality and long-lasting sillage.",
+   "price": 1650,
+   "categoryAr": "عطور رجالي",
+   "categoryEn": "Men Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-3",
+   "titleAr": "عطر زهري فاخر 100مل",
+   "titleEn": "Luxury Floral Perfume 100ml",
+   "descriptionAr": "عطر زهري فاخر 100مل بتفاصيل مدروسة وثبات عالٍ وفوحان واضح.",
+   "descriptionEn": "Luxury Floral Perfume 100ml with thoughtful details and long-lasting sillage.",
+   "price": 1350,
+   "categoryAr": "عطور حريمي",
+   "categoryEn": "Women Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-4",
+   "titleAr": "مجموعة هدايا عطور 3×30مل",
+   "titleEn": "Perfume Gift Set 3x30ml",
+   "descriptionAr": "مجموعة هدايا عطور 3×30مل من تشكيلتنا المختارة: ثبات عالٍ وفوحان واضح وسعر واضح.",
+   "descriptionEn": "Perfume Gift Set 3x30ml from our curated collection: long-lasting sillage at a clear price.",
+   "price": 1200,
+   "compareAtPrice": 1560,
+   "categoryAr": "طقم هدايا",
+   "categoryEn": "Gift Sets",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-5",
+   "titleAr": "بخور عود طبيعي 50جم",
+   "titleEn": "Natural Oud Incense 50g",
+   "descriptionAr": "بخور عود طبيعي 50جم — ثبات عالٍ وفوحان واضح، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Natural Oud Incense 50g — long-lasting sillage, with fast delivery and cash on delivery.",
+   "price": 650,
+   "categoryAr": "عود وبخور",
+   "categoryEn": "Oud & Incense",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-6",
+   "titleAr": "مسك أبيض مركز 50مل",
+   "titleEn": "Concentrated White Musk 50ml",
+   "descriptionAr": "مسك أبيض مركز 50مل اختيار عملي بجودة مضمونة وثبات عالٍ وفوحان واضح.",
+   "descriptionEn": "Concentrated White Musk 50ml: a practical pick with guaranteed quality and long-lasting sillage.",
+   "price": 550,
+   "categoryAr": "عطور حريمي",
+   "categoryEn": "Women Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-7",
+   "titleAr": "عطر ورد بلغاري 100مل",
+   "titleEn": "Bulgarian Rose Perfume 100ml",
+   "descriptionAr": "عطر ورد بلغاري 100مل بتفاصيل مدروسة وثبات عالٍ وفوحان واضح.",
+   "descriptionEn": "Bulgarian Rose Perfume 100ml with thoughtful details and long-lasting sillage.",
+   "price": 1450,
+   "compareAtPrice": 1890,
+   "categoryAr": "عطور حريمي",
+   "categoryEn": "Women Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-8",
+   "titleAr": "عطر خشبي فاخر 100مل",
+   "titleEn": "Luxury Woody Perfume 100ml",
+   "descriptionAr": "عطر خشبي فاخر 100مل من تشكيلتنا المختارة: ثبات عالٍ وفوحان واضح وسعر واضح.",
+   "descriptionEn": "Luxury Woody Perfume 100ml from our curated collection: long-lasting sillage at a clear price.",
+   "price": 1650,
+   "categoryAr": "عطور رجالي",
+   "categoryEn": "Men Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-9",
+   "titleAr": "دهن عود مركز 12مل",
+   "titleEn": "Concentrated Oud Oil 12ml",
+   "descriptionAr": "دهن عود مركز 12مل — ثبات عالٍ وفوحان واضح، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Concentrated Oud Oil 12ml — long-lasting sillage, with fast delivery and cash on delivery.",
+   "price": 950,
+   "categoryAr": "عود وبخور",
+   "categoryEn": "Oud & Incense",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-10",
+   "titleAr": "عطر حمضيات صيفي 100مل",
+   "titleEn": "Summer Citrus Perfume 100ml",
+   "descriptionAr": "عطر حمضيات صيفي 100مل اختيار عملي بجودة مضمونة وثبات عالٍ وفوحان واضح.",
+   "descriptionEn": "Summer Citrus Perfume 100ml: a practical pick with guaranteed quality and long-lasting sillage.",
+   "price": 980,
+   "compareAtPrice": 1270,
+   "categoryAr": "عطور رجالي",
+   "categoryEn": "Men Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-11",
+   "titleAr": "عطر فانيليا وعنبر شتوي",
+   "titleEn": "Winter Vanilla Amber Perfume",
+   "descriptionAr": "عطر فانيليا وعنبر شتوي بتفاصيل مدروسة وثبات عالٍ وفوحان واضح.",
+   "descriptionEn": "Winter Vanilla Amber Perfume with thoughtful details and long-lasting sillage.",
+   "price": 1350,
+   "categoryAr": "عطور حريمي",
+   "categoryEn": "Women Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-12",
+   "titleAr": "مسك الطهارة الأبيض 50مل",
+   "titleEn": "White Tahara Musk 50ml",
+   "descriptionAr": "مسك الطهارة الأبيض 50مل من تشكيلتنا المختارة: ثبات عالٍ وفوحان واضح وسعر واضح.",
+   "descriptionEn": "White Tahara Musk 50ml from our curated collection: long-lasting sillage at a clear price.",
+   "price": 480,
+   "categoryAr": "عطور حريمي",
+   "categoryEn": "Women Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-13",
+   "titleAr": "بخور معمول ملكي 100جم",
+   "titleEn": "Royal Maamoul Incense 100g",
+   "descriptionAr": "بخور معمول ملكي 100جم — ثبات عالٍ وفوحان واضح، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Royal Maamoul Incense 100g — long-lasting sillage, with fast delivery and cash on delivery.",
+   "price": 720,
+   "compareAtPrice": 940,
+   "categoryAr": "عود وبخور",
+   "categoryEn": "Oud & Incense",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-14",
+   "titleAr": "عطر جلد وتبغ رجالي",
+   "titleEn": "Leather & Tobacco Men Perfume",
+   "descriptionAr": "عطر جلد وتبغ رجالي اختيار عملي بجودة مضمونة وثبات عالٍ وفوحان واضح.",
+   "descriptionEn": "Leather & Tobacco Men Perfume: a practical pick with guaranteed quality and long-lasting sillage.",
+   "price": 1550,
+   "categoryAr": "عطور رجالي",
+   "categoryEn": "Men Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-15",
+   "titleAr": "عطر ياسمين ناعم 75مل",
+   "titleEn": "Soft Jasmine Perfume 75ml",
+   "descriptionAr": "عطر ياسمين ناعم 75مل بتفاصيل مدروسة وثبات عالٍ وفوحان واضح.",
+   "descriptionEn": "Soft Jasmine Perfume 75ml with thoughtful details and long-lasting sillage.",
+   "price": 890,
+   "categoryAr": "عطور حريمي",
+   "categoryEn": "Women Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-16",
+   "titleAr": "طقم هدية عطر وشمعة",
+   "titleEn": "Perfume & Candle Gift Set",
+   "descriptionAr": "طقم هدية عطر وشمعة من تشكيلتنا المختارة: ثبات عالٍ وفوحان واضح وسعر واضح.",
+   "descriptionEn": "Perfume & Candle Gift Set from our curated collection: long-lasting sillage at a clear price.",
+   "price": 1100,
+   "compareAtPrice": 1430,
+   "categoryAr": "طقم هدايا",
+   "categoryEn": "Gift Sets",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-17",
+   "titleAr": "معطر جسم بعد الاستحمام",
+   "titleEn": "After-Shower Body Mist",
+   "descriptionAr": "معطر جسم بعد الاستحمام — ثبات عالٍ وفوحان واضح، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "After-Shower Body Mist — long-lasting sillage, with fast delivery and cash on delivery.",
+   "price": 320,
+   "categoryAr": "عطور حريمي",
+   "categoryEn": "Women Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-18",
+   "titleAr": "عطر سفر صغير 15مل",
+   "titleEn": "Travel Perfume 15ml",
+   "descriptionAr": "عطر سفر صغير 15مل اختيار عملي بجودة مضمونة وثبات عالٍ وفوحان واضح.",
+   "descriptionEn": "Travel Perfume 15ml: a practical pick with guaranteed quality and long-lasting sillage.",
+   "price": 350,
+   "categoryAr": "طقم هدايا",
+   "categoryEn": "Gift Sets",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-19",
+   "titleAr": "عطر لافندر مهدئ 100مل",
+   "titleEn": "Calming Lavender Perfume 100ml",
+   "descriptionAr": "عطر لافندر مهدئ 100مل بتفاصيل مدروسة وثبات عالٍ وفوحان واضح.",
+   "descriptionEn": "Calming Lavender Perfume 100ml with thoughtful details and long-lasting sillage.",
+   "price": 920,
+   "compareAtPrice": 1200,
+   "categoryAr": "عطور حريمي",
+   "categoryEn": "Women Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-20",
+   "titleAr": "عطر سبايسي دافئ رجالي",
+   "titleEn": "Warm Spicy Men Perfume",
+   "descriptionAr": "عطر سبايسي دافئ رجالي من تشكيلتنا المختارة: ثبات عالٍ وفوحان واضح وسعر واضح.",
+   "descriptionEn": "Warm Spicy Men Perfume from our curated collection: long-lasting sillage at a clear price.",
+   "price": 1420,
+   "categoryAr": "عطور رجالي",
+   "categoryEn": "Men Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-21",
+   "titleAr": "عود كمبودي فاخر 50جم",
+   "titleEn": "Luxury Cambodian Oud 50g",
+   "descriptionAr": "عود كمبودي فاخر 50جم — ثبات عالٍ وفوحان واضح، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Luxury Cambodian Oud 50g — long-lasting sillage, with fast delivery and cash on delivery.",
+   "price": 1850,
+   "categoryAr": "عود وبخور",
+   "categoryEn": "Oud & Incense",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-22",
+   "titleAr": "عطر تين وبرغموت 100مل",
+   "titleEn": "Fig & Bergamot Perfume 100ml",
+   "descriptionAr": "عطر تين وبرغموت 100مل اختيار عملي بجودة مضمونة وثبات عالٍ وفوحان واضح.",
+   "descriptionEn": "Fig & Bergamot Perfume 100ml: a practical pick with guaranteed quality and long-lasting sillage.",
+   "price": 1180,
+   "compareAtPrice": 1530,
+   "categoryAr": "عطور حريمي",
+   "categoryEn": "Women Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-23",
+   "titleAr": "عطر قهوة وفانيليا",
+   "titleEn": "Coffee & Vanilla Perfume",
+   "descriptionAr": "عطر قهوة وفانيليا بتفاصيل مدروسة وثبات عالٍ وفوحان واضح.",
+   "descriptionEn": "Coffee & Vanilla Perfume with thoughtful details and long-lasting sillage.",
+   "price": 1280,
+   "categoryAr": "عطور حريمي",
+   "categoryEn": "Women Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-24",
+   "titleAr": "زيت عطري مركز للجسم",
+   "titleEn": "Concentrated Body Perfume Oil",
+   "descriptionAr": "زيت عطري مركز للجسم من تشكيلتنا المختارة: ثبات عالٍ وفوحان واضح وسعر واضح.",
+   "descriptionEn": "Concentrated Body Perfume Oil from our curated collection: long-lasting sillage at a clear price.",
+   "price": 420,
+   "categoryAr": "عطور حريمي",
+   "categoryEn": "Women Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-25",
+   "titleAr": "بخور عنبر ومسك",
+   "titleEn": "Amber Musk Incense",
+   "descriptionAr": "بخور عنبر ومسك — ثبات عالٍ وفوحان واضح، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Amber Musk Incense — long-lasting sillage, with fast delivery and cash on delivery.",
+   "price": 580,
+   "compareAtPrice": 750,
+   "categoryAr": "عود وبخور",
+   "categoryEn": "Oud & Incense",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-26",
+   "titleAr": "عطر بحري منعش رجالي",
+   "titleEn": "Fresh Marine Men Perfume",
+   "descriptionAr": "عطر بحري منعش رجالي اختيار عملي بجودة مضمونة وثبات عالٍ وفوحان واضح.",
+   "descriptionEn": "Fresh Marine Men Perfume: a practical pick with guaranteed quality and long-lasting sillage.",
+   "price": 1080,
+   "categoryAr": "عطور رجالي",
+   "categoryEn": "Men Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-27",
+   "titleAr": "عطر ورد وعود حريمي",
+   "titleEn": "Rose Oud Women Perfume",
+   "descriptionAr": "عطر ورد وعود حريمي بتفاصيل مدروسة وثبات عالٍ وفوحان واضح.",
+   "descriptionEn": "Rose Oud Women Perfume with thoughtful details and long-lasting sillage.",
+   "price": 1520,
+   "categoryAr": "عطور حريمي",
+   "categoryEn": "Women Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-28",
+   "titleAr": "طقم عطور مصغرة 6 قطع",
+   "titleEn": "Mini Perfume Set 6 Pieces",
+   "descriptionAr": "طقم عطور مصغرة 6 قطع من تشكيلتنا المختارة: ثبات عالٍ وفوحان واضح وسعر واضح.",
+   "descriptionEn": "Mini Perfume Set 6 Pieces from our curated collection: long-lasting sillage at a clear price.",
+   "price": 990,
+   "compareAtPrice": 1290,
+   "categoryAr": "طقم هدايا",
+   "categoryEn": "Gift Sets",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-29",
+   "titleAr": "معطر مفروشات فاخر",
+   "titleEn": "Luxury Fabric Freshener",
+   "descriptionAr": "معطر مفروشات فاخر — ثبات عالٍ وفوحان واضح، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Luxury Fabric Freshener — long-lasting sillage, with fast delivery and cash on delivery.",
+   "price": 280,
+   "categoryAr": "طقم هدايا",
+   "categoryEn": "Gift Sets",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-30",
+   "titleAr": "شمعة معطرة بالعود",
+   "titleEn": "Oud Scented Candle",
+   "descriptionAr": "شمعة معطرة بالعود اختيار عملي بجودة مضمونة وثبات عالٍ وفوحان واضح.",
+   "descriptionEn": "Oud Scented Candle: a practical pick with guaranteed quality and long-lasting sillage.",
+   "price": 360,
+   "categoryAr": "طقم هدايا",
+   "categoryEn": "Gift Sets",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-31",
+   "titleAr": "عطر زعفران ملكي 100مل",
+   "titleEn": "Royal Saffron Perfume 100ml",
+   "descriptionAr": "عطر زعفران ملكي 100مل بتفاصيل مدروسة وثبات عالٍ وفوحان واضح.",
+   "descriptionEn": "Royal Saffron Perfume 100ml with thoughtful details and long-lasting sillage.",
+   "price": 1750,
+   "compareAtPrice": 2280,
+   "categoryAr": "عطور رجالي",
+   "categoryEn": "Men Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-32",
+   "titleAr": "عطر برتقال وزهر الليمون",
+   "titleEn": "Orange Blossom Perfume",
+   "descriptionAr": "عطر برتقال وزهر الليمون من تشكيلتنا المختارة: ثبات عالٍ وفوحان واضح وسعر واضح.",
+   "descriptionEn": "Orange Blossom Perfume from our curated collection: long-lasting sillage at a clear price.",
+   "price": 940,
+   "categoryAr": "عطور حريمي",
+   "categoryEn": "Women Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-33",
+   "titleAr": "مسك أسود مركز 30مل",
+   "titleEn": "Black Musk Concentrate 30ml",
+   "descriptionAr": "مسك أسود مركز 30مل — ثبات عالٍ وفوحان واضح، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Black Musk Concentrate 30ml — long-lasting sillage, with fast delivery and cash on delivery.",
+   "price": 620,
+   "categoryAr": "عطور رجالي",
+   "categoryEn": "Men Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-34",
+   "titleAr": "بخور صندل طبيعي",
+   "titleEn": "Natural Sandalwood Incense",
+   "descriptionAr": "بخور صندل طبيعي اختيار عملي بجودة مضمونة وثبات عالٍ وفوحان واضح.",
+   "descriptionEn": "Natural Sandalwood Incense: a practical pick with guaranteed quality and long-lasting sillage.",
+   "price": 640,
+   "compareAtPrice": 830,
+   "categoryAr": "عود وبخور",
+   "categoryEn": "Oud & Incense",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-35",
+   "titleAr": "عطر أخضر عشبي منعش",
+   "titleEn": "Green Herbal Fresh Perfume",
+   "descriptionAr": "عطر أخضر عشبي منعش بتفاصيل مدروسة وثبات عالٍ وفوحان واضح.",
+   "descriptionEn": "Green Herbal Fresh Perfume with thoughtful details and long-lasting sillage.",
+   "price": 1020,
+   "categoryAr": "عطور رجالي",
+   "categoryEn": "Men Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-36",
+   "titleAr": "عطر خوخ ومسك ناعم",
+   "titleEn": "Peach Musk Soft Perfume",
+   "descriptionAr": "عطر خوخ ومسك ناعم من تشكيلتنا المختارة: ثبات عالٍ وفوحان واضح وسعر واضح.",
+   "descriptionEn": "Peach Musk Soft Perfume from our curated collection: long-lasting sillage at a clear price.",
+   "price": 990,
+   "categoryAr": "عطور حريمي",
+   "categoryEn": "Women Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-37",
+   "titleAr": "علبة هدية عطور خشبية",
+   "titleEn": "Wooden Perfume Gift Box",
+   "descriptionAr": "علبة هدية عطور خشبية — ثبات عالٍ وفوحان واضح، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Wooden Perfume Gift Box — long-lasting sillage, with fast delivery and cash on delivery.",
+   "price": 480,
+   "compareAtPrice": 620,
+   "categoryAr": "طقم هدايا",
+   "categoryEn": "Gift Sets",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-38",
+   "titleAr": "عطر ليل شرقي مركز",
+   "titleEn": "Oriental Night Perfume",
+   "descriptionAr": "عطر ليل شرقي مركز اختيار عملي بجودة مضمونة وثبات عالٍ وفوحان واضح.",
+   "descriptionEn": "Oriental Night Perfume: a practical pick with guaranteed quality and long-lasting sillage.",
+   "price": 1580,
+   "categoryAr": "عطور حريمي",
+   "categoryEn": "Women Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-39",
+   "titleAr": "دهن مسك وردي 12مل",
+   "titleEn": "Rose Musk Oil 12ml",
+   "descriptionAr": "دهن مسك وردي 12مل بتفاصيل مدروسة وثبات عالٍ وفوحان واضح.",
+   "descriptionEn": "Rose Musk Oil 12ml with thoughtful details and long-lasting sillage.",
+   "price": 540,
+   "categoryAr": "عطور حريمي",
+   "categoryEn": "Women Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  },
+  {
+   "id": "perfume-bank-40",
+   "titleAr": "عطر نهاري خفيف 75مل",
+   "titleEn": "Light Daytime Perfume 75ml",
+   "descriptionAr": "عطر نهاري خفيف 75مل من تشكيلتنا المختارة: ثبات عالٍ وفوحان واضح وسعر واضح.",
+   "descriptionEn": "Light Daytime Perfume 75ml from our curated collection: long-lasting sillage at a clear price.",
+   "price": 860,
+   "compareAtPrice": 1120,
+   "categoryAr": "عطور حريمي",
+   "categoryEn": "Women Perfumes",
+   "sizes": [
+    "50مل",
+    "100مل"
+   ],
+   "colors": []
+  }
+ ]
+}

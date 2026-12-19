@@ -32,6 +32,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CartItem, CustomProduct } from '../../types';
+import { deriveActiveCategories } from '../../lib/activeCategories';
 import { CHROMA_CONFIG, prepaidPrice, type BundleResult } from '../templateFeatures';
 import type {
   CodFields,
@@ -64,6 +65,7 @@ export interface ChromaDeckProps {
 
 const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية', 'الغربية', 'المنوفية', 'البحيرة', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'مطروح', 'الوادي الجديد', 'شمال سيناء', 'جنوب سيناء'];
 
+// Preferred native order only — pills derive from resolved products.
 const CATEGORIES = ['الكل', 'سماعات', 'ساعات ذكية', 'شواحن وكفرات', 'هدايا الشباب'];
 
 // Real payment numbers only — never a placeholder handle/number.
@@ -327,6 +329,14 @@ export const ChromaDeck: React.FC<ChromaDeckProps> = ({
     const item = CHROMA_CONFIG.deckItems[idx];
     return item ? productForId(item.productId) : undefined;
   };
+  const deckProducts = CHROMA_CONFIG.deckItems
+    .map((_, i) => productForDeckIndex(i))
+    .filter((prod): prod is CustomProduct => Boolean(prod));
+  const { tabs: categoryTabs, active: activeCategory } =
+    deriveActiveCategories(deckProducts, {
+      selected: category,
+      preferredOrder: CATEGORIES,
+    });
 
   const resetFrontState = () => {
     setFlipped(false);
@@ -390,10 +400,11 @@ export const ChromaDeck: React.FC<ChromaDeckProps> = ({
     const indices = CHROMA_CONFIG.deckItems
       .map((item, i) => ({ item, i }))
       .filter(
-        ({ item }) =>
+        ({ item, i }) =>
           cat === 'الكل' ||
           cat === 'هدايا الشباب' ||
-          item.categoryId === cat,
+          item.categoryId === cat ||
+          productForDeckIndex(i)?.category === cat,
       )
       .map(({ i }) => i);
     setDeck(indices.length > 0 ? indices : CHROMA_CONFIG.deckItems.map((_, i) => i));
@@ -654,11 +665,11 @@ export const ChromaDeck: React.FC<ChromaDeckProps> = ({
       )}`
     : '';
 
-  const pillButtons = CATEGORIES.map((cat) => (
+  const pillButtons = categoryTabs.map((cat) => (
     <button
       key={cat}
       type="button"
-      className={`chroma-pill${category === cat ? ' chroma-pill-on' : ''}`}
+      className={`chroma-pill${activeCategory === cat ? ' chroma-pill-on' : ''}`}
       onClick={() => applyCategory(cat)}
     >
       {cat}

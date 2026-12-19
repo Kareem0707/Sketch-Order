@@ -488,6 +488,7 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
             <button
               type="button"
               onClick={() => onAddToCart(p, '', side.color.labelAr)}
+              aria-label={`أضف للسلة: ${p.name}`}
               className="flex items-center gap-1 rounded-full px-4 py-3 text-xs font-black transition-transform active:scale-95"
               style={{ backgroundColor: PANEL, color: IVORY, border: `1px solid ${side.hex}55` }}
             >
@@ -530,7 +531,7 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
             </span>
             <div className="leading-tight">
               <p className="text-lg font-black">
-                فَارق <span className="text-xs font-bold tracking-widest" style={{ color: MUTED }}>// FARIQ</span>
+                {storeName && storeName !== 'Fariq' ? storeName : <>فَارق <span className="text-xs font-bold tracking-widest" style={{ color: MUTED }}>// FARIQ</span></>}
               </p>
               <p className="text-[11px] font-bold" style={{ color: MUTED }}>مواجهة حيّة 50/50 — ساعتان، فائز واحد</p>
             </div>

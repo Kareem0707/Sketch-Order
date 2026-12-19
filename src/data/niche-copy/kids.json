@@ -1,0 +1,1644 @@
+{
+ "niche": "kids",
+ "version": 1,
+ "categoriesAr": [
+  "ألعاب تعليمية",
+  "ملابس أطفال",
+  "مكعبات وبناء",
+  "ألعاب حركية"
+ ],
+ "categoriesEn": [
+  "Educational Toys",
+  "Kids Clothing",
+  "Building Blocks",
+  "Active Toys"
+ ],
+ "variants": [
+  {
+   "id": "kids-v1",
+   "ar": {
+    "heroTitle": "ألعاب وملابس أطفال يبدأ من هنا",
+    "subtitle": "خامات آمنة ومريحة للصغار — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "ألعاب تعليمية",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Kids Toys & Clothing Starts Here",
+    "subtitle": "safe comfortable materials for little ones — order now with cash on delivery to your door.",
+    "eyebrow": "Educational Toys",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "kids-v2",
+   "ar": {
+    "heroTitle": "ألعاب وملابس أطفال على مزاجك",
+    "subtitle": "تشكيلة مختارة من ألعاب وملابس أطفال، خامات آمنة ومريحة للصغار، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "ملابس أطفال",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Kids Toys & Clothing Your Way",
+    "subtitle": "A curated Kids Toys & Clothing collection, safe comfortable materials for little ones, clear prices at first glance.",
+    "eyebrow": "Kids Clothing",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "kids-v3",
+   "ar": {
+    "heroTitle": "أحلى ألعاب وملابس أطفال في مكان واحد",
+    "subtitle": "خامات آمنة ومريحة للصغار وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "مكعبات وبناء",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "The Best Kids Toys & Clothing in One Place",
+    "subtitle": "safe comfortable materials for little ones and an easy shopping experience from click to delivery.",
+    "eyebrow": "Building Blocks",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "kids-v4",
+   "ar": {
+    "heroTitle": "ألعاب وملابس أطفال بجودة تليق بيك",
+    "subtitle": "اختر ألعاب وملابس أطفال اللي يناسبك: خامات آمنة ومريحة للصغار واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "ألعاب حركية",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Kids Toys & Clothing with Quality You Deserve",
+    "subtitle": "Pick the Kids Toys & Clothing that fits you: safe comfortable materials for little ones and easy 14-day exchange.",
+    "eyebrow": "Active Toys",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "kids-v5",
+   "ar": {
+    "heroTitle": "تشكيلة ألعاب وملابس أطفال مختارة بعناية",
+    "subtitle": "خامات آمنة ومريحة للصغار — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "ألعاب تعليمية",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "A Carefully Curated Kids Toys & Clothing Collection",
+    "subtitle": "safe comfortable materials for little ones — quality you can rely on in every order.",
+    "eyebrow": "Educational Toys",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "kids-v6",
+   "ar": {
+    "heroTitle": "ألعاب وملابس أطفال لكل يوم وكل مناسبة",
+    "subtitle": "خامات آمنة ومريحة للصغار — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "ملابس أطفال",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Kids Toys & Clothing for Every Day",
+    "subtitle": "safe comfortable materials for little ones — order now with cash on delivery to your door.",
+    "eyebrow": "Kids Clothing",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "kids-v7",
+   "ar": {
+    "heroTitle": "اكتشف ألعاب وملابس أطفال الجديد",
+    "subtitle": "تشكيلة مختارة من ألعاب وملابس أطفال، خامات آمنة ومريحة للصغار، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "مكعبات وبناء",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Discover New Kids Toys & Clothing",
+    "subtitle": "A curated Kids Toys & Clothing collection, safe comfortable materials for little ones, clear prices at first glance.",
+    "eyebrow": "Building Blocks",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "kids-v8",
+   "ar": {
+    "heroTitle": "ألعاب وملابس أطفال بأسعار واضحة",
+    "subtitle": "خامات آمنة ومريحة للصغار وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "ألعاب حركية",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Kids Toys & Clothing at Clear Prices",
+    "subtitle": "safe comfortable materials for little ones and an easy shopping experience from click to delivery.",
+    "eyebrow": "Active Toys",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "kids-v9",
+   "ar": {
+    "heroTitle": "ألعاب وملابس أطفال وصل حديثاً",
+    "subtitle": "اختر ألعاب وملابس أطفال اللي يناسبك: خامات آمنة ومريحة للصغار واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "ألعاب تعليمية",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Fresh Kids Toys & Clothing Just Arrived",
+    "subtitle": "Pick the Kids Toys & Clothing that fits you: safe comfortable materials for little ones and easy 14-day exchange.",
+    "eyebrow": "Educational Toys",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "kids-v10",
+   "ar": {
+    "heroTitle": "أفضل ألعاب وملابس أطفال لهذا الموسم",
+    "subtitle": "خامات آمنة ومريحة للصغار — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "ملابس أطفال",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "The Best Kids Toys & Clothing This Season",
+    "subtitle": "safe comfortable materials for little ones — quality you can rely on in every order.",
+    "eyebrow": "Kids Clothing",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "kids-v11",
+   "ar": {
+    "heroTitle": "ألعاب وملابس أطفال بذوق هادي وراقي",
+    "subtitle": "خامات آمنة ومريحة للصغار — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "مكعبات وبناء",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Kids Toys & Clothing with Calm Elegant Taste",
+    "subtitle": "safe comfortable materials for little ones — order now with cash on delivery to your door.",
+    "eyebrow": "Building Blocks",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "kids-v12",
+   "ar": {
+    "heroTitle": "ألعاب وملابس أطفال يجمع الجودة والسعر",
+    "subtitle": "تشكيلة مختارة من ألعاب وملابس أطفال، خامات آمنة ومريحة للصغار، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "ألعاب حركية",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Kids Toys & Clothing Where Quality Meets Price",
+    "subtitle": "A curated Kids Toys & Clothing collection, safe comfortable materials for little ones, clear prices at first glance.",
+    "eyebrow": "Active Toys",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "kids-v13",
+   "ar": {
+    "heroTitle": "خلي ألعاب وملابس أطفال اختيارك الأول",
+    "subtitle": "خامات آمنة ومريحة للصغار وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "ألعاب تعليمية",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Make Kids Toys & Clothing Your First Choice",
+    "subtitle": "safe comfortable materials for little ones and an easy shopping experience from click to delivery.",
+    "eyebrow": "Educational Toys",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "kids-v14",
+   "ar": {
+    "heroTitle": "ألعاب وملابس أطفال بتفاصيل مظبوطة",
+    "subtitle": "اختر ألعاب وملابس أطفال اللي يناسبك: خامات آمنة ومريحة للصغار واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "ملابس أطفال",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Kids Toys & Clothing with Perfect Details",
+    "subtitle": "Pick the Kids Toys & Clothing that fits you: safe comfortable materials for little ones and easy 14-day exchange.",
+    "eyebrow": "Kids Clothing",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "kids-v15",
+   "ar": {
+    "heroTitle": "تشكيلة ألعاب وملابس أطفال ما تتفوتش",
+    "subtitle": "خامات آمنة ومريحة للصغار — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "مكعبات وبناء",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "A Kids Toys & Clothing Collection Not to Miss",
+    "subtitle": "safe comfortable materials for little ones — quality you can rely on in every order.",
+    "eyebrow": "Building Blocks",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "kids-v16",
+   "ar": {
+    "heroTitle": "ألعاب وملابس أطفال من القلب لبيتك",
+    "subtitle": "خامات آمنة ومريحة للصغار — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "ألعاب حركية",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Kids Toys & Clothing from Our Heart to Your Home",
+    "subtitle": "safe comfortable materials for little ones — order now with cash on delivery to your door.",
+    "eyebrow": "Active Toys",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "kids-v17",
+   "ar": {
+    "heroTitle": "ألعاب وملابس أطفال عملي وأنيق",
+    "subtitle": "تشكيلة مختارة من ألعاب وملابس أطفال، خامات آمنة ومريحة للصغار، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "ألعاب تعليمية",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Practical Elegant Kids Toys & Clothing",
+    "subtitle": "A curated Kids Toys & Clothing collection, safe comfortable materials for little ones, clear prices at first glance.",
+    "eyebrow": "Educational Toys",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "kids-v18",
+   "ar": {
+    "heroTitle": "أحدث صيحات ألعاب وملابس أطفال",
+    "subtitle": "خامات آمنة ومريحة للصغار وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "ملابس أطفال",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "The Latest Kids Toys & Clothing Trends",
+    "subtitle": "safe comfortable materials for little ones and an easy shopping experience from click to delivery.",
+    "eyebrow": "Kids Clothing",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "kids-v19",
+   "ar": {
+    "heroTitle": "ألعاب وملابس أطفال يستاهل التجربة",
+    "subtitle": "اختر ألعاب وملابس أطفال اللي يناسبك: خامات آمنة ومريحة للصغار واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "مكعبات وبناء",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Kids Toys & Clothing Worth Trying",
+    "subtitle": "Pick the Kids Toys & Clothing that fits you: safe comfortable materials for little ones and easy 14-day exchange.",
+    "eyebrow": "Building Blocks",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "kids-v20",
+   "ar": {
+    "heroTitle": "ألعاب وملابس أطفال بلمسة مختلفة",
+    "subtitle": "خامات آمنة ومريحة للصغار — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "ألعاب حركية",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Kids Toys & Clothing with a Different Touch",
+    "subtitle": "safe comfortable materials for little ones — quality you can rely on in every order.",
+    "eyebrow": "Active Toys",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "kids-v21",
+   "ar": {
+    "heroTitle": "كل ألعاب وملابس أطفال اللي تحتاجه",
+    "subtitle": "خامات آمنة ومريحة للصغار — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "ألعاب تعليمية",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "All the Kids Toys & Clothing You Need",
+    "subtitle": "safe comfortable materials for little ones — order now with cash on delivery to your door.",
+    "eyebrow": "Educational Toys",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "kids-v22",
+   "ar": {
+    "heroTitle": "ألعاب وملابس أطفال بجودة مضمونة",
+    "subtitle": "تشكيلة مختارة من ألعاب وملابس أطفال، خامات آمنة ومريحة للصغار، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "ملابس أطفال",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Kids Toys & Clothing with Guaranteed Quality",
+    "subtitle": "A curated Kids Toys & Clothing collection, safe comfortable materials for little ones, clear prices at first glance.",
+    "eyebrow": "Kids Clothing",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "kids-v23",
+   "ar": {
+    "heroTitle": "اختيارات ألعاب وملابس أطفال الأذكى",
+    "subtitle": "خامات آمنة ومريحة للصغار وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "مكعبات وبناء",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "The Smartest Kids Toys & Clothing Picks",
+    "subtitle": "safe comfortable materials for little ones and an easy shopping experience from click to delivery.",
+    "eyebrow": "Building Blocks",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "kids-v24",
+   "ar": {
+    "heroTitle": "ألعاب وملابس أطفال لذوقك الخاص",
+    "subtitle": "اختر ألعاب وملابس أطفال اللي يناسبك: خامات آمنة ومريحة للصغار واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "ألعاب حركية",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Kids Toys & Clothing for Your Own Taste",
+    "subtitle": "Pick the Kids Toys & Clothing that fits you: safe comfortable materials for little ones and easy 14-day exchange.",
+    "eyebrow": "Active Toys",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "kids-v25",
+   "ar": {
+    "heroTitle": "ألعاب وملابس أطفال بسعر يناسبك",
+    "subtitle": "خامات آمنة ومريحة للصغار — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "ألعاب تعليمية",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Kids Toys & Clothing at a Price That Fits",
+    "subtitle": "safe comfortable materials for little ones — quality you can rely on in every order.",
+    "eyebrow": "Educational Toys",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "kids-v26",
+   "ar": {
+    "heroTitle": "تشكيلة ألعاب وملابس أطفال المتكاملة",
+    "subtitle": "خامات آمنة ومريحة للصغار — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "ملابس أطفال",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "The Complete Kids Toys & Clothing Collection",
+    "subtitle": "safe comfortable materials for little ones — order now with cash on delivery to your door.",
+    "eyebrow": "Kids Clothing",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "kids-v27",
+   "ar": {
+    "heroTitle": "ألعاب وملابس أطفال يليق بكل الأذواق",
+    "subtitle": "تشكيلة مختارة من ألعاب وملابس أطفال، خامات آمنة ومريحة للصغار، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "مكعبات وبناء",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Kids Toys & Clothing for Every Taste",
+    "subtitle": "A curated Kids Toys & Clothing collection, safe comfortable materials for little ones, clear prices at first glance.",
+    "eyebrow": "Building Blocks",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "kids-v28",
+   "ar": {
+    "heroTitle": "ألعاب وملابس أطفال جديد كل أسبوع",
+    "subtitle": "خامات آمنة ومريحة للصغار وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "ألعاب حركية",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "New Kids Toys & Clothing Every Week",
+    "subtitle": "safe comfortable materials for little ones and an easy shopping experience from click to delivery.",
+    "eyebrow": "Active Toys",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "kids-v29",
+   "ar": {
+    "heroTitle": "ألعاب وملابس أطفال بعناية في كل تفصيلة",
+    "subtitle": "اختر ألعاب وملابس أطفال اللي يناسبك: خامات آمنة ومريحة للصغار واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "ألعاب تعليمية",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Kids Toys & Clothing Cared for in Every Detail",
+    "subtitle": "Pick the Kids Toys & Clothing that fits you: safe comfortable materials for little ones and easy 14-day exchange.",
+    "eyebrow": "Educational Toys",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "kids-v30",
+   "ar": {
+    "heroTitle": "ألعاب وملابس أطفال اختيار العيلة كلها",
+    "subtitle": "خامات آمنة ومريحة للصغار — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "ملابس أطفال",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Kids Toys & Clothing the Whole Family Chooses",
+    "subtitle": "safe comfortable materials for little ones — quality you can rely on in every order.",
+    "eyebrow": "Kids Clothing",
+    "cta": "Pick Yours"
+   }
+  }
+ ],
+ "products": [
+  {
+   "id": "kids-bank-1",
+   "titleAr": "لعبة تركيب بازل خشبي",
+   "titleEn": "Wooden Puzzle Toy",
+   "descriptionAr": "لعبة تركيب بازل خشبي — خامات آمنة ومريحة للصغار، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Wooden Puzzle Toy — safe comfortable materials for little ones, with fast delivery and cash on delivery.",
+   "price": 280,
+   "compareAtPrice": 360,
+   "categoryAr": "ألعاب تعليمية",
+   "categoryEn": "Educational Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-2",
+   "titleAr": "هودي أطفال قطن",
+   "titleEn": "Cotton Kids Hoodie",
+   "descriptionAr": "هودي أطفال قطن اختيار عملي بجودة مضمونة وخامات آمنة ومريحة للصغار.",
+   "descriptionEn": "Cotton Kids Hoodie: a practical pick with guaranteed quality and safe comfortable materials for little ones.",
+   "price": 390,
+   "categoryAr": "ملابس أطفال",
+   "categoryEn": "Kids Clothing",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-3",
+   "titleAr": "كرة لعب ملونة آمنة",
+   "titleEn": "Safe Colorful Play Ball",
+   "descriptionAr": "كرة لعب ملونة آمنة بتفاصيل مدروسة وخامات آمنة ومريحة للصغار.",
+   "descriptionEn": "Safe Colorful Play Ball with thoughtful details and safe comfortable materials for little ones.",
+   "price": 150,
+   "categoryAr": "ألعاب حركية",
+   "categoryEn": "Active Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-4",
+   "titleAr": "طقم مكعبات بناء كبير",
+   "titleEn": "Large Building Blocks Set",
+   "descriptionAr": "طقم مكعبات بناء كبير من تشكيلتنا المختارة: خامات آمنة ومريحة للصغار وسعر واضح.",
+   "descriptionEn": "Large Building Blocks Set from our curated collection: safe comfortable materials for little ones at a clear price.",
+   "price": 750,
+   "compareAtPrice": 980,
+   "categoryAr": "مكعبات وبناء",
+   "categoryEn": "Building Blocks",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-5",
+   "titleAr": "دفتر تلوين وألوان شمع",
+   "titleEn": "Coloring Book with Crayons",
+   "descriptionAr": "دفتر تلوين وألوان شمع — خامات آمنة ومريحة للصغار، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Coloring Book with Crayons — safe comfortable materials for little ones, with fast delivery and cash on delivery.",
+   "price": 180,
+   "categoryAr": "ألعاب تعليمية",
+   "categoryEn": "Educational Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-6",
+   "titleAr": "سيارة لعبة بريموت",
+   "titleEn": "Remote Control Toy Car",
+   "descriptionAr": "سيارة لعبة بريموت اختيار عملي بجودة مضمونة وخامات آمنة ومريحة للصغار.",
+   "descriptionEn": "Remote Control Toy Car: a practical pick with guaranteed quality and safe comfortable materials for little ones.",
+   "price": 650,
+   "categoryAr": "ألعاب حركية",
+   "categoryEn": "Active Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-7",
+   "titleAr": "طقم ملابس رضيع قطن",
+   "titleEn": "Cotton Baby Clothing Set",
+   "descriptionAr": "طقم ملابس رضيع قطن بتفاصيل مدروسة وخامات آمنة ومريحة للصغار.",
+   "descriptionEn": "Cotton Baby Clothing Set with thoughtful details and safe comfortable materials for little ones.",
+   "price": 450,
+   "compareAtPrice": 590,
+   "categoryAr": "ملابس أطفال",
+   "categoryEn": "Kids Clothing",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-8",
+   "titleAr": "لعبة مطابقة أشكال",
+   "titleEn": "Shape Matching Toy",
+   "descriptionAr": "لعبة مطابقة أشكال من تشكيلتنا المختارة: خامات آمنة ومريحة للصغار وسعر واضح.",
+   "descriptionEn": "Shape Matching Toy from our curated collection: safe comfortable materials for little ones at a clear price.",
+   "price": 240,
+   "categoryAr": "ألعاب تعليمية",
+   "categoryEn": "Educational Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-9",
+   "titleAr": "بوكس هدية مولود",
+   "titleEn": "Newborn Gift Box",
+   "descriptionAr": "بوكس هدية مولود — خامات آمنة ومريحة للصغار، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Newborn Gift Box — safe comfortable materials for little ones, with fast delivery and cash on delivery.",
+   "price": 890,
+   "categoryAr": "ملابس أطفال",
+   "categoryEn": "Kids Clothing",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-10",
+   "titleAr": "خيمة لعب أطفال",
+   "titleEn": "Kids Play Tent",
+   "descriptionAr": "خيمة لعب أطفال اختيار عملي بجودة مضمونة وخامات آمنة ومريحة للصغار.",
+   "descriptionEn": "Kids Play Tent: a practical pick with guaranteed quality and safe comfortable materials for little ones.",
+   "price": 1200,
+   "compareAtPrice": 1560,
+   "categoryAr": "ألعاب حركية",
+   "categoryEn": "Active Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-11",
+   "titleAr": "طقم أدوات رسم كامل",
+   "titleEn": "Complete Drawing Tools Set",
+   "descriptionAr": "طقم أدوات رسم كامل بتفاصيل مدروسة وخامات آمنة ومريحة للصغار.",
+   "descriptionEn": "Complete Drawing Tools Set with thoughtful details and safe comfortable materials for little ones.",
+   "price": 320,
+   "categoryAr": "ألعاب تعليمية",
+   "categoryEn": "Educational Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-12",
+   "titleAr": "دمية قماش لينة",
+   "titleEn": "Soft Fabric Doll",
+   "descriptionAr": "دمية قماش لينة من تشكيلتنا المختارة: خامات آمنة ومريحة للصغار وسعر واضح.",
+   "descriptionEn": "Soft Fabric Doll from our curated collection: safe comfortable materials for little ones at a clear price.",
+   "price": 380,
+   "categoryAr": "ألعاب تعليمية",
+   "categoryEn": "Educational Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-13",
+   "titleAr": "تيشيرت أطفال مطبوع",
+   "titleEn": "Printed Kids T-Shirt",
+   "descriptionAr": "تيشيرت أطفال مطبوع — خامات آمنة ومريحة للصغار، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Printed Kids T-Shirt — safe comfortable materials for little ones, with fast delivery and cash on delivery.",
+   "price": 260,
+   "compareAtPrice": 340,
+   "categoryAr": "ملابس أطفال",
+   "categoryEn": "Kids Clothing",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-14",
+   "titleAr": "بنطلون أطفال جينز",
+   "titleEn": "Kids Denim Pants",
+   "descriptionAr": "بنطلون أطفال جينز اختيار عملي بجودة مضمونة وخامات آمنة ومريحة للصغار.",
+   "descriptionEn": "Kids Denim Pants: a practical pick with guaranteed quality and safe comfortable materials for little ones.",
+   "price": 420,
+   "categoryAr": "ملابس أطفال",
+   "categoryEn": "Kids Clothing",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-15",
+   "titleAr": "فستان بناتي صيفي",
+   "titleEn": "Girls Summer Dress",
+   "descriptionAr": "فستان بناتي صيفي بتفاصيل مدروسة وخامات آمنة ومريحة للصغار.",
+   "descriptionEn": "Girls Summer Dress with thoughtful details and safe comfortable materials for little ones.",
+   "price": 480,
+   "categoryAr": "ملابس أطفال",
+   "categoryEn": "Kids Clothing",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-16",
+   "titleAr": "حذاء أطفال مضيء",
+   "titleEn": "Light-Up Kids Shoes",
+   "descriptionAr": "حذاء أطفال مضيء من تشكيلتنا المختارة: خامات آمنة ومريحة للصغار وسعر واضح.",
+   "descriptionEn": "Light-Up Kids Shoes from our curated collection: safe comfortable materials for little ones at a clear price.",
+   "price": 620,
+   "compareAtPrice": 810,
+   "categoryAr": "ألعاب حركية",
+   "categoryEn": "Active Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-17",
+   "titleAr": "لعبة مطبخ صغير",
+   "titleEn": "Mini Play Kitchen",
+   "descriptionAr": "لعبة مطبخ صغير — خامات آمنة ومريحة للصغار، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Mini Play Kitchen — safe comfortable materials for little ones, with fast delivery and cash on delivery.",
+   "price": 980,
+   "categoryAr": "ألعاب تعليمية",
+   "categoryEn": "Educational Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-18",
+   "titleAr": "قطار لعبة خشبي",
+   "titleEn": "Wooden Toy Train",
+   "descriptionAr": "قطار لعبة خشبي اختيار عملي بجودة مضمونة وخامات آمنة ومريحة للصغار.",
+   "descriptionEn": "Wooden Toy Train: a practical pick with guaranteed quality and safe comfortable materials for little ones.",
+   "price": 540,
+   "categoryAr": "مكعبات وبناء",
+   "categoryEn": "Building Blocks",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-19",
+   "titleAr": "مكعبات حروف عربية",
+   "titleEn": "Arabic Letter Blocks",
+   "descriptionAr": "مكعبات حروف عربية بتفاصيل مدروسة وخامات آمنة ومريحة للصغار.",
+   "descriptionEn": "Arabic Letter Blocks with thoughtful details and safe comfortable materials for little ones.",
+   "price": 360,
+   "compareAtPrice": 470,
+   "categoryAr": "مكعبات وبناء",
+   "categoryEn": "Building Blocks",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-20",
+   "titleAr": "لعبة صيد مغناطيسية",
+   "titleEn": "Magnetic Fishing Game",
+   "descriptionAr": "لعبة صيد مغناطيسية من تشكيلتنا المختارة: خامات آمنة ومريحة للصغار وسعر واضح.",
+   "descriptionEn": "Magnetic Fishing Game from our curated collection: safe comfortable materials for little ones at a clear price.",
+   "price": 290,
+   "categoryAr": "ألعاب تعليمية",
+   "categoryEn": "Educational Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-21",
+   "titleAr": "دراجة أطفال بمساعدات",
+   "titleEn": "Kids Bike with Training Wheels",
+   "descriptionAr": "دراجة أطفال بمساعدات — خامات آمنة ومريحة للصغار، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Kids Bike with Training Wheels — safe comfortable materials for little ones, with fast delivery and cash on delivery.",
+   "price": 1850,
+   "categoryAr": "ألعاب حركية",
+   "categoryEn": "Active Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-22",
+   "titleAr": "سكوتر أطفال آمن",
+   "titleEn": "Safe Kids Scooter",
+   "descriptionAr": "سكوتر أطفال آمن اختيار عملي بجودة مضمونة وخامات آمنة ومريحة للصغار.",
+   "descriptionEn": "Safe Kids Scooter: a practical pick with guaranteed quality and safe comfortable materials for little ones.",
+   "price": 950,
+   "compareAtPrice": 1240,
+   "categoryAr": "ألعاب حركية",
+   "categoryEn": "Active Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-23",
+   "titleAr": "طقم بيجامة أطفال قطن",
+   "titleEn": "Cotton Kids Pajama Set",
+   "descriptionAr": "طقم بيجامة أطفال قطن بتفاصيل مدروسة وخامات آمنة ومريحة للصغار.",
+   "descriptionEn": "Cotton Kids Pajama Set with thoughtful details and safe comfortable materials for little ones.",
+   "price": 380,
+   "categoryAr": "ملابس أطفال",
+   "categoryEn": "Kids Clothing",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-24",
+   "titleAr": "جاكيت أطفال شتوي",
+   "titleEn": "Kids Winter Jacket",
+   "descriptionAr": "جاكيت أطفال شتوي من تشكيلتنا المختارة: خامات آمنة ومريحة للصغار وسعر واضح.",
+   "descriptionEn": "Kids Winter Jacket from our curated collection: safe comfortable materials for little ones at a clear price.",
+   "price": 720,
+   "categoryAr": "ملابس أطفال",
+   "categoryEn": "Kids Clothing",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-25",
+   "titleAr": "شنطة مدرسة ملونة",
+   "titleEn": "Colorful School Bag",
+   "descriptionAr": "شنطة مدرسة ملونة — خامات آمنة ومريحة للصغار، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Colorful School Bag — safe comfortable materials for little ones, with fast delivery and cash on delivery.",
+   "price": 560,
+   "compareAtPrice": 730,
+   "categoryAr": "ألعاب تعليمية",
+   "categoryEn": "Educational Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-26",
+   "titleAr": "مقلمة أدوات مدرسية",
+   "titleEn": "School Supplies Pencil Case",
+   "descriptionAr": "مقلمة أدوات مدرسية اختيار عملي بجودة مضمونة وخامات آمنة ومريحة للصغار.",
+   "descriptionEn": "School Supplies Pencil Case: a practical pick with guaranteed quality and safe comfortable materials for little ones.",
+   "price": 180,
+   "categoryAr": "ألعاب تعليمية",
+   "categoryEn": "Educational Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-27",
+   "titleAr": "لعبة ذاكرة مصورة",
+   "titleEn": "Picture Memory Game",
+   "descriptionAr": "لعبة ذاكرة مصورة بتفاصيل مدروسة وخامات آمنة ومريحة للصغار.",
+   "descriptionEn": "Picture Memory Game with thoughtful details and safe comfortable materials for little ones.",
+   "price": 230,
+   "categoryAr": "ألعاب تعليمية",
+   "categoryEn": "Educational Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-28",
+   "titleAr": "بازل خريطة العالم",
+   "titleEn": "World Map Puzzle",
+   "descriptionAr": "بازل خريطة العالم من تشكيلتنا المختارة: خامات آمنة ومريحة للصغار وسعر واضح.",
+   "descriptionEn": "World Map Puzzle from our curated collection: safe comfortable materials for little ones at a clear price.",
+   "price": 340,
+   "compareAtPrice": 440,
+   "categoryAr": "ألعاب تعليمية",
+   "categoryEn": "Educational Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-29",
+   "titleAr": "مجموعة سيارات صغيرة",
+   "titleEn": "Mini Cars Collection",
+   "descriptionAr": "مجموعة سيارات صغيرة — خامات آمنة ومريحة للصغار، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Mini Cars Collection — safe comfortable materials for little ones, with fast delivery and cash on delivery.",
+   "price": 420,
+   "categoryAr": "ألعاب حركية",
+   "categoryEn": "Active Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-30",
+   "titleAr": "طائرة ورقية ملونة",
+   "titleEn": "Colorful Kite",
+   "descriptionAr": "طائرة ورقية ملونة اختيار عملي بجودة مضمونة وخامات آمنة ومريحة للصغار.",
+   "descriptionEn": "Colorful Kite: a practical pick with guaranteed quality and safe comfortable materials for little ones.",
+   "price": 160,
+   "categoryAr": "ألعاب حركية",
+   "categoryEn": "Active Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-31",
+   "titleAr": "لعبة بناء مغناطيسية",
+   "titleEn": "Magnetic Building Toy",
+   "descriptionAr": "لعبة بناء مغناطيسية بتفاصيل مدروسة وخامات آمنة ومريحة للصغار.",
+   "descriptionEn": "Magnetic Building Toy with thoughtful details and safe comfortable materials for little ones.",
+   "price": 680,
+   "compareAtPrice": 880,
+   "categoryAr": "مكعبات وبناء",
+   "categoryEn": "Building Blocks",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-32",
+   "titleAr": "دمية تفاعلية ناطقة",
+   "titleEn": "Talking Interactive Doll",
+   "descriptionAr": "دمية تفاعلية ناطقة من تشكيلتنا المختارة: خامات آمنة ومريحة للصغار وسعر واضح.",
+   "descriptionEn": "Talking Interactive Doll from our curated collection: safe comfortable materials for little ones at a clear price.",
+   "price": 850,
+   "categoryAr": "ألعاب تعليمية",
+   "categoryEn": "Educational Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-33",
+   "titleAr": "طقم طبيب أطفال لعبة",
+   "titleEn": "Kids Doctor Play Set",
+   "descriptionAr": "طقم طبيب أطفال لعبة — خامات آمنة ومريحة للصغار، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Kids Doctor Play Set — safe comfortable materials for little ones, with fast delivery and cash on delivery.",
+   "price": 460,
+   "categoryAr": "ألعاب تعليمية",
+   "categoryEn": "Educational Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-34",
+   "titleAr": "كرة قدم صغيرة آمنة",
+   "titleEn": "Safe Small Football",
+   "descriptionAr": "كرة قدم صغيرة آمنة اختيار عملي بجودة مضمونة وخامات آمنة ومريحة للصغار.",
+   "descriptionEn": "Safe Small Football: a practical pick with guaranteed quality and safe comfortable materials for little ones.",
+   "price": 280,
+   "compareAtPrice": 360,
+   "categoryAr": "ألعاب حركية",
+   "categoryEn": "Active Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-35",
+   "titleAr": "حصان هزاز خشبي",
+   "titleEn": "Wooden Rocking Horse",
+   "descriptionAr": "حصان هزاز خشبي بتفاصيل مدروسة وخامات آمنة ومريحة للصغار.",
+   "descriptionEn": "Wooden Rocking Horse with thoughtful details and safe comfortable materials for little ones.",
+   "price": 1350,
+   "categoryAr": "ألعاب حركية",
+   "categoryEn": "Active Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-36",
+   "titleAr": "ملابس سباحة أطفال",
+   "titleEn": "Kids Swimwear",
+   "descriptionAr": "ملابس سباحة أطفال من تشكيلتنا المختارة: خامات آمنة ومريحة للصغار وسعر واضح.",
+   "descriptionEn": "Kids Swimwear from our curated collection: safe comfortable materials for little ones at a clear price.",
+   "price": 340,
+   "categoryAr": "ملابس أطفال",
+   "categoryEn": "Kids Clothing",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-37",
+   "titleAr": "قبعة شمس أطفال",
+   "titleEn": "Kids Sun Hat",
+   "descriptionAr": "قبعة شمس أطفال — خامات آمنة ومريحة للصغار، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Kids Sun Hat — safe comfortable materials for little ones, with fast delivery and cash on delivery.",
+   "price": 180,
+   "compareAtPrice": 230,
+   "categoryAr": "ملابس أطفال",
+   "categoryEn": "Kids Clothing",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-38",
+   "titleAr": "لعبة تركيب سيارات",
+   "titleEn": "Build-Your-Car Toy",
+   "descriptionAr": "لعبة تركيب سيارات اختيار عملي بجودة مضمونة وخامات آمنة ومريحة للصغار.",
+   "descriptionEn": "Build-Your-Car Toy: a practical pick with guaranteed quality and safe comfortable materials for little ones.",
+   "price": 520,
+   "categoryAr": "مكعبات وبناء",
+   "categoryEn": "Building Blocks",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-39",
+   "titleAr": "مسرح عرائس قماشي",
+   "titleEn": "Fabric Puppet Theater",
+   "descriptionAr": "مسرح عرائس قماشي بتفاصيل مدروسة وخامات آمنة ومريحة للصغار.",
+   "descriptionEn": "Fabric Puppet Theater with thoughtful details and safe comfortable materials for little ones.",
+   "price": 780,
+   "categoryAr": "ألعاب تعليمية",
+   "categoryEn": "Educational Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  },
+  {
+   "id": "kids-bank-40",
+   "titleAr": "طقم حديقة أطفال",
+   "titleEn": "Kids Garden Tool Set",
+   "descriptionAr": "طقم حديقة أطفال من تشكيلتنا المختارة: خامات آمنة ومريحة للصغار وسعر واضح.",
+   "descriptionEn": "Kids Garden Tool Set from our curated collection: safe comfortable materials for little ones at a clear price.",
+   "price": 390,
+   "compareAtPrice": 510,
+   "categoryAr": "ألعاب حركية",
+   "categoryEn": "Active Toys",
+   "sizes": [
+    "2-3 سنوات",
+    "4-5 سنوات",
+    "6-7 سنوات"
+   ],
+   "colors": [
+    {
+     "name": "أحمر",
+     "hex": "#D32F2F"
+    },
+    {
+     "name": "أزرق",
+     "hex": "#1976D2"
+    },
+    {
+     "name": "أصفر",
+     "hex": "#FBC02D"
+    }
+   ]
+  }
+ ]
+}

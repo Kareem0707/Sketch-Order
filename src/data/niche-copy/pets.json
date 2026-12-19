@@ -1,0 +1,1124 @@
+{
+ "niche": "pets",
+ "version": 1,
+ "categoriesAr": [
+  "طعام قطط",
+  "طعام كلاب",
+  "ألعاب",
+  "عناية ونظافة"
+ ],
+ "categoriesEn": [
+  "Cat Food",
+  "Dog Food",
+  "Toys",
+  "Care & Hygiene"
+ ],
+ "variants": [
+  {
+   "id": "pets-v1",
+   "ar": {
+    "heroTitle": "مستلزمات أليفك يبدأ من هنا",
+    "subtitle": "منتجات أصلية وعناية يومية سهلة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "طعام قطط",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Pet Supplies Starts Here",
+    "subtitle": "original products and easy daily care — order now with cash on delivery to your door.",
+    "eyebrow": "Cat Food",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "pets-v2",
+   "ar": {
+    "heroTitle": "مستلزمات أليفك على مزاجك",
+    "subtitle": "تشكيلة مختارة من مستلزمات أليفك، منتجات أصلية وعناية يومية سهلة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "طعام كلاب",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Pet Supplies Your Way",
+    "subtitle": "A curated Pet Supplies collection, original products and easy daily care, clear prices at first glance.",
+    "eyebrow": "Dog Food",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "pets-v3",
+   "ar": {
+    "heroTitle": "أحلى مستلزمات أليفك في مكان واحد",
+    "subtitle": "منتجات أصلية وعناية يومية سهلة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "ألعاب",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "The Best Pet Supplies in One Place",
+    "subtitle": "original products and easy daily care and an easy shopping experience from click to delivery.",
+    "eyebrow": "Toys",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "pets-v4",
+   "ar": {
+    "heroTitle": "مستلزمات أليفك بجودة تليق بيك",
+    "subtitle": "اختر مستلزمات أليفك اللي يناسبك: منتجات أصلية وعناية يومية سهلة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "عناية ونظافة",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Pet Supplies with Quality You Deserve",
+    "subtitle": "Pick the Pet Supplies that fits you: original products and easy daily care and easy 14-day exchange.",
+    "eyebrow": "Care & Hygiene",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "pets-v5",
+   "ar": {
+    "heroTitle": "تشكيلة مستلزمات أليفك مختارة بعناية",
+    "subtitle": "منتجات أصلية وعناية يومية سهلة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "طعام قطط",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "A Carefully Curated Pet Supplies Collection",
+    "subtitle": "original products and easy daily care — quality you can rely on in every order.",
+    "eyebrow": "Cat Food",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "pets-v6",
+   "ar": {
+    "heroTitle": "مستلزمات أليفك لكل يوم وكل مناسبة",
+    "subtitle": "منتجات أصلية وعناية يومية سهلة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "طعام كلاب",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Pet Supplies for Every Day",
+    "subtitle": "original products and easy daily care — order now with cash on delivery to your door.",
+    "eyebrow": "Dog Food",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "pets-v7",
+   "ar": {
+    "heroTitle": "اكتشف مستلزمات أليفك الجديد",
+    "subtitle": "تشكيلة مختارة من مستلزمات أليفك، منتجات أصلية وعناية يومية سهلة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "ألعاب",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Discover New Pet Supplies",
+    "subtitle": "A curated Pet Supplies collection, original products and easy daily care, clear prices at first glance.",
+    "eyebrow": "Toys",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "pets-v8",
+   "ar": {
+    "heroTitle": "مستلزمات أليفك بأسعار واضحة",
+    "subtitle": "منتجات أصلية وعناية يومية سهلة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "عناية ونظافة",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Pet Supplies at Clear Prices",
+    "subtitle": "original products and easy daily care and an easy shopping experience from click to delivery.",
+    "eyebrow": "Care & Hygiene",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "pets-v9",
+   "ar": {
+    "heroTitle": "مستلزمات أليفك وصل حديثاً",
+    "subtitle": "اختر مستلزمات أليفك اللي يناسبك: منتجات أصلية وعناية يومية سهلة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "طعام قطط",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Fresh Pet Supplies Just Arrived",
+    "subtitle": "Pick the Pet Supplies that fits you: original products and easy daily care and easy 14-day exchange.",
+    "eyebrow": "Cat Food",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "pets-v10",
+   "ar": {
+    "heroTitle": "أفضل مستلزمات أليفك لهذا الموسم",
+    "subtitle": "منتجات أصلية وعناية يومية سهلة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "طعام كلاب",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "The Best Pet Supplies This Season",
+    "subtitle": "original products and easy daily care — quality you can rely on in every order.",
+    "eyebrow": "Dog Food",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "pets-v11",
+   "ar": {
+    "heroTitle": "مستلزمات أليفك بذوق هادي وراقي",
+    "subtitle": "منتجات أصلية وعناية يومية سهلة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "ألعاب",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Pet Supplies with Calm Elegant Taste",
+    "subtitle": "original products and easy daily care — order now with cash on delivery to your door.",
+    "eyebrow": "Toys",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "pets-v12",
+   "ar": {
+    "heroTitle": "مستلزمات أليفك يجمع الجودة والسعر",
+    "subtitle": "تشكيلة مختارة من مستلزمات أليفك، منتجات أصلية وعناية يومية سهلة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "عناية ونظافة",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Pet Supplies Where Quality Meets Price",
+    "subtitle": "A curated Pet Supplies collection, original products and easy daily care, clear prices at first glance.",
+    "eyebrow": "Care & Hygiene",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "pets-v13",
+   "ar": {
+    "heroTitle": "خلي مستلزمات أليفك اختيارك الأول",
+    "subtitle": "منتجات أصلية وعناية يومية سهلة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "طعام قطط",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Make Pet Supplies Your First Choice",
+    "subtitle": "original products and easy daily care and an easy shopping experience from click to delivery.",
+    "eyebrow": "Cat Food",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "pets-v14",
+   "ar": {
+    "heroTitle": "مستلزمات أليفك بتفاصيل مظبوطة",
+    "subtitle": "اختر مستلزمات أليفك اللي يناسبك: منتجات أصلية وعناية يومية سهلة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "طعام كلاب",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Pet Supplies with Perfect Details",
+    "subtitle": "Pick the Pet Supplies that fits you: original products and easy daily care and easy 14-day exchange.",
+    "eyebrow": "Dog Food",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "pets-v15",
+   "ar": {
+    "heroTitle": "تشكيلة مستلزمات أليفك ما تتفوتش",
+    "subtitle": "منتجات أصلية وعناية يومية سهلة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "ألعاب",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "A Pet Supplies Collection Not to Miss",
+    "subtitle": "original products and easy daily care — quality you can rely on in every order.",
+    "eyebrow": "Toys",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "pets-v16",
+   "ar": {
+    "heroTitle": "مستلزمات أليفك من القلب لبيتك",
+    "subtitle": "منتجات أصلية وعناية يومية سهلة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "عناية ونظافة",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Pet Supplies from Our Heart to Your Home",
+    "subtitle": "original products and easy daily care — order now with cash on delivery to your door.",
+    "eyebrow": "Care & Hygiene",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "pets-v17",
+   "ar": {
+    "heroTitle": "مستلزمات أليفك عملي وأنيق",
+    "subtitle": "تشكيلة مختارة من مستلزمات أليفك، منتجات أصلية وعناية يومية سهلة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "طعام قطط",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Practical Elegant Pet Supplies",
+    "subtitle": "A curated Pet Supplies collection, original products and easy daily care, clear prices at first glance.",
+    "eyebrow": "Cat Food",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "pets-v18",
+   "ar": {
+    "heroTitle": "أحدث صيحات مستلزمات أليفك",
+    "subtitle": "منتجات أصلية وعناية يومية سهلة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "طعام كلاب",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "The Latest Pet Supplies Trends",
+    "subtitle": "original products and easy daily care and an easy shopping experience from click to delivery.",
+    "eyebrow": "Dog Food",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "pets-v19",
+   "ar": {
+    "heroTitle": "مستلزمات أليفك يستاهل التجربة",
+    "subtitle": "اختر مستلزمات أليفك اللي يناسبك: منتجات أصلية وعناية يومية سهلة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "ألعاب",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Pet Supplies Worth Trying",
+    "subtitle": "Pick the Pet Supplies that fits you: original products and easy daily care and easy 14-day exchange.",
+    "eyebrow": "Toys",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "pets-v20",
+   "ar": {
+    "heroTitle": "مستلزمات أليفك بلمسة مختلفة",
+    "subtitle": "منتجات أصلية وعناية يومية سهلة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "عناية ونظافة",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Pet Supplies with a Different Touch",
+    "subtitle": "original products and easy daily care — quality you can rely on in every order.",
+    "eyebrow": "Care & Hygiene",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "pets-v21",
+   "ar": {
+    "heroTitle": "كل مستلزمات أليفك اللي تحتاجه",
+    "subtitle": "منتجات أصلية وعناية يومية سهلة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "طعام قطط",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "All the Pet Supplies You Need",
+    "subtitle": "original products and easy daily care — order now with cash on delivery to your door.",
+    "eyebrow": "Cat Food",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "pets-v22",
+   "ar": {
+    "heroTitle": "مستلزمات أليفك بجودة مضمونة",
+    "subtitle": "تشكيلة مختارة من مستلزمات أليفك، منتجات أصلية وعناية يومية سهلة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "طعام كلاب",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Pet Supplies with Guaranteed Quality",
+    "subtitle": "A curated Pet Supplies collection, original products and easy daily care, clear prices at first glance.",
+    "eyebrow": "Dog Food",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "pets-v23",
+   "ar": {
+    "heroTitle": "اختيارات مستلزمات أليفك الأذكى",
+    "subtitle": "منتجات أصلية وعناية يومية سهلة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "ألعاب",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "The Smartest Pet Supplies Picks",
+    "subtitle": "original products and easy daily care and an easy shopping experience from click to delivery.",
+    "eyebrow": "Toys",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "pets-v24",
+   "ar": {
+    "heroTitle": "مستلزمات أليفك لذوقك الخاص",
+    "subtitle": "اختر مستلزمات أليفك اللي يناسبك: منتجات أصلية وعناية يومية سهلة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "عناية ونظافة",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Pet Supplies for Your Own Taste",
+    "subtitle": "Pick the Pet Supplies that fits you: original products and easy daily care and easy 14-day exchange.",
+    "eyebrow": "Care & Hygiene",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "pets-v25",
+   "ar": {
+    "heroTitle": "مستلزمات أليفك بسعر يناسبك",
+    "subtitle": "منتجات أصلية وعناية يومية سهلة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "طعام قطط",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Pet Supplies at a Price That Fits",
+    "subtitle": "original products and easy daily care — quality you can rely on in every order.",
+    "eyebrow": "Cat Food",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "pets-v26",
+   "ar": {
+    "heroTitle": "تشكيلة مستلزمات أليفك المتكاملة",
+    "subtitle": "منتجات أصلية وعناية يومية سهلة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "طعام كلاب",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "The Complete Pet Supplies Collection",
+    "subtitle": "original products and easy daily care — order now with cash on delivery to your door.",
+    "eyebrow": "Dog Food",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "pets-v27",
+   "ar": {
+    "heroTitle": "مستلزمات أليفك يليق بكل الأذواق",
+    "subtitle": "تشكيلة مختارة من مستلزمات أليفك، منتجات أصلية وعناية يومية سهلة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "ألعاب",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Pet Supplies for Every Taste",
+    "subtitle": "A curated Pet Supplies collection, original products and easy daily care, clear prices at first glance.",
+    "eyebrow": "Toys",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "pets-v28",
+   "ar": {
+    "heroTitle": "مستلزمات أليفك جديد كل أسبوع",
+    "subtitle": "منتجات أصلية وعناية يومية سهلة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "عناية ونظافة",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "New Pet Supplies Every Week",
+    "subtitle": "original products and easy daily care and an easy shopping experience from click to delivery.",
+    "eyebrow": "Care & Hygiene",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "pets-v29",
+   "ar": {
+    "heroTitle": "مستلزمات أليفك بعناية في كل تفصيلة",
+    "subtitle": "اختر مستلزمات أليفك اللي يناسبك: منتجات أصلية وعناية يومية سهلة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "طعام قطط",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Pet Supplies Cared for in Every Detail",
+    "subtitle": "Pick the Pet Supplies that fits you: original products and easy daily care and easy 14-day exchange.",
+    "eyebrow": "Cat Food",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "pets-v30",
+   "ar": {
+    "heroTitle": "مستلزمات أليفك اختيار العيلة كلها",
+    "subtitle": "منتجات أصلية وعناية يومية سهلة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "طعام كلاب",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Pet Supplies the Whole Family Chooses",
+    "subtitle": "original products and easy daily care — quality you can rely on in every order.",
+    "eyebrow": "Dog Food",
+    "cta": "Pick Yours"
+   }
+  }
+ ],
+ "products": [
+  {
+   "id": "pets-bank-1",
+   "titleAr": "طوق كلب جلد قابل للتعديل",
+   "titleEn": "Adjustable Leather Dog Collar",
+   "descriptionAr": "طوق كلب جلد قابل للتعديل — منتجات أصلية وعناية يومية سهلة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Adjustable Leather Dog Collar — original products and easy daily care, with fast delivery and cash on delivery.",
+   "price": 320,
+   "compareAtPrice": 420,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-2",
+   "titleAr": "لعبة قطط بالريش",
+   "titleEn": "Feather Cat Toy",
+   "descriptionAr": "لعبة قطط بالريش اختيار عملي بجودة مضمونة ومنتجات أصلية وعناية يومية سهلة.",
+   "descriptionEn": "Feather Cat Toy: a practical pick with guaranteed quality and original products and easy daily care.",
+   "price": 120,
+   "categoryAr": "ألعاب",
+   "categoryEn": "Toys",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-3",
+   "titleAr": "بيت قطط قماشي دافئ",
+   "titleEn": "Warm Fabric Cat House",
+   "descriptionAr": "بيت قطط قماشي دافئ بتفاصيل مدروسة ومنتجات أصلية وعناية يومية سهلة.",
+   "descriptionEn": "Warm Fabric Cat House with thoughtful details and original products and easy daily care.",
+   "price": 850,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-4",
+   "titleAr": "مكافآت تدريب كلاب",
+   "titleEn": "Dog Training Treats",
+   "descriptionAr": "مكافآت تدريب كلاب من تشكيلتنا المختارة: منتجات أصلية وعناية يومية سهلة وسعر واضح.",
+   "descriptionEn": "Dog Training Treats from our curated collection: original products and easy daily care at a clear price.",
+   "price": 180,
+   "compareAtPrice": 230,
+   "categoryAr": "طعام كلاب",
+   "categoryEn": "Dog Food",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-5",
+   "titleAr": "معلبات قطط بالسلمون",
+   "titleEn": "Salmon Cat Food Cans",
+   "descriptionAr": "معلبات قطط بالسلمون — منتجات أصلية وعناية يومية سهلة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Salmon Cat Food Cans — original products and easy daily care, with fast delivery and cash on delivery.",
+   "price": 95,
+   "categoryAr": "طعام قطط",
+   "categoryEn": "Cat Food",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-6",
+   "titleAr": "فرشاة إزالة شعر",
+   "titleEn": "Pet Hair Removal Brush",
+   "descriptionAr": "فرشاة إزالة شعر اختيار عملي بجودة مضمونة ومنتجات أصلية وعناية يومية سهلة.",
+   "descriptionEn": "Pet Hair Removal Brush: a practical pick with guaranteed quality and original products and easy daily care.",
+   "price": 160,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-7",
+   "titleAr": "وعاء أكل ستيل مزدوج",
+   "titleEn": "Double Steel Food Bowl",
+   "descriptionAr": "وعاء أكل ستيل مزدوج بتفاصيل مدروسة ومنتجات أصلية وعناية يومية سهلة.",
+   "descriptionEn": "Double Steel Food Bowl with thoughtful details and original products and easy daily care.",
+   "price": 240,
+   "compareAtPrice": 310,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-8",
+   "titleAr": "كرة مطاطية للكلاب",
+   "titleEn": "Rubber Dog Ball",
+   "descriptionAr": "كرة مطاطية للكلاب من تشكيلتنا المختارة: منتجات أصلية وعناية يومية سهلة وسعر واضح.",
+   "descriptionEn": "Rubber Dog Ball from our curated collection: original products and easy daily care at a clear price.",
+   "price": 140,
+   "categoryAr": "ألعاب",
+   "categoryEn": "Toys",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-9",
+   "titleAr": "فيتامينات قطط يومية",
+   "titleEn": "Daily Cat Vitamins",
+   "descriptionAr": "فيتامينات قطط يومية — منتجات أصلية وعناية يومية سهلة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Daily Cat Vitamins — original products and easy daily care, with fast delivery and cash on delivery.",
+   "price": 290,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-10",
+   "titleAr": "سرير كلاب كبير مريح",
+   "titleEn": "Large Comfort Dog Bed",
+   "descriptionAr": "سرير كلاب كبير مريح اختيار عملي بجودة مضمونة ومنتجات أصلية وعناية يومية سهلة.",
+   "descriptionEn": "Large Comfort Dog Bed: a practical pick with guaranteed quality and original products and easy daily care.",
+   "price": 1100,
+   "compareAtPrice": 1430,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-11",
+   "titleAr": "رمل قطط برائحة اللافندر",
+   "titleEn": "Lavender Cat Litter",
+   "descriptionAr": "رمل قطط برائحة اللافندر بتفاصيل مدروسة ومنتجات أصلية وعناية يومية سهلة.",
+   "descriptionEn": "Lavender Cat Litter with thoughtful details and original products and easy daily care.",
+   "price": 230,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-12",
+   "titleAr": "هودي كلب شتوي",
+   "titleEn": "Winter Dog Hoodie",
+   "descriptionAr": "هودي كلب شتوي من تشكيلتنا المختارة: منتجات أصلية وعناية يومية سهلة وسعر واضح.",
+   "descriptionEn": "Winter Dog Hoodie from our curated collection: original products and easy daily care at a clear price.",
+   "price": 350,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-13",
+   "titleAr": "طعام قطط جاف 2كجم",
+   "titleEn": "Dry Cat Food 2kg",
+   "descriptionAr": "طعام قطط جاف 2كجم — منتجات أصلية وعناية يومية سهلة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Dry Cat Food 2kg — original products and easy daily care, with fast delivery and cash on delivery.",
+   "price": 420,
+   "compareAtPrice": 550,
+   "categoryAr": "طعام قطط",
+   "categoryEn": "Cat Food",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-14",
+   "titleAr": "طعام كلاب جاف 3كجم",
+   "titleEn": "Dry Dog Food 3kg",
+   "descriptionAr": "طعام كلاب جاف 3كجم اختيار عملي بجودة مضمونة ومنتجات أصلية وعناية يومية سهلة.",
+   "descriptionEn": "Dry Dog Food 3kg: a practical pick with guaranteed quality and original products and easy daily care.",
+   "price": 560,
+   "categoryAr": "طعام كلاب",
+   "categoryEn": "Dog Food",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-15",
+   "titleAr": "خداشة قطط عمودية",
+   "titleEn": "Vertical Cat Scratcher",
+   "descriptionAr": "خداشة قطط عمودية بتفاصيل مدروسة ومنتجات أصلية وعناية يومية سهلة.",
+   "descriptionEn": "Vertical Cat Scratcher with thoughtful details and original products and easy daily care.",
+   "price": 680,
+   "categoryAr": "ألعاب",
+   "categoryEn": "Toys",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-16",
+   "titleAr": "لعبة ليزر للقطط",
+   "titleEn": "Cat Laser Toy",
+   "descriptionAr": "لعبة ليزر للقطط من تشكيلتنا المختارة: منتجات أصلية وعناية يومية سهلة وسعر واضح.",
+   "descriptionEn": "Cat Laser Toy from our curated collection: original products and easy daily care at a clear price.",
+   "price": 110,
+   "compareAtPrice": 140,
+   "categoryAr": "ألعاب",
+   "categoryEn": "Toys",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-17",
+   "titleAr": "حبل لعب للكلاب",
+   "titleEn": "Dog Rope Toy",
+   "descriptionAr": "حبل لعب للكلاب — منتجات أصلية وعناية يومية سهلة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Dog Rope Toy — original products and easy daily care, with fast delivery and cash on delivery.",
+   "price": 130,
+   "categoryAr": "ألعاب",
+   "categoryEn": "Toys",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-18",
+   "titleAr": "شامبو أليفة لطيف",
+   "titleEn": "Gentle Pet Shampoo",
+   "descriptionAr": "شامبو أليفة لطيف اختيار عملي بجودة مضمونة ومنتجات أصلية وعناية يومية سهلة.",
+   "descriptionEn": "Gentle Pet Shampoo: a practical pick with guaranteed quality and original products and easy daily care.",
+   "price": 190,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-19",
+   "titleAr": "قصافة أظافر أليفة",
+   "titleEn": "Pet Nail Clipper",
+   "descriptionAr": "قصافة أظافر أليفة بتفاصيل مدروسة ومنتجات أصلية وعناية يومية سهلة.",
+   "descriptionEn": "Pet Nail Clipper with thoughtful details and original products and easy daily care.",
+   "price": 150,
+   "compareAtPrice": 200,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-20",
+   "titleAr": "حقيبة نقل قطط",
+   "titleEn": "Cat Carrier Bag",
+   "descriptionAr": "حقيبة نقل قطط من تشكيلتنا المختارة: منتجات أصلية وعناية يومية سهلة وسعر واضح.",
+   "descriptionEn": "Cat Carrier Bag from our curated collection: original products and easy daily care at a clear price.",
+   "price": 720,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-21",
+   "titleAr": "مقود كلب قابل للسحب",
+   "titleEn": "Retractable Dog Leash",
+   "descriptionAr": "مقود كلب قابل للسحب — منتجات أصلية وعناية يومية سهلة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Retractable Dog Leash — original products and easy daily care, with fast delivery and cash on delivery.",
+   "price": 340,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-22",
+   "titleAr": "نافورة ماء قطط",
+   "titleEn": "Cat Water Fountain",
+   "descriptionAr": "نافورة ماء قطط اختيار عملي بجودة مضمونة ومنتجات أصلية وعناية يومية سهلة.",
+   "descriptionEn": "Cat Water Fountain: a practical pick with guaranteed quality and original products and easy daily care.",
+   "price": 890,
+   "compareAtPrice": 1160,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-23",
+   "titleAr": "موزع طعام تلقائي",
+   "titleEn": "Automatic Food Dispenser",
+   "descriptionAr": "موزع طعام تلقائي بتفاصيل مدروسة ومنتجات أصلية وعناية يومية سهلة.",
+   "descriptionEn": "Automatic Food Dispenser with thoughtful details and original products and easy daily care.",
+   "price": 1250,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-24",
+   "titleAr": "معلبات كلاب باللحم",
+   "titleEn": "Beef Dog Food Cans",
+   "descriptionAr": "معلبات كلاب باللحم من تشكيلتنا المختارة: منتجات أصلية وعناية يومية سهلة وسعر واضح.",
+   "descriptionEn": "Beef Dog Food Cans from our curated collection: original products and easy daily care at a clear price.",
+   "price": 110,
+   "categoryAr": "طعام كلاب",
+   "categoryEn": "Dog Food",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-25",
+   "titleAr": "مكافآت قطط بالنعناع",
+   "titleEn": "Catnip Cat Treats",
+   "descriptionAr": "مكافآت قطط بالنعناع — منتجات أصلية وعناية يومية سهلة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Catnip Cat Treats — original products and easy daily care, with fast delivery and cash on delivery.",
+   "price": 85,
+   "compareAtPrice": 110,
+   "categoryAr": "طعام قطط",
+   "categoryEn": "Cat Food",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-26",
+   "titleAr": "لعبة فأر قماشي",
+   "titleEn": "Fabric Mouse Toy",
+   "descriptionAr": "لعبة فأر قماشي اختيار عملي بجودة مضمونة ومنتجات أصلية وعناية يومية سهلة.",
+   "descriptionEn": "Fabric Mouse Toy: a practical pick with guaranteed quality and original products and easy daily care.",
+   "price": 70,
+   "categoryAr": "ألعاب",
+   "categoryEn": "Toys",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-27",
+   "titleAr": "كرة مكافآت تفاعلية",
+   "titleEn": "Interactive Treat Ball",
+   "descriptionAr": "كرة مكافآت تفاعلية بتفاصيل مدروسة ومنتجات أصلية وعناية يومية سهلة.",
+   "descriptionEn": "Interactive Treat Ball with thoughtful details and original products and easy daily care.",
+   "price": 210,
+   "categoryAr": "ألعاب",
+   "categoryEn": "Toys",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-28",
+   "titleAr": "مناديل تنظيف أليفة",
+   "titleEn": "Pet Cleaning Wipes",
+   "descriptionAr": "مناديل تنظيف أليفة من تشكيلتنا المختارة: منتجات أصلية وعناية يومية سهلة وسعر واضح.",
+   "descriptionEn": "Pet Cleaning Wipes from our curated collection: original products and easy daily care at a clear price.",
+   "price": 120,
+   "compareAtPrice": 160,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-29",
+   "titleAr": "معطر رمل قطط",
+   "titleEn": "Cat Litter Deodorizer",
+   "descriptionAr": "معطر رمل قطط — منتجات أصلية وعناية يومية سهلة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Cat Litter Deodorizer — original products and easy daily care, with fast delivery and cash on delivery.",
+   "price": 140,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-30",
+   "titleAr": "بطانية أليفة دافئة",
+   "titleEn": "Warm Pet Blanket",
+   "descriptionAr": "بطانية أليفة دافئة اختيار عملي بجودة مضمونة ومنتجات أصلية وعناية يومية سهلة.",
+   "descriptionEn": "Warm Pet Blanket: a practical pick with guaranteed quality and original products and easy daily care.",
+   "price": 380,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-31",
+   "titleAr": "طوق قطط بجرس",
+   "titleEn": "Cat Collar with Bell",
+   "descriptionAr": "طوق قطط بجرس بتفاصيل مدروسة ومنتجات أصلية وعناية يومية سهلة.",
+   "descriptionEn": "Cat Collar with Bell with thoughtful details and original products and easy daily care.",
+   "price": 140,
+   "compareAtPrice": 180,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-32",
+   "titleAr": "سرير قطط دائري",
+   "titleEn": "Round Cat Bed",
+   "descriptionAr": "سرير قطط دائري من تشكيلتنا المختارة: منتجات أصلية وعناية يومية سهلة وسعر واضح.",
+   "descriptionEn": "Round Cat Bed from our curated collection: original products and easy daily care at a clear price.",
+   "price": 520,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-33",
+   "titleAr": "لعبة عظم مطاطي",
+   "titleEn": "Rubber Bone Toy",
+   "descriptionAr": "لعبة عظم مطاطي — منتجات أصلية وعناية يومية سهلة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Rubber Bone Toy — original products and easy daily care, with fast delivery and cash on delivery.",
+   "price": 160,
+   "categoryAr": "ألعاب",
+   "categoryEn": "Toys",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-34",
+   "titleAr": "طعام قطط صغيرة",
+   "titleEn": "Kitten Food",
+   "descriptionAr": "طعام قطط صغيرة اختيار عملي بجودة مضمونة ومنتجات أصلية وعناية يومية سهلة.",
+   "descriptionEn": "Kitten Food: a practical pick with guaranteed quality and original products and easy daily care.",
+   "price": 360,
+   "compareAtPrice": 470,
+   "categoryAr": "طعام قطط",
+   "categoryEn": "Cat Food",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-35",
+   "titleAr": "طعام كلاب صغيرة",
+   "titleEn": "Puppy Food",
+   "descriptionAr": "طعام كلاب صغيرة بتفاصيل مدروسة ومنتجات أصلية وعناية يومية سهلة.",
+   "descriptionEn": "Puppy Food with thoughtful details and original products and easy daily care.",
+   "price": 480,
+   "categoryAr": "طعام كلاب",
+   "categoryEn": "Dog Food",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-36",
+   "titleAr": "فيتامينات كلاب مفاصل",
+   "titleEn": "Dog Joint Vitamins",
+   "descriptionAr": "فيتامينات كلاب مفاصل من تشكيلتنا المختارة: منتجات أصلية وعناية يومية سهلة وسعر واضح.",
+   "descriptionEn": "Dog Joint Vitamins from our curated collection: original products and easy daily care at a clear price.",
+   "price": 340,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-37",
+   "titleAr": "فرشاة أسنان أليفة",
+   "titleEn": "Pet Toothbrush Set",
+   "descriptionAr": "فرشاة أسنان أليفة — منتجات أصلية وعناية يومية سهلة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Pet Toothbrush Set — original products and easy daily care, with fast delivery and cash on delivery.",
+   "price": 130,
+   "compareAtPrice": 170,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-38",
+   "titleAr": "بخاخ تدريب قطط",
+   "titleEn": "Cat Training Spray",
+   "descriptionAr": "بخاخ تدريب قطط اختيار عملي بجودة مضمونة ومنتجات أصلية وعناية يومية سهلة.",
+   "descriptionEn": "Cat Training Spray: a practical pick with guaranteed quality and original products and easy daily care.",
+   "price": 170,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-39",
+   "titleAr": "بيت كلاب خارجي",
+   "titleEn": "Outdoor Dog House",
+   "descriptionAr": "بيت كلاب خارجي بتفاصيل مدروسة ومنتجات أصلية وعناية يومية سهلة.",
+   "descriptionEn": "Outdoor Dog House with thoughtful details and original products and easy daily care.",
+   "price": 2400,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  },
+  {
+   "id": "pets-bank-40",
+   "titleAr": "أكواريوم سمك صغير",
+   "titleEn": "Small Fish Aquarium",
+   "descriptionAr": "أكواريوم سمك صغير من تشكيلتنا المختارة: منتجات أصلية وعناية يومية سهلة وسعر واضح.",
+   "descriptionEn": "Small Fish Aquarium from our curated collection: original products and easy daily care at a clear price.",
+   "price": 980,
+   "compareAtPrice": 1270,
+   "categoryAr": "عناية ونظافة",
+   "categoryEn": "Care & Hygiene",
+   "sizes": [
+    "صغير",
+    "وسط",
+    "كبير"
+   ],
+   "colors": []
+  }
+ ]
+}

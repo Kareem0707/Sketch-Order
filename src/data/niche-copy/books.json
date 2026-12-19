@@ -1,0 +1,1084 @@
+{
+ "niche": "books",
+ "version": 1,
+ "categoriesAr": [
+  "روايات",
+  "تطوير الذات",
+  "كتب أطفال",
+  "شعر وأدب"
+ ],
+ "categoriesEn": [
+  "Novels",
+  "Self Development",
+  "Kids Books",
+  "Poetry & Literature"
+ ],
+ "variants": [
+  {
+   "id": "books-v1",
+   "ar": {
+    "heroTitle": "كتب وروايات يبدأ من هنا",
+    "subtitle": "طبعات نظيفة وتوصيل سريع — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "روايات",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Books & Novels Starts Here",
+    "subtitle": "clean editions and fast delivery — order now with cash on delivery to your door.",
+    "eyebrow": "Novels",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "books-v2",
+   "ar": {
+    "heroTitle": "كتب وروايات على مزاجك",
+    "subtitle": "تشكيلة مختارة من كتب وروايات، طبعات نظيفة وتوصيل سريع، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "تطوير الذات",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Books & Novels Your Way",
+    "subtitle": "A curated Books & Novels collection, clean editions and fast delivery, clear prices at first glance.",
+    "eyebrow": "Self Development",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "books-v3",
+   "ar": {
+    "heroTitle": "أحلى كتب وروايات في مكان واحد",
+    "subtitle": "طبعات نظيفة وتوصيل سريع وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "كتب أطفال",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "The Best Books & Novels in One Place",
+    "subtitle": "clean editions and fast delivery and an easy shopping experience from click to delivery.",
+    "eyebrow": "Kids Books",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "books-v4",
+   "ar": {
+    "heroTitle": "كتب وروايات بجودة تليق بيك",
+    "subtitle": "اختر كتب وروايات اللي يناسبك: طبعات نظيفة وتوصيل سريع واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "شعر وأدب",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Books & Novels with Quality You Deserve",
+    "subtitle": "Pick the Books & Novels that fits you: clean editions and fast delivery and easy 14-day exchange.",
+    "eyebrow": "Poetry & Literature",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "books-v5",
+   "ar": {
+    "heroTitle": "تشكيلة كتب وروايات مختارة بعناية",
+    "subtitle": "طبعات نظيفة وتوصيل سريع — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "روايات",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "A Carefully Curated Books & Novels Collection",
+    "subtitle": "clean editions and fast delivery — quality you can rely on in every order.",
+    "eyebrow": "Novels",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "books-v6",
+   "ar": {
+    "heroTitle": "كتب وروايات لكل يوم وكل مناسبة",
+    "subtitle": "طبعات نظيفة وتوصيل سريع — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "تطوير الذات",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Books & Novels for Every Day",
+    "subtitle": "clean editions and fast delivery — order now with cash on delivery to your door.",
+    "eyebrow": "Self Development",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "books-v7",
+   "ar": {
+    "heroTitle": "اكتشف كتب وروايات الجديد",
+    "subtitle": "تشكيلة مختارة من كتب وروايات، طبعات نظيفة وتوصيل سريع، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "كتب أطفال",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Discover New Books & Novels",
+    "subtitle": "A curated Books & Novels collection, clean editions and fast delivery, clear prices at first glance.",
+    "eyebrow": "Kids Books",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "books-v8",
+   "ar": {
+    "heroTitle": "كتب وروايات بأسعار واضحة",
+    "subtitle": "طبعات نظيفة وتوصيل سريع وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "شعر وأدب",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Books & Novels at Clear Prices",
+    "subtitle": "clean editions and fast delivery and an easy shopping experience from click to delivery.",
+    "eyebrow": "Poetry & Literature",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "books-v9",
+   "ar": {
+    "heroTitle": "كتب وروايات وصل حديثاً",
+    "subtitle": "اختر كتب وروايات اللي يناسبك: طبعات نظيفة وتوصيل سريع واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "روايات",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Fresh Books & Novels Just Arrived",
+    "subtitle": "Pick the Books & Novels that fits you: clean editions and fast delivery and easy 14-day exchange.",
+    "eyebrow": "Novels",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "books-v10",
+   "ar": {
+    "heroTitle": "أفضل كتب وروايات لهذا الموسم",
+    "subtitle": "طبعات نظيفة وتوصيل سريع — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "تطوير الذات",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "The Best Books & Novels This Season",
+    "subtitle": "clean editions and fast delivery — quality you can rely on in every order.",
+    "eyebrow": "Self Development",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "books-v11",
+   "ar": {
+    "heroTitle": "كتب وروايات بذوق هادي وراقي",
+    "subtitle": "طبعات نظيفة وتوصيل سريع — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "كتب أطفال",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Books & Novels with Calm Elegant Taste",
+    "subtitle": "clean editions and fast delivery — order now with cash on delivery to your door.",
+    "eyebrow": "Kids Books",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "books-v12",
+   "ar": {
+    "heroTitle": "كتب وروايات يجمع الجودة والسعر",
+    "subtitle": "تشكيلة مختارة من كتب وروايات، طبعات نظيفة وتوصيل سريع، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "شعر وأدب",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Books & Novels Where Quality Meets Price",
+    "subtitle": "A curated Books & Novels collection, clean editions and fast delivery, clear prices at first glance.",
+    "eyebrow": "Poetry & Literature",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "books-v13",
+   "ar": {
+    "heroTitle": "خلي كتب وروايات اختيارك الأول",
+    "subtitle": "طبعات نظيفة وتوصيل سريع وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "روايات",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Make Books & Novels Your First Choice",
+    "subtitle": "clean editions and fast delivery and an easy shopping experience from click to delivery.",
+    "eyebrow": "Novels",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "books-v14",
+   "ar": {
+    "heroTitle": "كتب وروايات بتفاصيل مظبوطة",
+    "subtitle": "اختر كتب وروايات اللي يناسبك: طبعات نظيفة وتوصيل سريع واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "تطوير الذات",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Books & Novels with Perfect Details",
+    "subtitle": "Pick the Books & Novels that fits you: clean editions and fast delivery and easy 14-day exchange.",
+    "eyebrow": "Self Development",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "books-v15",
+   "ar": {
+    "heroTitle": "تشكيلة كتب وروايات ما تتفوتش",
+    "subtitle": "طبعات نظيفة وتوصيل سريع — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "كتب أطفال",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "A Books & Novels Collection Not to Miss",
+    "subtitle": "clean editions and fast delivery — quality you can rely on in every order.",
+    "eyebrow": "Kids Books",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "books-v16",
+   "ar": {
+    "heroTitle": "كتب وروايات من القلب لبيتك",
+    "subtitle": "طبعات نظيفة وتوصيل سريع — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "شعر وأدب",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Books & Novels from Our Heart to Your Home",
+    "subtitle": "clean editions and fast delivery — order now with cash on delivery to your door.",
+    "eyebrow": "Poetry & Literature",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "books-v17",
+   "ar": {
+    "heroTitle": "كتب وروايات عملي وأنيق",
+    "subtitle": "تشكيلة مختارة من كتب وروايات، طبعات نظيفة وتوصيل سريع، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "روايات",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Practical Elegant Books & Novels",
+    "subtitle": "A curated Books & Novels collection, clean editions and fast delivery, clear prices at first glance.",
+    "eyebrow": "Novels",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "books-v18",
+   "ar": {
+    "heroTitle": "أحدث صيحات كتب وروايات",
+    "subtitle": "طبعات نظيفة وتوصيل سريع وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "تطوير الذات",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "The Latest Books & Novels Trends",
+    "subtitle": "clean editions and fast delivery and an easy shopping experience from click to delivery.",
+    "eyebrow": "Self Development",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "books-v19",
+   "ar": {
+    "heroTitle": "كتب وروايات يستاهل التجربة",
+    "subtitle": "اختر كتب وروايات اللي يناسبك: طبعات نظيفة وتوصيل سريع واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "كتب أطفال",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Books & Novels Worth Trying",
+    "subtitle": "Pick the Books & Novels that fits you: clean editions and fast delivery and easy 14-day exchange.",
+    "eyebrow": "Kids Books",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "books-v20",
+   "ar": {
+    "heroTitle": "كتب وروايات بلمسة مختلفة",
+    "subtitle": "طبعات نظيفة وتوصيل سريع — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "شعر وأدب",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Books & Novels with a Different Touch",
+    "subtitle": "clean editions and fast delivery — quality you can rely on in every order.",
+    "eyebrow": "Poetry & Literature",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "books-v21",
+   "ar": {
+    "heroTitle": "كل كتب وروايات اللي تحتاجه",
+    "subtitle": "طبعات نظيفة وتوصيل سريع — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "روايات",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "All the Books & Novels You Need",
+    "subtitle": "clean editions and fast delivery — order now with cash on delivery to your door.",
+    "eyebrow": "Novels",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "books-v22",
+   "ar": {
+    "heroTitle": "كتب وروايات بجودة مضمونة",
+    "subtitle": "تشكيلة مختارة من كتب وروايات، طبعات نظيفة وتوصيل سريع، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "تطوير الذات",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Books & Novels with Guaranteed Quality",
+    "subtitle": "A curated Books & Novels collection, clean editions and fast delivery, clear prices at first glance.",
+    "eyebrow": "Self Development",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "books-v23",
+   "ar": {
+    "heroTitle": "اختيارات كتب وروايات الأذكى",
+    "subtitle": "طبعات نظيفة وتوصيل سريع وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "كتب أطفال",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "The Smartest Books & Novels Picks",
+    "subtitle": "clean editions and fast delivery and an easy shopping experience from click to delivery.",
+    "eyebrow": "Kids Books",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "books-v24",
+   "ar": {
+    "heroTitle": "كتب وروايات لذوقك الخاص",
+    "subtitle": "اختر كتب وروايات اللي يناسبك: طبعات نظيفة وتوصيل سريع واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "شعر وأدب",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Books & Novels for Your Own Taste",
+    "subtitle": "Pick the Books & Novels that fits you: clean editions and fast delivery and easy 14-day exchange.",
+    "eyebrow": "Poetry & Literature",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "books-v25",
+   "ar": {
+    "heroTitle": "كتب وروايات بسعر يناسبك",
+    "subtitle": "طبعات نظيفة وتوصيل سريع — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "روايات",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Books & Novels at a Price That Fits",
+    "subtitle": "clean editions and fast delivery — quality you can rely on in every order.",
+    "eyebrow": "Novels",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "books-v26",
+   "ar": {
+    "heroTitle": "تشكيلة كتب وروايات المتكاملة",
+    "subtitle": "طبعات نظيفة وتوصيل سريع — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "تطوير الذات",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "The Complete Books & Novels Collection",
+    "subtitle": "clean editions and fast delivery — order now with cash on delivery to your door.",
+    "eyebrow": "Self Development",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "books-v27",
+   "ar": {
+    "heroTitle": "كتب وروايات يليق بكل الأذواق",
+    "subtitle": "تشكيلة مختارة من كتب وروايات، طبعات نظيفة وتوصيل سريع، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "كتب أطفال",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Books & Novels for Every Taste",
+    "subtitle": "A curated Books & Novels collection, clean editions and fast delivery, clear prices at first glance.",
+    "eyebrow": "Kids Books",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "books-v28",
+   "ar": {
+    "heroTitle": "كتب وروايات جديد كل أسبوع",
+    "subtitle": "طبعات نظيفة وتوصيل سريع وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "شعر وأدب",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "New Books & Novels Every Week",
+    "subtitle": "clean editions and fast delivery and an easy shopping experience from click to delivery.",
+    "eyebrow": "Poetry & Literature",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "books-v29",
+   "ar": {
+    "heroTitle": "كتب وروايات بعناية في كل تفصيلة",
+    "subtitle": "اختر كتب وروايات اللي يناسبك: طبعات نظيفة وتوصيل سريع واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "روايات",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Books & Novels Cared for in Every Detail",
+    "subtitle": "Pick the Books & Novels that fits you: clean editions and fast delivery and easy 14-day exchange.",
+    "eyebrow": "Novels",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "books-v30",
+   "ar": {
+    "heroTitle": "كتب وروايات اختيار العيلة كلها",
+    "subtitle": "طبعات نظيفة وتوصيل سريع — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "تطوير الذات",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Books & Novels the Whole Family Chooses",
+    "subtitle": "clean editions and fast delivery — quality you can rely on in every order.",
+    "eyebrow": "Self Development",
+    "cta": "Pick Yours"
+   }
+  }
+ ],
+ "products": [
+  {
+   "id": "books-bank-1",
+   "titleAr": "رواية تاريخية مشوقة",
+   "titleEn": "Exciting Historical Novel",
+   "descriptionAr": "رواية تاريخية مشوقة — طبعات نظيفة وتوصيل سريع، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Exciting Historical Novel — clean editions and fast delivery, with fast delivery and cash on delivery.",
+   "price": 280,
+   "compareAtPrice": 360,
+   "categoryAr": "روايات",
+   "categoryEn": "Novels",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-2",
+   "titleAr": "ديوان شعر حديث",
+   "titleEn": "Modern Poetry Collection",
+   "descriptionAr": "ديوان شعر حديث اختيار عملي بجودة مضمونة وطبعات نظيفة وتوصيل سريع.",
+   "descriptionEn": "Modern Poetry Collection: a practical pick with guaranteed quality and clean editions and fast delivery.",
+   "price": 180,
+   "categoryAr": "شعر وأدب",
+   "categoryEn": "Poetry & Literature",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-3",
+   "titleAr": "كتاب عادات يومية ناجحة",
+   "titleEn": "Successful Daily Habits Book",
+   "descriptionAr": "كتاب عادات يومية ناجحة بتفاصيل مدروسة وطبعات نظيفة وتوصيل سريع.",
+   "descriptionEn": "Successful Daily Habits Book with thoughtful details and clean editions and fast delivery.",
+   "price": 240,
+   "categoryAr": "تطوير الذات",
+   "categoryEn": "Self Development",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-4",
+   "titleAr": "قصة مصورة للأطفال",
+   "titleEn": "Illustrated Kids Story",
+   "descriptionAr": "قصة مصورة للأطفال من تشكيلتنا المختارة: طبعات نظيفة وتوصيل سريع وسعر واضح.",
+   "descriptionEn": "Illustrated Kids Story from our curated collection: clean editions and fast delivery at a clear price.",
+   "price": 140,
+   "compareAtPrice": 180,
+   "categoryAr": "كتب أطفال",
+   "categoryEn": "Kids Books",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-5",
+   "titleAr": "كتاب وصفات حلويات",
+   "titleEn": "Dessert Recipes Book",
+   "descriptionAr": "كتاب وصفات حلويات — طبعات نظيفة وتوصيل سريع، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Dessert Recipes Book — clean editions and fast delivery, with fast delivery and cash on delivery.",
+   "price": 260,
+   "categoryAr": "تطوير الذات",
+   "categoryEn": "Self Development",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-6",
+   "titleAr": "موسوعة تاريخ مصر",
+   "titleEn": "Encyclopedia of Egypt History",
+   "descriptionAr": "موسوعة تاريخ مصر اختيار عملي بجودة مضمونة وطبعات نظيفة وتوصيل سريع.",
+   "descriptionEn": "Encyclopedia of Egypt History: a practical pick with guaranteed quality and clean editions and fast delivery.",
+   "price": 520,
+   "categoryAr": "شعر وأدب",
+   "categoryEn": "Poetry & Literature",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-7",
+   "titleAr": "رواية غموض وتشويق",
+   "titleEn": "Mystery Thriller Novel",
+   "descriptionAr": "رواية غموض وتشويق بتفاصيل مدروسة وطبعات نظيفة وتوصيل سريع.",
+   "descriptionEn": "Mystery Thriller Novel with thoughtful details and clean editions and fast delivery.",
+   "price": 230,
+   "compareAtPrice": 300,
+   "categoryAr": "روايات",
+   "categoryEn": "Novels",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-8",
+   "titleAr": "كتاب إدارة وقت عملي",
+   "titleEn": "Practical Time Management Book",
+   "descriptionAr": "كتاب إدارة وقت عملي من تشكيلتنا المختارة: طبعات نظيفة وتوصيل سريع وسعر واضح.",
+   "descriptionEn": "Practical Time Management Book from our curated collection: clean editions and fast delivery at a clear price.",
+   "price": 220,
+   "categoryAr": "تطوير الذات",
+   "categoryEn": "Self Development",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-9",
+   "titleAr": "مجموعة قصص عالمية",
+   "titleEn": "World Short Stories Collection",
+   "descriptionAr": "مجموعة قصص عالمية — طبعات نظيفة وتوصيل سريع، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "World Short Stories Collection — clean editions and fast delivery, with fast delivery and cash on delivery.",
+   "price": 300,
+   "categoryAr": "شعر وأدب",
+   "categoryEn": "Poetry & Literature",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-10",
+   "titleAr": "أطلس مصور للأطفال",
+   "titleEn": "Illustrated Kids Atlas",
+   "descriptionAr": "أطلس مصور للأطفال اختيار عملي بجودة مضمونة وطبعات نظيفة وتوصيل سريع.",
+   "descriptionEn": "Illustrated Kids Atlas: a practical pick with guaranteed quality and clean editions and fast delivery.",
+   "price": 350,
+   "compareAtPrice": 460,
+   "categoryAr": "كتب أطفال",
+   "categoryEn": "Kids Books",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-11",
+   "titleAr": "يوميات كاتب مشهور",
+   "titleEn": "Famous Writer Diaries",
+   "descriptionAr": "يوميات كاتب مشهور بتفاصيل مدروسة وطبعات نظيفة وتوصيل سريع.",
+   "descriptionEn": "Famous Writer Diaries with thoughtful details and clean editions and fast delivery.",
+   "price": 270,
+   "categoryAr": "شعر وأدب",
+   "categoryEn": "Poetry & Literature",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-12",
+   "titleAr": "كتاب طبخ صحي سريع",
+   "titleEn": "Quick Healthy Cooking Book",
+   "descriptionAr": "كتاب طبخ صحي سريع من تشكيلتنا المختارة: طبعات نظيفة وتوصيل سريع وسعر واضح.",
+   "descriptionEn": "Quick Healthy Cooking Book from our curated collection: clean editions and fast delivery at a clear price.",
+   "price": 290,
+   "categoryAr": "تطوير الذات",
+   "categoryEn": "Self Development",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-13",
+   "titleAr": "رواية رومانسية هادئة",
+   "titleEn": "Calm Romance Novel",
+   "descriptionAr": "رواية رومانسية هادئة — طبعات نظيفة وتوصيل سريع، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Calm Romance Novel — clean editions and fast delivery, with fast delivery and cash on delivery.",
+   "price": 240,
+   "compareAtPrice": 310,
+   "categoryAr": "روايات",
+   "categoryEn": "Novels",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-14",
+   "titleAr": "كتاب ذكاء عاطفي",
+   "titleEn": "Emotional Intelligence Book",
+   "descriptionAr": "كتاب ذكاء عاطفي اختيار عملي بجودة مضمونة وطبعات نظيفة وتوصيل سريع.",
+   "descriptionEn": "Emotional Intelligence Book: a practical pick with guaranteed quality and clean editions and fast delivery.",
+   "price": 260,
+   "categoryAr": "تطوير الذات",
+   "categoryEn": "Self Development",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-15",
+   "titleAr": "حكايات قبل النوم",
+   "titleEn": "Bedtime Stories",
+   "descriptionAr": "حكايات قبل النوم بتفاصيل مدروسة وطبعات نظيفة وتوصيل سريع.",
+   "descriptionEn": "Bedtime Stories with thoughtful details and clean editions and fast delivery.",
+   "price": 160,
+   "categoryAr": "كتب أطفال",
+   "categoryEn": "Kids Books",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-16",
+   "titleAr": "ديوان شعر كلاسيكي",
+   "titleEn": "Classic Poetry Collection",
+   "descriptionAr": "ديوان شعر كلاسيكي من تشكيلتنا المختارة: طبعات نظيفة وتوصيل سريع وسعر واضح.",
+   "descriptionEn": "Classic Poetry Collection from our curated collection: clean editions and fast delivery at a clear price.",
+   "price": 210,
+   "compareAtPrice": 270,
+   "categoryAr": "شعر وأدب",
+   "categoryEn": "Poetry & Literature",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-17",
+   "titleAr": "رواية خيال علمي",
+   "titleEn": "Science Fiction Novel",
+   "descriptionAr": "رواية خيال علمي — طبعات نظيفة وتوصيل سريع، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Science Fiction Novel — clean editions and fast delivery, with fast delivery and cash on delivery.",
+   "price": 290,
+   "categoryAr": "روايات",
+   "categoryEn": "Novels",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-18",
+   "titleAr": "كتاب تسويق للمبتدئين",
+   "titleEn": "Marketing for Beginners Book",
+   "descriptionAr": "كتاب تسويق للمبتدئين اختيار عملي بجودة مضمونة وطبعات نظيفة وتوصيل سريع.",
+   "descriptionEn": "Marketing for Beginners Book: a practical pick with guaranteed quality and clean editions and fast delivery.",
+   "price": 320,
+   "categoryAr": "تطوير الذات",
+   "categoryEn": "Self Development",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-19",
+   "titleAr": "قصة مغامرات أطفال",
+   "titleEn": "Kids Adventure Story",
+   "descriptionAr": "قصة مغامرات أطفال بتفاصيل مدروسة وطبعات نظيفة وتوصيل سريع.",
+   "descriptionEn": "Kids Adventure Story with thoughtful details and clean editions and fast delivery.",
+   "price": 150,
+   "compareAtPrice": 200,
+   "categoryAr": "كتب أطفال",
+   "categoryEn": "Kids Books",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-20",
+   "titleAr": "مسرحية أدبية مشهورة",
+   "titleEn": "Famous Literary Play",
+   "descriptionAr": "مسرحية أدبية مشهورة من تشكيلتنا المختارة: طبعات نظيفة وتوصيل سريع وسعر واضح.",
+   "descriptionEn": "Famous Literary Play from our curated collection: clean editions and fast delivery at a clear price.",
+   "price": 190,
+   "categoryAr": "شعر وأدب",
+   "categoryEn": "Poetry & Literature",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-21",
+   "titleAr": "رواية جريمة بوليسية",
+   "titleEn": "Detective Crime Novel",
+   "descriptionAr": "رواية جريمة بوليسية — طبعات نظيفة وتوصيل سريع، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Detective Crime Novel — clean editions and fast delivery, with fast delivery and cash on delivery.",
+   "price": 250,
+   "categoryAr": "روايات",
+   "categoryEn": "Novels",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-22",
+   "titleAr": "كتاب إنتاجية عميقة",
+   "titleEn": "Deep Productivity Book",
+   "descriptionAr": "كتاب إنتاجية عميقة اختيار عملي بجودة مضمونة وطبعات نظيفة وتوصيل سريع.",
+   "descriptionEn": "Deep Productivity Book: a practical pick with guaranteed quality and clean editions and fast delivery.",
+   "price": 270,
+   "compareAtPrice": 350,
+   "categoryAr": "تطوير الذات",
+   "categoryEn": "Self Development",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-23",
+   "titleAr": "كتاب تلوين للكبار",
+   "titleEn": "Adult Coloring Book",
+   "descriptionAr": "كتاب تلوين للكبار بتفاصيل مدروسة وطبعات نظيفة وتوصيل سريع.",
+   "descriptionEn": "Adult Coloring Book with thoughtful details and clean editions and fast delivery.",
+   "price": 180,
+   "categoryAr": "تطوير الذات",
+   "categoryEn": "Self Development",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-24",
+   "titleAr": "قصص الأنبياء للأطفال",
+   "titleEn": "Prophet Stories for Kids",
+   "descriptionAr": "قصص الأنبياء للأطفال من تشكيلتنا المختارة: طبعات نظيفة وتوصيل سريع وسعر واضح.",
+   "descriptionEn": "Prophet Stories for Kids from our curated collection: clean editions and fast delivery at a clear price.",
+   "price": 200,
+   "categoryAr": "كتب أطفال",
+   "categoryEn": "Kids Books",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-25",
+   "titleAr": "أعمال أدبية كاملة",
+   "titleEn": "Complete Literary Works",
+   "descriptionAr": "أعمال أدبية كاملة — طبعات نظيفة وتوصيل سريع، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Complete Literary Works — clean editions and fast delivery, with fast delivery and cash on delivery.",
+   "price": 650,
+   "compareAtPrice": 850,
+   "categoryAr": "شعر وأدب",
+   "categoryEn": "Poetry & Literature",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-26",
+   "titleAr": "رواية فانتازيا ملحمية",
+   "titleEn": "Epic Fantasy Novel",
+   "descriptionAr": "رواية فانتازيا ملحمية اختيار عملي بجودة مضمونة وطبعات نظيفة وتوصيل سريع.",
+   "descriptionEn": "Epic Fantasy Novel: a practical pick with guaranteed quality and clean editions and fast delivery.",
+   "price": 340,
+   "categoryAr": "روايات",
+   "categoryEn": "Novels",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-27",
+   "titleAr": "كتاب لغة إنجليزية تفاعلي",
+   "titleEn": "Interactive English Book",
+   "descriptionAr": "كتاب لغة إنجليزية تفاعلي بتفاصيل مدروسة وطبعات نظيفة وتوصيل سريع.",
+   "descriptionEn": "Interactive English Book with thoughtful details and clean editions and fast delivery.",
+   "price": 380,
+   "categoryAr": "تطوير الذات",
+   "categoryEn": "Self Development",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-28",
+   "titleAr": "موسوعة علوم مبسطة",
+   "titleEn": "Simplified Science Encyclopedia",
+   "descriptionAr": "موسوعة علوم مبسطة من تشكيلتنا المختارة: طبعات نظيفة وتوصيل سريع وسعر واضح.",
+   "descriptionEn": "Simplified Science Encyclopedia from our curated collection: clean editions and fast delivery at a clear price.",
+   "price": 480,
+   "compareAtPrice": 620,
+   "categoryAr": "كتب أطفال",
+   "categoryEn": "Kids Books",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-29",
+   "titleAr": "ديوان حب وغزل",
+   "titleEn": "Love Poetry Collection",
+   "descriptionAr": "ديوان حب وغزل — طبعات نظيفة وتوصيل سريع، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Love Poetry Collection — clean editions and fast delivery, with fast delivery and cash on delivery.",
+   "price": 170,
+   "categoryAr": "شعر وأدب",
+   "categoryEn": "Poetry & Literature",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-30",
+   "titleAr": "رواية اجتماعية واقعية",
+   "titleEn": "Realistic Social Novel",
+   "descriptionAr": "رواية اجتماعية واقعية اختيار عملي بجودة مضمونة وطبعات نظيفة وتوصيل سريع.",
+   "descriptionEn": "Realistic Social Novel: a practical pick with guaranteed quality and clean editions and fast delivery.",
+   "price": 260,
+   "categoryAr": "روايات",
+   "categoryEn": "Novels",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-31",
+   "titleAr": "كتاب استثمار شخصي",
+   "titleEn": "Personal Investing Book",
+   "descriptionAr": "كتاب استثمار شخصي بتفاصيل مدروسة وطبعات نظيفة وتوصيل سريع.",
+   "descriptionEn": "Personal Investing Book with thoughtful details and clean editions and fast delivery.",
+   "price": 310,
+   "compareAtPrice": 400,
+   "categoryAr": "تطوير الذات",
+   "categoryEn": "Self Development",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-32",
+   "titleAr": "دفتر مذكرات جلد",
+   "titleEn": "Leather Journal Notebook",
+   "descriptionAr": "دفتر مذكرات جلد من تشكيلتنا المختارة: طبعات نظيفة وتوصيل سريع وسعر واضح.",
+   "descriptionEn": "Leather Journal Notebook from our curated collection: clean editions and fast delivery at a clear price.",
+   "price": 280,
+   "categoryAr": "تطوير الذات",
+   "categoryEn": "Self Development",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-33",
+   "titleAr": "علامات كتب معدنية",
+   "titleEn": "Metal Bookmarks Set",
+   "descriptionAr": "علامات كتب معدنية — طبعات نظيفة وتوصيل سريع، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Metal Bookmarks Set — clean editions and fast delivery, with fast delivery and cash on delivery.",
+   "price": 90,
+   "categoryAr": "شعر وأدب",
+   "categoryEn": "Poetry & Literature",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-34",
+   "titleAr": "حقيبة كتب قماشية",
+   "titleEn": "Canvas Book Tote Bag",
+   "descriptionAr": "حقيبة كتب قماشية اختيار عملي بجودة مضمونة وطبعات نظيفة وتوصيل سريع.",
+   "descriptionEn": "Canvas Book Tote Bag: a practical pick with guaranteed quality and clean editions and fast delivery.",
+   "price": 220,
+   "compareAtPrice": 290,
+   "categoryAr": "شعر وأدب",
+   "categoryEn": "Poetry & Literature",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-35",
+   "titleAr": "مصباح قراءة قابل للشحن",
+   "titleEn": "Rechargeable Reading Light",
+   "descriptionAr": "مصباح قراءة قابل للشحن بتفاصيل مدروسة وطبعات نظيفة وتوصيل سريع.",
+   "descriptionEn": "Rechargeable Reading Light with thoughtful details and clean editions and fast delivery.",
+   "price": 340,
+   "categoryAr": "تطوير الذات",
+   "categoryEn": "Self Development",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-36",
+   "titleAr": "رواية مترجمة عالمية",
+   "titleEn": "World Translated Novel",
+   "descriptionAr": "رواية مترجمة عالمية من تشكيلتنا المختارة: طبعات نظيفة وتوصيل سريع وسعر واضح.",
+   "descriptionEn": "World Translated Novel from our curated collection: clean editions and fast delivery at a clear price.",
+   "price": 300,
+   "categoryAr": "روايات",
+   "categoryEn": "Novels",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-37",
+   "titleAr": "كتاب فلسفة مبسطة",
+   "titleEn": "Simplified Philosophy Book",
+   "descriptionAr": "كتاب فلسفة مبسطة — طبعات نظيفة وتوصيل سريع، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Simplified Philosophy Book — clean editions and fast delivery, with fast delivery and cash on delivery.",
+   "price": 290,
+   "compareAtPrice": 380,
+   "categoryAr": "شعر وأدب",
+   "categoryEn": "Poetry & Literature",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-38",
+   "titleAr": "قصص مصورة تعليمية",
+   "titleEn": "Educational Comics",
+   "descriptionAr": "قصص مصورة تعليمية اختيار عملي بجودة مضمونة وطبعات نظيفة وتوصيل سريع.",
+   "descriptionEn": "Educational Comics: a practical pick with guaranteed quality and clean editions and fast delivery.",
+   "price": 170,
+   "categoryAr": "كتب أطفال",
+   "categoryEn": "Kids Books",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-39",
+   "titleAr": "كتاب خط عربي",
+   "titleEn": "Arabic Calligraphy Book",
+   "descriptionAr": "كتاب خط عربي بتفاصيل مدروسة وطبعات نظيفة وتوصيل سريع.",
+   "descriptionEn": "Arabic Calligraphy Book with thoughtful details and clean editions and fast delivery.",
+   "price": 260,
+   "categoryAr": "شعر وأدب",
+   "categoryEn": "Poetry & Literature",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  },
+  {
+   "id": "books-bank-40",
+   "titleAr": "مجموعة روايات قصيرة",
+   "titleEn": "Short Novels Collection",
+   "descriptionAr": "مجموعة روايات قصيرة من تشكيلتنا المختارة: طبعات نظيفة وتوصيل سريع وسعر واضح.",
+   "descriptionEn": "Short Novels Collection from our curated collection: clean editions and fast delivery at a clear price.",
+   "price": 330,
+   "compareAtPrice": 430,
+   "categoryAr": "روايات",
+   "categoryEn": "Novels",
+   "sizes": [
+    "غلاف ورقي",
+    "غلاف صلب"
+   ],
+   "colors": []
+  }
+ ]
+}

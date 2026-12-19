@@ -13,6 +13,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { MerchantLogoMark } from './BrandLogoMark';
 import { ArrowDown, Check, Minus, Plus, ShoppingBag, X } from 'lucide-react';
 import type { CartItem, CustomProduct } from '../../types';
+import { deriveActiveCategories, filterByActiveCategory } from '../../lib/activeCategories';
 import type { BundleResult } from '../templateFeatures';
 import type { CodFields, CodOrder, CodSubmitResult } from './CodQuickOrder';
 import { StoreLanguagePill, useStoreLanguage, type StoreLanguage } from './storeLanguage';
@@ -173,11 +174,13 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
   const [error, setError] = useState('');
 
   const visible = useMemo(() => products.filter((p) => p.visible !== false), [products]);
-  const categories = useMemo(
-    () => ['ALL', ...Array.from(new Set(visible.map((p) => p.category).filter(Boolean)))],
-    [visible],
+  // Tabs from actual resolved products; stale selection fails
+  // safe to ALL (zero empty grids, Task A).
+  const { tabs: categories, active: activeFilter } = useMemo(
+    () => deriveActiveCategories(visible, { allLabel: 'ALL', selected: filter }),
+    [visible, filter],
   );
-  const shown = filter === 'ALL' ? visible : visible.filter((p) => p.category === filter);
+  const shown = filterByActiveCategory(visible, activeFilter, 'ALL');
   const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
   const heroImg = HERO_IMG.startsWith('http') ? HERO_IMG : visible[0]?.imageUrl;
 
@@ -451,9 +454,9 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
         </h2>
         <div className="mt-6 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label={t.products}>
           {categories.map((c) => (
-            <button key={c} type="button" role="tab" aria-selected={filter === c} onClick={() => setFilter(c)}
+            <button key={c} type="button" role="tab" aria-selected={activeFilter === c} onClick={() => setFilter(c)}
               className="mono-tap mono-focus shrink-0 px-4 text-[13px] font-black tracking-wider"
-              style={filter === c
+              style={activeFilter === c
                 ? { background: tokens.accentStrong, color: tokens.accentInk }
                 : { background: 'transparent', color: tokens.mutedText, border: `1px solid ${tokens.hairlineStrong}` }}>
               {c === 'ALL' ? t.all : c}

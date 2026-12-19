@@ -50,6 +50,7 @@ import {
   X,
 } from 'lucide-react';
 import type { CartItem, CustomProduct } from '../../types';
+import { deriveActiveCategories, filterByActiveCategory } from '../../lib/activeCategories';
 import {
   RASHFA_CONFIG,
   type BundleResult,
@@ -88,6 +89,7 @@ export interface RashfaDispenserProps {
 // Governorates copied verbatim from CodQuickOrder (not exported there).
 const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية', 'الغربية', 'المنوفية', 'البحيرة', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'مطروح', 'الوادي الجديد', 'شمال سيناء', 'جنوب سيناء'];
 
+// Preferred native order only — tabs derive from resolved products.
 const CATEGORIES = ['الكل', 'ماتشا ياباني', 'قهوة مختصة', 'سناكس'];
 
 const MOBILE_FILTERS: { label: string; value: string }[] = [
@@ -511,14 +513,21 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
       ),
     [products],
   );
+  const { tabs: categoryTabs, active: activeFilter } = useMemo(
+    () =>
+      deriveActiveCategories(products, {
+        selected: filter,
+        preferredOrder: CATEGORIES,
+      }),
+    [products, filter],
+  );
   const visible = useMemo(() => {
     const all = [...featured, ...extras];
-    let list =
-      filter === 'الكل' ? all : all.filter((p) => p.category === filter);
+    let list = filterByActiveCategory(all, activeFilter);
     const q = query.trim();
     if (q) list = list.filter((p) => p.name.includes(q));
     return list;
-  }, [featured, extras, filter, query]);
+  }, [featured, extras, activeFilter, query]);
 
   // --- box math (bonus-slot free) ---
   const rule = boxSize === 4 ? RASHFA_CONFIG.box4 : RASHFA_CONFIG.box6;
@@ -573,12 +582,12 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
 
   // --- sliding flavor-pill indicator (measured positions) ---
   useLayoutEffect(() => {
-    const idx = CATEGORIES.indexOf(filter);
+    const idx = categoryTabs.indexOf(activeFilter);
     const el = pillRefs.current[idx];
     if (el) {
       setPillInd({ left: el.offsetLeft, width: el.offsetWidth, ready: true });
     }
-  }, [filter, isMobile, visible.length]);
+  }, [activeFilter, categoryTabs, isMobile, visible.length]);
 
   // --- desktop pointer specular caustic (CSS vars, zero re-renders) ---
   const handleSpecular = (e: React.PointerEvent<HTMLElement>) => {
@@ -1018,14 +1027,14 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
               opacity: pillInd.ready ? 1 : 0,
             }}
           />
-          {CATEGORIES.map((c, i) => (
+          {categoryTabs.map((c, i) => (
             <button
               key={c}
               ref={(el) => {
                 pillRefs.current[i] = el;
               }}
               type="button"
-              className={`rashfa-pill ${filter === c ? 'rashfa-pill-on' : ''}`}
+              className={`rashfa-pill ${activeFilter === c ? 'rashfa-pill-on' : ''}`}
               onClick={() => setFilter(c)}
             >
               {c}
@@ -1114,18 +1123,18 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
       )}
       <div className="rashfa-mpills">
         <div className="rashfa-pills rashfa-scroll-row">
-          {MOBILE_FILTERS.map((f) => (
+          {categoryTabs.map((c) => { const f = { label: c === 'الكل' ? c : (MOBILE_FILTERS.find((m) => m.value === c)?.label ?? c), value: c }; return (
             <button
               key={f.value}
               type="button"
               className={`rashfa-pill ${
-                filter === f.value ? 'rashfa-pill-on' : ''
+                activeFilter === f.value ? 'rashfa-pill-on' : ''
               }`}
               onClick={() => setFilter(f.value)}
             >
               {f.label}
             </button>
-          ))}
+          ); })}
         </div>
         <div className="rashfa-size-switch rashfa-size-sm">
           <button

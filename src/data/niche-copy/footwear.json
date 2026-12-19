@@ -1,0 +1,1564 @@
+{
+ "niche": "footwear",
+ "version": 1,
+ "categoriesAr": [
+  "سنيكرز",
+  "أحذية جلد",
+  "رياضي",
+  "كاجوال"
+ ],
+ "categoriesEn": [
+  "Sneakers",
+  "Leather Shoes",
+  "Sport",
+  "Casual"
+ ],
+ "variants": [
+  {
+   "id": "footwear-v1",
+   "ar": {
+    "heroTitle": "أحذية وسنيكرز يبدأ من هنا",
+    "subtitle": "مقاسات كاملة وخامات مريحة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "سنيكرز",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Shoes & Sneakers Starts Here",
+    "subtitle": "full sizes and comfortable materials — order now with cash on delivery to your door.",
+    "eyebrow": "Sneakers",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "footwear-v2",
+   "ar": {
+    "heroTitle": "أحذية وسنيكرز على مزاجك",
+    "subtitle": "تشكيلة مختارة من أحذية وسنيكرز، مقاسات كاملة وخامات مريحة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "أحذية جلد",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Shoes & Sneakers Your Way",
+    "subtitle": "A curated Shoes & Sneakers collection, full sizes and comfortable materials, clear prices at first glance.",
+    "eyebrow": "Leather Shoes",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "footwear-v3",
+   "ar": {
+    "heroTitle": "أحلى أحذية وسنيكرز في مكان واحد",
+    "subtitle": "مقاسات كاملة وخامات مريحة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "رياضي",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "The Best Shoes & Sneakers in One Place",
+    "subtitle": "full sizes and comfortable materials and an easy shopping experience from click to delivery.",
+    "eyebrow": "Sport",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "footwear-v4",
+   "ar": {
+    "heroTitle": "أحذية وسنيكرز بجودة تليق بيك",
+    "subtitle": "اختر أحذية وسنيكرز اللي يناسبك: مقاسات كاملة وخامات مريحة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "كاجوال",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Shoes & Sneakers with Quality You Deserve",
+    "subtitle": "Pick the Shoes & Sneakers that fits you: full sizes and comfortable materials and easy 14-day exchange.",
+    "eyebrow": "Casual",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "footwear-v5",
+   "ar": {
+    "heroTitle": "تشكيلة أحذية وسنيكرز مختارة بعناية",
+    "subtitle": "مقاسات كاملة وخامات مريحة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "سنيكرز",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "A Carefully Curated Shoes & Sneakers Collection",
+    "subtitle": "full sizes and comfortable materials — quality you can rely on in every order.",
+    "eyebrow": "Sneakers",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "footwear-v6",
+   "ar": {
+    "heroTitle": "أحذية وسنيكرز لكل يوم وكل مناسبة",
+    "subtitle": "مقاسات كاملة وخامات مريحة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "أحذية جلد",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Shoes & Sneakers for Every Day",
+    "subtitle": "full sizes and comfortable materials — order now with cash on delivery to your door.",
+    "eyebrow": "Leather Shoes",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "footwear-v7",
+   "ar": {
+    "heroTitle": "اكتشف أحذية وسنيكرز الجديد",
+    "subtitle": "تشكيلة مختارة من أحذية وسنيكرز، مقاسات كاملة وخامات مريحة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "رياضي",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Discover New Shoes & Sneakers",
+    "subtitle": "A curated Shoes & Sneakers collection, full sizes and comfortable materials, clear prices at first glance.",
+    "eyebrow": "Sport",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "footwear-v8",
+   "ar": {
+    "heroTitle": "أحذية وسنيكرز بأسعار واضحة",
+    "subtitle": "مقاسات كاملة وخامات مريحة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "كاجوال",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Shoes & Sneakers at Clear Prices",
+    "subtitle": "full sizes and comfortable materials and an easy shopping experience from click to delivery.",
+    "eyebrow": "Casual",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "footwear-v9",
+   "ar": {
+    "heroTitle": "أحذية وسنيكرز وصل حديثاً",
+    "subtitle": "اختر أحذية وسنيكرز اللي يناسبك: مقاسات كاملة وخامات مريحة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "سنيكرز",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Fresh Shoes & Sneakers Just Arrived",
+    "subtitle": "Pick the Shoes & Sneakers that fits you: full sizes and comfortable materials and easy 14-day exchange.",
+    "eyebrow": "Sneakers",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "footwear-v10",
+   "ar": {
+    "heroTitle": "أفضل أحذية وسنيكرز لهذا الموسم",
+    "subtitle": "مقاسات كاملة وخامات مريحة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "أحذية جلد",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "The Best Shoes & Sneakers This Season",
+    "subtitle": "full sizes and comfortable materials — quality you can rely on in every order.",
+    "eyebrow": "Leather Shoes",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "footwear-v11",
+   "ar": {
+    "heroTitle": "أحذية وسنيكرز بذوق هادي وراقي",
+    "subtitle": "مقاسات كاملة وخامات مريحة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "رياضي",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Shoes & Sneakers with Calm Elegant Taste",
+    "subtitle": "full sizes and comfortable materials — order now with cash on delivery to your door.",
+    "eyebrow": "Sport",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "footwear-v12",
+   "ar": {
+    "heroTitle": "أحذية وسنيكرز يجمع الجودة والسعر",
+    "subtitle": "تشكيلة مختارة من أحذية وسنيكرز، مقاسات كاملة وخامات مريحة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "كاجوال",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Shoes & Sneakers Where Quality Meets Price",
+    "subtitle": "A curated Shoes & Sneakers collection, full sizes and comfortable materials, clear prices at first glance.",
+    "eyebrow": "Casual",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "footwear-v13",
+   "ar": {
+    "heroTitle": "خلي أحذية وسنيكرز اختيارك الأول",
+    "subtitle": "مقاسات كاملة وخامات مريحة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "سنيكرز",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Make Shoes & Sneakers Your First Choice",
+    "subtitle": "full sizes and comfortable materials and an easy shopping experience from click to delivery.",
+    "eyebrow": "Sneakers",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "footwear-v14",
+   "ar": {
+    "heroTitle": "أحذية وسنيكرز بتفاصيل مظبوطة",
+    "subtitle": "اختر أحذية وسنيكرز اللي يناسبك: مقاسات كاملة وخامات مريحة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "أحذية جلد",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Shoes & Sneakers with Perfect Details",
+    "subtitle": "Pick the Shoes & Sneakers that fits you: full sizes and comfortable materials and easy 14-day exchange.",
+    "eyebrow": "Leather Shoes",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "footwear-v15",
+   "ar": {
+    "heroTitle": "تشكيلة أحذية وسنيكرز ما تتفوتش",
+    "subtitle": "مقاسات كاملة وخامات مريحة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "رياضي",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "A Shoes & Sneakers Collection Not to Miss",
+    "subtitle": "full sizes and comfortable materials — quality you can rely on in every order.",
+    "eyebrow": "Sport",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "footwear-v16",
+   "ar": {
+    "heroTitle": "أحذية وسنيكرز من القلب لبيتك",
+    "subtitle": "مقاسات كاملة وخامات مريحة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "كاجوال",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Shoes & Sneakers from Our Heart to Your Home",
+    "subtitle": "full sizes and comfortable materials — order now with cash on delivery to your door.",
+    "eyebrow": "Casual",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "footwear-v17",
+   "ar": {
+    "heroTitle": "أحذية وسنيكرز عملي وأنيق",
+    "subtitle": "تشكيلة مختارة من أحذية وسنيكرز، مقاسات كاملة وخامات مريحة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "سنيكرز",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Practical Elegant Shoes & Sneakers",
+    "subtitle": "A curated Shoes & Sneakers collection, full sizes and comfortable materials, clear prices at first glance.",
+    "eyebrow": "Sneakers",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "footwear-v18",
+   "ar": {
+    "heroTitle": "أحدث صيحات أحذية وسنيكرز",
+    "subtitle": "مقاسات كاملة وخامات مريحة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "أحذية جلد",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "The Latest Shoes & Sneakers Trends",
+    "subtitle": "full sizes and comfortable materials and an easy shopping experience from click to delivery.",
+    "eyebrow": "Leather Shoes",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "footwear-v19",
+   "ar": {
+    "heroTitle": "أحذية وسنيكرز يستاهل التجربة",
+    "subtitle": "اختر أحذية وسنيكرز اللي يناسبك: مقاسات كاملة وخامات مريحة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "رياضي",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Shoes & Sneakers Worth Trying",
+    "subtitle": "Pick the Shoes & Sneakers that fits you: full sizes and comfortable materials and easy 14-day exchange.",
+    "eyebrow": "Sport",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "footwear-v20",
+   "ar": {
+    "heroTitle": "أحذية وسنيكرز بلمسة مختلفة",
+    "subtitle": "مقاسات كاملة وخامات مريحة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "كاجوال",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Shoes & Sneakers with a Different Touch",
+    "subtitle": "full sizes and comfortable materials — quality you can rely on in every order.",
+    "eyebrow": "Casual",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "footwear-v21",
+   "ar": {
+    "heroTitle": "كل أحذية وسنيكرز اللي تحتاجه",
+    "subtitle": "مقاسات كاملة وخامات مريحة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "سنيكرز",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "All the Shoes & Sneakers You Need",
+    "subtitle": "full sizes and comfortable materials — order now with cash on delivery to your door.",
+    "eyebrow": "Sneakers",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "footwear-v22",
+   "ar": {
+    "heroTitle": "أحذية وسنيكرز بجودة مضمونة",
+    "subtitle": "تشكيلة مختارة من أحذية وسنيكرز، مقاسات كاملة وخامات مريحة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "أحذية جلد",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Shoes & Sneakers with Guaranteed Quality",
+    "subtitle": "A curated Shoes & Sneakers collection, full sizes and comfortable materials, clear prices at first glance.",
+    "eyebrow": "Leather Shoes",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "footwear-v23",
+   "ar": {
+    "heroTitle": "اختيارات أحذية وسنيكرز الأذكى",
+    "subtitle": "مقاسات كاملة وخامات مريحة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "رياضي",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "The Smartest Shoes & Sneakers Picks",
+    "subtitle": "full sizes and comfortable materials and an easy shopping experience from click to delivery.",
+    "eyebrow": "Sport",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "footwear-v24",
+   "ar": {
+    "heroTitle": "أحذية وسنيكرز لذوقك الخاص",
+    "subtitle": "اختر أحذية وسنيكرز اللي يناسبك: مقاسات كاملة وخامات مريحة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "كاجوال",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Shoes & Sneakers for Your Own Taste",
+    "subtitle": "Pick the Shoes & Sneakers that fits you: full sizes and comfortable materials and easy 14-day exchange.",
+    "eyebrow": "Casual",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "footwear-v25",
+   "ar": {
+    "heroTitle": "أحذية وسنيكرز بسعر يناسبك",
+    "subtitle": "مقاسات كاملة وخامات مريحة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "سنيكرز",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Shoes & Sneakers at a Price That Fits",
+    "subtitle": "full sizes and comfortable materials — quality you can rely on in every order.",
+    "eyebrow": "Sneakers",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "footwear-v26",
+   "ar": {
+    "heroTitle": "تشكيلة أحذية وسنيكرز المتكاملة",
+    "subtitle": "مقاسات كاملة وخامات مريحة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "أحذية جلد",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "The Complete Shoes & Sneakers Collection",
+    "subtitle": "full sizes and comfortable materials — order now with cash on delivery to your door.",
+    "eyebrow": "Leather Shoes",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "footwear-v27",
+   "ar": {
+    "heroTitle": "أحذية وسنيكرز يليق بكل الأذواق",
+    "subtitle": "تشكيلة مختارة من أحذية وسنيكرز، مقاسات كاملة وخامات مريحة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "رياضي",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Shoes & Sneakers for Every Taste",
+    "subtitle": "A curated Shoes & Sneakers collection, full sizes and comfortable materials, clear prices at first glance.",
+    "eyebrow": "Sport",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "footwear-v28",
+   "ar": {
+    "heroTitle": "أحذية وسنيكرز جديد كل أسبوع",
+    "subtitle": "مقاسات كاملة وخامات مريحة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "كاجوال",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "New Shoes & Sneakers Every Week",
+    "subtitle": "full sizes and comfortable materials and an easy shopping experience from click to delivery.",
+    "eyebrow": "Casual",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "footwear-v29",
+   "ar": {
+    "heroTitle": "أحذية وسنيكرز بعناية في كل تفصيلة",
+    "subtitle": "اختر أحذية وسنيكرز اللي يناسبك: مقاسات كاملة وخامات مريحة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "سنيكرز",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Shoes & Sneakers Cared for in Every Detail",
+    "subtitle": "Pick the Shoes & Sneakers that fits you: full sizes and comfortable materials and easy 14-day exchange.",
+    "eyebrow": "Sneakers",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "footwear-v30",
+   "ar": {
+    "heroTitle": "أحذية وسنيكرز اختيار العيلة كلها",
+    "subtitle": "مقاسات كاملة وخامات مريحة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "أحذية جلد",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Shoes & Sneakers the Whole Family Chooses",
+    "subtitle": "full sizes and comfortable materials — quality you can rely on in every order.",
+    "eyebrow": "Leather Shoes",
+    "cta": "Pick Yours"
+   }
+  }
+ ],
+ "products": [
+  {
+   "id": "footwear-bank-1",
+   "titleAr": "سنيكرز أبيض كلاسيك",
+   "titleEn": "Classic White Sneakers",
+   "descriptionAr": "سنيكرز أبيض كلاسيك — مقاسات كاملة وخامات مريحة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Classic White Sneakers — full sizes and comfortable materials, with fast delivery and cash on delivery.",
+   "price": 1350,
+   "compareAtPrice": 1760,
+   "categoryAr": "سنيكرز",
+   "categoryEn": "Sneakers",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-2",
+   "titleAr": "حذاء جري خفيف",
+   "titleEn": "Light Running Shoes",
+   "descriptionAr": "حذاء جري خفيف اختيار عملي بجودة مضمونة ومقاسات كاملة وخامات مريحة.",
+   "descriptionEn": "Light Running Shoes: a practical pick with guaranteed quality and full sizes and comfortable materials.",
+   "price": 1250,
+   "categoryAr": "رياضي",
+   "categoryEn": "Sport",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-3",
+   "titleAr": "حذاء كاجوال جلد",
+   "titleEn": "Leather Casual Shoes",
+   "descriptionAr": "حذاء كاجوال جلد بتفاصيل مدروسة ومقاسات كاملة وخامات مريحة.",
+   "descriptionEn": "Leather Casual Shoes with thoughtful details and full sizes and comfortable materials.",
+   "price": 1150,
+   "categoryAr": "كاجوال",
+   "categoryEn": "Casual",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-4",
+   "titleAr": "سنيكرز ستريت ملون",
+   "titleEn": "Colorful Street Sneakers",
+   "descriptionAr": "سنيكرز ستريت ملون من تشكيلتنا المختارة: مقاسات كاملة وخامات مريحة وسعر واضح.",
+   "descriptionEn": "Colorful Street Sneakers from our curated collection: full sizes and comfortable materials at a clear price.",
+   "price": 1550,
+   "compareAtPrice": 2020,
+   "categoryAr": "سنيكرز",
+   "categoryEn": "Sneakers",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-5",
+   "titleAr": "حذاء رسمي أسود",
+   "titleEn": "Black Formal Shoes",
+   "descriptionAr": "حذاء رسمي أسود — مقاسات كاملة وخامات مريحة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Black Formal Shoes — full sizes and comfortable materials, with fast delivery and cash on delivery.",
+   "price": 1450,
+   "categoryAr": "أحذية جلد",
+   "categoryEn": "Leather Shoes",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-6",
+   "titleAr": "بوت شتوي مبطن",
+   "titleEn": "Padded Winter Boots",
+   "descriptionAr": "بوت شتوي مبطن اختيار عملي بجودة مضمونة ومقاسات كاملة وخامات مريحة.",
+   "descriptionEn": "Padded Winter Boots: a practical pick with guaranteed quality and full sizes and comfortable materials.",
+   "price": 1850,
+   "categoryAr": "كاجوال",
+   "categoryEn": "Casual",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-7",
+   "titleAr": "حذاء مشي يومي مريح",
+   "titleEn": "Comfort Daily Walking Shoes",
+   "descriptionAr": "حذاء مشي يومي مريح بتفاصيل مدروسة ومقاسات كاملة وخامات مريحة.",
+   "descriptionEn": "Comfort Daily Walking Shoes with thoughtful details and full sizes and comfortable materials.",
+   "price": 1050,
+   "compareAtPrice": 1370,
+   "categoryAr": "كاجوال",
+   "categoryEn": "Casual",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-8",
+   "titleAr": "سنيكرز رانر بألوان جريئة",
+   "titleEn": "Bold Runner Sneakers",
+   "descriptionAr": "سنيكرز رانر بألوان جريئة من تشكيلتنا المختارة: مقاسات كاملة وخامات مريحة وسعر واضح.",
+   "descriptionEn": "Bold Runner Sneakers from our curated collection: full sizes and comfortable materials at a clear price.",
+   "price": 1490,
+   "categoryAr": "رياضي",
+   "categoryEn": "Sport",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-9",
+   "titleAr": "شنطة ظهر جلد طبيعي",
+   "titleEn": "Genuine Leather Backpack",
+   "descriptionAr": "شنطة ظهر جلد طبيعي — مقاسات كاملة وخامات مريحة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Genuine Leather Backpack — full sizes and comfortable materials, with fast delivery and cash on delivery.",
+   "price": 1450,
+   "categoryAr": "كاجوال",
+   "categoryEn": "Casual",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-10",
+   "titleAr": "شنطة يد جلد",
+   "titleEn": "Leather Handbag",
+   "descriptionAr": "شنطة يد جلد اختيار عملي بجودة مضمونة ومقاسات كاملة وخامات مريحة.",
+   "descriptionEn": "Leather Handbag: a practical pick with guaranteed quality and full sizes and comfortable materials.",
+   "price": 1650,
+   "compareAtPrice": 2150,
+   "categoryAr": "كاجوال",
+   "categoryEn": "Casual",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-11",
+   "titleAr": "كاب قطن رياضي",
+   "titleEn": "Cotton Sport Cap",
+   "descriptionAr": "كاب قطن رياضي بتفاصيل مدروسة ومقاسات كاملة وخامات مريحة.",
+   "descriptionEn": "Cotton Sport Cap with thoughtful details and full sizes and comfortable materials.",
+   "price": 320,
+   "categoryAr": "رياضي",
+   "categoryEn": "Sport",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-12",
+   "titleAr": "شراب قطن 5 أزواج",
+   "titleEn": "Cotton Socks 5 Pairs",
+   "descriptionAr": "شراب قطن 5 أزواج من تشكيلتنا المختارة: مقاسات كاملة وخامات مريحة وسعر واضح.",
+   "descriptionEn": "Cotton Socks 5 Pairs from our curated collection: full sizes and comfortable materials at a clear price.",
+   "price": 240,
+   "categoryAr": "كاجوال",
+   "categoryEn": "Casual",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-13",
+   "titleAr": "صندل صيفي مريح",
+   "titleEn": "Comfort Summer Sandals",
+   "descriptionAr": "صندل صيفي مريح — مقاسات كاملة وخامات مريحة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Comfort Summer Sandals — full sizes and comfortable materials, with fast delivery and cash on delivery.",
+   "price": 680,
+   "compareAtPrice": 880,
+   "categoryAr": "كاجوال",
+   "categoryEn": "Casual",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-14",
+   "titleAr": "شبشب بيت مبطن",
+   "titleEn": "Padded Home Slippers",
+   "descriptionAr": "شبشب بيت مبطن اختيار عملي بجودة مضمونة ومقاسات كاملة وخامات مريحة.",
+   "descriptionEn": "Padded Home Slippers: a practical pick with guaranteed quality and full sizes and comfortable materials.",
+   "price": 320,
+   "categoryAr": "كاجوال",
+   "categoryEn": "Casual",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-15",
+   "titleAr": "حذاء كورة ترتان",
+   "titleEn": "Turf Football Shoes",
+   "descriptionAr": "حذاء كورة ترتان بتفاصيل مدروسة ومقاسات كاملة وخامات مريحة.",
+   "descriptionEn": "Turf Football Shoes with thoughtful details and full sizes and comfortable materials.",
+   "price": 1150,
+   "categoryAr": "رياضي",
+   "categoryEn": "Sport",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-16",
+   "titleAr": "سنيكرز هاي توب",
+   "titleEn": "High-Top Sneakers",
+   "descriptionAr": "سنيكرز هاي توب من تشكيلتنا المختارة: مقاسات كاملة وخامات مريحة وسعر واضح.",
+   "descriptionEn": "High-Top Sneakers from our curated collection: full sizes and comfortable materials at a clear price.",
+   "price": 1650,
+   "compareAtPrice": 2150,
+   "categoryAr": "سنيكرز",
+   "categoryEn": "Sneakers",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-17",
+   "titleAr": "حذاء جلد بني كلاسيك",
+   "titleEn": "Classic Brown Leather Shoes",
+   "descriptionAr": "حذاء جلد بني كلاسيك — مقاسات كاملة وخامات مريحة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Classic Brown Leather Shoes — full sizes and comfortable materials, with fast delivery and cash on delivery.",
+   "price": 1520,
+   "categoryAr": "أحذية جلد",
+   "categoryEn": "Leather Shoes",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-18",
+   "titleAr": "بوت جلد برقبة قصيرة",
+   "titleEn": "Short Leather Boots",
+   "descriptionAr": "بوت جلد برقبة قصيرة اختيار عملي بجودة مضمونة ومقاسات كاملة وخامات مريحة.",
+   "descriptionEn": "Short Leather Boots: a practical pick with guaranteed quality and full sizes and comfortable materials.",
+   "price": 1750,
+   "categoryAr": "أحذية جلد",
+   "categoryEn": "Leather Shoes",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-19",
+   "titleAr": "حذاء تدريب صالة",
+   "titleEn": "Gym Training Shoes",
+   "descriptionAr": "حذاء تدريب صالة بتفاصيل مدروسة ومقاسات كاملة وخامات مريحة.",
+   "descriptionEn": "Gym Training Shoes with thoughtful details and full sizes and comfortable materials.",
+   "price": 1280,
+   "compareAtPrice": 1660,
+   "categoryAr": "رياضي",
+   "categoryEn": "Sport",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-20",
+   "titleAr": "سنيكرز شبكي خفيف",
+   "titleEn": "Light Mesh Sneakers",
+   "descriptionAr": "سنيكرز شبكي خفيف من تشكيلتنا المختارة: مقاسات كاملة وخامات مريحة وسعر واضح.",
+   "descriptionEn": "Light Mesh Sneakers from our curated collection: full sizes and comfortable materials at a clear price.",
+   "price": 1180,
+   "categoryAr": "سنيكرز",
+   "categoryEn": "Sneakers",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-21",
+   "titleAr": "حذاء كاجوال قماش",
+   "titleEn": "Canvas Casual Shoes",
+   "descriptionAr": "حذاء كاجوال قماش — مقاسات كاملة وخامات مريحة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Canvas Casual Shoes — full sizes and comfortable materials, with fast delivery and cash on delivery.",
+   "price": 890,
+   "categoryAr": "كاجوال",
+   "categoryEn": "Casual",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-22",
+   "titleAr": "لوفر جلد أنيق",
+   "titleEn": "Elegant Leather Loafers",
+   "descriptionAr": "لوفر جلد أنيق اختيار عملي بجودة مضمونة ومقاسات كاملة وخامات مريحة.",
+   "descriptionEn": "Elegant Leather Loafers: a practical pick with guaranteed quality and full sizes and comfortable materials.",
+   "price": 1380,
+   "compareAtPrice": 1790,
+   "categoryAr": "أحذية جلد",
+   "categoryEn": "Leather Shoes",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-23",
+   "titleAr": "حذاء مشي جبلي",
+   "titleEn": "Trail Hiking Shoes",
+   "descriptionAr": "حذاء مشي جبلي بتفاصيل مدروسة ومقاسات كاملة وخامات مريحة.",
+   "descriptionEn": "Trail Hiking Shoes with thoughtful details and full sizes and comfortable materials.",
+   "price": 1680,
+   "categoryAr": "رياضي",
+   "categoryEn": "Sport",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-24",
+   "titleAr": "سنيكرز أبيض بمنصة",
+   "titleEn": "Platform White Sneakers",
+   "descriptionAr": "سنيكرز أبيض بمنصة من تشكيلتنا المختارة: مقاسات كاملة وخامات مريحة وسعر واضح.",
+   "descriptionEn": "Platform White Sneakers from our curated collection: full sizes and comfortable materials at a clear price.",
+   "price": 1420,
+   "categoryAr": "سنيكرز",
+   "categoryEn": "Sneakers",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-25",
+   "titleAr": "حذاء رياضي للأطفال",
+   "titleEn": "Kids Sport Shoes",
+   "descriptionAr": "حذاء رياضي للأطفال — مقاسات كاملة وخامات مريحة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Kids Sport Shoes — full sizes and comfortable materials, with fast delivery and cash on delivery.",
+   "price": 750,
+   "compareAtPrice": 980,
+   "categoryAr": "رياضي",
+   "categoryEn": "Sport",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-26",
+   "titleAr": "صندل جلد طبيعي",
+   "titleEn": "Genuine Leather Sandals",
+   "descriptionAr": "صندل جلد طبيعي اختيار عملي بجودة مضمونة ومقاسات كاملة وخامات مريحة.",
+   "descriptionEn": "Genuine Leather Sandals: a practical pick with guaranteed quality and full sizes and comfortable materials.",
+   "price": 820,
+   "categoryAr": "أحذية جلد",
+   "categoryEn": "Leather Shoes",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-27",
+   "titleAr": "حذاء سواقة مريح",
+   "titleEn": "Comfort Driving Shoes",
+   "descriptionAr": "حذاء سواقة مريح بتفاصيل مدروسة ومقاسات كاملة وخامات مريحة.",
+   "descriptionEn": "Comfort Driving Shoes with thoughtful details and full sizes and comfortable materials.",
+   "price": 980,
+   "categoryAr": "كاجوال",
+   "categoryEn": "Casual",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-28",
+   "titleAr": "بوت مطر مقاوم للماء",
+   "titleEn": "Waterproof Rain Boots",
+   "descriptionAr": "بوت مطر مقاوم للماء من تشكيلتنا المختارة: مقاسات كاملة وخامات مريحة وسعر واضح.",
+   "descriptionEn": "Waterproof Rain Boots from our curated collection: full sizes and comfortable materials at a clear price.",
+   "price": 920,
+   "compareAtPrice": 1200,
+   "categoryAr": "كاجوال",
+   "categoryEn": "Casual",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-29",
+   "titleAr": "سنيكرز ريترو كلاسيك",
+   "titleEn": "Retro Classic Sneakers",
+   "descriptionAr": "سنيكرز ريترو كلاسيك — مقاسات كاملة وخامات مريحة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Retro Classic Sneakers — full sizes and comfortable materials, with fast delivery and cash on delivery.",
+   "price": 1480,
+   "categoryAr": "سنيكرز",
+   "categoryEn": "Sneakers",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-30",
+   "titleAr": "حذاء تنس أبيض",
+   "titleEn": "White Tennis Shoes",
+   "descriptionAr": "حذاء تنس أبيض اختيار عملي بجودة مضمونة ومقاسات كاملة وخامات مريحة.",
+   "descriptionEn": "White Tennis Shoes: a practical pick with guaranteed quality and full sizes and comfortable materials.",
+   "price": 1220,
+   "categoryAr": "رياضي",
+   "categoryEn": "Sport",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-31",
+   "titleAr": "شنطة كروس جلد",
+   "titleEn": "Leather Crossbody Bag",
+   "descriptionAr": "شنطة كروس جلد بتفاصيل مدروسة ومقاسات كاملة وخامات مريحة.",
+   "descriptionEn": "Leather Crossbody Bag with thoughtful details and full sizes and comfortable materials.",
+   "price": 950,
+   "compareAtPrice": 1240,
+   "categoryAr": "كاجوال",
+   "categoryEn": "Casual",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-32",
+   "titleAr": "حزام جلد طبيعي",
+   "titleEn": "Genuine Leather Belt",
+   "descriptionAr": "حزام جلد طبيعي من تشكيلتنا المختارة: مقاسات كاملة وخامات مريحة وسعر واضح.",
+   "descriptionEn": "Genuine Leather Belt from our curated collection: full sizes and comfortable materials at a clear price.",
+   "price": 380,
+   "categoryAr": "أحذية جلد",
+   "categoryEn": "Leather Shoes",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-33",
+   "titleAr": "محفظة جلد عملية",
+   "titleEn": "Practical Leather Wallet",
+   "descriptionAr": "محفظة جلد عملية — مقاسات كاملة وخامات مريحة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Practical Leather Wallet — full sizes and comfortable materials, with fast delivery and cash on delivery.",
+   "price": 420,
+   "categoryAr": "أحذية جلد",
+   "categoryEn": "Leather Shoes",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-34",
+   "titleAr": "منظف أحذية رياضية",
+   "titleEn": "Sneaker Cleaning Kit",
+   "descriptionAr": "منظف أحذية رياضية اختيار عملي بجودة مضمونة ومقاسات كاملة وخامات مريحة.",
+   "descriptionEn": "Sneaker Cleaning Kit: a practical pick with guaranteed quality and full sizes and comfortable materials.",
+   "price": 260,
+   "compareAtPrice": 340,
+   "categoryAr": "سنيكرز",
+   "categoryEn": "Sneakers",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-35",
+   "titleAr": "نعل داخلي مريح",
+   "titleEn": "Comfort Insole",
+   "descriptionAr": "نعل داخلي مريح بتفاصيل مدروسة ومقاسات كاملة وخامات مريحة.",
+   "descriptionEn": "Comfort Insole with thoughtful details and full sizes and comfortable materials.",
+   "price": 180,
+   "categoryAr": "كاجوال",
+   "categoryEn": "Casual",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-36",
+   "titleAr": "حذاء باليه مسطح",
+   "titleEn": "Flat Ballet Shoes",
+   "descriptionAr": "حذاء باليه مسطح من تشكيلتنا المختارة: مقاسات كاملة وخامات مريحة وسعر واضح.",
+   "descriptionEn": "Flat Ballet Shoes from our curated collection: full sizes and comfortable materials at a clear price.",
+   "price": 780,
+   "categoryAr": "كاجوال",
+   "categoryEn": "Casual",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-37",
+   "titleAr": "سنيكرز جلد فاخر",
+   "titleEn": "Luxury Leather Sneakers",
+   "descriptionAr": "سنيكرز جلد فاخر — مقاسات كاملة وخامات مريحة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Luxury Leather Sneakers — full sizes and comfortable materials, with fast delivery and cash on delivery.",
+   "price": 1850,
+   "compareAtPrice": 2410,
+   "categoryAr": "سنيكرز",
+   "categoryEn": "Sneakers",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-38",
+   "titleAr": "حذاء عمل أمان",
+   "titleEn": "Safety Work Shoes",
+   "descriptionAr": "حذاء عمل أمان اختيار عملي بجودة مضمونة ومقاسات كاملة وخامات مريحة.",
+   "descriptionEn": "Safety Work Shoes: a practical pick with guaranteed quality and full sizes and comfortable materials.",
+   "price": 1350,
+   "categoryAr": "كاجوال",
+   "categoryEn": "Casual",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-39",
+   "titleAr": "حذاء جري ماراثون",
+   "titleEn": "Marathon Running Shoes",
+   "descriptionAr": "حذاء جري ماراثون بتفاصيل مدروسة ومقاسات كاملة وخامات مريحة.",
+   "descriptionEn": "Marathon Running Shoes with thoughtful details and full sizes and comfortable materials.",
+   "price": 1950,
+   "categoryAr": "رياضي",
+   "categoryEn": "Sport",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  },
+  {
+   "id": "footwear-bank-40",
+   "titleAr": "سنيكرز إصدار محدود",
+   "titleEn": "Limited Edition Sneakers",
+   "descriptionAr": "سنيكرز إصدار محدود من تشكيلتنا المختارة: مقاسات كاملة وخامات مريحة وسعر واضح.",
+   "descriptionEn": "Limited Edition Sneakers from our curated collection: full sizes and comfortable materials at a clear price.",
+   "price": 2200,
+   "compareAtPrice": 2860,
+   "categoryAr": "سنيكرز",
+   "categoryEn": "Sneakers",
+   "sizes": [
+    "41",
+    "42",
+    "43",
+    "44",
+    "45"
+   ],
+   "colors": [
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    },
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    }
+   ]
+  }
+ ]
+}

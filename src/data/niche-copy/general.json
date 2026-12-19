@@ -1,0 +1,1404 @@
+{
+ "niche": "general",
+ "version": 1,
+ "categoriesAr": [
+  "الأكثر مبيعاً",
+  "جديدنا",
+  "عروض",
+  "للبيت"
+ ],
+ "categoriesEn": [
+  "Best Sellers",
+  "New Arrivals",
+  "Offers",
+  "For Home"
+ ],
+ "variants": [
+  {
+   "id": "general-v1",
+   "ar": {
+    "heroTitle": "منتجات مختارة يبدأ من هنا",
+    "subtitle": "أسعار واضحة وتوصيل سريع — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "الأكثر مبيعاً",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Curated Products Starts Here",
+    "subtitle": "clear prices and fast delivery — order now with cash on delivery to your door.",
+    "eyebrow": "Best Sellers",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "general-v2",
+   "ar": {
+    "heroTitle": "منتجات مختارة على مزاجك",
+    "subtitle": "تشكيلة مختارة من منتجات مختارة، أسعار واضحة وتوصيل سريع، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "جديدنا",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Curated Products Your Way",
+    "subtitle": "A curated Curated Products collection, clear prices and fast delivery, clear prices at first glance.",
+    "eyebrow": "New Arrivals",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "general-v3",
+   "ar": {
+    "heroTitle": "أحلى منتجات مختارة في مكان واحد",
+    "subtitle": "أسعار واضحة وتوصيل سريع وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "عروض",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "The Best Curated Products in One Place",
+    "subtitle": "clear prices and fast delivery and an easy shopping experience from click to delivery.",
+    "eyebrow": "Offers",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "general-v4",
+   "ar": {
+    "heroTitle": "منتجات مختارة بجودة تليق بيك",
+    "subtitle": "اختر منتجات مختارة اللي يناسبك: أسعار واضحة وتوصيل سريع واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "للبيت",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Curated Products with Quality You Deserve",
+    "subtitle": "Pick the Curated Products that fits you: clear prices and fast delivery and easy 14-day exchange.",
+    "eyebrow": "For Home",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "general-v5",
+   "ar": {
+    "heroTitle": "تشكيلة منتجات مختارة مختارة بعناية",
+    "subtitle": "أسعار واضحة وتوصيل سريع — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "الأكثر مبيعاً",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "A Carefully Curated Curated Products Collection",
+    "subtitle": "clear prices and fast delivery — quality you can rely on in every order.",
+    "eyebrow": "Best Sellers",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "general-v6",
+   "ar": {
+    "heroTitle": "منتجات مختارة لكل يوم وكل مناسبة",
+    "subtitle": "أسعار واضحة وتوصيل سريع — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "جديدنا",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Curated Products for Every Day",
+    "subtitle": "clear prices and fast delivery — order now with cash on delivery to your door.",
+    "eyebrow": "New Arrivals",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "general-v7",
+   "ar": {
+    "heroTitle": "اكتشف منتجات مختارة الجديد",
+    "subtitle": "تشكيلة مختارة من منتجات مختارة، أسعار واضحة وتوصيل سريع، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "عروض",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Discover New Curated Products",
+    "subtitle": "A curated Curated Products collection, clear prices and fast delivery, clear prices at first glance.",
+    "eyebrow": "Offers",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "general-v8",
+   "ar": {
+    "heroTitle": "منتجات مختارة بأسعار واضحة",
+    "subtitle": "أسعار واضحة وتوصيل سريع وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "للبيت",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Curated Products at Clear Prices",
+    "subtitle": "clear prices and fast delivery and an easy shopping experience from click to delivery.",
+    "eyebrow": "For Home",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "general-v9",
+   "ar": {
+    "heroTitle": "منتجات مختارة وصل حديثاً",
+    "subtitle": "اختر منتجات مختارة اللي يناسبك: أسعار واضحة وتوصيل سريع واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "الأكثر مبيعاً",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Fresh Curated Products Just Arrived",
+    "subtitle": "Pick the Curated Products that fits you: clear prices and fast delivery and easy 14-day exchange.",
+    "eyebrow": "Best Sellers",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "general-v10",
+   "ar": {
+    "heroTitle": "أفضل منتجات مختارة لهذا الموسم",
+    "subtitle": "أسعار واضحة وتوصيل سريع — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "جديدنا",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "The Best Curated Products This Season",
+    "subtitle": "clear prices and fast delivery — quality you can rely on in every order.",
+    "eyebrow": "New Arrivals",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "general-v11",
+   "ar": {
+    "heroTitle": "منتجات مختارة بذوق هادي وراقي",
+    "subtitle": "أسعار واضحة وتوصيل سريع — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "عروض",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Curated Products with Calm Elegant Taste",
+    "subtitle": "clear prices and fast delivery — order now with cash on delivery to your door.",
+    "eyebrow": "Offers",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "general-v12",
+   "ar": {
+    "heroTitle": "منتجات مختارة يجمع الجودة والسعر",
+    "subtitle": "تشكيلة مختارة من منتجات مختارة، أسعار واضحة وتوصيل سريع، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "للبيت",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Curated Products Where Quality Meets Price",
+    "subtitle": "A curated Curated Products collection, clear prices and fast delivery, clear prices at first glance.",
+    "eyebrow": "For Home",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "general-v13",
+   "ar": {
+    "heroTitle": "خلي منتجات مختارة اختيارك الأول",
+    "subtitle": "أسعار واضحة وتوصيل سريع وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "الأكثر مبيعاً",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Make Curated Products Your First Choice",
+    "subtitle": "clear prices and fast delivery and an easy shopping experience from click to delivery.",
+    "eyebrow": "Best Sellers",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "general-v14",
+   "ar": {
+    "heroTitle": "منتجات مختارة بتفاصيل مظبوطة",
+    "subtitle": "اختر منتجات مختارة اللي يناسبك: أسعار واضحة وتوصيل سريع واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "جديدنا",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Curated Products with Perfect Details",
+    "subtitle": "Pick the Curated Products that fits you: clear prices and fast delivery and easy 14-day exchange.",
+    "eyebrow": "New Arrivals",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "general-v15",
+   "ar": {
+    "heroTitle": "تشكيلة منتجات مختارة ما تتفوتش",
+    "subtitle": "أسعار واضحة وتوصيل سريع — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "عروض",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "A Curated Products Collection Not to Miss",
+    "subtitle": "clear prices and fast delivery — quality you can rely on in every order.",
+    "eyebrow": "Offers",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "general-v16",
+   "ar": {
+    "heroTitle": "منتجات مختارة من القلب لبيتك",
+    "subtitle": "أسعار واضحة وتوصيل سريع — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "للبيت",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Curated Products from Our Heart to Your Home",
+    "subtitle": "clear prices and fast delivery — order now with cash on delivery to your door.",
+    "eyebrow": "For Home",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "general-v17",
+   "ar": {
+    "heroTitle": "منتجات مختارة عملي وأنيق",
+    "subtitle": "تشكيلة مختارة من منتجات مختارة، أسعار واضحة وتوصيل سريع، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "الأكثر مبيعاً",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Practical Elegant Curated Products",
+    "subtitle": "A curated Curated Products collection, clear prices and fast delivery, clear prices at first glance.",
+    "eyebrow": "Best Sellers",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "general-v18",
+   "ar": {
+    "heroTitle": "أحدث صيحات منتجات مختارة",
+    "subtitle": "أسعار واضحة وتوصيل سريع وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "جديدنا",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "The Latest Curated Products Trends",
+    "subtitle": "clear prices and fast delivery and an easy shopping experience from click to delivery.",
+    "eyebrow": "New Arrivals",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "general-v19",
+   "ar": {
+    "heroTitle": "منتجات مختارة يستاهل التجربة",
+    "subtitle": "اختر منتجات مختارة اللي يناسبك: أسعار واضحة وتوصيل سريع واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "عروض",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Curated Products Worth Trying",
+    "subtitle": "Pick the Curated Products that fits you: clear prices and fast delivery and easy 14-day exchange.",
+    "eyebrow": "Offers",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "general-v20",
+   "ar": {
+    "heroTitle": "منتجات مختارة بلمسة مختلفة",
+    "subtitle": "أسعار واضحة وتوصيل سريع — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "للبيت",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Curated Products with a Different Touch",
+    "subtitle": "clear prices and fast delivery — quality you can rely on in every order.",
+    "eyebrow": "For Home",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "general-v21",
+   "ar": {
+    "heroTitle": "كل منتجات مختارة اللي تحتاجه",
+    "subtitle": "أسعار واضحة وتوصيل سريع — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "الأكثر مبيعاً",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "All the Curated Products You Need",
+    "subtitle": "clear prices and fast delivery — order now with cash on delivery to your door.",
+    "eyebrow": "Best Sellers",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "general-v22",
+   "ar": {
+    "heroTitle": "منتجات مختارة بجودة مضمونة",
+    "subtitle": "تشكيلة مختارة من منتجات مختارة، أسعار واضحة وتوصيل سريع، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "جديدنا",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Curated Products with Guaranteed Quality",
+    "subtitle": "A curated Curated Products collection, clear prices and fast delivery, clear prices at first glance.",
+    "eyebrow": "New Arrivals",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "general-v23",
+   "ar": {
+    "heroTitle": "اختيارات منتجات مختارة الأذكى",
+    "subtitle": "أسعار واضحة وتوصيل سريع وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "عروض",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "The Smartest Curated Products Picks",
+    "subtitle": "clear prices and fast delivery and an easy shopping experience from click to delivery.",
+    "eyebrow": "Offers",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "general-v24",
+   "ar": {
+    "heroTitle": "منتجات مختارة لذوقك الخاص",
+    "subtitle": "اختر منتجات مختارة اللي يناسبك: أسعار واضحة وتوصيل سريع واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "للبيت",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Curated Products for Your Own Taste",
+    "subtitle": "Pick the Curated Products that fits you: clear prices and fast delivery and easy 14-day exchange.",
+    "eyebrow": "For Home",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "general-v25",
+   "ar": {
+    "heroTitle": "منتجات مختارة بسعر يناسبك",
+    "subtitle": "أسعار واضحة وتوصيل سريع — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "الأكثر مبيعاً",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Curated Products at a Price That Fits",
+    "subtitle": "clear prices and fast delivery — quality you can rely on in every order.",
+    "eyebrow": "Best Sellers",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "general-v26",
+   "ar": {
+    "heroTitle": "تشكيلة منتجات مختارة المتكاملة",
+    "subtitle": "أسعار واضحة وتوصيل سريع — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "جديدنا",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "The Complete Curated Products Collection",
+    "subtitle": "clear prices and fast delivery — order now with cash on delivery to your door.",
+    "eyebrow": "New Arrivals",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "general-v27",
+   "ar": {
+    "heroTitle": "منتجات مختارة يليق بكل الأذواق",
+    "subtitle": "تشكيلة مختارة من منتجات مختارة، أسعار واضحة وتوصيل سريع، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "عروض",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Curated Products for Every Taste",
+    "subtitle": "A curated Curated Products collection, clear prices and fast delivery, clear prices at first glance.",
+    "eyebrow": "Offers",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "general-v28",
+   "ar": {
+    "heroTitle": "منتجات مختارة جديد كل أسبوع",
+    "subtitle": "أسعار واضحة وتوصيل سريع وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "للبيت",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "New Curated Products Every Week",
+    "subtitle": "clear prices and fast delivery and an easy shopping experience from click to delivery.",
+    "eyebrow": "For Home",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "general-v29",
+   "ar": {
+    "heroTitle": "منتجات مختارة بعناية في كل تفصيلة",
+    "subtitle": "اختر منتجات مختارة اللي يناسبك: أسعار واضحة وتوصيل سريع واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "الأكثر مبيعاً",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Curated Products Cared for in Every Detail",
+    "subtitle": "Pick the Curated Products that fits you: clear prices and fast delivery and easy 14-day exchange.",
+    "eyebrow": "Best Sellers",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "general-v30",
+   "ar": {
+    "heroTitle": "منتجات مختارة اختيار العيلة كلها",
+    "subtitle": "أسعار واضحة وتوصيل سريع — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "جديدنا",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Curated Products the Whole Family Chooses",
+    "subtitle": "clear prices and fast delivery — quality you can rely on in every order.",
+    "eyebrow": "New Arrivals",
+    "cta": "Pick Yours"
+   }
+  }
+ ],
+ "products": [
+  {
+   "id": "general-bank-1",
+   "titleAr": "منظم مكتب عملي",
+   "titleEn": "Practical Desk Organizer",
+   "descriptionAr": "منظم مكتب عملي — أسعار واضحة وتوصيل سريع، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Practical Desk Organizer — clear prices and fast delivery, with fast delivery and cash on delivery.",
+   "price": 280,
+   "compareAtPrice": 360,
+   "categoryAr": "للبيت",
+   "categoryEn": "For Home",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-2",
+   "titleAr": "حقيبة تسوق قابلة للطي",
+   "titleEn": "Foldable Shopping Bag",
+   "descriptionAr": "حقيبة تسوق قابلة للطي اختيار عملي بجودة مضمونة وأسعار واضحة وتوصيل سريع.",
+   "descriptionEn": "Foldable Shopping Bag: a practical pick with guaranteed quality and clear prices and fast delivery.",
+   "price": 180,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-3",
+   "titleAr": "بوكس هدية متنوع",
+   "titleEn": "Variety Gift Box",
+   "descriptionAr": "بوكس هدية متنوع بتفاصيل مدروسة وأسعار واضحة وتوصيل سريع.",
+   "descriptionEn": "Variety Gift Box with thoughtful details and clear prices and fast delivery.",
+   "price": 550,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-4",
+   "titleAr": "مصباح مكتب قابل للشحن",
+   "titleEn": "Rechargeable Desk Lamp",
+   "descriptionAr": "مصباح مكتب قابل للشحن من تشكيلتنا المختارة: أسعار واضحة وتوصيل سريع وسعر واضح.",
+   "descriptionEn": "Rechargeable Desk Lamp from our curated collection: clear prices and fast delivery at a clear price.",
+   "price": 420,
+   "compareAtPrice": 550,
+   "categoryAr": "للبيت",
+   "categoryEn": "For Home",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-5",
+   "titleAr": "طقم أدوات منزلية أساسية",
+   "titleEn": "Essential Home Tools Set",
+   "descriptionAr": "طقم أدوات منزلية أساسية — أسعار واضحة وتوصيل سريع، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Essential Home Tools Set — clear prices and fast delivery, with fast delivery and cash on delivery.",
+   "price": 650,
+   "categoryAr": "للبيت",
+   "categoryEn": "For Home",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-6",
+   "titleAr": "محفظة جلد عملية",
+   "titleEn": "Practical Leather Wallet",
+   "descriptionAr": "محفظة جلد عملية اختيار عملي بجودة مضمونة وأسعار واضحة وتوصيل سريع.",
+   "descriptionEn": "Practical Leather Wallet: a practical pick with guaranteed quality and clear prices and fast delivery.",
+   "price": 380,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-7",
+   "titleAr": "زجاجة ماء حرارية",
+   "titleEn": "Thermal Water Bottle",
+   "descriptionAr": "زجاجة ماء حرارية بتفاصيل مدروسة وأسعار واضحة وتوصيل سريع.",
+   "descriptionEn": "Thermal Water Bottle with thoughtful details and clear prices and fast delivery.",
+   "price": 320,
+   "compareAtPrice": 420,
+   "categoryAr": "جديدنا",
+   "categoryEn": "New Arrivals",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-8",
+   "titleAr": "تشكيلة موسمية محدودة",
+   "titleEn": "Limited Seasonal Collection",
+   "descriptionAr": "تشكيلة موسمية محدودة من تشكيلتنا المختارة: أسعار واضحة وتوصيل سريع وسعر واضح.",
+   "descriptionEn": "Limited Seasonal Collection from our curated collection: clear prices and fast delivery at a clear price.",
+   "price": 499,
+   "categoryAr": "جديدنا",
+   "categoryEn": "New Arrivals",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-9",
+   "titleAr": "حامل موبايل مكتبي",
+   "titleEn": "Desk Phone Holder",
+   "descriptionAr": "حامل موبايل مكتبي — أسعار واضحة وتوصيل سريع، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Desk Phone Holder — clear prices and fast delivery, with fast delivery and cash on delivery.",
+   "price": 220,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-10",
+   "titleAr": "عرض قطعتين بسعر واحدة",
+   "titleEn": "Buy One Get One Offer",
+   "descriptionAr": "عرض قطعتين بسعر واحدة اختيار عملي بجودة مضمونة وأسعار واضحة وتوصيل سريع.",
+   "descriptionEn": "Buy One Get One Offer: a practical pick with guaranteed quality and clear prices and fast delivery.",
+   "price": 399,
+   "compareAtPrice": 520,
+   "categoryAr": "عروض",
+   "categoryEn": "Offers",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-11",
+   "titleAr": "منتج جديد وصل حديثاً",
+   "titleEn": "New Arrival Product",
+   "descriptionAr": "منتج جديد وصل حديثاً بتفاصيل مدروسة وأسعار واضحة وتوصيل سريع.",
+   "descriptionEn": "New Arrival Product with thoughtful details and clear prices and fast delivery.",
+   "price": 350,
+   "categoryAr": "جديدنا",
+   "categoryEn": "New Arrivals",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-12",
+   "titleAr": "طقم تنظيم سفر",
+   "titleEn": "Travel Organizer Set",
+   "descriptionAr": "طقم تنظيم سفر من تشكيلتنا المختارة: أسعار واضحة وتوصيل سريع وسعر واضح.",
+   "descriptionEn": "Travel Organizer Set from our curated collection: clear prices and fast delivery at a clear price.",
+   "price": 480,
+   "categoryAr": "جديدنا",
+   "categoryEn": "New Arrivals",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-13",
+   "titleAr": "ساعة حائط مودرن",
+   "titleEn": "Modern Wall Clock",
+   "descriptionAr": "ساعة حائط مودرن — أسعار واضحة وتوصيل سريع، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Modern Wall Clock — clear prices and fast delivery, with fast delivery and cash on delivery.",
+   "price": 560,
+   "compareAtPrice": 730,
+   "categoryAr": "للبيت",
+   "categoryEn": "For Home",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-14",
+   "titleAr": "مرآة مكتب مضيئة",
+   "titleEn": "Lighted Desk Mirror",
+   "descriptionAr": "مرآة مكتب مضيئة اختيار عملي بجودة مضمونة وأسعار واضحة وتوصيل سريع.",
+   "descriptionEn": "Lighted Desk Mirror: a practical pick with guaranteed quality and clear prices and fast delivery.",
+   "price": 640,
+   "categoryAr": "للبيت",
+   "categoryEn": "For Home",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-15",
+   "titleAr": "طقم تخزين مطبخ",
+   "titleEn": "Kitchen Storage Set",
+   "descriptionAr": "طقم تخزين مطبخ بتفاصيل مدروسة وأسعار واضحة وتوصيل سريع.",
+   "descriptionEn": "Kitchen Storage Set with thoughtful details and clear prices and fast delivery.",
+   "price": 720,
+   "categoryAr": "للبيت",
+   "categoryEn": "For Home",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-16",
+   "titleAr": "حقيبة ظهر يومية",
+   "titleEn": "Daily Backpack",
+   "descriptionAr": "حقيبة ظهر يومية من تشكيلتنا المختارة: أسعار واضحة وتوصيل سريع وسعر واضح.",
+   "descriptionEn": "Daily Backpack from our curated collection: clear prices and fast delivery at a clear price.",
+   "price": 850,
+   "compareAtPrice": 1110,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-17",
+   "titleAr": "نظارة شمسية كلاسيك",
+   "titleEn": "Classic Sunglasses",
+   "descriptionAr": "نظارة شمسية كلاسيك — أسعار واضحة وتوصيل سريع، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Classic Sunglasses — clear prices and fast delivery, with fast delivery and cash on delivery.",
+   "price": 620,
+   "categoryAr": "جديدنا",
+   "categoryEn": "New Arrivals",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-18",
+   "titleAr": "مظلة مطر قابلة للطي",
+   "titleEn": "Foldable Rain Umbrella",
+   "descriptionAr": "مظلة مطر قابلة للطي اختيار عملي بجودة مضمونة وأسعار واضحة وتوصيل سريع.",
+   "descriptionEn": "Foldable Rain Umbrella: a practical pick with guaranteed quality and clear prices and fast delivery.",
+   "price": 280,
+   "categoryAr": "عروض",
+   "categoryEn": "Offers",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-19",
+   "titleAr": "طقم عناية شخصية",
+   "titleEn": "Personal Care Set",
+   "descriptionAr": "طقم عناية شخصية بتفاصيل مدروسة وأسعار واضحة وتوصيل سريع.",
+   "descriptionEn": "Personal Care Set with thoughtful details and clear prices and fast delivery.",
+   "price": 460,
+   "compareAtPrice": 600,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-20",
+   "titleAr": "لعبة لوحية عائلية",
+   "titleEn": "Family Board Game",
+   "descriptionAr": "لعبة لوحية عائلية من تشكيلتنا المختارة: أسعار واضحة وتوصيل سريع وسعر واضح.",
+   "descriptionEn": "Family Board Game from our curated collection: clear prices and fast delivery at a clear price.",
+   "price": 520,
+   "categoryAr": "جديدنا",
+   "categoryEn": "New Arrivals",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-21",
+   "titleAr": "مروحة مكتب صامتة",
+   "titleEn": "Silent Desk Fan",
+   "descriptionAr": "مروحة مكتب صامتة — أسعار واضحة وتوصيل سريع، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Silent Desk Fan — clear prices and fast delivery, with fast delivery and cash on delivery.",
+   "price": 680,
+   "categoryAr": "للبيت",
+   "categoryEn": "For Home",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-22",
+   "titleAr": "منقي هواء مكتبي",
+   "titleEn": "Desk Air Purifier",
+   "descriptionAr": "منقي هواء مكتبي اختيار عملي بجودة مضمونة وأسعار واضحة وتوصيل سريع.",
+   "descriptionEn": "Desk Air Purifier: a practical pick with guaranteed quality and clear prices and fast delivery.",
+   "price": 1450,
+   "compareAtPrice": 1890,
+   "categoryAr": "للبيت",
+   "categoryEn": "For Home",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-23",
+   "titleAr": "طقم أدوات كتابة",
+   "titleEn": "Writing Tools Set",
+   "descriptionAr": "طقم أدوات كتابة بتفاصيل مدروسة وأسعار واضحة وتوصيل سريع.",
+   "descriptionEn": "Writing Tools Set with thoughtful details and clear prices and fast delivery.",
+   "price": 340,
+   "categoryAr": "جديدنا",
+   "categoryEn": "New Arrivals",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-24",
+   "titleAr": "دفتر ملاحظات جلد",
+   "titleEn": "Leather Notebook",
+   "descriptionAr": "دفتر ملاحظات جلد من تشكيلتنا المختارة: أسعار واضحة وتوصيل سريع وسعر واضح.",
+   "descriptionEn": "Leather Notebook from our curated collection: clear prices and fast delivery at a clear price.",
+   "price": 390,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-25",
+   "titleAr": "حامل لابتوب قابل للطي",
+   "titleEn": "Foldable Laptop Stand",
+   "descriptionAr": "حامل لابتوب قابل للطي — أسعار واضحة وتوصيل سريع، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Foldable Laptop Stand — clear prices and fast delivery, with fast delivery and cash on delivery.",
+   "price": 540,
+   "compareAtPrice": 700,
+   "categoryAr": "الأكثر مبيعاً",
+   "categoryEn": "Best Sellers",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-26",
+   "titleAr": "إضاءة ليد شريطية",
+   "titleEn": "LED Strip Light",
+   "descriptionAr": "إضاءة ليد شريطية اختيار عملي بجودة مضمونة وأسعار واضحة وتوصيل سريع.",
+   "descriptionEn": "LED Strip Light: a practical pick with guaranteed quality and clear prices and fast delivery.",
+   "price": 380,
+   "categoryAr": "للبيت",
+   "categoryEn": "For Home",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-27",
+   "titleAr": "سلة غسيل قماشية",
+   "titleEn": "Fabric Laundry Basket",
+   "descriptionAr": "سلة غسيل قماشية بتفاصيل مدروسة وأسعار واضحة وتوصيل سريع.",
+   "descriptionEn": "Fabric Laundry Basket with thoughtful details and clear prices and fast delivery.",
+   "price": 420,
+   "categoryAr": "للبيت",
+   "categoryEn": "For Home",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-28",
+   "titleAr": "طقم مناشف قطن",
+   "titleEn": "Cotton Towels Set",
+   "descriptionAr": "طقم مناشف قطن من تشكيلتنا المختارة: أسعار واضحة وتوصيل سريع وسعر واضح.",
+   "descriptionEn": "Cotton Towels Set from our curated collection: clear prices and fast delivery at a clear price.",
+   "price": 580,
+   "compareAtPrice": 750,
+   "categoryAr": "للبيت",
+   "categoryEn": "For Home",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-29",
+   "titleAr": "علبة تخزين متعددة",
+   "titleEn": "Multi Storage Box",
+   "descriptionAr": "علبة تخزين متعددة — أسعار واضحة وتوصيل سريع، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Multi Storage Box — clear prices and fast delivery, with fast delivery and cash on delivery.",
+   "price": 360,
+   "categoryAr": "عروض",
+   "categoryEn": "Offers",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-30",
+   "titleAr": "ميزان مطبخ رقمي",
+   "titleEn": "Digital Kitchen Scale",
+   "descriptionAr": "ميزان مطبخ رقمي اختيار عملي بجودة مضمونة وأسعار واضحة وتوصيل سريع.",
+   "descriptionEn": "Digital Kitchen Scale: a practical pick with guaranteed quality and clear prices and fast delivery.",
+   "price": 480,
+   "categoryAr": "للبيت",
+   "categoryEn": "For Home",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-31",
+   "titleAr": "غلاية كهربائية سريعة",
+   "titleEn": "Fast Electric Kettle",
+   "descriptionAr": "غلاية كهربائية سريعة بتفاصيل مدروسة وأسعار واضحة وتوصيل سريع.",
+   "descriptionEn": "Fast Electric Kettle with thoughtful details and clear prices and fast delivery.",
+   "price": 890,
+   "compareAtPrice": 1160,
+   "categoryAr": "للبيت",
+   "categoryEn": "For Home",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-32",
+   "titleAr": "خلاط محمول عصير",
+   "titleEn": "Portable Juice Blender",
+   "descriptionAr": "خلاط محمول عصير من تشكيلتنا المختارة: أسعار واضحة وتوصيل سريع وسعر واضح.",
+   "descriptionEn": "Portable Juice Blender from our curated collection: clear prices and fast delivery at a clear price.",
+   "price": 720,
+   "categoryAr": "للبيت",
+   "categoryEn": "For Home",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-33",
+   "titleAr": "طقم سكاكين مطبخ",
+   "titleEn": "Kitchen Knives Set",
+   "descriptionAr": "طقم سكاكين مطبخ — أسعار واضحة وتوصيل سريع، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Kitchen Knives Set — clear prices and fast delivery, with fast delivery and cash on delivery.",
+   "price": 950,
+   "categoryAr": "للبيت",
+   "categoryEn": "For Home",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-34",
+   "titleAr": "حقيبة يد عملية",
+   "titleEn": "Practical Handbag",
+   "descriptionAr": "حقيبة يد عملية اختيار عملي بجودة مضمونة وأسعار واضحة وتوصيل سريع.",
+   "descriptionEn": "Practical Handbag: a practical pick with guaranteed quality and clear prices and fast delivery.",
+   "price": 980,
+   "compareAtPrice": 1270,
+   "categoryAr": "جديدنا",
+   "categoryEn": "New Arrivals",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-35",
+   "titleAr": "محفظة سفر منظمة",
+   "titleEn": "Organized Travel Wallet",
+   "descriptionAr": "محفظة سفر منظمة بتفاصيل مدروسة وأسعار واضحة وتوصيل سريع.",
+   "descriptionEn": "Organized Travel Wallet with thoughtful details and clear prices and fast delivery.",
+   "price": 440,
+   "categoryAr": "جديدنا",
+   "categoryEn": "New Arrivals",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-36",
+   "titleAr": "طقم إكسسوارات يومية",
+   "titleEn": "Daily Accessories Set",
+   "descriptionAr": "طقم إكسسوارات يومية من تشكيلتنا المختارة: أسعار واضحة وتوصيل سريع وسعر واضح.",
+   "descriptionEn": "Daily Accessories Set from our curated collection: clear prices and fast delivery at a clear price.",
+   "price": 520,
+   "categoryAr": "عروض",
+   "categoryEn": "Offers",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-37",
+   "titleAr": "شمعة معطرة هدية",
+   "titleEn": "Gift Scented Candle",
+   "descriptionAr": "شمعة معطرة هدية — أسعار واضحة وتوصيل سريع، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Gift Scented Candle — clear prices and fast delivery, with fast delivery and cash on delivery.",
+   "price": 260,
+   "compareAtPrice": 340,
+   "categoryAr": "عروض",
+   "categoryEn": "Offers",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-38",
+   "titleAr": "باقة هدية موسمية",
+   "titleEn": "Seasonal Gift Bundle",
+   "descriptionAr": "باقة هدية موسمية اختيار عملي بجودة مضمونة وأسعار واضحة وتوصيل سريع.",
+   "descriptionEn": "Seasonal Gift Bundle: a practical pick with guaranteed quality and clear prices and fast delivery.",
+   "price": 780,
+   "categoryAr": "عروض",
+   "categoryEn": "Offers",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-39",
+   "titleAr": "منتج عملي للسفر",
+   "titleEn": "Practical Travel Product",
+   "descriptionAr": "منتج عملي للسفر بتفاصيل مدروسة وأسعار واضحة وتوصيل سريع.",
+   "descriptionEn": "Practical Travel Product with thoughtful details and clear prices and fast delivery.",
+   "price": 330,
+   "categoryAr": "جديدنا",
+   "categoryEn": "New Arrivals",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "general-bank-40",
+   "titleAr": "تشكيلة عروض الأسبوع",
+   "titleEn": "Weekly Offers Collection",
+   "descriptionAr": "تشكيلة عروض الأسبوع من تشكيلتنا المختارة: أسعار واضحة وتوصيل سريع وسعر واضح.",
+   "descriptionEn": "Weekly Offers Collection from our curated collection: clear prices and fast delivery at a clear price.",
+   "price": 599,
+   "compareAtPrice": 780,
+   "categoryAr": "عروض",
+   "categoryEn": "Offers",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  }
+ ]
+}

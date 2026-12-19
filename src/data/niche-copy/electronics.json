@@ -1,0 +1,1404 @@
+{
+ "niche": "electronics",
+ "version": 1,
+ "categoriesAr": [
+  "سماعات",
+  "موبايلات",
+  "لابتوبات",
+  "إكسسوارات"
+ ],
+ "categoriesEn": [
+  "Headphones",
+  "Phones",
+  "Laptops",
+  "Accessories"
+ ],
+ "variants": [
+  {
+   "id": "electronics-v1",
+   "ar": {
+    "heroTitle": "إلكترونيات يبدأ من هنا",
+    "subtitle": "ضمان وأسعار واضحة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "سماعات",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Electronics Starts Here",
+    "subtitle": "warranty and clear prices — order now with cash on delivery to your door.",
+    "eyebrow": "Headphones",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "electronics-v2",
+   "ar": {
+    "heroTitle": "إلكترونيات على مزاجك",
+    "subtitle": "تشكيلة مختارة من إلكترونيات، ضمان وأسعار واضحة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "موبايلات",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Electronics Your Way",
+    "subtitle": "A curated Electronics collection, warranty and clear prices, clear prices at first glance.",
+    "eyebrow": "Phones",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "electronics-v3",
+   "ar": {
+    "heroTitle": "أحلى إلكترونيات في مكان واحد",
+    "subtitle": "ضمان وأسعار واضحة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "لابتوبات",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "The Best Electronics in One Place",
+    "subtitle": "warranty and clear prices and an easy shopping experience from click to delivery.",
+    "eyebrow": "Laptops",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "electronics-v4",
+   "ar": {
+    "heroTitle": "إلكترونيات بجودة تليق بيك",
+    "subtitle": "اختر إلكترونيات اللي يناسبك: ضمان وأسعار واضحة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "إكسسوارات",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Electronics with Quality You Deserve",
+    "subtitle": "Pick the Electronics that fits you: warranty and clear prices and easy 14-day exchange.",
+    "eyebrow": "Accessories",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "electronics-v5",
+   "ar": {
+    "heroTitle": "تشكيلة إلكترونيات مختارة بعناية",
+    "subtitle": "ضمان وأسعار واضحة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "سماعات",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "A Carefully Curated Electronics Collection",
+    "subtitle": "warranty and clear prices — quality you can rely on in every order.",
+    "eyebrow": "Headphones",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "electronics-v6",
+   "ar": {
+    "heroTitle": "إلكترونيات لكل يوم وكل مناسبة",
+    "subtitle": "ضمان وأسعار واضحة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "موبايلات",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Electronics for Every Day",
+    "subtitle": "warranty and clear prices — order now with cash on delivery to your door.",
+    "eyebrow": "Phones",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "electronics-v7",
+   "ar": {
+    "heroTitle": "اكتشف إلكترونيات الجديد",
+    "subtitle": "تشكيلة مختارة من إلكترونيات، ضمان وأسعار واضحة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "لابتوبات",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Discover New Electronics",
+    "subtitle": "A curated Electronics collection, warranty and clear prices, clear prices at first glance.",
+    "eyebrow": "Laptops",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "electronics-v8",
+   "ar": {
+    "heroTitle": "إلكترونيات بأسعار واضحة",
+    "subtitle": "ضمان وأسعار واضحة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "إكسسوارات",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Electronics at Clear Prices",
+    "subtitle": "warranty and clear prices and an easy shopping experience from click to delivery.",
+    "eyebrow": "Accessories",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "electronics-v9",
+   "ar": {
+    "heroTitle": "إلكترونيات وصل حديثاً",
+    "subtitle": "اختر إلكترونيات اللي يناسبك: ضمان وأسعار واضحة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "سماعات",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Fresh Electronics Just Arrived",
+    "subtitle": "Pick the Electronics that fits you: warranty and clear prices and easy 14-day exchange.",
+    "eyebrow": "Headphones",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "electronics-v10",
+   "ar": {
+    "heroTitle": "أفضل إلكترونيات لهذا الموسم",
+    "subtitle": "ضمان وأسعار واضحة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "موبايلات",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "The Best Electronics This Season",
+    "subtitle": "warranty and clear prices — quality you can rely on in every order.",
+    "eyebrow": "Phones",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "electronics-v11",
+   "ar": {
+    "heroTitle": "إلكترونيات بذوق هادي وراقي",
+    "subtitle": "ضمان وأسعار واضحة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "لابتوبات",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Electronics with Calm Elegant Taste",
+    "subtitle": "warranty and clear prices — order now with cash on delivery to your door.",
+    "eyebrow": "Laptops",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "electronics-v12",
+   "ar": {
+    "heroTitle": "إلكترونيات يجمع الجودة والسعر",
+    "subtitle": "تشكيلة مختارة من إلكترونيات، ضمان وأسعار واضحة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "إكسسوارات",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Electronics Where Quality Meets Price",
+    "subtitle": "A curated Electronics collection, warranty and clear prices, clear prices at first glance.",
+    "eyebrow": "Accessories",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "electronics-v13",
+   "ar": {
+    "heroTitle": "خلي إلكترونيات اختيارك الأول",
+    "subtitle": "ضمان وأسعار واضحة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "سماعات",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Make Electronics Your First Choice",
+    "subtitle": "warranty and clear prices and an easy shopping experience from click to delivery.",
+    "eyebrow": "Headphones",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "electronics-v14",
+   "ar": {
+    "heroTitle": "إلكترونيات بتفاصيل مظبوطة",
+    "subtitle": "اختر إلكترونيات اللي يناسبك: ضمان وأسعار واضحة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "موبايلات",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Electronics with Perfect Details",
+    "subtitle": "Pick the Electronics that fits you: warranty and clear prices and easy 14-day exchange.",
+    "eyebrow": "Phones",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "electronics-v15",
+   "ar": {
+    "heroTitle": "تشكيلة إلكترونيات ما تتفوتش",
+    "subtitle": "ضمان وأسعار واضحة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "لابتوبات",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "A Electronics Collection Not to Miss",
+    "subtitle": "warranty and clear prices — quality you can rely on in every order.",
+    "eyebrow": "Laptops",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "electronics-v16",
+   "ar": {
+    "heroTitle": "إلكترونيات من القلب لبيتك",
+    "subtitle": "ضمان وأسعار واضحة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "إكسسوارات",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Electronics from Our Heart to Your Home",
+    "subtitle": "warranty and clear prices — order now with cash on delivery to your door.",
+    "eyebrow": "Accessories",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "electronics-v17",
+   "ar": {
+    "heroTitle": "إلكترونيات عملي وأنيق",
+    "subtitle": "تشكيلة مختارة من إلكترونيات، ضمان وأسعار واضحة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "سماعات",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Practical Elegant Electronics",
+    "subtitle": "A curated Electronics collection, warranty and clear prices, clear prices at first glance.",
+    "eyebrow": "Headphones",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "electronics-v18",
+   "ar": {
+    "heroTitle": "أحدث صيحات إلكترونيات",
+    "subtitle": "ضمان وأسعار واضحة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "موبايلات",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "The Latest Electronics Trends",
+    "subtitle": "warranty and clear prices and an easy shopping experience from click to delivery.",
+    "eyebrow": "Phones",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "electronics-v19",
+   "ar": {
+    "heroTitle": "إلكترونيات يستاهل التجربة",
+    "subtitle": "اختر إلكترونيات اللي يناسبك: ضمان وأسعار واضحة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "لابتوبات",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Electronics Worth Trying",
+    "subtitle": "Pick the Electronics that fits you: warranty and clear prices and easy 14-day exchange.",
+    "eyebrow": "Laptops",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "electronics-v20",
+   "ar": {
+    "heroTitle": "إلكترونيات بلمسة مختلفة",
+    "subtitle": "ضمان وأسعار واضحة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "إكسسوارات",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Electronics with a Different Touch",
+    "subtitle": "warranty and clear prices — quality you can rely on in every order.",
+    "eyebrow": "Accessories",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "electronics-v21",
+   "ar": {
+    "heroTitle": "كل إلكترونيات اللي تحتاجه",
+    "subtitle": "ضمان وأسعار واضحة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "سماعات",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "All the Electronics You Need",
+    "subtitle": "warranty and clear prices — order now with cash on delivery to your door.",
+    "eyebrow": "Headphones",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "electronics-v22",
+   "ar": {
+    "heroTitle": "إلكترونيات بجودة مضمونة",
+    "subtitle": "تشكيلة مختارة من إلكترونيات، ضمان وأسعار واضحة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "موبايلات",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Electronics with Guaranteed Quality",
+    "subtitle": "A curated Electronics collection, warranty and clear prices, clear prices at first glance.",
+    "eyebrow": "Phones",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "electronics-v23",
+   "ar": {
+    "heroTitle": "اختيارات إلكترونيات الأذكى",
+    "subtitle": "ضمان وأسعار واضحة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "لابتوبات",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "The Smartest Electronics Picks",
+    "subtitle": "warranty and clear prices and an easy shopping experience from click to delivery.",
+    "eyebrow": "Laptops",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "electronics-v24",
+   "ar": {
+    "heroTitle": "إلكترونيات لذوقك الخاص",
+    "subtitle": "اختر إلكترونيات اللي يناسبك: ضمان وأسعار واضحة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "إكسسوارات",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Electronics for Your Own Taste",
+    "subtitle": "Pick the Electronics that fits you: warranty and clear prices and easy 14-day exchange.",
+    "eyebrow": "Accessories",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "electronics-v25",
+   "ar": {
+    "heroTitle": "إلكترونيات بسعر يناسبك",
+    "subtitle": "ضمان وأسعار واضحة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "سماعات",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Electronics at a Price That Fits",
+    "subtitle": "warranty and clear prices — quality you can rely on in every order.",
+    "eyebrow": "Headphones",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "electronics-v26",
+   "ar": {
+    "heroTitle": "تشكيلة إلكترونيات المتكاملة",
+    "subtitle": "ضمان وأسعار واضحة — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "موبايلات",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "The Complete Electronics Collection",
+    "subtitle": "warranty and clear prices — order now with cash on delivery to your door.",
+    "eyebrow": "Phones",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "electronics-v27",
+   "ar": {
+    "heroTitle": "إلكترونيات يليق بكل الأذواق",
+    "subtitle": "تشكيلة مختارة من إلكترونيات، ضمان وأسعار واضحة، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "لابتوبات",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Electronics for Every Taste",
+    "subtitle": "A curated Electronics collection, warranty and clear prices, clear prices at first glance.",
+    "eyebrow": "Laptops",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "electronics-v28",
+   "ar": {
+    "heroTitle": "إلكترونيات جديد كل أسبوع",
+    "subtitle": "ضمان وأسعار واضحة وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "إكسسوارات",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "New Electronics Every Week",
+    "subtitle": "warranty and clear prices and an easy shopping experience from click to delivery.",
+    "eyebrow": "Accessories",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "electronics-v29",
+   "ar": {
+    "heroTitle": "إلكترونيات بعناية في كل تفصيلة",
+    "subtitle": "اختر إلكترونيات اللي يناسبك: ضمان وأسعار واضحة واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "سماعات",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Electronics Cared for in Every Detail",
+    "subtitle": "Pick the Electronics that fits you: warranty and clear prices and easy 14-day exchange.",
+    "eyebrow": "Headphones",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "electronics-v30",
+   "ar": {
+    "heroTitle": "إلكترونيات اختيار العيلة كلها",
+    "subtitle": "ضمان وأسعار واضحة — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "موبايلات",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Electronics the Whole Family Chooses",
+    "subtitle": "warranty and clear prices — quality you can rely on in every order.",
+    "eyebrow": "Phones",
+    "cta": "Pick Yours"
+   }
+  }
+ ],
+ "products": [
+  {
+   "id": "electronics-bank-1",
+   "titleAr": "سماعة بلوتوث بعزل ضوضاء",
+   "titleEn": "Noise-Cancelling Bluetooth Headphones",
+   "descriptionAr": "سماعة بلوتوث بعزل ضوضاء — ضمان وأسعار واضحة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Noise-Cancelling Bluetooth Headphones — warranty and clear prices, with fast delivery and cash on delivery.",
+   "price": 1850,
+   "compareAtPrice": 2410,
+   "categoryAr": "سماعات",
+   "categoryEn": "Headphones",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-2",
+   "titleAr": "كيبورد ميكانيكي RGB",
+   "titleEn": "RGB Mechanical Keyboard",
+   "descriptionAr": "كيبورد ميكانيكي RGB اختيار عملي بجودة مضمونة وضمان وأسعار واضحة.",
+   "descriptionEn": "RGB Mechanical Keyboard: a practical pick with guaranteed quality and warranty and clear prices.",
+   "price": 1650,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-3",
+   "titleAr": "ماوس جيمنج لاسلكي",
+   "titleEn": "Wireless Gaming Mouse",
+   "descriptionAr": "ماوس جيمنج لاسلكي بتفاصيل مدروسة وضمان وأسعار واضحة.",
+   "descriptionEn": "Wireless Gaming Mouse with thoughtful details and warranty and clear prices.",
+   "price": 950,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-4",
+   "titleAr": "سماعات أذن لاسلكية بعلبة شحن",
+   "titleEn": "Wireless Earbuds with Charging Case",
+   "descriptionAr": "سماعات أذن لاسلكية بعلبة شحن من تشكيلتنا المختارة: ضمان وأسعار واضحة وسعر واضح.",
+   "descriptionEn": "Wireless Earbuds with Charging Case from our curated collection: warranty and clear prices at a clear price.",
+   "price": 1450,
+   "compareAtPrice": 1890,
+   "categoryAr": "سماعات",
+   "categoryEn": "Headphones",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-5",
+   "titleAr": "موبايل ذكي 256GB",
+   "titleEn": "Smartphone 256GB",
+   "descriptionAr": "موبايل ذكي 256GB — ضمان وأسعار واضحة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Smartphone 256GB — warranty and clear prices, with fast delivery and cash on delivery.",
+   "price": 14900,
+   "categoryAr": "موبايلات",
+   "categoryEn": "Phones",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-6",
+   "titleAr": "شاحن سريع 65W متعدد المنافذ",
+   "titleEn": "65W Fast Multi-Port Charger",
+   "descriptionAr": "شاحن سريع 65W متعدد المنافذ اختيار عملي بجودة مضمونة وضمان وأسعار واضحة.",
+   "descriptionEn": "65W Fast Multi-Port Charger: a practical pick with guaranteed quality and warranty and clear prices.",
+   "price": 550,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-7",
+   "titleAr": "يد تحكم جيمنج لاسلكية",
+   "titleEn": "Wireless Gaming Controller",
+   "descriptionAr": "يد تحكم جيمنج لاسلكية بتفاصيل مدروسة وضمان وأسعار واضحة.",
+   "descriptionEn": "Wireless Gaming Controller with thoughtful details and warranty and clear prices.",
+   "price": 1350,
+   "compareAtPrice": 1760,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-8",
+   "titleAr": "حامل لابتوب ألومنيوم",
+   "titleEn": "Aluminum Laptop Stand",
+   "descriptionAr": "حامل لابتوب ألومنيوم من تشكيلتنا المختارة: ضمان وأسعار واضحة وسعر واضح.",
+   "descriptionEn": "Aluminum Laptop Stand from our curated collection: warranty and clear prices at a clear price.",
+   "price": 650,
+   "categoryAr": "لابتوبات",
+   "categoryEn": "Laptops",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-9",
+   "titleAr": "سماعة بلوتوث محمولة",
+   "titleEn": "Portable Bluetooth Speaker",
+   "descriptionAr": "سماعة بلوتوث محمولة — ضمان وأسعار واضحة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Portable Bluetooth Speaker — warranty and clear prices, with fast delivery and cash on delivery.",
+   "price": 950,
+   "categoryAr": "سماعات",
+   "categoryEn": "Headphones",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-10",
+   "titleAr": "كابل شحن سريع مضفر",
+   "titleEn": "Braided Fast-Charging Cable",
+   "descriptionAr": "كابل شحن سريع مضفر اختيار عملي بجودة مضمونة وضمان وأسعار واضحة.",
+   "descriptionEn": "Braided Fast-Charging Cable: a practical pick with guaranteed quality and warranty and clear prices.",
+   "price": 180,
+   "compareAtPrice": 230,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-11",
+   "titleAr": "ماوس لاسلكي صامت",
+   "titleEn": "Silent Wireless Mouse",
+   "descriptionAr": "ماوس لاسلكي صامت بتفاصيل مدروسة وضمان وأسعار واضحة.",
+   "descriptionEn": "Silent Wireless Mouse with thoughtful details and warranty and clear prices.",
+   "price": 420,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-12",
+   "titleAr": "كيبورد لاسلكي نحيف",
+   "titleEn": "Slim Wireless Keyboard",
+   "descriptionAr": "كيبورد لاسلكي نحيف من تشكيلتنا المختارة: ضمان وأسعار واضحة وسعر واضح.",
+   "descriptionEn": "Slim Wireless Keyboard from our curated collection: warranty and clear prices at a clear price.",
+   "price": 890,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-13",
+   "titleAr": "ساعة ذكية لتتبع الصحة",
+   "titleEn": "Health-Tracking Smartwatch",
+   "descriptionAr": "ساعة ذكية لتتبع الصحة — ضمان وأسعار واضحة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Health-Tracking Smartwatch — warranty and clear prices, with fast delivery and cash on delivery.",
+   "price": 1950,
+   "compareAtPrice": 2540,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-14",
+   "titleAr": "جراب حماية موبايل شفاف",
+   "titleEn": "Clear Phone Protection Case",
+   "descriptionAr": "جراب حماية موبايل شفاف اختيار عملي بجودة مضمونة وضمان وأسعار واضحة.",
+   "descriptionEn": "Clear Phone Protection Case: a practical pick with guaranteed quality and warranty and clear prices.",
+   "price": 220,
+   "categoryAr": "موبايلات",
+   "categoryEn": "Phones",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-15",
+   "titleAr": "لابتوب أعمال 14 بوصة",
+   "titleEn": "14-Inch Business Laptop",
+   "descriptionAr": "لابتوب أعمال 14 بوصة بتفاصيل مدروسة وضمان وأسعار واضحة.",
+   "descriptionEn": "14-Inch Business Laptop with thoughtful details and warranty and clear prices.",
+   "price": 22500,
+   "categoryAr": "لابتوبات",
+   "categoryEn": "Laptops",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-16",
+   "titleAr": "تابلت 11 بوصة بقلم",
+   "titleEn": "11-Inch Tablet with Pen",
+   "descriptionAr": "تابلت 11 بوصة بقلم من تشكيلتنا المختارة: ضمان وأسعار واضحة وسعر واضح.",
+   "descriptionEn": "11-Inch Tablet with Pen from our curated collection: warranty and clear prices at a clear price.",
+   "price": 9800,
+   "compareAtPrice": 12740,
+   "categoryAr": "موبايلات",
+   "categoryEn": "Phones",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-17",
+   "titleAr": "شاشة مكتب 24 بوصة",
+   "titleEn": "24-Inch Office Monitor",
+   "descriptionAr": "شاشة مكتب 24 بوصة — ضمان وأسعار واضحة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "24-Inch Office Monitor — warranty and clear prices, with fast delivery and cash on delivery.",
+   "price": 7200,
+   "categoryAr": "لابتوبات",
+   "categoryEn": "Laptops",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-18",
+   "titleAr": "هارد خارجي 1TB",
+   "titleEn": "1TB External Hard Drive",
+   "descriptionAr": "هارد خارجي 1TB اختيار عملي بجودة مضمونة وضمان وأسعار واضحة.",
+   "descriptionEn": "1TB External Hard Drive: a practical pick with guaranteed quality and warranty and clear prices.",
+   "price": 2400,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-19",
+   "titleAr": "فلاشة USB سريعة 128GB",
+   "titleEn": "128GB Fast USB Drive",
+   "descriptionAr": "فلاشة USB سريعة 128GB بتفاصيل مدروسة وضمان وأسعار واضحة.",
+   "descriptionEn": "128GB Fast USB Drive with thoughtful details and warranty and clear prices.",
+   "price": 380,
+   "compareAtPrice": 490,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-20",
+   "titleAr": "راوتر واي فاي سريع",
+   "titleEn": "Fast Wi-Fi Router",
+   "descriptionAr": "راوتر واي فاي سريع من تشكيلتنا المختارة: ضمان وأسعار واضحة وسعر واضح.",
+   "descriptionEn": "Fast Wi-Fi Router from our curated collection: warranty and clear prices at a clear price.",
+   "price": 1650,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-21",
+   "titleAr": "كاميرا ويب عالية الدقة",
+   "titleEn": "HD Webcam",
+   "descriptionAr": "كاميرا ويب عالية الدقة — ضمان وأسعار واضحة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "HD Webcam — warranty and clear prices, with fast delivery and cash on delivery.",
+   "price": 1250,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-22",
+   "titleAr": "ميكروفون مكتبي احترافي",
+   "titleEn": "Professional Desk Microphone",
+   "descriptionAr": "ميكروفون مكتبي احترافي اختيار عملي بجودة مضمونة وضمان وأسعار واضحة.",
+   "descriptionEn": "Professional Desk Microphone: a practical pick with guaranteed quality and warranty and clear prices.",
+   "price": 1450,
+   "compareAtPrice": 1890,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-23",
+   "titleAr": "باور بانك 20000mAh",
+   "titleEn": "20000mAh Power Bank",
+   "descriptionAr": "باور بانك 20000mAh بتفاصيل مدروسة وضمان وأسعار واضحة.",
+   "descriptionEn": "20000mAh Power Bank with thoughtful details and warranty and clear prices.",
+   "price": 850,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-24",
+   "titleAr": "شاحن لاسلكي مغناطيسي",
+   "titleEn": "Magnetic Wireless Charger",
+   "descriptionAr": "شاحن لاسلكي مغناطيسي من تشكيلتنا المختارة: ضمان وأسعار واضحة وسعر واضح.",
+   "descriptionEn": "Magnetic Wireless Charger from our curated collection: warranty and clear prices at a clear price.",
+   "price": 620,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-25",
+   "titleAr": "سماعة رأس جيمنج بمايك",
+   "titleEn": "Gaming Headset with Mic",
+   "descriptionAr": "سماعة رأس جيمنج بمايك — ضمان وأسعار واضحة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Gaming Headset with Mic — warranty and clear prices, with fast delivery and cash on delivery.",
+   "price": 1550,
+   "compareAtPrice": 2020,
+   "categoryAr": "سماعات",
+   "categoryEn": "Headphones",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-26",
+   "titleAr": "كرسي جيمنج مريح",
+   "titleEn": "Comfort Gaming Chair",
+   "descriptionAr": "كرسي جيمنج مريح اختيار عملي بجودة مضمونة وضمان وأسعار واضحة.",
+   "descriptionEn": "Comfort Gaming Chair: a practical pick with guaranteed quality and warranty and clear prices.",
+   "price": 6850,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-27",
+   "titleAr": "طاولة مكتب قابلة للتعديل",
+   "titleEn": "Adjustable Desk",
+   "descriptionAr": "طاولة مكتب قابلة للتعديل بتفاصيل مدروسة وضمان وأسعار واضحة.",
+   "descriptionEn": "Adjustable Desk with thoughtful details and warranty and clear prices.",
+   "price": 5400,
+   "categoryAr": "لابتوبات",
+   "categoryEn": "Laptops",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-28",
+   "titleAr": "إضاءة مكتب ذكية",
+   "titleEn": "Smart Desk Light",
+   "descriptionAr": "إضاءة مكتب ذكية من تشكيلتنا المختارة: ضمان وأسعار واضحة وسعر واضح.",
+   "descriptionEn": "Smart Desk Light from our curated collection: warranty and clear prices at a clear price.",
+   "price": 780,
+   "compareAtPrice": 1010,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-29",
+   "titleAr": "منظم كابلات مكتبي",
+   "titleEn": "Desk Cable Organizer",
+   "descriptionAr": "منظم كابلات مكتبي — ضمان وأسعار واضحة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Desk Cable Organizer — warranty and clear prices, with fast delivery and cash on delivery.",
+   "price": 240,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-30",
+   "titleAr": "حقيبة لابتوب مبطنة",
+   "titleEn": "Padded Laptop Bag",
+   "descriptionAr": "حقيبة لابتوب مبطنة اختيار عملي بجودة مضمونة وضمان وأسعار واضحة.",
+   "descriptionEn": "Padded Laptop Bag: a practical pick with guaranteed quality and warranty and clear prices.",
+   "price": 680,
+   "categoryAr": "لابتوبات",
+   "categoryEn": "Laptops",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-31",
+   "titleAr": "موبايل اقتصادي 128GB",
+   "titleEn": "Budget Smartphone 128GB",
+   "descriptionAr": "موبايل اقتصادي 128GB بتفاصيل مدروسة وضمان وأسعار واضحة.",
+   "descriptionEn": "Budget Smartphone 128GB with thoughtful details and warranty and clear prices.",
+   "price": 7200,
+   "compareAtPrice": 9360,
+   "categoryAr": "موبايلات",
+   "categoryEn": "Phones",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-32",
+   "titleAr": "لابتوب جيمنج 15.6 بوصة",
+   "titleEn": "15.6-Inch Gaming Laptop",
+   "descriptionAr": "لابتوب جيمنج 15.6 بوصة من تشكيلتنا المختارة: ضمان وأسعار واضحة وسعر واضح.",
+   "descriptionEn": "15.6-Inch Gaming Laptop from our curated collection: warranty and clear prices at a clear price.",
+   "price": 38500,
+   "categoryAr": "لابتوبات",
+   "categoryEn": "Laptops",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-33",
+   "titleAr": "سماعات رياضية مقاومة للعرق",
+   "titleEn": "Sweat-Resistant Sport Earbuds",
+   "descriptionAr": "سماعات رياضية مقاومة للعرق — ضمان وأسعار واضحة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Sweat-Resistant Sport Earbuds — warranty and clear prices, with fast delivery and cash on delivery.",
+   "price": 980,
+   "categoryAr": "سماعات",
+   "categoryEn": "Headphones",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-34",
+   "titleAr": "سوار لياقة ذكي",
+   "titleEn": "Smart Fitness Band",
+   "descriptionAr": "سوار لياقة ذكي اختيار عملي بجودة مضمونة وضمان وأسعار واضحة.",
+   "descriptionEn": "Smart Fitness Band: a practical pick with guaranteed quality and warranty and clear prices.",
+   "price": 890,
+   "compareAtPrice": 1160,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-35",
+   "titleAr": "طابعة منزلية واي فاي",
+   "titleEn": "Home Wi-Fi Printer",
+   "descriptionAr": "طابعة منزلية واي فاي بتفاصيل مدروسة وضمان وأسعار واضحة.",
+   "descriptionEn": "Home Wi-Fi Printer with thoughtful details and warranty and clear prices.",
+   "price": 4600,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-36",
+   "titleAr": "سكانر مستندات محمول",
+   "titleEn": "Portable Document Scanner",
+   "descriptionAr": "سكانر مستندات محمول من تشكيلتنا المختارة: ضمان وأسعار واضحة وسعر واضح.",
+   "descriptionEn": "Portable Document Scanner from our curated collection: warranty and clear prices at a clear price.",
+   "price": 3200,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-37",
+   "titleAr": "وصلة HDMI عالية السرعة",
+   "titleEn": "High-Speed HDMI Cable",
+   "descriptionAr": "وصلة HDMI عالية السرعة — ضمان وأسعار واضحة، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "High-Speed HDMI Cable — warranty and clear prices, with fast delivery and cash on delivery.",
+   "price": 260,
+   "compareAtPrice": 340,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-38",
+   "titleAr": "قاعدة شحن ثلاثية",
+   "titleEn": "3-in-1 Charging Dock",
+   "descriptionAr": "قاعدة شحن ثلاثية اختيار عملي بجودة مضمونة وضمان وأسعار واضحة.",
+   "descriptionEn": "3-in-1 Charging Dock: a practical pick with guaranteed quality and warranty and clear prices.",
+   "price": 920,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-39",
+   "titleAr": "مروحة مكتب USB",
+   "titleEn": "USB Desk Fan",
+   "descriptionAr": "مروحة مكتب USB بتفاصيل مدروسة وضمان وأسعار واضحة.",
+   "descriptionEn": "USB Desk Fan with thoughtful details and warranty and clear prices.",
+   "price": 340,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  },
+  {
+   "id": "electronics-bank-40",
+   "titleAr": "منقي هواء صغير",
+   "titleEn": "Small Air Purifier",
+   "descriptionAr": "منقي هواء صغير من تشكيلتنا المختارة: ضمان وأسعار واضحة وسعر واضح.",
+   "descriptionEn": "Small Air Purifier from our curated collection: warranty and clear prices at a clear price.",
+   "price": 2800,
+   "compareAtPrice": 3640,
+   "categoryAr": "إكسسوارات",
+   "categoryEn": "Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "أبيض",
+     "hex": "#F5F5F5"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,1564 @@
+{
+ "niche": "watches",
+ "version": 1,
+ "categoriesAr": [
+  "ساعات كلاسيك",
+  "ساعات ذكية",
+  "ساعات رياضية",
+  "أحزمة وإكسسوارات"
+ ],
+ "categoriesEn": [
+  "Classic Watches",
+  "Smart Watches",
+  "Sport Watches",
+  "Straps & Accessories"
+ ],
+ "variants": [
+  {
+   "id": "watches-v1",
+   "ar": {
+    "heroTitle": "ساعات يبدأ من هنا",
+    "subtitle": "تشطيب فاخر وضمان معتمد — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "ساعات كلاسيك",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Watches Starts Here",
+    "subtitle": "luxury finishing and certified warranty — order now with cash on delivery to your door.",
+    "eyebrow": "Classic Watches",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "watches-v2",
+   "ar": {
+    "heroTitle": "ساعات على مزاجك",
+    "subtitle": "تشكيلة مختارة من ساعات، تشطيب فاخر وضمان معتمد، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "ساعات ذكية",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Watches Your Way",
+    "subtitle": "A curated Watches collection, luxury finishing and certified warranty, clear prices at first glance.",
+    "eyebrow": "Smart Watches",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "watches-v3",
+   "ar": {
+    "heroTitle": "أحلى ساعات في مكان واحد",
+    "subtitle": "تشطيب فاخر وضمان معتمد وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "ساعات رياضية",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "The Best Watches in One Place",
+    "subtitle": "luxury finishing and certified warranty and an easy shopping experience from click to delivery.",
+    "eyebrow": "Sport Watches",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "watches-v4",
+   "ar": {
+    "heroTitle": "ساعات بجودة تليق بيك",
+    "subtitle": "اختر ساعات اللي يناسبك: تشطيب فاخر وضمان معتمد واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "أحزمة وإكسسوارات",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Watches with Quality You Deserve",
+    "subtitle": "Pick the Watches that fits you: luxury finishing and certified warranty and easy 14-day exchange.",
+    "eyebrow": "Straps & Accessories",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "watches-v5",
+   "ar": {
+    "heroTitle": "تشكيلة ساعات مختارة بعناية",
+    "subtitle": "تشطيب فاخر وضمان معتمد — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "ساعات كلاسيك",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "A Carefully Curated Watches Collection",
+    "subtitle": "luxury finishing and certified warranty — quality you can rely on in every order.",
+    "eyebrow": "Classic Watches",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "watches-v6",
+   "ar": {
+    "heroTitle": "ساعات لكل يوم وكل مناسبة",
+    "subtitle": "تشطيب فاخر وضمان معتمد — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "ساعات ذكية",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Watches for Every Day",
+    "subtitle": "luxury finishing and certified warranty — order now with cash on delivery to your door.",
+    "eyebrow": "Smart Watches",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "watches-v7",
+   "ar": {
+    "heroTitle": "اكتشف ساعات الجديد",
+    "subtitle": "تشكيلة مختارة من ساعات، تشطيب فاخر وضمان معتمد، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "ساعات رياضية",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Discover New Watches",
+    "subtitle": "A curated Watches collection, luxury finishing and certified warranty, clear prices at first glance.",
+    "eyebrow": "Sport Watches",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "watches-v8",
+   "ar": {
+    "heroTitle": "ساعات بأسعار واضحة",
+    "subtitle": "تشطيب فاخر وضمان معتمد وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "أحزمة وإكسسوارات",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Watches at Clear Prices",
+    "subtitle": "luxury finishing and certified warranty and an easy shopping experience from click to delivery.",
+    "eyebrow": "Straps & Accessories",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "watches-v9",
+   "ar": {
+    "heroTitle": "ساعات وصل حديثاً",
+    "subtitle": "اختر ساعات اللي يناسبك: تشطيب فاخر وضمان معتمد واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "ساعات كلاسيك",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Fresh Watches Just Arrived",
+    "subtitle": "Pick the Watches that fits you: luxury finishing and certified warranty and easy 14-day exchange.",
+    "eyebrow": "Classic Watches",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "watches-v10",
+   "ar": {
+    "heroTitle": "أفضل ساعات لهذا الموسم",
+    "subtitle": "تشطيب فاخر وضمان معتمد — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "ساعات ذكية",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "The Best Watches This Season",
+    "subtitle": "luxury finishing and certified warranty — quality you can rely on in every order.",
+    "eyebrow": "Smart Watches",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "watches-v11",
+   "ar": {
+    "heroTitle": "ساعات بذوق هادي وراقي",
+    "subtitle": "تشطيب فاخر وضمان معتمد — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "ساعات رياضية",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Watches with Calm Elegant Taste",
+    "subtitle": "luxury finishing and certified warranty — order now with cash on delivery to your door.",
+    "eyebrow": "Sport Watches",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "watches-v12",
+   "ar": {
+    "heroTitle": "ساعات يجمع الجودة والسعر",
+    "subtitle": "تشكيلة مختارة من ساعات، تشطيب فاخر وضمان معتمد، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "أحزمة وإكسسوارات",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Watches Where Quality Meets Price",
+    "subtitle": "A curated Watches collection, luxury finishing and certified warranty, clear prices at first glance.",
+    "eyebrow": "Straps & Accessories",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "watches-v13",
+   "ar": {
+    "heroTitle": "خلي ساعات اختيارك الأول",
+    "subtitle": "تشطيب فاخر وضمان معتمد وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "ساعات كلاسيك",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Make Watches Your First Choice",
+    "subtitle": "luxury finishing and certified warranty and an easy shopping experience from click to delivery.",
+    "eyebrow": "Classic Watches",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "watches-v14",
+   "ar": {
+    "heroTitle": "ساعات بتفاصيل مظبوطة",
+    "subtitle": "اختر ساعات اللي يناسبك: تشطيب فاخر وضمان معتمد واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "ساعات ذكية",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Watches with Perfect Details",
+    "subtitle": "Pick the Watches that fits you: luxury finishing and certified warranty and easy 14-day exchange.",
+    "eyebrow": "Smart Watches",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "watches-v15",
+   "ar": {
+    "heroTitle": "تشكيلة ساعات ما تتفوتش",
+    "subtitle": "تشطيب فاخر وضمان معتمد — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "ساعات رياضية",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "A Watches Collection Not to Miss",
+    "subtitle": "luxury finishing and certified warranty — quality you can rely on in every order.",
+    "eyebrow": "Sport Watches",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "watches-v16",
+   "ar": {
+    "heroTitle": "ساعات من القلب لبيتك",
+    "subtitle": "تشطيب فاخر وضمان معتمد — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "أحزمة وإكسسوارات",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Watches from Our Heart to Your Home",
+    "subtitle": "luxury finishing and certified warranty — order now with cash on delivery to your door.",
+    "eyebrow": "Straps & Accessories",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "watches-v17",
+   "ar": {
+    "heroTitle": "ساعات عملي وأنيق",
+    "subtitle": "تشكيلة مختارة من ساعات، تشطيب فاخر وضمان معتمد، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "ساعات كلاسيك",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Practical Elegant Watches",
+    "subtitle": "A curated Watches collection, luxury finishing and certified warranty, clear prices at first glance.",
+    "eyebrow": "Classic Watches",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "watches-v18",
+   "ar": {
+    "heroTitle": "أحدث صيحات ساعات",
+    "subtitle": "تشطيب فاخر وضمان معتمد وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "ساعات ذكية",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "The Latest Watches Trends",
+    "subtitle": "luxury finishing and certified warranty and an easy shopping experience from click to delivery.",
+    "eyebrow": "Smart Watches",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "watches-v19",
+   "ar": {
+    "heroTitle": "ساعات يستاهل التجربة",
+    "subtitle": "اختر ساعات اللي يناسبك: تشطيب فاخر وضمان معتمد واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "ساعات رياضية",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Watches Worth Trying",
+    "subtitle": "Pick the Watches that fits you: luxury finishing and certified warranty and easy 14-day exchange.",
+    "eyebrow": "Sport Watches",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "watches-v20",
+   "ar": {
+    "heroTitle": "ساعات بلمسة مختلفة",
+    "subtitle": "تشطيب فاخر وضمان معتمد — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "أحزمة وإكسسوارات",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Watches with a Different Touch",
+    "subtitle": "luxury finishing and certified warranty — quality you can rely on in every order.",
+    "eyebrow": "Straps & Accessories",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "watches-v21",
+   "ar": {
+    "heroTitle": "كل ساعات اللي تحتاجه",
+    "subtitle": "تشطيب فاخر وضمان معتمد — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "ساعات كلاسيك",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "All the Watches You Need",
+    "subtitle": "luxury finishing and certified warranty — order now with cash on delivery to your door.",
+    "eyebrow": "Classic Watches",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "watches-v22",
+   "ar": {
+    "heroTitle": "ساعات بجودة مضمونة",
+    "subtitle": "تشكيلة مختارة من ساعات، تشطيب فاخر وضمان معتمد، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "ساعات ذكية",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Watches with Guaranteed Quality",
+    "subtitle": "A curated Watches collection, luxury finishing and certified warranty, clear prices at first glance.",
+    "eyebrow": "Smart Watches",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "watches-v23",
+   "ar": {
+    "heroTitle": "اختيارات ساعات الأذكى",
+    "subtitle": "تشطيب فاخر وضمان معتمد وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "ساعات رياضية",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "The Smartest Watches Picks",
+    "subtitle": "luxury finishing and certified warranty and an easy shopping experience from click to delivery.",
+    "eyebrow": "Sport Watches",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "watches-v24",
+   "ar": {
+    "heroTitle": "ساعات لذوقك الخاص",
+    "subtitle": "اختر ساعات اللي يناسبك: تشطيب فاخر وضمان معتمد واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "أحزمة وإكسسوارات",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Watches for Your Own Taste",
+    "subtitle": "Pick the Watches that fits you: luxury finishing and certified warranty and easy 14-day exchange.",
+    "eyebrow": "Straps & Accessories",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "watches-v25",
+   "ar": {
+    "heroTitle": "ساعات بسعر يناسبك",
+    "subtitle": "تشطيب فاخر وضمان معتمد — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "ساعات كلاسيك",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Watches at a Price That Fits",
+    "subtitle": "luxury finishing and certified warranty — quality you can rely on in every order.",
+    "eyebrow": "Classic Watches",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "watches-v26",
+   "ar": {
+    "heroTitle": "تشكيلة ساعات المتكاملة",
+    "subtitle": "تشطيب فاخر وضمان معتمد — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "ساعات ذكية",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "The Complete Watches Collection",
+    "subtitle": "luxury finishing and certified warranty — order now with cash on delivery to your door.",
+    "eyebrow": "Smart Watches",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "watches-v27",
+   "ar": {
+    "heroTitle": "ساعات يليق بكل الأذواق",
+    "subtitle": "تشكيلة مختارة من ساعات، تشطيب فاخر وضمان معتمد، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "ساعات رياضية",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Watches for Every Taste",
+    "subtitle": "A curated Watches collection, luxury finishing and certified warranty, clear prices at first glance.",
+    "eyebrow": "Sport Watches",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "watches-v28",
+   "ar": {
+    "heroTitle": "ساعات جديد كل أسبوع",
+    "subtitle": "تشطيب فاخر وضمان معتمد وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "أحزمة وإكسسوارات",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "New Watches Every Week",
+    "subtitle": "luxury finishing and certified warranty and an easy shopping experience from click to delivery.",
+    "eyebrow": "Straps & Accessories",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "watches-v29",
+   "ar": {
+    "heroTitle": "ساعات بعناية في كل تفصيلة",
+    "subtitle": "اختر ساعات اللي يناسبك: تشطيب فاخر وضمان معتمد واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "ساعات كلاسيك",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Watches Cared for in Every Detail",
+    "subtitle": "Pick the Watches that fits you: luxury finishing and certified warranty and easy 14-day exchange.",
+    "eyebrow": "Classic Watches",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "watches-v30",
+   "ar": {
+    "heroTitle": "ساعات اختيار العيلة كلها",
+    "subtitle": "تشطيب فاخر وضمان معتمد — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "ساعات ذكية",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Watches the Whole Family Chooses",
+    "subtitle": "luxury finishing and certified warranty — quality you can rely on in every order.",
+    "eyebrow": "Smart Watches",
+    "cta": "Pick Yours"
+   }
+  }
+ ],
+ "products": [
+  {
+   "id": "watches-bank-1",
+   "titleAr": "ساعة ميناء أبيض كلاسيك",
+   "titleEn": "Classic White Dial Watch",
+   "descriptionAr": "ساعة ميناء أبيض كلاسيك — تشطيب فاخر وضمان معتمد، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Classic White Dial Watch — luxury finishing and certified warranty, with fast delivery and cash on delivery.",
+   "price": 3800,
+   "compareAtPrice": 4940,
+   "categoryAr": "ساعات كلاسيك",
+   "categoryEn": "Classic Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-2",
+   "titleAr": "ساعة ستيل فضية",
+   "titleEn": "Silver Steel Watch",
+   "descriptionAr": "ساعة ستيل فضية اختيار عملي بجودة مضمونة وتشطيب فاخر وضمان معتمد.",
+   "descriptionEn": "Silver Steel Watch: a practical pick with guaranteed quality and luxury finishing and certified warranty.",
+   "price": 4200,
+   "categoryAr": "ساعات كلاسيك",
+   "categoryEn": "Classic Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-3",
+   "titleAr": "ساعة ذكية بيضاء",
+   "titleEn": "White Smartwatch",
+   "descriptionAr": "ساعة ذكية بيضاء بتفاصيل مدروسة وتشطيب فاخر وضمان معتمد.",
+   "descriptionEn": "White Smartwatch with thoughtful details and luxury finishing and certified warranty.",
+   "price": 1850,
+   "categoryAr": "ساعات ذكية",
+   "categoryEn": "Smart Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-4",
+   "titleAr": "ساعة رياضية مقاومة للماء",
+   "titleEn": "Water-Resistant Sport Watch",
+   "descriptionAr": "ساعة رياضية مقاومة للماء من تشكيلتنا المختارة: تشطيب فاخر وضمان معتمد وسعر واضح.",
+   "descriptionEn": "Water-Resistant Sport Watch from our curated collection: luxury finishing and certified warranty at a clear price.",
+   "price": 2200,
+   "compareAtPrice": 2860,
+   "categoryAr": "ساعات رياضية",
+   "categoryEn": "Sport Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-5",
+   "titleAr": "حزام ستيل بديل",
+   "titleEn": "Replacement Steel Strap",
+   "descriptionAr": "حزام ستيل بديل — تشطيب فاخر وضمان معتمد، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Replacement Steel Strap — luxury finishing and certified warranty, with fast delivery and cash on delivery.",
+   "price": 480,
+   "categoryAr": "أحزمة وإكسسوارات",
+   "categoryEn": "Straps & Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-6",
+   "titleAr": "علبة حفظ ساعات جلد",
+   "titleEn": "Leather Watch Case",
+   "descriptionAr": "علبة حفظ ساعات جلد اختيار عملي بجودة مضمونة وتشطيب فاخر وضمان معتمد.",
+   "descriptionEn": "Leather Watch Case: a practical pick with guaranteed quality and luxury finishing and certified warranty.",
+   "price": 650,
+   "categoryAr": "أحزمة وإكسسوارات",
+   "categoryEn": "Straps & Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-7",
+   "titleAr": "ساعة ميناء أخضر",
+   "titleEn": "Green Dial Watch",
+   "descriptionAr": "ساعة ميناء أخضر بتفاصيل مدروسة وتشطيب فاخر وضمان معتمد.",
+   "descriptionEn": "Green Dial Watch with thoughtful details and luxury finishing and certified warranty.",
+   "price": 4600,
+   "compareAtPrice": 5980,
+   "categoryAr": "ساعات كلاسيك",
+   "categoryEn": "Classic Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-8",
+   "titleAr": "ساعة كلاسيك سوداء",
+   "titleEn": "Black Classic Watch",
+   "descriptionAr": "ساعة كلاسيك سوداء من تشكيلتنا المختارة: تشطيب فاخر وضمان معتمد وسعر واضح.",
+   "descriptionEn": "Black Classic Watch from our curated collection: luxury finishing and certified warranty at a clear price.",
+   "price": 5200,
+   "categoryAr": "ساعات كلاسيك",
+   "categoryEn": "Classic Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-9",
+   "titleAr": "ساعة ذكية بتتبع النوم",
+   "titleEn": "Sleep-Tracking Smartwatch",
+   "descriptionAr": "ساعة ذكية بتتبع النوم — تشطيب فاخر وضمان معتمد، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Sleep-Tracking Smartwatch — luxury finishing and certified warranty, with fast delivery and cash on delivery.",
+   "price": 2400,
+   "categoryAr": "ساعات ذكية",
+   "categoryEn": "Smart Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-10",
+   "titleAr": "طقم ساعة وحزام هدية",
+   "titleEn": "Watch & Strap Gift Set",
+   "descriptionAr": "طقم ساعة وحزام هدية اختيار عملي بجودة مضمونة وتشطيب فاخر وضمان معتمد.",
+   "descriptionEn": "Watch & Strap Gift Set: a practical pick with guaranteed quality and luxury finishing and certified warranty.",
+   "price": 3900,
+   "compareAtPrice": 5070,
+   "categoryAr": "أحزمة وإكسسوارات",
+   "categoryEn": "Straps & Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-11",
+   "titleAr": "حزام قماشي ملون",
+   "titleEn": "Colorful Fabric Strap",
+   "descriptionAr": "حزام قماشي ملون بتفاصيل مدروسة وتشطيب فاخر وضمان معتمد.",
+   "descriptionEn": "Colorful Fabric Strap with thoughtful details and luxury finishing and certified warranty.",
+   "price": 280,
+   "categoryAr": "أحزمة وإكسسوارات",
+   "categoryEn": "Straps & Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-12",
+   "titleAr": "ساعة جيب كلاسيكية",
+   "titleEn": "Classic Pocket Watch",
+   "descriptionAr": "ساعة جيب كلاسيكية من تشكيلتنا المختارة: تشطيب فاخر وضمان معتمد وسعر واضح.",
+   "descriptionEn": "Classic Pocket Watch from our curated collection: luxury finishing and certified warranty at a clear price.",
+   "price": 1650,
+   "categoryAr": "ساعات كلاسيك",
+   "categoryEn": "Classic Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-13",
+   "titleAr": "ساعة كرونوغراف رياضية",
+   "titleEn": "Sport Chronograph Watch",
+   "descriptionAr": "ساعة كرونوغراف رياضية — تشطيب فاخر وضمان معتمد، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Sport Chronograph Watch — luxury finishing and certified warranty, with fast delivery and cash on delivery.",
+   "price": 4800,
+   "compareAtPrice": 6240,
+   "categoryAr": "ساعات رياضية",
+   "categoryEn": "Sport Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-14",
+   "titleAr": "ساعة ذكية بشاشة كبيرة",
+   "titleEn": "Large-Screen Smartwatch",
+   "descriptionAr": "ساعة ذكية بشاشة كبيرة اختيار عملي بجودة مضمونة وتشطيب فاخر وضمان معتمد.",
+   "descriptionEn": "Large-Screen Smartwatch: a practical pick with guaranteed quality and luxury finishing and certified warranty.",
+   "price": 2650,
+   "categoryAr": "ساعات ذكية",
+   "categoryEn": "Smart Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-15",
+   "titleAr": "ساعة جلد بني كلاسيك",
+   "titleEn": "Brown Leather Classic Watch",
+   "descriptionAr": "ساعة جلد بني كلاسيك بتفاصيل مدروسة وتشطيب فاخر وضمان معتمد.",
+   "descriptionEn": "Brown Leather Classic Watch with thoughtful details and luxury finishing and certified warranty.",
+   "price": 3600,
+   "categoryAr": "ساعات كلاسيك",
+   "categoryEn": "Classic Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-16",
+   "titleAr": "ساعة ميناء أزرق عميق",
+   "titleEn": "Deep Blue Dial Watch",
+   "descriptionAr": "ساعة ميناء أزرق عميق من تشكيلتنا المختارة: تشطيب فاخر وضمان معتمد وسعر واضح.",
+   "descriptionEn": "Deep Blue Dial Watch from our curated collection: luxury finishing and certified warranty at a clear price.",
+   "price": 4400,
+   "compareAtPrice": 5720,
+   "categoryAr": "ساعات كلاسيك",
+   "categoryEn": "Classic Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-17",
+   "titleAr": "ساعة غوص احترافية",
+   "titleEn": "Professional Diving Watch",
+   "descriptionAr": "ساعة غوص احترافية — تشطيب فاخر وضمان معتمد، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Professional Diving Watch — luxury finishing and certified warranty, with fast delivery and cash on delivery.",
+   "price": 6900,
+   "categoryAr": "ساعات رياضية",
+   "categoryEn": "Sport Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-18",
+   "titleAr": "حزام جلد طبيعي بديل",
+   "titleEn": "Genuine Leather Strap",
+   "descriptionAr": "حزام جلد طبيعي بديل اختيار عملي بجودة مضمونة وتشطيب فاخر وضمان معتمد.",
+   "descriptionEn": "Genuine Leather Strap: a practical pick with guaranteed quality and luxury finishing and certified warranty.",
+   "price": 520,
+   "categoryAr": "أحزمة وإكسسوارات",
+   "categoryEn": "Straps & Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-19",
+   "titleAr": "ساعة نسائية ذهبية",
+   "titleEn": "Gold Women Watch",
+   "descriptionAr": "ساعة نسائية ذهبية بتفاصيل مدروسة وتشطيب فاخر وضمان معتمد.",
+   "descriptionEn": "Gold Women Watch with thoughtful details and luxury finishing and certified warranty.",
+   "price": 4100,
+   "compareAtPrice": 5330,
+   "categoryAr": "ساعات كلاسيك",
+   "categoryEn": "Classic Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-20",
+   "titleAr": "ساعة أطفال تعليمية",
+   "titleEn": "Kids Learning Watch",
+   "descriptionAr": "ساعة أطفال تعليمية من تشكيلتنا المختارة: تشطيب فاخر وضمان معتمد وسعر واضح.",
+   "descriptionEn": "Kids Learning Watch from our curated collection: luxury finishing and certified warranty at a clear price.",
+   "price": 680,
+   "categoryAr": "ساعات رياضية",
+   "categoryEn": "Sport Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-21",
+   "titleAr": "ساعة ذكية رياضية GPS",
+   "titleEn": "GPS Sport Smartwatch",
+   "descriptionAr": "ساعة ذكية رياضية GPS — تشطيب فاخر وضمان معتمد، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "GPS Sport Smartwatch — luxury finishing and certified warranty, with fast delivery and cash on delivery.",
+   "price": 3200,
+   "categoryAr": "ساعات ذكية",
+   "categoryEn": "Smart Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-22",
+   "titleAr": "ساعة أوتوماتيك ميكانيكية",
+   "titleEn": "Automatic Mechanical Watch",
+   "descriptionAr": "ساعة أوتوماتيك ميكانيكية اختيار عملي بجودة مضمونة وتشطيب فاخر وضمان معتمد.",
+   "descriptionEn": "Automatic Mechanical Watch: a practical pick with guaranteed quality and luxury finishing and certified warranty.",
+   "price": 8500,
+   "compareAtPrice": 11050,
+   "categoryAr": "ساعات كلاسيك",
+   "categoryEn": "Classic Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-23",
+   "titleAr": "ساعة ميناء بيج أنيقة",
+   "titleEn": "Elegant Beige Dial Watch",
+   "descriptionAr": "ساعة ميناء بيج أنيقة بتفاصيل مدروسة وتشطيب فاخر وضمان معتمد.",
+   "descriptionEn": "Elegant Beige Dial Watch with thoughtful details and luxury finishing and certified warranty.",
+   "price": 3950,
+   "categoryAr": "ساعات كلاسيك",
+   "categoryEn": "Classic Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-24",
+   "titleAr": "منظم ساعات خشبي",
+   "titleEn": "Wooden Watch Organizer",
+   "descriptionAr": "منظم ساعات خشبي من تشكيلتنا المختارة: تشطيب فاخر وضمان معتمد وسعر واضح.",
+   "descriptionEn": "Wooden Watch Organizer from our curated collection: luxury finishing and certified warranty at a clear price.",
+   "price": 780,
+   "categoryAr": "أحزمة وإكسسوارات",
+   "categoryEn": "Straps & Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-25",
+   "titleAr": "أداة تغيير أحزمة",
+   "titleEn": "Strap Changing Tool",
+   "descriptionAr": "أداة تغيير أحزمة — تشطيب فاخر وضمان معتمد، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Strap Changing Tool — luxury finishing and certified warranty, with fast delivery and cash on delivery.",
+   "price": 180,
+   "compareAtPrice": 230,
+   "categoryAr": "أحزمة وإكسسوارات",
+   "categoryEn": "Straps & Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-26",
+   "titleAr": "ساعة ستيل سوداء مطفية",
+   "titleEn": "Matte Black Steel Watch",
+   "descriptionAr": "ساعة ستيل سوداء مطفية اختيار عملي بجودة مضمونة وتشطيب فاخر وضمان معتمد.",
+   "descriptionEn": "Matte Black Steel Watch: a practical pick with guaranteed quality and luxury finishing and certified warranty.",
+   "price": 4700,
+   "categoryAr": "ساعات كلاسيك",
+   "categoryEn": "Classic Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-27",
+   "titleAr": "ساعة ذكية بمكالمات",
+   "titleEn": "Calling Smartwatch",
+   "descriptionAr": "ساعة ذكية بمكالمات بتفاصيل مدروسة وتشطيب فاخر وضمان معتمد.",
+   "descriptionEn": "Calling Smartwatch with thoughtful details and luxury finishing and certified warranty.",
+   "price": 2100,
+   "categoryAr": "ساعات ذكية",
+   "categoryEn": "Smart Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-28",
+   "titleAr": "ساعة رياضية رقمية",
+   "titleEn": "Digital Sport Watch",
+   "descriptionAr": "ساعة رياضية رقمية من تشكيلتنا المختارة: تشطيب فاخر وضمان معتمد وسعر واضح.",
+   "descriptionEn": "Digital Sport Watch from our curated collection: luxury finishing and certified warranty at a clear price.",
+   "price": 1450,
+   "compareAtPrice": 1890,
+   "categoryAr": "ساعات رياضية",
+   "categoryEn": "Sport Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-29",
+   "titleAr": "ساعة كلاسيك بميناء فضي",
+   "titleEn": "Silver Dial Classic Watch",
+   "descriptionAr": "ساعة كلاسيك بميناء فضي — تشطيب فاخر وضمان معتمد، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Silver Dial Classic Watch — luxury finishing and certified warranty, with fast delivery and cash on delivery.",
+   "price": 4300,
+   "categoryAr": "ساعات كلاسيك",
+   "categoryEn": "Classic Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-30",
+   "titleAr": "حزام سيليكون رياضي",
+   "titleEn": "Sport Silicone Strap",
+   "descriptionAr": "حزام سيليكون رياضي اختيار عملي بجودة مضمونة وتشطيب فاخر وضمان معتمد.",
+   "descriptionEn": "Sport Silicone Strap: a practical pick with guaranteed quality and luxury finishing and certified warranty.",
+   "price": 240,
+   "categoryAr": "أحزمة وإكسسوارات",
+   "categoryEn": "Straps & Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-31",
+   "titleAr": "ساعة هدية بعلبة فاخرة",
+   "titleEn": "Gift Watch in Luxury Box",
+   "descriptionAr": "ساعة هدية بعلبة فاخرة بتفاصيل مدروسة وتشطيب فاخر وضمان معتمد.",
+   "descriptionEn": "Gift Watch in Luxury Box with thoughtful details and luxury finishing and certified warranty.",
+   "price": 4500,
+   "compareAtPrice": 5850,
+   "categoryAr": "أحزمة وإكسسوارات",
+   "categoryEn": "Straps & Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-32",
+   "titleAr": "ساعة ميناء أسود وذهبي",
+   "titleEn": "Black Gold Dial Watch",
+   "descriptionAr": "ساعة ميناء أسود وذهبي من تشكيلتنا المختارة: تشطيب فاخر وضمان معتمد وسعر واضح.",
+   "descriptionEn": "Black Gold Dial Watch from our curated collection: luxury finishing and certified warranty at a clear price.",
+   "price": 5600,
+   "categoryAr": "ساعات كلاسيك",
+   "categoryEn": "Classic Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-33",
+   "titleAr": "ساعة ذكية أطفال آمنة",
+   "titleEn": "Safe Kids Smartwatch",
+   "descriptionAr": "ساعة ذكية أطفال آمنة — تشطيب فاخر وضمان معتمد، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Safe Kids Smartwatch — luxury finishing and certified warranty, with fast delivery and cash on delivery.",
+   "price": 1250,
+   "categoryAr": "ساعات ذكية",
+   "categoryEn": "Smart Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-34",
+   "titleAr": "ساعة جيش تكتيكية",
+   "titleEn": "Tactical Army Watch",
+   "descriptionAr": "ساعة جيش تكتيكية اختيار عملي بجودة مضمونة وتشطيب فاخر وضمان معتمد.",
+   "descriptionEn": "Tactical Army Watch: a practical pick with guaranteed quality and luxury finishing and certified warranty.",
+   "price": 2600,
+   "compareAtPrice": 3380,
+   "categoryAr": "ساعات رياضية",
+   "categoryEn": "Sport Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-35",
+   "titleAr": "ساعة جلد أسود رسمية",
+   "titleEn": "Formal Black Leather Watch",
+   "descriptionAr": "ساعة جلد أسود رسمية بتفاصيل مدروسة وتشطيب فاخر وضمان معتمد.",
+   "descriptionEn": "Formal Black Leather Watch with thoughtful details and luxury finishing and certified warranty.",
+   "price": 3900,
+   "categoryAr": "ساعات كلاسيك",
+   "categoryEn": "Classic Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-36",
+   "titleAr": "بطارية ساعة أصلية",
+   "titleEn": "Original Watch Battery",
+   "descriptionAr": "بطارية ساعة أصلية من تشكيلتنا المختارة: تشطيب فاخر وضمان معتمد وسعر واضح.",
+   "descriptionEn": "Original Watch Battery from our curated collection: luxury finishing and certified warranty at a clear price.",
+   "price": 150,
+   "categoryAr": "أحزمة وإكسسوارات",
+   "categoryEn": "Straps & Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-37",
+   "titleAr": "ساعة كوارتز يابانية",
+   "titleEn": "Japanese Quartz Watch",
+   "descriptionAr": "ساعة كوارتز يابانية — تشطيب فاخر وضمان معتمد، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Japanese Quartz Watch — luxury finishing and certified warranty, with fast delivery and cash on delivery.",
+   "price": 4800,
+   "compareAtPrice": 6240,
+   "categoryAr": "ساعات كلاسيك",
+   "categoryEn": "Classic Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-38",
+   "titleAr": "ساعة رياضية بعداد خطوات",
+   "titleEn": "Step-Counter Sport Watch",
+   "descriptionAr": "ساعة رياضية بعداد خطوات اختيار عملي بجودة مضمونة وتشطيب فاخر وضمان معتمد.",
+   "descriptionEn": "Step-Counter Sport Watch: a practical pick with guaranteed quality and luxury finishing and certified warranty.",
+   "price": 1750,
+   "categoryAr": "ساعات رياضية",
+   "categoryEn": "Sport Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-39",
+   "titleAr": "طقم ساعتين هدية",
+   "titleEn": "Two-Watch Gift Set",
+   "descriptionAr": "طقم ساعتين هدية بتفاصيل مدروسة وتشطيب فاخر وضمان معتمد.",
+   "descriptionEn": "Two-Watch Gift Set with thoughtful details and luxury finishing and certified warranty.",
+   "price": 7200,
+   "categoryAr": "أحزمة وإكسسوارات",
+   "categoryEn": "Straps & Accessories",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  },
+  {
+   "id": "watches-bank-40",
+   "titleAr": "ساعة ميناء لؤلؤي نسائية",
+   "titleEn": "Pearl Dial Women Watch",
+   "descriptionAr": "ساعة ميناء لؤلؤي نسائية من تشكيلتنا المختارة: تشطيب فاخر وضمان معتمد وسعر واضح.",
+   "descriptionEn": "Pearl Dial Women Watch from our curated collection: luxury finishing and certified warranty at a clear price.",
+   "price": 4400,
+   "compareAtPrice": 5720,
+   "categoryAr": "ساعات كلاسيك",
+   "categoryEn": "Classic Watches",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": [
+    {
+     "name": "أسود",
+     "hex": "#111111"
+    },
+    {
+     "name": "فضي",
+     "hex": "#C0C0C0"
+    },
+    {
+     "name": "ذهبي",
+     "hex": "#C9A227"
+    }
+   ]
+  }
+ ]
+}

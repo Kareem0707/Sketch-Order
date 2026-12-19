@@ -39,7 +39,7 @@ const NICHE_LABELS: Record<string, string> = {
 const SUBSTYLE_LABELS: Record<string, string> = {
   streetwear_oversized: 'ستريت وير',
   classic_atelier: 'كلاسيك',
-  modest_editorial: 'محتشم',
+  modest_editorial: 'عبايات وفساتين',
   culinary_dark: 'مطعم',
   specialty_coffee: 'قهوة وكافيه',
   oriental_oud: 'عود شرقي',

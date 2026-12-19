@@ -11,6 +11,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { ChevronDown, Ruler, Scale } from 'lucide-react';
 import { useStoreLanguage, type StoreLanguage } from './storeLanguage';
 import { deriveSpecialAccentTokens } from '../../utils/special-color-tokens';
+import { deriveActiveCategories, filterByActiveCategory } from '../../lib/activeCategories';
 import { usePrefersReducedMotion } from '../special/primitives/hooks';
 import { useSpecialCommerce, type SpecialCommerceProps } from '../special/SpecialCommerce';
 import { AutoFitText } from './AutoFitText';
@@ -135,15 +136,18 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
   const size = recommend(height, weight);
 
   const visible = useMemo(() => products.filter((p) => p.visible !== false), [products]);
-  const categories = useMemo(
-    () => ['ALL', ...Array.from(new Set(visible.map((p) => p.category).filter(Boolean)))],
-    [visible]);
+  // Tabs from actual resolved products; stale selection fails
+  // safe to ALL (zero empty grids, Task A).
+  const { tabs: categories, active: activeFilter } = useMemo(
+    () => deriveActiveCategories(visible, { allLabel: 'ALL', selected: filter }),
+    [visible, filter],
+  );
   const shown = useMemo(() => {
-    const base = filter === 'ALL' ? visible : visible.filter((p) => p.category === filter);
+    const base = filterByActiveCategory(visible, activeFilter, 'ALL');
     const lead = sil === 'wide' ? /هودي|سويت/ : sil === 'straight' ? /تيشيرت|أساسيات/ : /بناطيل|واسعة/;
     return [...base].sort((a, b) =>
       Number(lead.test(b.category)) - Number(lead.test(a.category)));
-  }, [visible, filter, sil]);
+  }, [visible, activeFilter, sil]);
   const featured = visible[0];
   const flipLang = (next: StoreLanguage) => { setLang(next); onLangChange?.(next); };
   const go = (id: string) => trioScrollTo(rootRef, id, reduced, isCover);

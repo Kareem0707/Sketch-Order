@@ -1446,7 +1446,7 @@ function MeterDesktop({ props, core }: { props: MeterOSProps; core: MeterCore })
             <MerchantLogoMark size={34} />
             <div className="meter-brand" data-paradigm-wordmark>
               <span className="meter-brand-dot" />
-              <span className="meter-brand-name">STORE OS <span style={mono}>// مِتر</span></span>
+              <span className="meter-brand-name">{props.storeName && props.storeName !== 'Meter' ? props.storeName : <>STORE OS <span style={mono}>// مِتر</span></>}</span>
               <span className="meter-brand-ver" style={mono}>DROP 05 • شحن 48 ساعة</span>
             </div>
             <button
@@ -1580,7 +1580,7 @@ function MeterMobile({ props, core }: { props: MeterOSProps; core: MeterCore }) 
         <MerchantLogoMark size={34} />
             <div className="meter-brand" data-paradigm-wordmark>
           <span className="meter-brand-dot" />
-          <span className="meter-brand-name">STORE OS <span style={mono}>// مِتر</span></span>
+          <span className="meter-brand-name">{props.storeName && props.storeName !== 'Meter' ? props.storeName : <>STORE OS <span style={mono}>// مِتر</span></>}</span>
         </div>
         <div className="meter-mstatus-end">
           <button type="button" className="meter-micon-btn" aria-label="بحث سريع" onClick={() => setSpotOpen(true)}>

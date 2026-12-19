@@ -8,6 +8,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, MapPin } from 'lucide-react';
 import { useStoreLanguage, type StoreLanguage } from './storeLanguage';
 import { deriveSpecialAccentTokens } from '../../utils/special-color-tokens';
+import { deriveActiveCategories, filterByActiveCategory } from '../../lib/activeCategories';
 import { usePrefersReducedMotion } from '../special/primitives/hooks';
 import { useSpecialCommerce, type SpecialCommerceProps } from '../special/SpecialCommerce';
 import { AutoFitText } from './AutoFitText';
@@ -87,10 +88,13 @@ export const NoiseStreet: React.FC<NoiseStreetProps> = (props) => {
   const commerce = useSpecialCommerce(props, lang, t, tokens, INK);
 
   const visible = useMemo(() => products.filter((p) => p.visible !== false), [products]);
-  const categories = useMemo(
-    () => ['ALL', ...Array.from(new Set(visible.map((p) => p.category).filter(Boolean)))],
-    [visible]);
-  const shown = filter === 'ALL' ? visible : visible.filter((p) => p.category === filter);
+  // Tabs from actual resolved products; stale selection fails
+  // safe to ALL (zero empty grids, Task A).
+  const { tabs: categories, active: activeFilter } = useMemo(
+    () => deriveActiveCategories(visible, { allLabel: 'ALL', selected: filter }),
+    [visible, filter],
+  );
+  const shown = filterByActiveCategory(visible, activeFilter, 'ALL');
   const deck = visible.slice(0, 3);
   const deckCurrent = deck[deckIdx % Math.max(deck.length, 1)];
   const hotspots = [

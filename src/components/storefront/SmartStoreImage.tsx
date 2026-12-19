@@ -18,9 +18,13 @@
 // swaps once to the original unrewritten src with no srcSet, so the browser
 // cannot keep picking the broken candidate. The guard is keyed to the src
 // prop, so a new src gets a fresh optimized attempt. A caller-supplied
-// onError still fires.
+// onError still fires. If the original also fails while a niche Brand
+// Preview is active (card/preview surfaces), the image walks the
+// verified niche bank via nextVerifiedNicheImage (registry lite),
+// excluding every URL already tried — never the merchant logo/upload.
 import { useState, type ImgHTMLAttributes, type Ref, type SyntheticEvent } from 'react';
 import { getOptimizedImageAttrs, type ImageSlot } from '../../utils/smart-image';
+import { nextNicheImageFallbackLite } from '../../lib/brandPreviewRegistry';
 
 export interface SmartStoreImageProps
   extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'src' | 'srcSet'> {
@@ -51,13 +55,34 @@ export function SmartStoreImage({
   // the current src prop (instead of a boolean + effect) means a src change
   // automatically re-arms the optimized attempt with no stale state.
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  // Niche-bank replacements tried for the current src prop (reset by
+  // keying on src, same pattern as failedSrc).
+  const [nicheFallback, setNicheFallback] = useState<{
+    forSrc: string;
+    current: string;
+    tried: string[];
+  } | null>(null);
+  const activeNicheFallback =
+    nicheFallback && nicheFallback.forSrc === src ? nicheFallback : null;
 
   const attrs = getOptimizedImageAttrs(src, slot);
   const usingFallback = failedSrc === src && attrs.src !== src;
 
   const handleError = (event: SyntheticEvent<HTMLImageElement>) => {
-    if (!usingFallback && attrs.src !== src) {
+    if (!activeNicheFallback && !usingFallback && attrs.src !== src) {
       setFailedSrc(src);
+    } else {
+      // Original (or a niche replacement) failed too: walk to the
+      // next verified niche image, excluding everything tried.
+      const failedUrl = activeNicheFallback?.current ?? src;
+      const tried = [...(activeNicheFallback?.tried ?? []), failedUrl];
+      const next =
+        tried.length <= 5
+          ? nextNicheImageFallbackLite(failedUrl, tried)
+          : null;
+      if (next && !tried.includes(next)) {
+        setNicheFallback({ forSrc: src, current: next, tried });
+      }
     }
     onError?.(event);
   };
@@ -65,9 +90,18 @@ export function SmartStoreImage({
   return (
     <img
       {...rest}
+      data-smart-store-image=""
       ref={ref}
-      src={usingFallback ? src : attrs.src}
-      srcSet={usingFallback ? undefined : attrs.srcSet}
+      src={
+        activeNicheFallback
+          ? activeNicheFallback.current
+          : usingFallback
+            ? src
+            : attrs.src
+      }
+      srcSet={
+        activeNicheFallback || usingFallback ? undefined : attrs.srcSet
+      }
       sizes={sizes ?? attrs.sizes}
       alt={alt}
       decoding={decoding ?? attrs.decoding}

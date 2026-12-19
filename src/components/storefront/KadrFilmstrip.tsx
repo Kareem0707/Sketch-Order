@@ -40,6 +40,7 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import type { CartItem, CustomProduct } from '../../types';
+import { deriveActiveCategories, filterByActiveCategory } from '../../lib/activeCategories';
 import {
   KADR_CONFIG,
   prepaidPrice,
@@ -164,14 +165,13 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
     () => Math.max(0, frames.findIndex((p) => p.id === selected?.id)),
     [frames, selected],
   );
-  const categories = useMemo(() => {
-    const seen = new Set<string>();
-    for (const p of products) seen.add(p.category);
-    return ['الكل', ...[...seen].filter((c) => c !== 'الكل')];
-  }, [products]);
-  const visibleProducts = useMemo(
-    () => (filter === 'الكل' ? products : products.filter((p) => p.category === filter)),
+  const { tabs: categories, active: activeFilter } = useMemo(
+    () => deriveActiveCategories(products, { selected: filter }),
     [products, filter],
+  );
+  const visibleProducts = useMemo(
+    () => filterByActiveCategory(products, activeFilter),
+    [products, activeFilter],
   );
 
   // --- kit lookups ---
@@ -774,11 +774,11 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
                 onClick={() => setFilter(c)}
                 className="rounded-full px-3.5 py-1.5 text-xs font-black transition-all"
                 style={
-                  filter === c
+                  activeFilter === c
                     ? { backgroundColor: '#D9A441', color: '#16130F' }
                     : { backgroundColor: 'rgba(242,237,227,0.08)', color: '#F2EDE3', border: '1px solid rgba(242,237,227,0.18)' }
                 }
-                aria-pressed={filter === c}
+                aria-pressed={activeFilter === c}
               >
                 {c}
               </button>

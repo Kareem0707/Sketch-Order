@@ -47,6 +47,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { CartItem, CustomProduct } from '../../types';
+import { deriveActiveCategories, filterByActiveCategory } from '../../lib/activeCategories';
 import {
   MIHWAR_CONFIG,
   prepaidPrice,
@@ -193,16 +194,14 @@ export const MihwarBento: React.FC<MihwarBentoProps> = (props) => {
   const heroTile = useMemo(() => tiles[0] ?? watch, [tiles, watch]);
   const otherTiles = useMemo(() => tiles.slice(1), [tiles]);
 
-  const categories = useMemo(() => {
-    const seen = new Set<string>(['الكل']);
-    for (const p of tiles) if (p.category) seen.add(p.category);
-    return [...seen];
-  }, [tiles]);
+  const { tabs: categories, active: activeCategory } = useMemo(
+    () => deriveActiveCategories(otherTiles, { selected: category }),
+    [otherTiles, category],
+  );
 
   const visibleTiles = useMemo(
-    (): CustomProduct[] =>
-      category === 'الكل' ? otherTiles : otherTiles.filter((p) => p.category === category),
-    [category, otherTiles],
+    (): CustomProduct[] => filterByActiveCategory(otherTiles, activeCategory),
+    [activeCategory, otherTiles],
   );
 
   // --- hero order totals: bundle first, then prepaid −5% ---
@@ -536,11 +535,11 @@ export const MihwarBento: React.FC<MihwarBentoProps> = (props) => {
                 onClick={() => setCategory(c)}
                 className="rounded-full px-3.5 py-1.5 text-xs font-black transition-all"
                 style={
-                  category === c
+                  activeCategory === c
                     ? { backgroundColor: '#D9A441', color: '#101216' }
                     : { backgroundColor: 'rgba(255,255,255,0.07)', color: '#F2F3F5', border: '1px solid rgba(255,255,255,0.12)' }
                 }
-                aria-pressed={category === c}
+                aria-pressed={activeCategory === c}
               >
                 {c}
               </button>

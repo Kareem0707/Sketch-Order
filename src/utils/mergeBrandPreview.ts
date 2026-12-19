@@ -19,7 +19,19 @@ import type {
 } from '../context/GlobalBrandPreviewContext';
 import { generateStoreSlug } from './auto-slugify';
 import { safeUrl } from './safe-url';
-import { getLoadedNicheEngine } from '../lib/brandPreviewRegistry';
+import {
+  dedupeNicheProductImages,
+  floorSuggestionsFor,
+  getLoadedNicheEngine,
+  nicheSuggestionCopyFor,
+  nicheSuggestionProductsFor,
+  type NicheSuggestionRow,
+} from '../lib/brandPreviewRegistry';
+import {
+  ensureProductFloor,
+  floorSuggestionsFromProducts,
+} from '../lib/productFloor';
+import { deriveActiveCategories } from '../lib/activeCategories';
 import {
   brandPreviewNicheRelation,
   HARDCODED_COPY_TEMPLATE_IDS,
@@ -129,25 +141,32 @@ export function mergePreviewProducts(
     engine.isBrandPreviewNiche(preview.niche) &&
     preview.smartComplete === true &&
     mine.length < 2
-      ? engine
-          .smartCompleteSuggestions(preview.niche, preview.subStyle, templateSlug)
-          .products.slice(0, 4 - mine.length)
+      ? nicheSuggestionProductsFor(
+          preview.niche,
+          preview.subStyle,
+          templateSlug,
+        ).slice(0, 4 - mine.length)
       : [];
   const adaptedNiche =
     adapted && engine && preview?.niche && engine.isBrandPreviewNiche(preview.niche)
       ? preview.niche
       : undefined;
   if (mine.length === 0 && smart.length === 0 && !adaptedNiche) {
-    return templateProducts;
+    if (templateProducts.length >= 12) return templateProducts;
+    return ensureProductFloor(templateProducts, {
+      suggestions: floorSuggestionsFor(preview?.niche, templateSlug).length
+        ? floorSuggestionsFor(preview?.niche, templateSlug)
+        : floorSuggestionsFromProducts(templateProducts),
+      fallbackImage,
+      defaultCategory: previewCategories(preview)[0],
+    });
   }
 
-  const selection = nicheSelectionFor(
-    preview,
-    templateSlug,
-    mine.length + smart.length,
-    relation,
-  );
+  // One allocator slice for head + tail + floor spares (<=32 rows):
+  // unique images per row, no cycling a 12-image slice.
+  const selection = nicheSelectionFor(preview, templateSlug, 40, relation);
   const categories = previewCategories(preview);
+  const preserveImageIds = new Set<string>();
   const converted: CustomProduct[] = mine.map((product, index) => {
     const inherited =
       templateProducts.length > 0
@@ -172,6 +191,7 @@ export function mergePreviewProducts(
       (adapted ? productUrls[product.id] : undefined) ||
       inherited?.imageUrl ||
       fallbackImage;
+    if (ownUpload) preserveImageIds.add(`brand-preview-${product.id}`);
     const price = finiteNonNeg(product.price);
     const compareAt = finiteNonNeg(product.compareAtPrice ?? product.compareAt);
     const convertedProduct: CustomProduct = {
@@ -216,30 +236,74 @@ export function mergePreviewProducts(
       price: product.price,
       category: product.category || categories[0] || 'عام',
       imageUrl,
-      sizes: [...PREVIEW_SIZES],
+      sizes: product.sizes?.length ? [...product.sizes] : [...PREVIEW_SIZES],
       visible: true,
     };
+    if (product.compareAtPrice && product.compareAtPrice > product.price) {
+      convertedProduct.originalPrice = product.compareAtPrice;
+    }
+    if (product.colors?.length) {
+      convertedProduct.colors = product.colors.map((c) => ({ ...c }));
+    }
     if (product.description) convertedProduct.description = product.description;
     if (imageUrl) convertedProduct.gallery = [imageUrl];
     return convertedProduct;
   });
 
   const head = [...converted, ...suggested];
-  if (preview?.productMergeMode === 'only_mine') return head;
-  if (!adaptedNiche || !engine) return [...head, ...templateProducts];
+  const floor = (rows: CustomProduct[]): CustomProduct[] => {
+    const floored = ensureProductFloor(rows, {
+      suggestions: floorSuggestionsFor(preview?.niche, templateSlug).length
+        ? floorSuggestionsFor(preview?.niche, templateSlug)
+        : floorSuggestionsFromProducts(templateProducts),
+      fallbackImage,
+      imageForSlot: (slot) => selection?.products[slot],
+      defaultCategory: categories[0],
+      defaultSizes: [...PREVIEW_SIZES],
+    });
+    return adaptedNiche
+      ? dedupeNicheProductImages(floored, {
+          niche: adaptedNiche,
+          subStyle: preview?.subStyle,
+          spareImages: selection?.products ?? [],
+          excludeImages: [fallbackImage],
+          preserveIds: preserveImageIds,
+        })
+      : floored;
+  };
+  if (preview?.productMergeMode === 'only_mine') return floor(head);
+  if (!adaptedNiche || !engine) return floor([...head, ...templateProducts]);
   // Module 3 zero-leftover tail: off-niche template products are
-  // fully transformed to seeded niche copy (title/category/
-  // description from the 18-product bank, niche image cycling) —
-  // no pizza/plant/keyboard strings survive in a fashion store.
-  const bank = engine.smartCompleteSuggestions(
+  // fully transformed to seeded niche copy — the lazy copy bank's
+  // 40 complete rows (rotation continuing after the head, titles
+  // already shown skipped) once loaded, so title/description stay
+  // unique across the adapted catalog; no pizza/plant/keyboard
+  // strings survive in a fashion store.
+  const bankRows = nicheSuggestionProductsFor(
     adaptedNiche,
     preview?.subStyle,
     templateSlug,
   );
-  const tailSelection = nicheSelectionFor(preview, templateSlug, 12, relation);
+  const bankCategories =
+    nicheSuggestionCopyFor(adaptedNiche, templateSlug)?.categories ??
+    engine.smartCompleteSuggestions(adaptedNiche, preview?.subStyle, templateSlug)
+      .categories;
+  const usedTitles = new Set(head.map((row) => row.name.trim().toLowerCase()));
+  let bankCursor = head.length;
+  const nextSuggestion = (): NicheSuggestionRow | undefined => {
+    for (let probe = 0; probe < bankRows.length; probe += 1) {
+      const candidate = bankRows[(bankCursor + probe) % bankRows.length];
+      if (candidate && !usedTitles.has(candidate.title.trim().toLowerCase())) {
+        bankCursor = bankCursor + probe + 1;
+        usedTitles.add(candidate.title.trim().toLowerCase());
+        return candidate;
+      }
+    }
+    return undefined;
+  };
   const tail = templateProducts.map((product, i) => {
     const slot = head.length + i;
-    const suggestion = bank.products[slot % bank.products.length];
+    const suggestion = nextSuggestion();
     const imageUrl =
       (adaptedNiche === 'fashion' && engine
         ? engine.fashionGarmentImageUrl(
@@ -248,19 +312,28 @@ export function mergePreviewProducts(
             slot,
           ) ?? undefined
         : undefined) ||
-      tailSelection?.products[slot % Math.max(1, tailSelection.products.length)] ||
+      selection?.products[slot] ||
       product.imageUrl;
     return {
       ...product,
       name: suggestion?.title || product.name,
       price: suggestion?.price ?? product.price,
-      category: suggestion?.category || categories[0] || bank.categories[0] || 'عام',
+      ...(suggestion?.compareAtPrice &&
+      suggestion.compareAtPrice > suggestion.price
+        ? { originalPrice: suggestion.compareAtPrice }
+        : {}),
+      ...(suggestion?.sizes?.length ? { sizes: [...suggestion.sizes] } : {}),
+      ...(suggestion?.colors?.length
+        ? { colors: suggestion.colors.map((c) => ({ ...c })) }
+        : {}),
+      category:
+        suggestion?.category || categories[0] || bankCategories[0] || 'عام',
       description: suggestion?.description || '',
       imageUrl,
       gallery: imageUrl ? [imageUrl] : product.gallery,
     };
   });
-  return [...head, ...tail];
+  return floor([...head, ...tail]);
 }
 
 function hasAnyPreviewField(
@@ -345,13 +418,30 @@ export function applyBrandPreviewToConfig(
   // into smartComplete OR the template is off-niche (module 1
   // full transform: copy adapts even without the toggle).
   // Same-niche never receives suggestion copy — native copy wins.
-  const suggestions =
+  const engineSuggestions =
     engine &&
     nicheValid &&
     relation !== 'same' &&
     (preview.smartComplete === true || adapted)
       ? engine.smartCompleteSuggestions(nicheValid, preview.subStyle, config.templateId)
       : null;
+  // Lazy copy bank (30 Arabic variants + bank categories) wins when
+  // loaded; the engine bank is the pre-load fallback.
+  const copyBankCopy = engineSuggestions
+    ? nicheSuggestionCopyFor(nicheValid, config.templateId)
+    : null;
+  const suggestions = engineSuggestions
+    ? {
+        ...engineSuggestions,
+        ...(copyBankCopy
+          ? {
+              heroTitle: copyBankCopy.heroTitle,
+              description: copyBankCopy.description,
+              categories: copyBankCopy.categories,
+            }
+          : {}),
+      }
+    : null;
 
   const description =
     clean(preview.description) || (suggestions?.description ?? '');
@@ -421,13 +511,33 @@ export function applyBrandPreviewToConfig(
   );
 
   const categories = previewCategories(preview);
-  if (categories.length > 0) {
+  if (nicheValid) {
+    // Niche active (adapted, same, or general): tabs derive from
+    // the actual floored products — preferred order merchant
+    // categories, then suggestion categories, then the native list
+    // — so no tab is ever empty (general smartComplete categories
+    // like الأكثر مبيعاً orphaned native catalogs before). Same-
+    // niche keeps every populated native tab (no 4-cap truncation).
+    const preferred = [
+      ...categories,
+      ...(suggestions?.categories ?? []),
+      ...(config.categories ?? []),
+    ];
+    next.categories = deriveActiveCategories(next.products, {
+      preferredOrder: preferred,
+      maxTabs:
+        relation === 'same'
+          ? Math.max(MAX_CATEGORIES, (config.categories ?? []).length)
+          : MAX_CATEGORIES,
+    }).categories;
+    if (next.categories.length === 0 && categories.length > 0) {
+      next.categories = categories;
+    }
+  } else if (categories.length > 0) {
     // Explicit merchant categories replace on every relation;
     // same-niche card surfaces merge for display, the bought
     // config keeps exactly what the merchant entered.
     next.categories = categories;
-  } else if (suggestions && suggestions.categories.length > 0) {
-    next.categories = suggestions.categories.slice(0, MAX_CATEGORIES);
   } else if (preview.productMergeMode === 'only_mine') {
     // Only-mine products with their own categories: the category bar
     // must match the products actually shown, not the template's.
@@ -507,9 +617,27 @@ export function applyBrandPreviewToConfig(
         heroImage,
         ...next.products.map((prod) => prod.imageUrl),
       ],
+      // Merchant niche copy is Arabic, so adaptation replacements
+      // are Arabic pools even on English-native templates (Inferno
+      // storeLanguage 'en' leaked Streetwear/Essentials copy).
+      lang: 'ar',
     });
     for (const [from, to] of Object.entries(adaptation.copy)) {
-      mapExact(from, to);
+      const existing = overrides[from.trim()];
+      if (
+        existing !== undefined &&
+        existing !== to &&
+        (/[A-Za-z]{3,}/.test(existing) ||
+          engine.isOffNicheText(existing, nicheValid) ||
+          /لوحة تحكم|محتشم|The Perfect Bite/.test(existing))
+      ) {
+        // A stale English/off-niche override must not survive an
+        // Arabic niche adaptation; merchant Arabic copy still wins.
+        overrides[from.trim()] = to;
+        overridesChanged = true;
+      } else {
+        mapExact(from, to);
+      }
     }
     const imageOverrides: Record<string, string> = {
       ...(config.imageOverrides ?? {}),

@@ -13,7 +13,13 @@ import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { Navbar } from './Navbar';
 import { HeroSection } from './HeroSection';
 import { FloatingBottomNav, type BottomNavTabId } from './FloatingBottomNav';
-import { PageScrollBar } from './ScrollBar';
+// Bundle trim (2026-12-19): the decorative right-edge scrollbar
+// overlay lazy-loads off the home first-paint chunk (same pattern
+// as the mobile scroll companions below); it mounts immediately
+// after its chunk arrives, with no layout or behavior change.
+const PageScrollBar = React.lazy(() =>
+  import('./ScrollBar').then((m) => ({ default: m.PageScrollBar })),
+);
 import { CoreFeaturesSection } from './CoreFeaturesSection';
 // Phase 1.6: below-fold sections load away from first paint —
 // mounted when they approach the viewport (800px margin), at
@@ -375,7 +381,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       </Suspense>
 
       {/* Page scrollbar (right-edge progress thumb). */}
-      <PageScrollBar />
+      <Suspense fallback={null}>
+        <PageScrollBar />
+      </Suspense>
     </div>
   );
 };

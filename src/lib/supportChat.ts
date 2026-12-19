@@ -13,7 +13,25 @@ import { getRestAccessToken } from './restClient';
 import { getStoredGoogleProfile } from '../services/googleAuthService';
 import { GOOGLE_CREDENTIAL_KEY } from './userScope';
 import { safeLocalSet, safeJsonParse } from './safe';
-import { convertImageToWebP, isHeicFile } from '../utils/high-res-uploader';
+// Bundle trim (2026-12-19): high-res-uploader is dynamic-imported
+// inside uploadSupportFiles only when an image is actually attached,
+// so the support widget on home/templates no longer downloads the
+// image-conversion pipeline (~2.2 KB gz) on first visit. Behavior
+// is unchanged: conversion still runs before the upload ticket.
+const isHeicFile = (file: File): boolean => {
+  const mime = file.type.toLowerCase();
+  const ext = file.name.includes('.')
+    ? (file.name.split('.').pop() ?? '').toLowerCase()
+    : '';
+  return (
+    mime === 'image/heic' ||
+    mime === 'image/heif' ||
+    mime === 'image/heic-sequence' ||
+    mime === 'image/heif-sequence' ||
+    ext === 'heic' ||
+    ext === 'heif'
+  );
+};
 
 export const MASCOT_SRC = '/brand/support-mascot.png';
 export const MASCOT_FALLBACK_SRC = '/brand/sketch-order-mascot-seal.png';
@@ -298,10 +316,21 @@ export async function uploadSupportFiles(
   // documents upload untouched. An undecodable image (HEIC on
   // desktop Chrome) throws a clear Arabic error; nothing uploads.
   const files: File[] = [];
+  let convertImageToWebP:
+    | ((file: File, slot: 'support') => Promise<File>)
+    | null = null;
   for (const file of pickedFiles) {
     const isImage =
       file.type.toLowerCase().startsWith('image/') || isHeicFile(file);
-    files.push(isImage ? await convertImageToWebP(file, 'support') : file);
+    if (isImage && !convertImageToWebP) {
+      convertImageToWebP = (await import('../utils/high-res-uploader'))
+        .convertImageToWebP;
+    }
+    files.push(
+      isImage && convertImageToWebP
+        ? await convertImageToWebP(file, 'support')
+        : file,
+    );
   }
   const { uploads } = await apiJson<{ uploads: UploadTicket[] }>('/api/support/upload', {
     method: 'POST',

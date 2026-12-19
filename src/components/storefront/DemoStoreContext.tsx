@@ -25,6 +25,7 @@ import React, {
 import type { CustomProduct } from '../../types';
 import type { TemplateCardTheme } from '../templateCardComposition';
 import { isHiddenProduct, isSoldOut } from './productVariants';
+import { deriveActiveCategories } from '../../lib/activeCategories';
 
 export interface DemoCartLine {
   key: string;
@@ -143,13 +144,19 @@ export function demoCategoryMatches(category: string, product: CustomProduct): b
 }
 
 export function filterableCategoriesFor(theme: TemplateCardTheme): string[] {
+  // Tabs from actual resolved products (Task A): stem-matched
+  // display categories first (populated only), then every actual
+  // product category the display list missed.
+  const actual = deriveActiveCategories(
+    theme.products.filter((p) => !isHiddenProduct(p)),
+  ).categories;
   const out: string[] = ['الكل'];
   for (const c of theme.categories) {
-    if (c === 'الكل') continue;
+    if (c === 'الكل' || out.includes(c)) continue;
     if (theme.products.some((p) => demoCategoryMatches(c, p))) out.push(c);
   }
-  for (const c of [...new Set(theme.products.filter((p) => !isHiddenProduct(p)).map((p) => p.category))]) {
-    if (c && c !== 'الكل' && !out.includes(c)) out.push(c);
+  for (const c of actual) {
+    if (!out.includes(c)) out.push(c);
   }
   return out;
 }
@@ -251,17 +258,21 @@ export const StoreCartProvider: React.FC<{
   }, [lines]);
 
   const filterableCategories = useMemo(() => filterableCategoriesFor(theme), [theme]);
+  // Failsafe reset to الكل when adaptation orphans the selection.
+  const effectiveCategory = filterableCategories.includes(activeCategory)
+    ? activeCategory
+    : 'الكل';
 
   const visibleProducts = useMemo(() => {
     const q = normAr(searchQuery);
     return theme.products.filter((p) => {
       if (isHiddenProduct(p)) return false; // Module 7: إظهار في المتجر off
-      if (!demoCategoryMatches(activeCategory, p)) return false;
+      if (!demoCategoryMatches(effectiveCategory, p)) return false;
       if (offersOnly && !(p.originalPrice && p.originalPrice > p.price)) return false;
       if (q !== '' && !normAr(p.name).includes(q) && !normAr(p.category).includes(q)) return false;
       return true;
     });
-  }, [theme, activeCategory, offersOnly, searchQuery]);
+  }, [theme, effectiveCategory, offersOnly, searchQuery]);
 
   const value: DemoStoreValue = {
     theme,
@@ -274,7 +285,7 @@ export const StoreCartProvider: React.FC<{
     updateQty,
     removeItem,
     clearCart,
-    activeCategory,
+    activeCategory: effectiveCategory,
     setActiveCategory,
     offersOnly,
     setOffersOnly,

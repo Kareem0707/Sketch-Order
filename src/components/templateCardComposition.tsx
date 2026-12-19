@@ -176,6 +176,7 @@ import {
   isBrandPreviewAdapted,
 } from '../lib/brandPreviewNicheMatch';
 import { ImageOverrideBoundary } from './storefront/ImageOverrideBoundary';
+import { deriveActiveCategories } from '../lib/activeCategories';
 
 // ---------------------------------------------------------------------------
 // Cover-mini image context (Module 2 blur fix, 2026-12-15).
@@ -494,11 +495,21 @@ export function templateCardTheme(
     // Real adaptation overrides (2026-12-19): native hardcoded
     // copy/photos -> niche variants. Badge is honest: it renders
     // only when overrides actually exist (engine loaded + adapted).
+    // Tabs/categories from the actual merged products (preferred:
+    // merchant/suggestion order) — never an orphaned native list.
+    rawCats = deriveActiveCategories(products, {
+      preferredOrder: rawCats,
+    }).tabs;
     const adaptation = adapted
       ? adaptationOverridesLite(template.id, d, relation, {
           forceAll: HARDCODED_COPY_TEMPLATE_IDS.has(template.id),
           categories: rawCats.filter((c) => c !== 'الكل'),
           imageTargets: [heroUrl],
+          // Card/demo surfaces are Arabic-first and merchant niche
+          // copy is Arabic: English native hero/subtitle maps to
+          // Arabic niche copy (no English leak, Task A). Studio/Buy
+          // merge passes config.storeLanguage instead.
+          lang: 'ar',
         })
       : null;
     if (adaptation) {
@@ -1288,7 +1299,7 @@ const QuickAddButton: React.FC<{ theme: TemplateCardTheme; product: CustomProduc
     <button
       type="button"
       disabled={soldOut}
-      aria-label={soldOut ? `${st('نفذت الكمية')} — ${product.name}` : `${st('أضف')} ${product.name} ${st('للسلة')}`}
+      aria-label={soldOut ? `${st('نفذت الكمية')} — ${product.name}` : `${st('أضف للسلة')}: ${product.name}`}
       onClick={(e) => {
         e.stopPropagation();
         if (soldOut) return;
@@ -1377,7 +1388,7 @@ const InteractiveProductCard: React.FC<{
           }}
           className="absolute inset-x-3 bottom-3 hidden h-10 items-center justify-center rounded-full text-[13px] font-black opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100 @[64rem]:flex disabled:cursor-not-allowed"
           style={{ backgroundColor: added ? '#14532D' : theme.accentStrong, color: added ? '#FFFFFF' : theme.onAccent }}
-          aria-label={soldOut ? `${st('نفذت الكمية')} — ${product.name}` : `${st('أضف')} ${product.name} ${st('للسلة')}`}
+          aria-label={soldOut ? `${st('نفذت الكمية')} — ${product.name}` : `${st('أضف للسلة')}: ${product.name}`}
         >
           {soldOut ? st('نفذت الكمية') : added ? st('✓ تمت الإضافة') : st('أضف للسلة')}
         </button>
@@ -1834,12 +1845,24 @@ const MiniProductsInteractive: React.FC<MiniProps> = ({ theme, t, stage, fill })
       );
     }
     case 'gallery': {
+      // Filtered sets can hold 1-2 products (category tab): the
+      // 3-slot gallery must not map undefined slots (crash on tab
+      // click, port/glowify 2026-12-19). Small sets use the grid.
+      if (prods.length < 3) {
+        return (
+          <div ref={animParent} className={`grid grid-cols-2 @[64rem]:grid-cols-4 ${gap} @[64rem]:gap-6 ${fillGrid}`}>
+            {prods.map((p) => (
+              <InteractiveProductCard key={p.id} theme={theme} product={p} stage={stage} />
+            ))}
+          </div>
+        );
+      }
       // Module 3 cover rule: name + price rows BELOW each photo in
       // flex flow (was a tag chip / price chip floating on the image,
       // and the product names never showed at all).
       const [p0, p1, p2] = prods;
       const nameRow = (p: CustomProduct, big?: boolean) => (
-        <div className="flex shrink-0 items-baseline justify-between gap-1.5 px-1 pt-1 @[64rem]:px-2 @[64rem]:pt-2">
+        <div className="flex shrink-0 items-center justify-between gap-1.5 px-1 pt-1 @[64rem]:px-2 @[64rem]:pt-2">
           <span
             className={`min-w-0 truncate font-bold ${big ? 'text-[8px] @[64rem]:text-[15px]' : 'text-[7px] @[64rem]:text-[13px]'}`}
             style={{ color: theme.textColor }}
@@ -1852,36 +1875,47 @@ const MiniProductsInteractive: React.FC<MiniProps> = ({ theme, t, stage, fill })
           >
             <StorePrice product={p} />
           </span>
+          <QuickAddButton theme={theme} product={p} className="h-6 w-6 shrink-0 text-[13px] leading-none @[64rem]:h-8 @[64rem]:w-8" />
+        </div>
+      );
+      const slot = (p: CustomProduct, big?: boolean) => (
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => demo?.setQuickView(p)}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); demo?.setQuickView(p); } }}
+          className="flex min-h-0 flex-1 cursor-pointer flex-col"
+          data-demo-product={p.id}
+          aria-label={p.name}
+        >
+          <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl">
+            <CoverSmartImage
+              src={p.imageUrl}
+              alt={p.name}
+              className="absolute inset-0 h-full w-full object-cover"
+              loading="lazy"
+            />
+          </div>
+          {nameRow(p, big)}
         </div>
       );
       return (
-        <div className={`grid grid-cols-5 ${gap} ${stage ? 'h-[15cqw]' : fill ? 'flex-1' : 'aspect-[16/10] @[64rem]:aspect-[16/7]'}`}>
-          <div className="col-span-3 flex min-h-0 flex-col">
-            <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl">
-              <CoverSmartImage
-                src={p0.imageUrl}
-                alt={p0.name}
-                className="absolute inset-0 h-full w-full object-cover"
-                loading="lazy"
-              />
+        <div className="flex flex-col gap-[clamp(6px,3cqw,12px)] @[64rem]:gap-6">
+          <div className={`grid grid-cols-5 ${gap} ${stage ? 'h-[15cqw]' : fill ? 'flex-1' : 'aspect-[16/10] @[64rem]:aspect-[16/7]'}`}>
+            <div className="col-span-3 flex min-h-0 flex-col">{slot(p0, true)}</div>
+            <div className="col-span-2 flex min-h-0 flex-col gap-[clamp(6px,3cqw,12px)]">
+              {[p1, p2].map((p) => (
+                <React.Fragment key={p.id}>{slot(p)}</React.Fragment>
+              ))}
             </div>
-            {nameRow(p0, true)}
           </div>
-          <div className="col-span-2 flex min-h-0 flex-col gap-[clamp(6px,3cqw,12px)]">
-            {[p1, p2].map((p) => (
-              <div key={p.id} className="flex min-h-0 flex-1 flex-col">
-                <div className="relative min-h-0 flex-1 overflow-hidden rounded-2xl">
-                  <CoverSmartImage
-                    src={p.imageUrl}
-                    alt={p.name}
-                    className="absolute inset-0 h-full w-full object-cover"
-                    loading="lazy"
-                  />
-                </div>
-                {nameRow(p)}
-              </div>
-            ))}
-          </div>
+          {prods.length > 3 && (
+            <div ref={animParent} className={`grid grid-cols-2 @[64rem]:grid-cols-4 ${gap} @[64rem]:gap-6`}>
+              {prods.slice(3).map((p) => (
+                <InteractiveProductCard key={p.id} theme={theme} product={p} stage={stage} />
+              ))}
+            </div>
+          )}
         </div>
       );
     }

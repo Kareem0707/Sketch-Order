@@ -1,0 +1,1044 @@
+{
+ "niche": "car_care",
+ "version": 1,
+ "categoriesAr": [
+  "غسيل وتلميع",
+  "حماية سيراميك",
+  "عناية داخلية",
+  "زيوت وصيانة"
+ ],
+ "categoriesEn": [
+  "Wash & Polish",
+  "Ceramic Protection",
+  "Interior Care",
+  "Oil & Maintenance"
+ ],
+ "variants": [
+  {
+   "id": "car_care-v1",
+   "ar": {
+    "heroTitle": "عناية بالسيارات يبدأ من هنا",
+    "subtitle": "جودة تليق بعربيتك وحماية تدوم — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "غسيل وتلميع",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Car Care Starts Here",
+    "subtitle": "quality your car deserves, lasting protection — order now with cash on delivery to your door.",
+    "eyebrow": "Wash & Polish",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "car_care-v2",
+   "ar": {
+    "heroTitle": "عناية بالسيارات على مزاجك",
+    "subtitle": "تشكيلة مختارة من عناية بالسيارات، جودة تليق بعربيتك وحماية تدوم، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "حماية سيراميك",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Car Care Your Way",
+    "subtitle": "A curated Car Care collection, quality your car deserves, lasting protection, clear prices at first glance.",
+    "eyebrow": "Ceramic Protection",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "car_care-v3",
+   "ar": {
+    "heroTitle": "أحلى عناية بالسيارات في مكان واحد",
+    "subtitle": "جودة تليق بعربيتك وحماية تدوم وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "عناية داخلية",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "The Best Car Care in One Place",
+    "subtitle": "quality your car deserves, lasting protection and an easy shopping experience from click to delivery.",
+    "eyebrow": "Interior Care",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "car_care-v4",
+   "ar": {
+    "heroTitle": "عناية بالسيارات بجودة تليق بيك",
+    "subtitle": "اختر عناية بالسيارات اللي يناسبك: جودة تليق بعربيتك وحماية تدوم واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "زيوت وصيانة",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Car Care with Quality You Deserve",
+    "subtitle": "Pick the Car Care that fits you: quality your car deserves, lasting protection and easy 14-day exchange.",
+    "eyebrow": "Oil & Maintenance",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "car_care-v5",
+   "ar": {
+    "heroTitle": "تشكيلة عناية بالسيارات مختارة بعناية",
+    "subtitle": "جودة تليق بعربيتك وحماية تدوم — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "غسيل وتلميع",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "A Carefully Curated Car Care Collection",
+    "subtitle": "quality your car deserves, lasting protection — quality you can rely on in every order.",
+    "eyebrow": "Wash & Polish",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "car_care-v6",
+   "ar": {
+    "heroTitle": "عناية بالسيارات لكل يوم وكل مناسبة",
+    "subtitle": "جودة تليق بعربيتك وحماية تدوم — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "حماية سيراميك",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Car Care for Every Day",
+    "subtitle": "quality your car deserves, lasting protection — order now with cash on delivery to your door.",
+    "eyebrow": "Ceramic Protection",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "car_care-v7",
+   "ar": {
+    "heroTitle": "اكتشف عناية بالسيارات الجديد",
+    "subtitle": "تشكيلة مختارة من عناية بالسيارات، جودة تليق بعربيتك وحماية تدوم، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "عناية داخلية",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Discover New Car Care",
+    "subtitle": "A curated Car Care collection, quality your car deserves, lasting protection, clear prices at first glance.",
+    "eyebrow": "Interior Care",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "car_care-v8",
+   "ar": {
+    "heroTitle": "عناية بالسيارات بأسعار واضحة",
+    "subtitle": "جودة تليق بعربيتك وحماية تدوم وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "زيوت وصيانة",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Car Care at Clear Prices",
+    "subtitle": "quality your car deserves, lasting protection and an easy shopping experience from click to delivery.",
+    "eyebrow": "Oil & Maintenance",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "car_care-v9",
+   "ar": {
+    "heroTitle": "عناية بالسيارات وصل حديثاً",
+    "subtitle": "اختر عناية بالسيارات اللي يناسبك: جودة تليق بعربيتك وحماية تدوم واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "غسيل وتلميع",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Fresh Car Care Just Arrived",
+    "subtitle": "Pick the Car Care that fits you: quality your car deserves, lasting protection and easy 14-day exchange.",
+    "eyebrow": "Wash & Polish",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "car_care-v10",
+   "ar": {
+    "heroTitle": "أفضل عناية بالسيارات لهذا الموسم",
+    "subtitle": "جودة تليق بعربيتك وحماية تدوم — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "حماية سيراميك",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "The Best Car Care This Season",
+    "subtitle": "quality your car deserves, lasting protection — quality you can rely on in every order.",
+    "eyebrow": "Ceramic Protection",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "car_care-v11",
+   "ar": {
+    "heroTitle": "عناية بالسيارات بذوق هادي وراقي",
+    "subtitle": "جودة تليق بعربيتك وحماية تدوم — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "عناية داخلية",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Car Care with Calm Elegant Taste",
+    "subtitle": "quality your car deserves, lasting protection — order now with cash on delivery to your door.",
+    "eyebrow": "Interior Care",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "car_care-v12",
+   "ar": {
+    "heroTitle": "عناية بالسيارات يجمع الجودة والسعر",
+    "subtitle": "تشكيلة مختارة من عناية بالسيارات، جودة تليق بعربيتك وحماية تدوم، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "زيوت وصيانة",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Car Care Where Quality Meets Price",
+    "subtitle": "A curated Car Care collection, quality your car deserves, lasting protection, clear prices at first glance.",
+    "eyebrow": "Oil & Maintenance",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "car_care-v13",
+   "ar": {
+    "heroTitle": "خلي عناية بالسيارات اختيارك الأول",
+    "subtitle": "جودة تليق بعربيتك وحماية تدوم وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "غسيل وتلميع",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Make Car Care Your First Choice",
+    "subtitle": "quality your car deserves, lasting protection and an easy shopping experience from click to delivery.",
+    "eyebrow": "Wash & Polish",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "car_care-v14",
+   "ar": {
+    "heroTitle": "عناية بالسيارات بتفاصيل مظبوطة",
+    "subtitle": "اختر عناية بالسيارات اللي يناسبك: جودة تليق بعربيتك وحماية تدوم واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "حماية سيراميك",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Car Care with Perfect Details",
+    "subtitle": "Pick the Car Care that fits you: quality your car deserves, lasting protection and easy 14-day exchange.",
+    "eyebrow": "Ceramic Protection",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "car_care-v15",
+   "ar": {
+    "heroTitle": "تشكيلة عناية بالسيارات ما تتفوتش",
+    "subtitle": "جودة تليق بعربيتك وحماية تدوم — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "عناية داخلية",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "A Car Care Collection Not to Miss",
+    "subtitle": "quality your car deserves, lasting protection — quality you can rely on in every order.",
+    "eyebrow": "Interior Care",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "car_care-v16",
+   "ar": {
+    "heroTitle": "عناية بالسيارات من القلب لبيتك",
+    "subtitle": "جودة تليق بعربيتك وحماية تدوم — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "زيوت وصيانة",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Car Care from Our Heart to Your Home",
+    "subtitle": "quality your car deserves, lasting protection — order now with cash on delivery to your door.",
+    "eyebrow": "Oil & Maintenance",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "car_care-v17",
+   "ar": {
+    "heroTitle": "عناية بالسيارات عملي وأنيق",
+    "subtitle": "تشكيلة مختارة من عناية بالسيارات، جودة تليق بعربيتك وحماية تدوم، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "غسيل وتلميع",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Practical Elegant Car Care",
+    "subtitle": "A curated Car Care collection, quality your car deserves, lasting protection, clear prices at first glance.",
+    "eyebrow": "Wash & Polish",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "car_care-v18",
+   "ar": {
+    "heroTitle": "أحدث صيحات عناية بالسيارات",
+    "subtitle": "جودة تليق بعربيتك وحماية تدوم وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "حماية سيراميك",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "The Latest Car Care Trends",
+    "subtitle": "quality your car deserves, lasting protection and an easy shopping experience from click to delivery.",
+    "eyebrow": "Ceramic Protection",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "car_care-v19",
+   "ar": {
+    "heroTitle": "عناية بالسيارات يستاهل التجربة",
+    "subtitle": "اختر عناية بالسيارات اللي يناسبك: جودة تليق بعربيتك وحماية تدوم واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "عناية داخلية",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Car Care Worth Trying",
+    "subtitle": "Pick the Car Care that fits you: quality your car deserves, lasting protection and easy 14-day exchange.",
+    "eyebrow": "Interior Care",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "car_care-v20",
+   "ar": {
+    "heroTitle": "عناية بالسيارات بلمسة مختلفة",
+    "subtitle": "جودة تليق بعربيتك وحماية تدوم — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "زيوت وصيانة",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "Car Care with a Different Touch",
+    "subtitle": "quality your car deserves, lasting protection — quality you can rely on in every order.",
+    "eyebrow": "Oil & Maintenance",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "car_care-v21",
+   "ar": {
+    "heroTitle": "كل عناية بالسيارات اللي تحتاجه",
+    "subtitle": "جودة تليق بعربيتك وحماية تدوم — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "غسيل وتلميع",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "All the Car Care You Need",
+    "subtitle": "quality your car deserves, lasting protection — order now with cash on delivery to your door.",
+    "eyebrow": "Wash & Polish",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "car_care-v22",
+   "ar": {
+    "heroTitle": "عناية بالسيارات بجودة مضمونة",
+    "subtitle": "تشكيلة مختارة من عناية بالسيارات، جودة تليق بعربيتك وحماية تدوم، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "حماية سيراميك",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "Car Care with Guaranteed Quality",
+    "subtitle": "A curated Car Care collection, quality your car deserves, lasting protection, clear prices at first glance.",
+    "eyebrow": "Ceramic Protection",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "car_care-v23",
+   "ar": {
+    "heroTitle": "اختيارات عناية بالسيارات الأذكى",
+    "subtitle": "جودة تليق بعربيتك وحماية تدوم وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "عناية داخلية",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "The Smartest Car Care Picks",
+    "subtitle": "quality your car deserves, lasting protection and an easy shopping experience from click to delivery.",
+    "eyebrow": "Interior Care",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "car_care-v24",
+   "ar": {
+    "heroTitle": "عناية بالسيارات لذوقك الخاص",
+    "subtitle": "اختر عناية بالسيارات اللي يناسبك: جودة تليق بعربيتك وحماية تدوم واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "زيوت وصيانة",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Car Care for Your Own Taste",
+    "subtitle": "Pick the Car Care that fits you: quality your car deserves, lasting protection and easy 14-day exchange.",
+    "eyebrow": "Oil & Maintenance",
+    "cta": "Pick Yours"
+   }
+  },
+  {
+   "id": "car_care-v25",
+   "ar": {
+    "heroTitle": "عناية بالسيارات بسعر يناسبك",
+    "subtitle": "جودة تليق بعربيتك وحماية تدوم — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "غسيل وتلميع",
+    "cta": "تسوق دلوقتي"
+   },
+   "en": {
+    "heroTitle": "Car Care at a Price That Fits",
+    "subtitle": "quality your car deserves, lasting protection — quality you can rely on in every order.",
+    "eyebrow": "Wash & Polish",
+    "cta": "Shop Now"
+   }
+  },
+  {
+   "id": "car_care-v26",
+   "ar": {
+    "heroTitle": "تشكيلة عناية بالسيارات المتكاملة",
+    "subtitle": "جودة تليق بعربيتك وحماية تدوم — اطلب دلوقتي وخلي التوصيل لحد بابك مع الدفع عند الاستلام.",
+    "eyebrow": "حماية سيراميك",
+    "cta": "اطلب الآن"
+   },
+   "en": {
+    "heroTitle": "The Complete Car Care Collection",
+    "subtitle": "quality your car deserves, lasting protection — order now with cash on delivery to your door.",
+    "eyebrow": "Ceramic Protection",
+    "cta": "Order Now"
+   }
+  },
+  {
+   "id": "car_care-v27",
+   "ar": {
+    "heroTitle": "عناية بالسيارات يليق بكل الأذواق",
+    "subtitle": "تشكيلة مختارة من عناية بالسيارات، جودة تليق بعربيتك وحماية تدوم، وأسعار واضحة من أول نظرة.",
+    "eyebrow": "عناية داخلية",
+    "cta": "اكتشف التشكيلة"
+   },
+   "en": {
+    "heroTitle": "Car Care for Every Taste",
+    "subtitle": "A curated Car Care collection, quality your car deserves, lasting protection, clear prices at first glance.",
+    "eyebrow": "Interior Care",
+    "cta": "Discover the Collection"
+   }
+  },
+  {
+   "id": "car_care-v28",
+   "ar": {
+    "heroTitle": "عناية بالسيارات جديد كل أسبوع",
+    "subtitle": "جودة تليق بعربيتك وحماية تدوم وتجربة شراء سهلة من أول ضغطة لحد الاستلام.",
+    "eyebrow": "زيوت وصيانة",
+    "cta": "شوف المنتجات"
+   },
+   "en": {
+    "heroTitle": "New Car Care Every Week",
+    "subtitle": "quality your car deserves, lasting protection and an easy shopping experience from click to delivery.",
+    "eyebrow": "Oil & Maintenance",
+    "cta": "See Products"
+   }
+  },
+  {
+   "id": "car_care-v29",
+   "ar": {
+    "heroTitle": "عناية بالسيارات بعناية في كل تفصيلة",
+    "subtitle": "اختر عناية بالسيارات اللي يناسبك: جودة تليق بعربيتك وحماية تدوم واستبدال سهل خلال 14 يوم.",
+    "eyebrow": "غسيل وتلميع",
+    "cta": "ابدأ التسوق"
+   },
+   "en": {
+    "heroTitle": "Car Care Cared for in Every Detail",
+    "subtitle": "Pick the Car Care that fits you: quality your car deserves, lasting protection and easy 14-day exchange.",
+    "eyebrow": "Wash & Polish",
+    "cta": "Start Shopping"
+   }
+  },
+  {
+   "id": "car_care-v30",
+   "ar": {
+    "heroTitle": "عناية بالسيارات اختيار العيلة كلها",
+    "subtitle": "جودة تليق بعربيتك وحماية تدوم — جودة تقدر تعتمد عليها في كل طلب.",
+    "eyebrow": "حماية سيراميك",
+    "cta": "اختار قطعتك"
+   },
+   "en": {
+    "heroTitle": "Car Care the Whole Family Chooses",
+    "subtitle": "quality your car deserves, lasting protection — quality you can rely on in every order.",
+    "eyebrow": "Ceramic Protection",
+    "cta": "Pick Yours"
+   }
+  }
+ ],
+ "products": [
+  {
+   "id": "car_care-bank-1",
+   "titleAr": "غسيل خارجي بالفوم",
+   "titleEn": "Foam Exterior Wash",
+   "descriptionAr": "غسيل خارجي بالفوم — جودة تليق بعربيتك وحماية تدوم، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Foam Exterior Wash — quality your car deserves, lasting protection, with fast delivery and cash on delivery.",
+   "price": 350,
+   "compareAtPrice": 460,
+   "categoryAr": "غسيل وتلميع",
+   "categoryEn": "Wash & Polish",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-2",
+   "titleAr": "تلميع بودي ثلاث مراحل",
+   "titleEn": "Three-Stage Body Polish",
+   "descriptionAr": "تلميع بودي ثلاث مراحل اختيار عملي بجودة مضمونة وجودة تليق بعربيتك وحماية تدوم.",
+   "descriptionEn": "Three-Stage Body Polish: a practical pick with guaranteed quality and quality your car deserves, lasting protection.",
+   "price": 1800,
+   "categoryAr": "غسيل وتلميع",
+   "categoryEn": "Wash & Polish",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-3",
+   "titleAr": "حماية PPF للأجزاء الأمامية",
+   "titleEn": "PPF Front Protection",
+   "descriptionAr": "حماية PPF للأجزاء الأمامية بتفاصيل مدروسة وجودة تليق بعربيتك وحماية تدوم.",
+   "descriptionEn": "PPF Front Protection with thoughtful details and quality your car deserves, lasting protection.",
+   "price": 8500,
+   "categoryAr": "حماية سيراميك",
+   "categoryEn": "Ceramic Protection",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-4",
+   "titleAr": "تعقيم تكييف السيارة",
+   "titleEn": "Car AC Sanitization",
+   "descriptionAr": "تعقيم تكييف السيارة من تشكيلتنا المختارة: جودة تليق بعربيتك وحماية تدوم وسعر واضح.",
+   "descriptionEn": "Car AC Sanitization from our curated collection: quality your car deserves, lasting protection at a clear price.",
+   "price": 450,
+   "compareAtPrice": 590,
+   "categoryAr": "عناية داخلية",
+   "categoryEn": "Interior Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-5",
+   "titleAr": "تغيير زيت وفلتر",
+   "titleEn": "Oil & Filter Change",
+   "descriptionAr": "تغيير زيت وفلتر — جودة تليق بعربيتك وحماية تدوم، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Oil & Filter Change — quality your car deserves, lasting protection, with fast delivery and cash on delivery.",
+   "price": 1150,
+   "categoryAr": "زيوت وصيانة",
+   "categoryEn": "Oil & Maintenance",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-6",
+   "titleAr": "باقة عناية شهرية",
+   "titleEn": "Monthly Care Package",
+   "descriptionAr": "باقة عناية شهرية اختيار عملي بجودة مضمونة وجودة تليق بعربيتك وحماية تدوم.",
+   "descriptionEn": "Monthly Care Package: a practical pick with guaranteed quality and quality your car deserves, lasting protection.",
+   "price": 1500,
+   "categoryAr": "غسيل وتلميع",
+   "categoryEn": "Wash & Polish",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-7",
+   "titleAr": "منظف جلد طبيعي",
+   "titleEn": "Natural Leather Cleaner",
+   "descriptionAr": "منظف جلد طبيعي بتفاصيل مدروسة وجودة تليق بعربيتك وحماية تدوم.",
+   "descriptionEn": "Natural Leather Cleaner with thoughtful details and quality your car deserves, lasting protection.",
+   "price": 320,
+   "compareAtPrice": 420,
+   "categoryAr": "عناية داخلية",
+   "categoryEn": "Interior Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-8",
+   "titleAr": "شمع حماية سريع",
+   "titleEn": "Quick Protection Wax",
+   "descriptionAr": "شمع حماية سريع من تشكيلتنا المختارة: جودة تليق بعربيتك وحماية تدوم وسعر واضح.",
+   "descriptionEn": "Quick Protection Wax from our curated collection: quality your car deserves, lasting protection at a clear price.",
+   "price": 280,
+   "categoryAr": "غسيل وتلميع",
+   "categoryEn": "Wash & Polish",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-9",
+   "titleAr": "طقم فوط مايكروفايبر",
+   "titleEn": "Microfiber Towels Set",
+   "descriptionAr": "طقم فوط مايكروفايبر — جودة تليق بعربيتك وحماية تدوم، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Microfiber Towels Set — quality your car deserves, lasting protection, with fast delivery and cash on delivery.",
+   "price": 240,
+   "categoryAr": "عناية داخلية",
+   "categoryEn": "Interior Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-10",
+   "titleAr": "إزالة خدوش سطحية",
+   "titleEn": "Surface Scratch Removal",
+   "descriptionAr": "إزالة خدوش سطحية اختيار عملي بجودة مضمونة وجودة تليق بعربيتك وحماية تدوم.",
+   "descriptionEn": "Surface Scratch Removal: a practical pick with guaranteed quality and quality your car deserves, lasting protection.",
+   "price": 900,
+   "compareAtPrice": 1170,
+   "categoryAr": "غسيل وتلميع",
+   "categoryEn": "Wash & Polish",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-11",
+   "titleAr": "حماية زجاج نانو",
+   "titleEn": "Nano Glass Protection",
+   "descriptionAr": "حماية زجاج نانو بتفاصيل مدروسة وجودة تليق بعربيتك وحماية تدوم.",
+   "descriptionEn": "Nano Glass Protection with thoughtful details and quality your car deserves, lasting protection.",
+   "price": 750,
+   "categoryAr": "حماية سيراميك",
+   "categoryEn": "Ceramic Protection",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-12",
+   "titleAr": "فحص صيانة دورية شامل",
+   "titleEn": "Complete Periodic Maintenance Check",
+   "descriptionAr": "فحص صيانة دورية شامل من تشكيلتنا المختارة: جودة تليق بعربيتك وحماية تدوم وسعر واضح.",
+   "descriptionEn": "Complete Periodic Maintenance Check from our curated collection: quality your car deserves, lasting protection at a clear price.",
+   "price": 600,
+   "categoryAr": "زيوت وصيانة",
+   "categoryEn": "Oil & Maintenance",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-13",
+   "titleAr": "غسيل داخلي عميق",
+   "titleEn": "Deep Interior Wash",
+   "descriptionAr": "غسيل داخلي عميق — جودة تليق بعربيتك وحماية تدوم، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Deep Interior Wash — quality your car deserves, lasting protection, with fast delivery and cash on delivery.",
+   "price": 850,
+   "compareAtPrice": 1110,
+   "categoryAr": "عناية داخلية",
+   "categoryEn": "Interior Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-14",
+   "titleAr": "تلميع فوانيس أمامية",
+   "titleEn": "Headlight Polishing",
+   "descriptionAr": "تلميع فوانيس أمامية اختيار عملي بجودة مضمونة وجودة تليق بعربيتك وحماية تدوم.",
+   "descriptionEn": "Headlight Polishing: a practical pick with guaranteed quality and quality your car deserves, lasting protection.",
+   "price": 650,
+   "categoryAr": "غسيل وتلميع",
+   "categoryEn": "Wash & Polish",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-15",
+   "titleAr": "سيراميك بودي كامل",
+   "titleEn": "Full Body Ceramic Coating",
+   "descriptionAr": "سيراميك بودي كامل بتفاصيل مدروسة وجودة تليق بعربيتك وحماية تدوم.",
+   "descriptionEn": "Full Body Ceramic Coating with thoughtful details and quality your car deserves, lasting protection.",
+   "price": 6500,
+   "categoryAr": "حماية سيراميك",
+   "categoryEn": "Ceramic Protection",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-16",
+   "titleAr": "معطر سيارة فاخر",
+   "titleEn": "Luxury Car Perfume",
+   "descriptionAr": "معطر سيارة فاخر من تشكيلتنا المختارة: جودة تليق بعربيتك وحماية تدوم وسعر واضح.",
+   "descriptionEn": "Luxury Car Perfume from our curated collection: quality your car deserves, lasting protection at a clear price.",
+   "price": 180,
+   "compareAtPrice": 230,
+   "categoryAr": "عناية داخلية",
+   "categoryEn": "Interior Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-17",
+   "titleAr": "غطاء سيارة مقاوم للماء",
+   "titleEn": "Waterproof Car Cover",
+   "descriptionAr": "غطاء سيارة مقاوم للماء — جودة تليق بعربيتك وحماية تدوم، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Waterproof Car Cover — quality your car deserves, lasting protection, with fast delivery and cash on delivery.",
+   "price": 980,
+   "categoryAr": "غسيل وتلميع",
+   "categoryEn": "Wash & Polish",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-18",
+   "titleAr": "منفاخ إطارات محمول",
+   "titleEn": "Portable Tire Inflator",
+   "descriptionAr": "منفاخ إطارات محمول اختيار عملي بجودة مضمونة وجودة تليق بعربيتك وحماية تدوم.",
+   "descriptionEn": "Portable Tire Inflator: a practical pick with guaranteed quality and quality your car deserves, lasting protection.",
+   "price": 720,
+   "categoryAr": "زيوت وصيانة",
+   "categoryEn": "Oil & Maintenance",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-19",
+   "titleAr": "بطارية سيارة أصلية",
+   "titleEn": "Original Car Battery",
+   "descriptionAr": "بطارية سيارة أصلية بتفاصيل مدروسة وجودة تليق بعربيتك وحماية تدوم.",
+   "descriptionEn": "Original Car Battery with thoughtful details and quality your car deserves, lasting protection.",
+   "price": 3400,
+   "compareAtPrice": 4420,
+   "categoryAr": "زيوت وصيانة",
+   "categoryEn": "Oil & Maintenance",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-20",
+   "titleAr": "طقم مساحات زجاج",
+   "titleEn": "Windshield Wipers Set",
+   "descriptionAr": "طقم مساحات زجاج من تشكيلتنا المختارة: جودة تليق بعربيتك وحماية تدوم وسعر واضح.",
+   "descriptionEn": "Windshield Wipers Set from our curated collection: quality your car deserves, lasting protection at a clear price.",
+   "price": 380,
+   "categoryAr": "زيوت وصيانة",
+   "categoryEn": "Oil & Maintenance",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-21",
+   "titleAr": "تنظيف محرك آمن",
+   "titleEn": "Safe Engine Cleaning",
+   "descriptionAr": "تنظيف محرك آمن — جودة تليق بعربيتك وحماية تدوم، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Safe Engine Cleaning — quality your car deserves, lasting protection, with fast delivery and cash on delivery.",
+   "price": 550,
+   "categoryAr": "زيوت وصيانة",
+   "categoryEn": "Oil & Maintenance",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-22",
+   "titleAr": "حماية جنوط نانو",
+   "titleEn": "Nano Rim Protection",
+   "descriptionAr": "حماية جنوط نانو اختيار عملي بجودة مضمونة وجودة تليق بعربيتك وحماية تدوم.",
+   "descriptionEn": "Nano Rim Protection: a practical pick with guaranteed quality and quality your car deserves, lasting protection.",
+   "price": 680,
+   "compareAtPrice": 880,
+   "categoryAr": "حماية سيراميك",
+   "categoryEn": "Ceramic Protection",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-23",
+   "titleAr": "فرش أرضية جلد",
+   "titleEn": "Leather Floor Mats",
+   "descriptionAr": "فرش أرضية جلد بتفاصيل مدروسة وجودة تليق بعربيتك وحماية تدوم.",
+   "descriptionEn": "Leather Floor Mats with thoughtful details and quality your car deserves, lasting protection.",
+   "price": 890,
+   "categoryAr": "عناية داخلية",
+   "categoryEn": "Interior Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-24",
+   "titleAr": "غطاء مقاعد قماشي",
+   "titleEn": "Fabric Seat Covers",
+   "descriptionAr": "غطاء مقاعد قماشي من تشكيلتنا المختارة: جودة تليق بعربيتك وحماية تدوم وسعر واضح.",
+   "descriptionEn": "Fabric Seat Covers from our curated collection: quality your car deserves, lasting protection at a clear price.",
+   "price": 1250,
+   "categoryAr": "عناية داخلية",
+   "categoryEn": "Interior Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-25",
+   "titleAr": "حامل موبايل سيارة",
+   "titleEn": "Car Phone Holder",
+   "descriptionAr": "حامل موبايل سيارة — جودة تليق بعربيتك وحماية تدوم، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Car Phone Holder — quality your car deserves, lasting protection, with fast delivery and cash on delivery.",
+   "price": 260,
+   "compareAtPrice": 340,
+   "categoryAr": "عناية داخلية",
+   "categoryEn": "Interior Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-26",
+   "titleAr": "شاحن سيارة سريع",
+   "titleEn": "Fast Car Charger",
+   "descriptionAr": "شاحن سيارة سريع اختيار عملي بجودة مضمونة وجودة تليق بعربيتك وحماية تدوم.",
+   "descriptionEn": "Fast Car Charger: a practical pick with guaranteed quality and quality your car deserves, lasting protection.",
+   "price": 320,
+   "categoryAr": "عناية داخلية",
+   "categoryEn": "Interior Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-27",
+   "titleAr": "مكنسة سيارة محمولة",
+   "titleEn": "Portable Car Vacuum",
+   "descriptionAr": "مكنسة سيارة محمولة بتفاصيل مدروسة وجودة تليق بعربيتك وحماية تدوم.",
+   "descriptionEn": "Portable Car Vacuum with thoughtful details and quality your car deserves, lasting protection.",
+   "price": 850,
+   "categoryAr": "عناية داخلية",
+   "categoryEn": "Interior Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-28",
+   "titleAr": "مجموعة عناية خارجية",
+   "titleEn": "Exterior Care Kit",
+   "descriptionAr": "مجموعة عناية خارجية من تشكيلتنا المختارة: جودة تليق بعربيتك وحماية تدوم وسعر واضح.",
+   "descriptionEn": "Exterior Care Kit from our curated collection: quality your car deserves, lasting protection at a clear price.",
+   "price": 780,
+   "compareAtPrice": 1010,
+   "categoryAr": "غسيل وتلميع",
+   "categoryEn": "Wash & Polish",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-29",
+   "titleAr": "مزيل بقع مقاعد",
+   "titleEn": "Seat Stain Remover",
+   "descriptionAr": "مزيل بقع مقاعد — جودة تليق بعربيتك وحماية تدوم، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Seat Stain Remover — quality your car deserves, lasting protection, with fast delivery and cash on delivery.",
+   "price": 290,
+   "categoryAr": "عناية داخلية",
+   "categoryEn": "Interior Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-30",
+   "titleAr": "تظليل زجاج حراري",
+   "titleEn": "Thermal Window Tinting",
+   "descriptionAr": "تظليل زجاج حراري اختيار عملي بجودة مضمونة وجودة تليق بعربيتك وحماية تدوم.",
+   "descriptionEn": "Thermal Window Tinting: a practical pick with guaranteed quality and quality your car deserves, lasting protection.",
+   "price": 2200,
+   "categoryAr": "حماية سيراميك",
+   "categoryEn": "Ceramic Protection",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-31",
+   "titleAr": "فحص كمبيوتر أعطال",
+   "titleEn": "Computer Fault Diagnosis",
+   "descriptionAr": "فحص كمبيوتر أعطال بتفاصيل مدروسة وجودة تليق بعربيتك وحماية تدوم.",
+   "descriptionEn": "Computer Fault Diagnosis with thoughtful details and quality your car deserves, lasting protection.",
+   "price": 450,
+   "compareAtPrice": 590,
+   "categoryAr": "زيوت وصيانة",
+   "categoryEn": "Oil & Maintenance",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-32",
+   "titleAr": "تغيير بوجيهات أصلية",
+   "titleEn": "Original Spark Plugs Change",
+   "descriptionAr": "تغيير بوجيهات أصلية من تشكيلتنا المختارة: جودة تليق بعربيتك وحماية تدوم وسعر واضح.",
+   "descriptionEn": "Original Spark Plugs Change from our curated collection: quality your car deserves, lasting protection at a clear price.",
+   "price": 950,
+   "categoryAr": "زيوت وصيانة",
+   "categoryEn": "Oil & Maintenance",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-33",
+   "titleAr": "تنظيف رشاشات وقود",
+   "titleEn": "Fuel Injector Cleaning",
+   "descriptionAr": "تنظيف رشاشات وقود — جودة تليق بعربيتك وحماية تدوم، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Fuel Injector Cleaning — quality your car deserves, lasting protection, with fast delivery and cash on delivery.",
+   "price": 1100,
+   "categoryAr": "زيوت وصيانة",
+   "categoryEn": "Oil & Maintenance",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-34",
+   "titleAr": "ميزان وترصيص إطارات",
+   "titleEn": "Wheel Alignment & Balancing",
+   "descriptionAr": "ميزان وترصيص إطارات اختيار عملي بجودة مضمونة وجودة تليق بعربيتك وحماية تدوم.",
+   "descriptionEn": "Wheel Alignment & Balancing: a practical pick with guaranteed quality and quality your car deserves, lasting protection.",
+   "price": 650,
+   "compareAtPrice": 850,
+   "categoryAr": "زيوت وصيانة",
+   "categoryEn": "Oil & Maintenance",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-35",
+   "titleAr": "حماية مصابيح PPF",
+   "titleEn": "Headlight PPF Protection",
+   "descriptionAr": "حماية مصابيح PPF بتفاصيل مدروسة وجودة تليق بعربيتك وحماية تدوم.",
+   "descriptionEn": "Headlight PPF Protection with thoughtful details and quality your car deserves, lasting protection.",
+   "price": 1200,
+   "categoryAr": "حماية سيراميك",
+   "categoryEn": "Ceramic Protection",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-36",
+   "titleAr": "غسيل بخار داخلي",
+   "titleEn": "Interior Steam Wash",
+   "descriptionAr": "غسيل بخار داخلي من تشكيلتنا المختارة: جودة تليق بعربيتك وحماية تدوم وسعر واضح.",
+   "descriptionEn": "Interior Steam Wash from our curated collection: quality your car deserves, lasting protection at a clear price.",
+   "price": 950,
+   "categoryAr": "عناية داخلية",
+   "categoryEn": "Interior Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-37",
+   "titleAr": "تلميع كروم ونيكل",
+   "titleEn": "Chrome & Nickel Polish",
+   "descriptionAr": "تلميع كروم ونيكل — جودة تليق بعربيتك وحماية تدوم، مع توصيل سريع ودفع عند الاستلام.",
+   "descriptionEn": "Chrome & Nickel Polish — quality your car deserves, lasting protection, with fast delivery and cash on delivery.",
+   "price": 520,
+   "compareAtPrice": 680,
+   "categoryAr": "غسيل وتلميع",
+   "categoryEn": "Wash & Polish",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-38",
+   "titleAr": "طقم إسعافات سيارة",
+   "titleEn": "Car Emergency Kit",
+   "descriptionAr": "طقم إسعافات سيارة اختيار عملي بجودة مضمونة وجودة تليق بعربيتك وحماية تدوم.",
+   "descriptionEn": "Car Emergency Kit: a practical pick with guaranteed quality and quality your car deserves, lasting protection.",
+   "price": 680,
+   "categoryAr": "زيوت وصيانة",
+   "categoryEn": "Oil & Maintenance",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-39",
+   "titleAr": "كاميرا داشبورد",
+   "titleEn": "Dashboard Camera",
+   "descriptionAr": "كاميرا داشبورد بتفاصيل مدروسة وجودة تليق بعربيتك وحماية تدوم.",
+   "descriptionEn": "Dashboard Camera with thoughtful details and quality your car deserves, lasting protection.",
+   "price": 1850,
+   "categoryAr": "عناية داخلية",
+   "categoryEn": "Interior Care",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  },
+  {
+   "id": "car_care-bank-40",
+   "titleAr": "باقة حماية سنوية",
+   "titleEn": "Annual Protection Package",
+   "descriptionAr": "باقة حماية سنوية من تشكيلتنا المختارة: جودة تليق بعربيتك وحماية تدوم وسعر واضح.",
+   "descriptionEn": "Annual Protection Package from our curated collection: quality your car deserves, lasting protection at a clear price.",
+   "price": 4800,
+   "compareAtPrice": 6240,
+   "categoryAr": "حماية سيراميك",
+   "categoryEn": "Ceramic Protection",
+   "sizes": [
+    "قياسي"
+   ],
+   "colors": []
+  }
+ ]
+}

@@ -399,6 +399,10 @@ import { SketchSelect } from './ui/SketchSelect';
 import { DragDropImageZone } from './ui/DragDropImageZone';
 import { SketchBadge } from './ui/SketchBadge';
 import { validateEgyptianPhone } from './checkout/egyptian-phone';
+import {
+  deriveActiveCategories,
+  filterByActiveCategory,
+} from '../lib/activeCategories';
 
 // Compatibility re-exports: other components import these names from this
 // file (TemplatesShowcasePage, HeroSection, OwnerAdminPage,
@@ -1171,11 +1175,19 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
   // Module 7: hidden products (visible === false) never render on any
   // storefront surface; they stay editable in the products panel.
   const visibleProducts = config.products.filter((p) => !isHiddenProduct(p));
-  const categories = [t('studio.026'), ...config.categories.filter((c) => c !== t('studio.026'))];
-  const filtered =
-    selectedCategory === t('studio.026')
-      ? visibleProducts
-      : visibleProducts.filter((p) => p.category === selectedCategory);
+  // Tabs from actual resolved products (preferred config order);
+  // stale selection fails safe to All (Task A zero empty grids).
+  const { tabs: categories, active: effectiveCategory } =
+    deriveActiveCategories(visibleProducts, {
+      allLabel,
+      selected: selectedCategory,
+      preferredOrder: config.categories,
+    });
+  const filtered = filterByActiveCategory(
+    visibleProducts,
+    effectiveCategory,
+    allLabel,
+  );
   const discounted = visibleProducts.filter((p) => p.originalPrice && p.originalPrice > p.price);
   // Bought-store pages: the preview mirrors the live store's 4 pages
   // (home / offers / products / about) so the client sees the complete
@@ -1212,9 +1224,9 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
   const marketCats: (string | null)[] =
     page === 'offers'
       ? [null]
-      : selectedCategory === allLabel
+      : effectiveCategory === allLabel
         ? [...new Set(eoSortedGrid.map((p) => p.category))]
-        : [selectedCategory];
+        : [effectiveCategory];
   // Countdown (real target from config.offerEndsAt; hidden when unset).
   const eoOfferEnd = config.offerEndsAt ? new Date(config.offerEndsAt).getTime() : 0;
   const eoCountdownMs = eoOfferEnd > 0 ? eoOfferEnd - eoNow : 0;
@@ -1528,8 +1540,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  tagline={config.tagline}
  logoUrl={config.images?.logo ?? null}
         showStoreName={config.showStoreNameWithLogo}
- categories={config.categories}
- activeCategory={selectedCategory}
+ categories={categories}
+ activeCategory={effectiveCategory}
  navItems={[
  { id: 'home', label: t('hero.003') },
  { id: 'products', label: t('studio.031') },
@@ -1573,8 +1585,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  tagline={config.tagline}
  logoUrl={config.images?.logo ?? null}
         showStoreName={config.showStoreNameWithLogo}
- categories={config.categories}
- activeCategory={selectedCategory}
+ categories={categories}
+ activeCategory={effectiveCategory}
  navItems={[
  { id: 'home', label: t('hero.003') },
  { id: 'products', label: t('studio.031') },
@@ -1761,7 +1773,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 key={c}
                 type="button"
                 data-preview-menu-category={c}
-                aria-pressed={selectedCategory === c}
+                aria-pressed={effectiveCategory === c}
                 onClick={() => {
                   playClick();
                   setLayoutMenuOpen(false);
@@ -1770,7 +1782,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                   scrollToProducts();
                 }}
                 className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-start text-sm font-black hover:bg-black/5"
-                style={selectedCategory === c ? { color: 'var(--acc, #D9722B)' } : undefined}
+                style={effectiveCategory === c ? { color: 'var(--acc, #D9722B)' } : undefined}
               >
                 <bdi>{st(c)}</bdi>
               </button>
@@ -1799,13 +1811,13 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
 
  {screen !== 'cart' && axes.header === 'standard' && axes.categories === 'pills' && isEasyOrders && (eo.navRow ?? false) && (
  <div className="store-tabs flex gap-1.5 px-3 py-2 overflow-x-auto border-b-2 border-black/10" style={{ backgroundColor: meta.cardBg }}>
- {config.categories.filter((c) => c !== t('studio.026')).map((c) => (
+ {categories.filter((c) => c !== allLabel).map((c) => (
  <button
  key={c}
  type="button"
  onClick={() => { playClick(); onSelectCategory(c); onScreenChange('products'); scrollToProducts(); }}
- className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-black ${selectedCategory === c ? 'text-white' : 'border-2 border-black/30 hover:border-black'}`}
- style={selectedCategory === c ? { backgroundColor: 'var(--acc, #D9722B)' } : { backgroundColor: meta.cardBg }}
+ className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-black ${effectiveCategory === c ? 'text-white' : 'border-2 border-black/30 hover:border-black'}`}
+ style={effectiveCategory === c ? { backgroundColor: 'var(--acc, #D9722B)' } : { backgroundColor: meta.cardBg }}
  >
  <bdi>{st(c)}</bdi>
  {features?.filterPills && (
@@ -2027,7 +2039,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 featuredName={visibleProducts[0]?.name}
                 featuredPrice={visibleProducts[0]?.price}
                 products={visibleProducts.slice(0, 4).map((p) => ({ name: p.name, price: p.price, imageUrl: p.imageUrl, originalPrice: p.originalPrice }))}
-                categories={config.categories}
+                categories={categories}
                 variant={normalizeHeroArchetype(config.heroArchetype) ?? heroArchetypeForTemplate(meta.id)}
                 polarity={normalizeHeroArchetype(config.heroArchetype) ? undefined : heroPolarityForTemplate(meta.id)}
                 displayFont={displayFontForCatalogTemplate(meta.id)}
@@ -2066,8 +2078,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                   key={c}
                   type="button"
                   onClick={() => { playClick(); onSelectCategory(c); scrollToProducts(); }}
-                  className={`shrink-0 pb-1 text-sm font-black border-b-2 ${selectedCategory === c ? '' : 'border-transparent opacity-60'}`}
-                  style={selectedCategory === c ? { borderColor: 'var(--acc, #D9722B)', color: 'var(--acc, #D9722B)' } : undefined}
+                  className={`shrink-0 pb-1 text-sm font-black border-b-2 ${effectiveCategory === c ? '' : 'border-transparent opacity-60'}`}
+                  style={effectiveCategory === c ? { borderColor: 'var(--acc, #D9722B)', color: 'var(--acc, #D9722B)' } : undefined}
                 >
                   <bdi>{st(c)}</bdi>
                 </button>
@@ -2080,7 +2092,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
           {page === 'home' && axes.categories === 'tiles' && config.sections.categoriesBar && !(isEasyOrders && (eo.categoryTiles === 'tiles' || eo.categoryTiles === 'circles')) && (
             <div className={`store-categories pt-3 ${widePreview ? 'px-8 pt-6' : 'px-3'}`} style={{ order: previewOrderOf('categoriesBar') }}>
               <div className={`grid gap-3 ${widePreview ? 'grid-cols-4 gap-6' : 'grid-cols-2'}`}>
-                {config.categories.filter((c) => c !== t('studio.026')).map((c) => {
+                {categories.filter((c) => c !== allLabel).map((c) => {
                   const img = visibleProducts.find((p) => p.category === c)?.imageUrl;
                   return (
                     <button
@@ -2114,8 +2126,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                     key={c}
                     type="button"
                     onClick={() => { playClick(); onSelectCategory(c); scrollToProducts(); }}
-                    className={`shrink-0 pb-0.5 text-sm font-black border-b-2 ${selectedCategory === c ? '' : 'border-transparent opacity-60'}`}
-                    style={selectedCategory === c ? { borderColor: 'var(--acc, #D9722B)', color: 'var(--acc, #D9722B)' } : undefined}
+                    className={`shrink-0 pb-0.5 text-sm font-black border-b-2 ${effectiveCategory === c ? '' : 'border-transparent opacity-60'}`}
+                    style={effectiveCategory === c ? { borderColor: 'var(--acc, #D9722B)', color: 'var(--acc, #D9722B)' } : undefined}
                   >
                     <bdi>{st(c)}</bdi>
                   </button>
@@ -2134,16 +2146,16 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                     key={c}
                     type="button"
                     onClick={() => { playClick(); onSelectCategory(c); scrollToProducts(); }}
-                    aria-pressed={selectedCategory === c}
+                    aria-pressed={effectiveCategory === c}
                     className={`inline-flex shrink-0 items-center rounded-full font-black whitespace-nowrap transition-colors ${
                       widePreview ? 'h-10 px-5 text-sm' : 'h-[28px] px-3 text-[11px]'
                     } ${
-                      selectedCategory === c
+                      effectiveCategory === c
                         ? 'text-[var(--on-acc,#FFFFFF)] border border-transparent'
                         : 'border border-black/20 hover:border-black/50'
                     }`}
                     style={
-                      selectedCategory === c
+                      effectiveCategory === c
                         ? { backgroundColor: 'var(--acc, #D9722B)' }
                         : { backgroundColor: meta.cardBg, color: meta.textColor }
                     }
@@ -2166,9 +2178,9 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                       scrollToProducts();
                     }}
                     className={`w-full flex items-center justify-between px-3 py-2 rounded-xl border-2 text-sm font-black ${
-                      selectedCategory === c ? 'border-transparent text-[var(--on-acc,#FFFFFF)]' : 'border-black/20 hover:border-black'
+                      effectiveCategory === c ? 'border-transparent text-[var(--on-acc,#FFFFFF)]' : 'border-black/20 hover:border-black'
                     }`}
-                    style={selectedCategory === c ? { backgroundColor: 'var(--acc, #D9722B)' } : { backgroundColor: meta.cardBg }}
+                    style={effectiveCategory === c ? { backgroundColor: 'var(--acc, #D9722B)' } : { backgroundColor: meta.cardBg }}
                   >
                     <span><bdi>{st(c)}</bdi></span>
                     <span className="text-[11px] font-bold opacity-60">
@@ -2191,12 +2203,12 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                     scrollToProducts();
                   }}
                   className={`inline-flex h-[28px] shrink-0 items-center px-3 rounded-full border-2 text-[11px] font-black whitespace-nowrap transition-colors ${
-                    selectedCategory === c
+                    effectiveCategory === c
                       ? 'text-[var(--on-acc,#FFFFFF)] border-transparent'
                       : 'border-black/30 hover:border-black'
                   }`}
                   style={
-                    selectedCategory === c
+                    effectiveCategory === c
                       ? { backgroundColor: 'var(--acc, #D9722B)' }
                       : { backgroundColor: meta.cardBg }
                   }
@@ -2216,7 +2228,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  {page === 'home' && axes.categories === 'tiles' && config.sections.categoriesBar && isEasyOrders && (eo.categoryTiles === 'tiles' || eo.categoryTiles === 'circles') && (
  <div className="store-categories px-3 pt-3" style={{ order: previewOrderOf('categoriesBar') }}>
  <div className={eo.categoryTiles === 'circles' ? 'flex gap-3 overflow-x-auto pb-1' : `grid gap-2 ${widePreview ? 'grid-cols-4 gap-6' : 'grid-cols-3'}`}>
- {config.categories.filter((c) => c !== t('studio.026')).map((c) => {
+ {categories.filter((c) => c !== allLabel).map((c) => {
  const img = visibleProducts.find((p) => p.category === c)?.imageUrl;
  return eo.categoryTiles === 'circles' ? (
  <button
@@ -2300,8 +2312,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
           )}
           {page === 'home' && features?.storyRings && (
             <StoryRings
-              rings={resolveStoryRings(visibleProducts, config.categories)}
-              selected={selectedCategory}
+              rings={resolveStoryRings(visibleProducts, categories)}
+              selected={effectiveCategory}
               onSelect={(c) => { onSelectCategory(c); onScreenChange('products'); scrollToProducts(); }}
               accent={previewAccent}
             />
@@ -2596,7 +2608,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                   })}
                 </div>
               ) : (
-                <ProductsShell key={features?.filterPills ? `filter-${selectedCategory}` : 'grid'} {...(axes.products === 'carousel' ? { accent: previewAccent, desktop: widePreview } : {})} className={`reveal store-products ${features?.masonry ? 'tf-masonry' : axes.products === 'large-cards' ? `grid grid-cols-1 gap-4 ${widePreview ? 'gap-6 justify-items-center' : ''}` : axes.products === 'gallery' ? 'grid grid-cols-2 gap-2.5' : axes.products === 'carousel' ? '' : axes.products === 'grid-3' || axes.products === 'grid-4' ? `grid gap-3 px-3.5 ${widePreview ? 'grid-cols-4 gap-6 px-0' : meta.cardStyle === 'editorial' ? 'grid-cols-1' : 'grid-cols-2'}` : `grid gap-3 px-3.5 ${widePreview ? 'grid-cols-4 gap-6 px-0' : meta.cardStyle === 'editorial' ? 'grid-cols-1' : 'grid-cols-2'}`} ${features?.filterPills ? 'tf-filter-in' : ''}`}>
+                <ProductsShell key={features?.filterPills ? `filter-${effectiveCategory}` : 'grid'} {...(axes.products === 'carousel' ? { accent: previewAccent, desktop: widePreview } : {})} className={`reveal store-products ${features?.masonry ? 'tf-masonry' : axes.products === 'large-cards' ? `grid grid-cols-1 gap-4 ${widePreview ? 'gap-6 justify-items-center' : ''}` : axes.products === 'gallery' ? 'grid grid-cols-2 gap-2.5' : axes.products === 'carousel' ? '' : axes.products === 'grid-3' || axes.products === 'grid-4' ? `grid gap-3 px-3.5 ${widePreview ? 'grid-cols-4 gap-6 px-0' : meta.cardStyle === 'editorial' ? 'grid-cols-1' : 'grid-cols-2'}` : `grid gap-3 px-3.5 ${widePreview ? 'grid-cols-4 gap-6 px-0' : meta.cardStyle === 'editorial' ? 'grid-cols-1' : 'grid-cols-2'}`} ${features?.filterPills ? 'tf-filter-in' : ''}`}>
  {eoSortedGrid.map((p, pIdx) => {
  const discount = p.originalPrice && p.originalPrice > p.price
  ? Math.round((1 - p.price / p.originalPrice) * 100)

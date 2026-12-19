@@ -19,6 +19,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { MerchantLogoMark } from './BrandLogoMark';
 import { ArrowDown, ArrowUpRight, Ruler, ShoppingBag } from 'lucide-react';
 import type { CustomProduct } from '../../types';
+import { deriveActiveCategories, filterByActiveCategory } from '../../lib/activeCategories';
 import { StoreLanguagePill, useStoreLanguage, type StoreLanguage } from './storeLanguage';
 import { SketchBadge } from '../footer/SketchBadge';
 import { deriveSpecialAccentTokens, specialAccentVars } from '../../utils/special-color-tokens';
@@ -128,10 +129,13 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
   const commerce = useSpecialCommerce(props, lang, t, tokens, INK);
 
   const visible = useMemo(() => products.filter((p) => p.visible !== false), [products]);
-  const categories = useMemo(
-    () => ['ALL', ...Array.from(new Set(visible.map((p) => p.category).filter(Boolean)))],
-    [visible]);
-  const shown = filter === 'ALL' ? visible : visible.filter((p) => p.category === filter);
+  // Tabs from actual resolved products; stale selection fails
+  // safe to ALL (zero empty grids, Task A).
+  const { tabs: categories, active: activeFilter } = useMemo(
+    () => deriveActiveCategories(visible, { allLabel: 'ALL', selected: filter }),
+    [visible, filter],
+  );
+  const shown = filterByActiveCategory(visible, activeFilter, 'ALL');
   const ids = ['collection', 'story', 'pieces', 'sizes'];
   const scrollTo = (id: string) => {
     setChapter(id);
@@ -649,13 +653,13 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
         <div className={`mt-10 flex flex-wrap gap-2 ${desktop ? '' : 'justify-center'}`}
           role="tablist" aria-label={t.pieces}>
           {categories.map((c) => (
-            <button key={c} type="button" role="tab" aria-selected={filter === c}
+            <button key={c} type="button" role="tab" aria-selected={activeFilter === c}
               onClick={() => setFilter(c)}
               className="sp-tap sp-focus px-5 text-sm font-black tracking-wide"
               style={{
-                background: filter === c ? tokens.accentStrong : 'transparent',
-                color: filter === c ? tokens.accentInk : INK,
-                border: `1px solid ${filter === c ? tokens.accentStrong : tokens.hairlineStrong}`,
+                background: activeFilter === c ? tokens.accentStrong : 'transparent',
+                color: activeFilter === c ? tokens.accentInk : INK,
+                border: `1px solid ${activeFilter === c ? tokens.accentStrong : tokens.hairlineStrong}`,
               }}>
               {c === 'ALL' ? t.all : c}
             </button>

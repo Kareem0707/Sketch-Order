@@ -526,12 +526,178 @@ export const FASHION_STANDALONE_IDS: ReadonlySet<number> = new Set([
   31733950, 35009337, 35045844, 35750806,
 ]);
 
+
+// ---------------------------------------------------------------------------
+// Lazy per-niche media banks (Task B, 2026-12-19).
+//
+// src/data/niche-media/<niche>.json — >= 200 unique verified image
+// URLs per niche (219-240/niche, 4006 total at build), harvested from
+// the existing catalog (registry + product pools + explicit
+// products/heroes mapped by native niche, off-subject pool cycle
+// slots excluded) and topped up for thin niches with real Pexels
+// ids found via image search (description-filtered: no women, no
+// named brands, subject keyword required). Every URL was HEAD-
+// checked (200 + image/*) and GET-checked at w=160 for real
+// dimensions before it entered a bank; scripts/
+// verify-niche-media-200.mjs re-verifies counts, uniqueness,
+// metadata and HTTP status. focal is the honest centre default
+// {0.5, 0.5} — no per-photo focal detection was run.
+//
+// Each JSON is its own lazy chunk: loadNicheMediaBank(niche)
+// dynamic-imports exactly one bank, only when that niche's brand
+// preview activates (registry.ensureNicheEngineLoaded(niche)).
+// The banks never ride the entry/store bundle, and this module
+// itself stays server-safe (the analyze-niche API imports it):
+// the JSON imports are dynamic and never fire server-side.
+// Until a bank lands, allocation falls back to the curated
+// NICHE_MEDIA_REGISTRY above, byte-identically to before.
+// ---------------------------------------------------------------------------
+
+export interface NicheMediaBankImage {
+  url: string;
+  /** Sub-style / garment / pool bucket the photo was harvested under. */
+  subBucket: string;
+  orientation: 'landscape' | 'portrait' | 'square';
+  /** Real pixel size of the w=160 verification GET (aspect-true). */
+  width: number;
+  height: number;
+  focal: { x: number; y: number };
+  source: 'registry' | 'harvest' | 'catalog-pool' | 'catalog-explicit' | 'catalog-hero';
+}
+
+export interface NicheMediaBank {
+  niche: BrandPreviewNiche;
+  version: number;
+  verifiedAt: string;
+  count: number;
+  images: readonly NicheMediaBankImage[];
+}
+
+const NICHE_MEDIA_BANK_LOADERS: Record<
+  BrandPreviewNiche,
+  () => Promise<{ default: unknown }>
+> = {
+  fashion: () => import('../data/niche-media/fashion.json'),
+  food: () => import('../data/niche-media/food.json'),
+  perfume: () => import('../data/niche-media/perfume.json'),
+  electronics: () => import('../data/niche-media/electronics.json'),
+  footwear: () => import('../data/niche-media/footwear.json'),
+  jewelry: () => import('../data/niche-media/jewelry.json'),
+  watches: () => import('../data/niche-media/watches.json'),
+  plants_home: () => import('../data/niche-media/plants_home.json'),
+  beauty: () => import('../data/niche-media/beauty.json'),
+  books: () => import('../data/niche-media/books.json'),
+  kids: () => import('../data/niche-media/kids.json'),
+  pets: () => import('../data/niche-media/pets.json'),
+  fitness: () => import('../data/niche-media/fitness.json'),
+  handmade: () => import('../data/niche-media/handmade.json'),
+  digital: () => import('../data/niche-media/digital.json'),
+  car_care: () => import('../data/niche-media/car_care.json'),
+  general: () => import('../data/niche-media/general.json'),
+};
+
+const loadedMediaBanks = new Map<BrandPreviewNiche, NicheMediaBank>();
+const loadingMediaBanks = new Map<
+  BrandPreviewNiche,
+  Promise<NicheMediaBank | null>
+>();
+
+function asMediaBank(niche: BrandPreviewNiche, raw: unknown): NicheMediaBank | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const bank = raw as Partial<NicheMediaBank>;
+  if (!Array.isArray(bank.images) || bank.images.length === 0) return null;
+  const images = bank.images.filter(
+    (img): img is NicheMediaBankImage =>
+      Boolean(img) &&
+      typeof img.url === 'string' &&
+      img.url.startsWith('https://'),
+  );
+  if (images.length === 0) return null;
+  return {
+    niche,
+    version: typeof bank.version === 'number' ? bank.version : 1,
+    verifiedAt: typeof bank.verifiedAt === 'string' ? bank.verifiedAt : '',
+    count: images.length,
+    images,
+  };
+}
+
+/** Synchronous read for allocation paths; null until the lazy
+ *  per-niche chunk lands (registry fallback meanwhile). */
+export function getLoadedNicheMediaBank(
+  niche: string | null | undefined,
+): NicheMediaBank | null {
+  if (!isBrandPreviewNiche(niche)) return null;
+  return loadedMediaBanks.get(niche) ?? null;
+}
+
+export function isNicheMediaBankLoaded(
+  niche: string | null | undefined,
+): boolean {
+  return getLoadedNicheMediaBank(niche) !== null;
+}
+
+/** Register an already-fetched bank (verify scripts / server
+ *  preload). Returns the normalized bank or null when malformed. */
+export function registerNicheMediaBank(
+  niche: BrandPreviewNiche,
+  raw: unknown,
+): NicheMediaBank | null {
+  const bank = asMediaBank(niche, raw);
+  if (bank) loadedMediaBanks.set(niche, bank);
+  return bank;
+}
+
+/** Load (once) the media bank for one niche — one lazy JSON chunk.
+ *  Unknown niche / chunk failure resolves null; allocation keeps
+ *  using the curated registry, so a failed bank never breaks the
+ *  preview. A later call retries after a failure. */
+export function loadNicheMediaBank(
+  niche: string | null | undefined,
+): Promise<NicheMediaBank | null> {
+  if (!isBrandPreviewNiche(niche)) return Promise.resolve(null);
+  const loaded = loadedMediaBanks.get(niche);
+  if (loaded) return Promise.resolve(loaded);
+  const existing = loadingMediaBanks.get(niche);
+  if (existing) return existing;
+  const promise = NICHE_MEDIA_BANK_LOADERS[niche]()
+    .then((mod) => registerNicheMediaBank(niche, mod.default))
+    .catch(() => null)
+    .finally(() => {
+      loadingMediaBanks.delete(niche);
+    });
+  loadingMediaBanks.set(niche, promise);
+  return promise;
+}
+
+/** Bank URLs for a niche/subStyle: the subStyle bucket first (in
+ *  bank priority order), then every other bucket — the full bank
+ *  is the allocation pool, so heroes stay unique across all 153
+ *  templates while the preferred subject leads. Empty when the
+ *  bank has not loaded. */
+export function nicheMediaBankPool(
+  niche: BrandPreviewNiche,
+  subStyle?: BrandPreviewSubStyle | string | null,
+): string[] {
+  const bank = loadedMediaBanks.get(niche);
+  if (!bank) return [];
+  const wanted = normalizeSubStyle(niche, subStyle);
+  const preferred: string[] = [];
+  const rest: string[] = [];
+  for (const img of bank.images) {
+    (img.subBucket === wanted ? preferred : rest).push(img.url);
+  }
+  return [...new Set([...preferred, ...rest])];
+}
+
 /** All photo URLs for a niche/subStyle (falls back to the niche's
  *  default subStyle pool, then any pool of the niche). */
 export function nicheMediaPool(
   niche: BrandPreviewNiche,
   subStyle?: BrandPreviewSubStyle | string | null,
 ): string[] {
+  const bankPool = nicheMediaBankPool(niche, subStyle);
+  if (bankPool.length > 0) return bankPool;
   const bySub = NICHE_MEDIA_REGISTRY[niche];
   if (!bySub) return [];
   const wanted = normalizeSubStyle(niche, subStyle);
@@ -555,6 +721,8 @@ function allocationPool(
   subStyle?: BrandPreviewSubStyle | string | null,
 ): string[] {
   const own = nicheMediaPool(niche, subStyle);
+  // Loaded bank (>= 200): the full bank is the pool — that is what
+  // makes heroes unique across all 153 templates, not just 24.
   if (own.length >= 24) return own;
   const seen = new Set(own);
   const union = [...own];
@@ -674,6 +842,31 @@ function coprimeStride(size: number): number {
   return 1;
 }
 
+/**
+ * Bank allocator stride (Task B): coprime to `size` (heroes cannot
+ * repeat inside `size` consecutive templates — with a >= 200 bank
+ * that covers all 153 catalog templates) AND no hero difference
+ * inside a 24-window equals the secondary offset (floor(size/2)),
+ * so hero+secondary slots stay disjoint in every 24-window too.
+ */
+function bankStride(size: number): number {
+  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+  const offset = Math.floor(size / 2);
+  for (const stride of [11, 7, 13, 5, 17, 19, 23, 29, 31, 37]) {
+    if (gcd(stride, size) !== 1) continue;
+    let clean = true;
+    for (let k = 1; k < 24; k += 1) {
+      const diff = (k * stride) % size;
+      if (diff === offset || diff === size - offset) {
+        clean = false;
+        break;
+      }
+    }
+    if (clean) return stride;
+  }
+  return coprimeStride(size);
+}
+
 export interface NicheMediaSelection {
   hero: string;
   secondary: string;
@@ -695,6 +888,13 @@ export interface NicheMediaSelection {
  * Products are a seeded shuffle of the remaining pool (slug +
  * niche + subStyle), never repeating hero/secondary while the pool
  * has spare photos. Same slug + niche always yields the same slice.
+ *
+ * Task B bank pools (>= 160, i.e. a loaded >= 200 bank): hero is a
+ * coprime-stride walk over the WHOLE bank, so all 153 templates
+ * get distinct heroes for the niche; secondary is hero + half the
+ * bank (distinct within the template, disjoint in any 24-window
+ * by bankStride's condition); up to 40 distinct products follow
+ * (adapted merge head+tail needs up to 32 unique images).
  */
 export function nicheMediaForTemplate(input: {
   niche: BrandPreviewNiche;
@@ -705,7 +905,7 @@ export function nicheMediaForTemplate(input: {
 }): NicheMediaSelection | null {
   const pool = allocationPool(input.niche, input.subStyle);
   if (pool.length === 0) return null;
-  const wanted = Math.max(0, Math.min(12, input.productCount ?? 6));
+  const wanted = Math.max(0, Math.min(40, input.productCount ?? 6));
   const index = templateAllocationIndex(input.templateSlug);
   const nicheOffset =
     hashTemplateSlug(
@@ -713,7 +913,12 @@ export function nicheMediaForTemplate(input: {
     ) % pool.length;
   let heroIdx: number;
   let secondaryIdx: number;
-  if (pool.length >= 48) {
+  if (pool.length >= 160) {
+    heroIdx =
+      (index * bankStride(pool.length) + nicheOffset) % pool.length;
+    secondaryIdx =
+      (heroIdx + Math.max(1, Math.floor(pool.length / 2))) % pool.length;
+  } else if (pool.length >= 48) {
     const pairs = Math.floor(pool.length / 2);
     const pair = (index * coprimeStride(pairs) + nicheOffset) % pairs;
     heroIdx = pair * 2;
@@ -733,23 +938,75 @@ export function nicheMediaForTemplate(input: {
     ),
   );
   const spare = pool.filter((_, i) => i !== heroIdx && i !== secondaryIdx);
-  const products: string[] = [];
-  let cycleNo = 0;
-  while (products.length < wanted && spare.length > 0) {
-    const order = seededShuffle(
-      spare.length,
-      mixHash(seed ^ (cycleNo * 0x9e3779b9)),
-    );
-    for (const idx of order) {
-      if (products.length >= wanted) break;
-      const url = spare[idx] as string;
-      if (products[products.length - 1] === url && spare.length > 1) continue;
-      products.push(url);
-    }
-    cycleNo += 1;
-    if (cycleNo > 4) break;
-  }
+  // No duplicates ever: one seeded shuffle of the spare pool,
+  // capped at the spare size (bank pools always have >= 20 spare).
+  const take = Math.min(wanted, spare.length);
+  const products = seededShuffle(spare.length, mixHash(seed))
+    .slice(0, take)
+    .map((idx) => spare[idx] as string);
   return { hero, secondary, products, poolSize: pool.length };
+}
+
+/**
+ * onError fallback chain (Task B): the next verified bank/registry
+ * images after a failed one, deterministic for the niche/subStyle.
+ * Same-subBucket bank photos lead; the failed URL and anything in
+ * `exclude` (already on screen / already tried) are skipped, so a
+ * caller can walk the chain on successive img onError events and
+ * never loop or repeat a visible photo:
+ *
+ *   const chain = nicheImageFallbackChain({ niche, subStyle,
+ *     failedUrl: img.src, exclude: visibleUrls });
+ *   img.onerror = () => { const next = chain.shift();
+ *     if (next) img.src = next; };
+ *
+ * Works before the bank loads too (curated registry pool).
+ */
+export function nicheImageFallbackChain(input: {
+  niche: BrandPreviewNiche;
+  subStyle?: BrandPreviewSubStyle | string | null;
+  failedUrl?: string | null;
+  exclude?: readonly string[];
+  limit?: number;
+}): string[] {
+  const pool = allocationPool(input.niche, input.subStyle);
+  if (pool.length === 0) return [];
+  const excluded = new Set(input.exclude ?? []);
+  if (input.failedUrl) excluded.add(input.failedUrl);
+  const start = input.failedUrl ? pool.indexOf(input.failedUrl) : -1;
+  const rotated =
+    start >= 0
+      ? [...pool.slice(start + 1), ...pool.slice(0, start)]
+      : pool;
+  const bank = loadedMediaBanks.get(input.niche);
+  const failedBucket = bank?.images.find(
+    (img) => img.url === input.failedUrl,
+  )?.subBucket;
+  const bucketOf = new Map(bank?.images.map((img) => [img.url, img.subBucket]));
+  const ordered = failedBucket
+    ? [
+        ...rotated.filter((url) => bucketOf.get(url) === failedBucket),
+        ...rotated.filter((url) => bucketOf.get(url) !== failedBucket),
+      ]
+    : rotated;
+  const limit = Math.max(0, Math.min(50, input.limit ?? 10));
+  const chain: string[] = [];
+  for (const url of ordered) {
+    if (chain.length >= limit) break;
+    if (!excluded.has(url)) chain.push(url);
+  }
+  return chain;
+}
+
+/** Single next verified image for an img onError handler; null
+ *  when the pool is exhausted (caller keeps its placeholder). */
+export function nextVerifiedNicheImage(input: {
+  niche: BrandPreviewNiche;
+  subStyle?: BrandPreviewSubStyle | string | null;
+  failedUrl?: string | null;
+  exclude?: readonly string[];
+}): string | null {
+  return nicheImageFallbackChain({ ...input, limit: 1 })[0] ?? null;
 }
 
 
@@ -803,6 +1060,8 @@ export function fashionGarmentImageUrl(
 export interface NicheSuggestionProduct {
   title: string;
   price: number;
+  /** Compare-at (discount) price; only kept when above price. */
+  compareAtPrice?: number;
   category?: string;
   description?: string;
 }
@@ -830,7 +1089,7 @@ const NICHE_BANK: Record<BrandPreviewNiche, NicheBankEntry> = {
     heroTitleBySubStyle: {
       streetwear_oversized: 'أوفر سايز على مزاجك',
       classic_atelier: 'أناقة كلاسيك بتفاصيل مظبوطة',
-      modest_editorial: 'حشمة وأناقة في كل قطعة',
+      modest_editorial: 'عبايات وفساتين بأناقة هادية',
       sportswear: 'لبس رياضي يتحرك معاك',
     },
     description: 'تشكيلة ملابس مختارة بعناية — خامات مريحة وقصّات تناسب كل يوم، مع توصيل سريع ودفع عند الاستلام.',
@@ -1179,7 +1438,7 @@ const TONE_PATTERNS: Record<CopyTone, TonePattern> = {
   editorial: { headline: '{s} كأنه من مجلة', description: 'اختيارات {s} منتقاة بعناية تحريرية — {b} في كل قطعة.' },
   street: { headline: '{s} على ستايل الشارع', description: 'روح الشارع في كل {s} — {b} وحضور يتلاحظ.' },
   classic: { headline: '{s} كلاسيك ما بيقدمش', description: 'ذوق ثابت في {s} — {b} يناسب كل وقت وكل مناسبة.' },
-  modest: { headline: '{s} بحشمة وأناقة', description: 'اختيارات {s} محتشمة ومريحة — {b} بذوق هادي وراقي.' },
+  modest: { headline: '{s} بأناقة هادية', description: 'اختيارات {s} مريحة وراقية — {b} بذوق هادي.' },
   sporty: { headline: '{s} يتحرك معاك', description: 'أداء وراحة في {s} — {b} لهدفك الجاي، ابدأ دلوقتي.' },
   cozy: { headline: '{s} يدفي يومك', description: 'إحساس دافي ومريح مع {s} — {b} يخليك ترجع تاني.' },
   fresh: { headline: '{s} فريش كل يوم', description: 'جديد ومنعش: {s} — {b} مع توصيل سريع لبابك.' },
@@ -1687,19 +1946,19 @@ const NICHE_SUBJECT_KEYWORDS: Record<BrandPreviewNiche, readonly string[]> = {
   fashion: ['هودي', 'تيشيرت', 'بنطلون', 'قميص', 'جاكيت', 'ملابس', 'عبايه', 'فستان', 'كارجو', 'سويت شيرت', 'جينز', 'تريكو', 'بدله', 'طقم رياضي'],
   food: ['بيتزا', 'برجر', 'شاورما', 'قهوه', 'كافيه', 'ماتشا', 'سوشي', 'مشويات', 'كيك', 'حلويات', 'كرواسون', 'مطعم', 'بن مختص', 'فرايد'],
   perfume: ['عطر', 'عود', 'بخور', 'مسك', 'عنبر', 'برفان'],
-  electronics: ['كيبورد', 'لابتوب', 'موبايل', 'سماعه', 'سماعات', 'ماوس', 'باور بانك', 'شاحن', 'جيمنج', 'الكترونيات', 'ساعه ذكيه'],
+  electronics: ['كيبورد', 'لابتوب', 'موبايل', 'سماعه', 'سماعات', 'ماوس', 'باور بانك', 'شاحن', 'جيمنج', 'الكترونيات', 'ساعه ذكيه', 'ساعات ذكيه', 'طاوله مكتب', 'سوار لياقه'],
   footwear: ['سنيكرز', 'حذاء', 'احذيه', 'كوتشي', 'بوت', 'شنطه', 'شنط', 'رياضي', 'شراب'],
   jewelry: ['دهب', 'ذهب', 'خاتم', 'خواتم', 'مجوهرات', 'سوار', 'قلاده', 'حلق', 'فضه', 'الماس'],
-  watches: ['ساعه', 'ساعات', 'كرونوغراف'],
-  plants_home: ['نبات', 'مونستيرا', 'اصيص', 'ديكور', 'كنبه', 'كرسي', 'طاوله', 'مزهرية', 'اثاث', 'زرع', 'شمعه'],
+  watches: ['ساعه', 'ساعات', 'كرونوغراف', 'حزام سيليكون', 'حزام ساعه'],
+  plants_home: ['نبات', 'مونستيرا', 'اصيص', 'ديكور', 'كنبه', 'كرسي', 'طاوله', 'مزهرية', 'اثاث', 'زرع', 'شمعه', 'مكتبه خشبيه', 'اعشاب'],
   beauty: ['سيروم', 'بشره', 'مكياج', 'كريم', 'غسول', 'شامبو', 'عنايه بالبشره', 'ماسك شعر'],
-  books: ['كتاب', 'كتب', 'روايه', 'روايات', 'قصص', 'مكتبه'],
-  kids: ['اطفال', 'العاب', 'مكعبات', 'لعبه', 'رضيع'],
-  pets: ['قطط', 'كلاب', 'قطه', 'كلب', 'حيوانات', 'رمل قطط'],
-  fitness: ['بروتين', 'جيم', 'تمرين', 'مكملات', 'دمبل', 'لياقه', 'كرياتين', 'تدريب', 'رياضي', 'ساعه تتبع', 'حذاء رفع'],
-  handmade: ['هاند ميد', 'يدوي', 'سيراميك', 'شمعه', 'شموع', 'كروشيه', 'فخار'],
-  digital: ['كورس', 'كورسات', 'اشتراك', 'قالب', 'قوالب', 'رقمي', 'برمجه', 'كتاب الكتروني'],
-  car_care: ['سياره', 'سيارات', 'عربيه', 'تلميع', 'غسيل سيارات', 'نانو سيراميك', 'حمايه سيراميك', 'زيت محرك'],
+  books: ['كتاب', 'كتب', 'روايه', 'روايات', 'قصص', 'قصه', 'مكتبه', 'اطلس'],
+  kids: ['اطفال', 'العاب', 'مكعبات', 'لعبه', 'رضيع', 'بناتي', 'شنطه مدرسه', 'سيارات صغيره'],
+  pets: ['قطط', 'كلاب', 'قطه', 'كلب', 'حيوانات', 'رمل قطط', 'العاب', 'شامبو اليفه', 'لعبه فار', 'لعبه عظم'],
+  fitness: ['بروتين', 'جيم', 'تمرين', 'مكملات', 'دمبل', 'لياقه', 'كرياتين', 'تدريب', 'رياضي', 'ساعه تتبع', 'حذاء رفع', 'سوار معصم'],
+  handmade: ['هاند ميد', 'يدوي', 'سيراميك', 'شمعه', 'شموع', 'كروشيه', 'فخار', 'ساعه حائط', 'سوار خيط', 'خاتم سلك', 'مزهرية ريزن', 'مزهريه ريزن'],
+  digital: ['كورس', 'كورسات', 'اشتراك', 'قالب', 'قوالب', 'رقمي', 'برمجه', 'كتاب الكتروني', 'كتب الكترونيه', 'خطوط عربيه'],
+  car_care: ['سياره', 'سيارات', 'عربيه', 'تلميع', 'غسيل سيارات', 'نانو سيراميك', 'حمايه سيراميك', 'زيت محرك', 'سيراميك بودي'],
   general: [],
 };
 
@@ -1709,10 +1968,16 @@ export function isOffNicheText(
 ): boolean {
   if (niche === 'general' || !text.trim()) return false;
   const normalized = ` ${normalizeNicheText(text)} `;
+  // Word-start match, Arabic clitic prefixes allowed (بالعود،
+  // للعطر، والعطور) so an own-niche subject behind a prefix still
+  // counts as own instead of reading as another niche's subject.
   const hits = (keywords: readonly string[]): boolean =>
-    keywords.some((keyword) =>
-      normalized.includes(` ${normalizeNicheText(keyword)}`),
-    );
+    keywords.some((keyword) => {
+      const needle = normalizeNicheText(keyword);
+      return ['', 'ال', 'بال', 'لل', 'وال', 'فال'].some((prefix) =>
+        normalized.includes(` ${prefix}${needle}`),
+      );
+    });
   if (hits(NICHE_SUBJECT_KEYWORDS[niche])) return false;
   return BRAND_PREVIEW_NICHES.some(
     (other) =>
@@ -2041,6 +2306,17 @@ export function sanitizeNicheAnalysis(raw: unknown): NicheAnalysis | null {
       }
       const desc = cleanText(row.description, 200);
       if (desc && !isOffNicheText(desc, niche)) product.description = desc;
+      const compareAt =
+        typeof row.compareAtPrice === 'number'
+          ? row.compareAtPrice
+          : Number(row.compareAtPrice);
+      if (
+        Number.isFinite(compareAt) &&
+        compareAt > product.price &&
+        compareAt <= NICHE_PRICE_MAX
+      ) {
+        product.compareAtPrice = Math.round(compareAt);
+      }
       products.push(product);
       if (products.length >= 12) break;
     }
@@ -2132,6 +2408,11 @@ export function adaptationOverrides(input: {
   categories?: string[];
   /** Aligned targets for native images (hero, products...). */
   imageTargets?: (string | undefined)[];
+  /** Store language (Task A): 'ar' maps English native hero/
+   *  subtitle to Arabic niche copy instead of the English pool, so
+   *  Arabic mode never leaks English adapted copy. Default keeps
+   *  the historical source-language behaviour. */
+  lang?: 'ar' | 'en';
 }): AdaptationOverrides {
   const native = TEMPLATE_NATIVE_ADAPTATION[input.templateSlug];
   const copy: Record<string, string> = {};
@@ -2214,7 +2495,14 @@ export function adaptationOverrides(input: {
     if (/©|حقوق|rights reserved/i.test(text)) {
       replacement = `© 2026 ${input.storeName || bank.heroTitle}. جميع الحقوق محفوظة.`;
     } else if (/^[\x00-\x7F\s.,'’\-—:;!?&+/()]+$/.test(text)) {
-      replacement = pick('en');
+      replacement =
+        input.lang === 'ar'
+          ? text.length > 72
+            ? pick('subtitle')
+            : text.length <= 26
+              ? pick('eyebrow')
+              : pick('headline')
+          : pick('en');
     } else if (/اطلب|اشتر|تسوق|اكتشف|ابدأ|احجز|شوف|جرّب|جرب/.test(text) && text.length <= 32) {
       replacement = pick('cta');
     } else if (text.length > 72) {
