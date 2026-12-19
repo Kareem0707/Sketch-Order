@@ -1,4 +1,5 @@
 import React, { Suspense, useState, useEffect, useLayoutEffect, useRef } from 'react';
+const StoreAiSurface = React.lazy(() => import('./ai/AiSurfaces').then((m) => ({ default: m.StoreAiSurface })));
 import '../storefront.css';
 import {
  ShoppingBag,
@@ -1777,7 +1778,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <CopyOverrideBoundary overrides={storeConfig.copyOverrides}><ImageOverrideBoundary overrides={storeConfig.imageOverrides} heroImage={storeConfig.images?.hero} heroDefault={templateMeta?.previewImage}>
  <div {...storeLangAttrs(storeLang)} data-store-theme>
  <MotionEffectsRoot effects={tenantMotionEffects} accent={paradigmAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)} dw-${resolveDesignWorldLite(storeConfig, templateMeta?.designWorld)} ${resolveStoreBackground(storeConfig).className}`} style={{ '--acc': paradigmAccent, '--on-acc': livePalette.accentInk, '--acc-text': livePalette.accentText, '--acc-raw': paradigmAccent, '--fx-accent': paradigmAccent, ...designWorldVarsForLite(storeConfig, templateMeta?.designWorld), ...resolveStoreBackground(storeConfig).vars, ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: paradigmAccent }) } as React.CSSProperties}>
- {paradigmEl}{addedToastEl}{turnstileEl}
+ {paradigmEl}{(storeConfig.aiConcierge?.enabled && (store.planTier ?? storeConfig.planTier) !== 'standard') ? <StoreAiSurface enabled={storeConfig.aiConcierge?.enabled} planTier={store.planTier ?? storeConfig.planTier} storeName={storeConfig.storeName} storeSlug={subdomain} products={storeConfig.products} currency={storeConfig.currency} accentColor={storeConfig.accentColor} onAddToCart={(p) => handleAddToCart(p, p.sizes?.[0] ?? '', p.colors?.[0]?.name ?? '', 1)} /> : null}
+ {addedToastEl}{turnstileEl}
  </MotionEffectsRoot>
  </div>
  </ImageOverrideBoundary></CopyOverrideBoundary>

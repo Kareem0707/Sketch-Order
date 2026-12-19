@@ -44,6 +44,7 @@ import {
   type ApiResponse,
 } from '../server.ts';
 import { checkDurableRateLimit, safeApiError } from '../rate-limit.ts';
+import { matchTemplatesTop5 } from '../ai-agent.ts';
 import { enforceTurnstile } from '../turnstile.ts';
 import {
   buildFallbackPlan,
@@ -144,6 +145,7 @@ function toPayload(result: PlannerResult): Record<string, unknown> {
     imageSearchQueries: plan.imageSearchQueries,
     specialTemplatePlans: plan.specialTemplatePlans,
     archetypeCopyVariants: plan.archetypeCopyVariants,
+    recommendedTemplateSlugs: matchTemplatesTop5({ niche: String(analysis.niche ?? 'general'), tone: 'editorial', colors: [], layoutKeywords: plan.categories, summary: '' }),
     plan,
   };
 }

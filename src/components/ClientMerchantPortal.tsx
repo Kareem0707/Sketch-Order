@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { Suspense, useState, useEffect, useRef } from 'react';
+const PortalAiSurface = React.lazy(() => import('./ai/AiSurfaces').then((m) => ({ default: m.PortalAiSurface })));
 import '../platform.css';
 import {
  ArrowRight,
@@ -3136,6 +3137,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="space-y-4 animate-fadeIn" data-overview>
  {ordersErrorBanner}
  {renderReferralHub()}
+ <Suspense fallback={null}><PortalAiSurface authToken={sbSession?.access_token ?? null} storeSlug={currentStore.subdomain} storeName={currentStore.brandName} niche={currentStore.storeConfig.niche} planTier={currentStore.planTier ?? currentStore.storeConfig.planTier} config={currentStore.storeConfig} onSaveConfig={saveStoreConfig} /></Suspense>
  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
  <div className={`p-5 rounded-2xl border-2 space-y-4 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`}>
  <h3 className="font-heading font-black text-base">حدود باقتك</h3>

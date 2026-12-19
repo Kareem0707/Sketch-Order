@@ -17,7 +17,8 @@
 //   catalogue behind the sheet updates live.
 // - Every field is optional: an empty field means "keep each
 //   template's own value".
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
+const BrandAiSurface = React.lazy(() => import('../ai/AiSurfaces').then((m) => ({ default: m.BrandAiSurface })));
 import {
   AtSign,
   Check,
@@ -1684,6 +1685,10 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
 
       {/* Body */}
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-1 sm:px-6">
+        <div className="pb-5"><Suspense fallback={null}><BrandAiSurface storeName={draft.storeName} niche={draft.niche} brief={draft.nicheBrief} categories={draft.categories}
+          onApplyLogoDna={(dna) => setDraft((prev) => ({ ...prev, accentColor: dna.accentColor ?? prev.accentColor, fontFamily: dna.fontFamily ?? prev.fontFamily, heroTitle: dna.taglineAr ?? prev.heroTitle }))}
+          onFillProduct={(draftProduct) => setDraft((prev) => ({ ...prev, categories: prev.categories.includes(draftProduct.category) ? prev.categories : [...prev.categories, draftProduct.category].slice(0, 4), products: [{ id: `ai-${Date.now()}`, title: draftProduct.name, price: draftProduct.price ?? 0, category: draftProduct.category, description: draftProduct.description }, ...prev.products].slice(0, 12) }))}
+          onPickTemplate={() => onClose()} /></Suspense></div>
         {tab === 'identity' && (
           <div role="tabpanel" className="space-y-5">
             {/* Module 3 — niche */}

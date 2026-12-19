@@ -39,6 +39,7 @@ import telemetry from './_lib/handlers/telemetry.ts';
 import templateLike from './_lib/handlers/template-like.ts';
 import userSaveState from './_lib/handlers/user-save-state.ts';
 import userSync from './_lib/handlers/user-sync-route.ts';
+import { AI_AGENT_ROUTES } from './_lib/ai-agent.ts';
 
 type Handler = (req: ApiRequest, res: ApiResponse) => Promise<void>;
 
@@ -78,6 +79,7 @@ export const ROUTES: Record<string, Handler> = {
   'template-like': templateLike,
   'user/save-state': userSaveState,
   'user/sync': userSync,
+  ...AI_AGENT_ROUTES,
 };
 
 export function routePathOf(req: ApiRequest & { url?: string }): string {

@@ -17,6 +17,7 @@
 // visitor's thread can never leak), polling is the reliable path.
 import '../../platform.css';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+const SupportAiSurface = React.lazy(() => import('../ai/AiSurfaces').then((m) => ({ default: m.SupportAiSurface })));
 import { ShieldCheck, Sparkles, X } from 'lucide-react';
 import { startVisibilityPoll } from '../../lib/visibilityPoll';
 import {
@@ -511,6 +512,7 @@ export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
               </div>
             </div>
 
+            <div className="ps-9"><React.Suspense fallback={null}><SupportAiSurface onHumanHandoff={() => setError('تمام، كمّل هنا مع فريق الدعم البشري.')} /></React.Suspense></div>
             {showChips ? (
               <div className="flex flex-wrap gap-1.5 ps-9">
                 {QUICK_CHIPS.map((chip) => (

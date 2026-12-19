@@ -21,7 +21,8 @@
 // originals + 115 from 10 marketplaces (69 free + 46 paid as style refs only).
 import '../platform.css';
 import '../storefront.css';
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+const StudioAiSurface = React.lazy(() => import('./ai/AiSurfaces').then((m) => ({ default: m.StudioAiSurface })));
 import { formatNum, formatTimeArLatin } from '../utils/format-numbers';
 import { usePlatformTheme } from '../lib/platformTheme';
 import { startVisibilityPoll } from '../lib/visibilityPoll';
@@ -4740,6 +4741,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             >
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-black text-[13px] font-black text-white">؟</span>
             </button>
+            <Suspense fallback={null}><StudioAiSurface config={storeConfig} isSpecial={isSpecialTemplate(selectedTemplateId)} onConfig={setStoreConfig} /></Suspense>
             <button
               type="button"
               data-studio-mobile-own

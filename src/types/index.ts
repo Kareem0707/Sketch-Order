@@ -591,6 +591,7 @@ export interface CustomStoreConfig {
   sizeGuide?: SizeGuide;
   /** Button sounds on/off (Task 7). Merchant-controlled in the Studio; default true when absent. */
   soundsEnabled?: boolean;
+  aiConcierge?: { enabled: boolean };
   /** Storefront language chosen in the Studio: 'ar' (RTL, default when
    *  absent — existing stores unaffected) or 'en' (LTR, EN dictionary in
    *  storefront/storeLanguage.tsx). Travels Studio -> order -> approval

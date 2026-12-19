@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+const AdminAiSurface = React.lazy(() => import('./ai/AiSurfaces').then((m) => ({ default: m.AdminAiSurface })));
 import '../platform.css';
 import {
   normalizeStoreSections,
@@ -1754,7 +1755,8 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
        onToast={(message, ok) => (ok ? showSuccess(message) : showError(message))}
      />
    )}
-   {adminSection === 'security' && (
+   {adminSection === 'security' && (<>
+     <React.Suspense fallback={null}><AdminAiSurface authToken={sbSession?.access_token ?? getAdminSessionToken()} /></React.Suspense>
      <SecurityModule
        onToast={(message, ok) => (ok ? showSuccess(message) : showError(message))}
        onOpenStore={(slug) => {
@@ -1762,7 +1764,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
          onOpenStoreLive(slug);
        }}
      />
-   )}
+   </>)}
    {adminSection === 'integrations' && (
      <IntegrationsModule
        t={t}
