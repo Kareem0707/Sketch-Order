@@ -105,11 +105,25 @@ import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
 import { DraftingScrollEngine } from './motion/DraftingScrollEngine';
 import { BlueprintCanvasParallax } from './motion/BlueprintCanvasParallax';
 import { DraftingSheetReveal } from './motion/DraftingSheetReveal';
-import {
-  BlueprintSectionSpine,
-  MobileBackToTop,
-  MobileSectionPill,
-} from './motion/MobileScrollExperience';
+// Mobile scroll companions are scroll-triggered (pill after 160px,
+// back-to-top after 500px, spine in the below-fold steps section),
+// so they lazy-load off the home first-paint chunk. PricingPackages
+// (already lazy) shares the same chunk for its spine.
+const MobileSectionPill = React.lazy(() =>
+  import('./motion/MobileScrollExperience').then((m) => ({
+    default: m.MobileSectionPill,
+  })),
+);
+const MobileBackToTop = React.lazy(() =>
+  import('./motion/MobileScrollExperience').then((m) => ({
+    default: m.MobileBackToTop,
+  })),
+);
+const BlueprintSectionSpine = React.lazy(() =>
+  import('./motion/MobileScrollExperience').then((m) => ({
+    default: m.BlueprintSectionSpine,
+  })),
+);
 
 // Mascot support chat: light launcher shell streams in after first
 // paint; the full widget chunk loads on launcher click (Phase 1.6).
@@ -184,8 +198,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       {/* Module 5 mobile scroll: section pill + quick-jump sheet
           (after 160px) and circular ink back-to-top (after 500px,
           opposite the support orb). Both render <768px only. */}
-      <MobileSectionPill rtl={lang === 'ar'} />
-      <MobileBackToTop />
+      <Suspense fallback={null}>
+        <MobileSectionPill rtl={lang === 'ar'} />
+        <MobileBackToTop />
+      </Suspense>
 
       {/* Main Content Sections */}
       <main>
@@ -218,7 +234,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           }`}
         >
           {/* Module 5: blueprint spine down the steps (mobile only) */}
-          <BlueprintSectionSpine />
+          <Suspense fallback={null}>
+            <BlueprintSectionSpine />
+          </Suspense>
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="text-center max-w-3xl mx-auto mb-10">
               <SketchBadge variant="accent" className="-rotate-1 mb-2">{t('app.015')}</SketchBadge>
