@@ -30,6 +30,8 @@ import { usePrefersReducedMotion, useScrollProgress } from '../special/primitive
 import { useSpecialCommerce, type SpecialCommerceProps } from '../special/SpecialCommerce';
 import { AutoFitText } from './AutoFitText';
 
+import { SmartStoreImage } from './SmartStoreImage';
+import { webpImageUrl } from '../../utils/smart-image';
 export type AtelierCoutureProps = SpecialCommerceProps;
 
 // Hero: verified 2026-12-17 (HEAD 200 + viewed, no women, no brands).
@@ -178,15 +180,15 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
         }}>
         {sliceX !== null ? (
           <div className="absolute inset-0" style={{
-            backgroundImage: `url(${img})`,
+            backgroundImage: `url(${webpImageUrl(img, 'hero-desktop')})`,
             backgroundSize: 'cover',
             backgroundPosition: `${sliceX}% 16%`,
           }} />
         ) : (
-          <img src={img} alt="" loading={index === 0 ? 'eager' : 'lazy'} decoding="async"
+          <SmartStoreImage src={img} alt="" loading={index === 0 ? 'eager' : 'lazy'} decoding="async"
             className="absolute inset-0 h-full w-full object-cover" />
         )}
-        <img src={SILK_IMG} alt="" loading="lazy" decoding="async"
+        <SmartStoreImage src={SILK_IMG} alt="" loading="lazy" decoding="async"
           className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25 mix-blend-overlay" />
         {/* vault shading: crown light, floor melt */}
         <div className="pointer-events-none absolute inset-0" style={{
@@ -464,9 +466,9 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
           aspectRatio: '3/4', borderRadius: '999px 999px 0 0',
           border: `1px solid ${tokens.hairlineStrong}`, background: CARD,
         }}>
-        <img src={p.imageUrl} alt={p.name} loading="lazy" decoding="async"
+        <SmartStoreImage src={p.imageUrl} alt={p.name} loading="lazy" decoding="async"
           className="at-main absolute inset-0 h-full w-full object-cover" />
-        <img src={SILK_IMG} alt="" aria-hidden="true" loading="lazy" decoding="async"
+        <SmartStoreImage src={SILK_IMG} alt="" aria-hidden="true" loading="lazy" decoding="async"
           className="at-alt pointer-events-none absolute inset-0 h-full w-full object-cover mix-blend-overlay" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0"
           style={{ background: `linear-gradient(180deg, rgba(11,9,6,.3), transparent 30%, transparent 74%, rgba(11,9,6,.72))` }} />

@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useRef } from 'react';
 import { imageOverrideKey } from '../../../config/image-overrides';
-import { nextNicheImageFallbackLite } from '../../lib/brandPreviewRegistry';
+import { nextNicheImageFallbackLite } from '../../lib/brandPreviewLite';
+import { getOptimizedImageAttrs } from '../../utils/smart-image';
 
 // Replaces every visible image whose original src matches an
 // override key (query-insensitive): <img> src/srcset, <picture>
@@ -61,6 +62,19 @@ function firstSrcsetUrl(srcset: string | null | undefined): string {
   return (srcset ?? '').split(',')[0]?.trim().split(/\s+/)[0] ?? '';
 }
 
+/** WebP-optimized replacement attrs (Worker E/H): an override /
+ *  niche-adapted photo must ride the same explicit-WebP delivery
+ *  as SmartStoreImage, not the raw CDN jpeg with srcset stripped.
+ *  Slot inferred from the element's own sizes (100vw = hero). */
+function optimizedReplacement(
+  url: string,
+  sizes?: string | null,
+): { src: string; srcset: string | null } {
+  const slot = sizes && sizes.includes('100vw') ? 'hero-desktop' : 'product-card';
+  const attrs = getOptimizedImageAttrs(url, slot);
+  return { src: attrs.src, srcset: attrs.srcSet ?? null };
+}
+
 export const ImageOverrideBoundary: React.FC<{
   overrides?: Record<string, string> | null;
   heroImage?: string;
@@ -84,7 +98,15 @@ export const ImageOverrideBoundary: React.FC<{
       map[imageOverrideKey(heroDefault)] = heroImage;
     }
     const has = Object.keys(map).length > 0;
-    const replacementValues = new Set(Object.values(map));
+    const replacementValues = new Set<string>();
+    for (const v of Object.values(map)) {
+      replacementValues.add(v);
+      for (const slot of ['product-card', 'hero-desktop'] as const) {
+        const attrs = getOptimizedImageAttrs(v, slot);
+        replacementValues.add(attrs.src);
+        if (attrs.srcSet) replacementValues.add(attrs.srcSet);
+      }
+    }
     let observer: MutationObserver | null = null;
     let timer: number | undefined;
     const replacementFor = (original: string | undefined | null) =>
@@ -149,7 +171,7 @@ export const ImageOverrideBoundary: React.FC<{
           t.nicheFallbackFor = undefined;
           t.nicheTried = undefined;
         }
-        if (t.nicheFallback && cur === t.nicheFallback) {
+        if (t.nicheFallback && (cur === t.nicheFallback || cur === optimizedReplacement(t.nicheFallback, img.getAttribute('sizes')).src)) {
           // Error-fallback replacement is showing; never reset it
           // back to the failed override value.
           t.appliedSrc = rep;
@@ -157,10 +179,12 @@ export const ImageOverrideBoundary: React.FC<{
           return;
         }
         if (rep) {
-          if (cur !== rep) img.setAttribute('src', rep);
-          if (img.hasAttribute('srcset')) img.removeAttribute('srcset');
-          t.appliedSrc = rep;
-          t.appliedSrcset = null;
+          const opt = optimizedReplacement(rep, img.getAttribute('sizes'));
+          if (cur !== opt.src) img.setAttribute('src', opt.src);
+          if (opt.srcset) img.setAttribute('srcset', opt.srcset);
+          else if (img.hasAttribute('srcset')) img.removeAttribute('srcset');
+          t.appliedSrc = opt.src;
+          t.appliedSrcset = opt.srcset;
         } else if (t.appliedSrc !== undefined) {
           if (t.src && cur !== t.src) img.setAttribute('src', t.src);
           if (t.srcset) img.setAttribute('srcset', t.srcset);
@@ -198,8 +222,10 @@ export const ImageOverrideBoundary: React.FC<{
           if (pictureImg && identity) tagOriginal(pictureImg, identity);
           const rep = replacementFor(identity);
           if (rep) {
-            if (cur !== rep) source.setAttribute('srcset', rep);
-            t.appliedSrcset = rep;
+            const opt = optimizedReplacement(rep, source.getAttribute('sizes'));
+            const value = opt.srcset ?? opt.src;
+            if (cur !== value) source.setAttribute('srcset', value);
+            t.appliedSrcset = value;
           } else if (t.appliedSrcset !== undefined) {
             if (t.srcset && cur !== t.srcset) {
               source.setAttribute('srcset', t.srcset);
@@ -421,8 +447,10 @@ export const ImageOverrideBoundary: React.FC<{
       t.nicheTried = tried;
       t.nicheFallback = next;
       t.nicheFallbackFor = replacementFor(t.src) ?? failed;
-      img.removeAttribute('srcset');
-      img.setAttribute('src', next);
+      const opt = optimizedReplacement(next, img.getAttribute('sizes'));
+      if (opt.srcset) img.setAttribute('srcset', opt.srcset);
+      else img.removeAttribute('srcset');
+      img.setAttribute('src', opt.src);
     };
     root.addEventListener('error', onImgError, true);
     apply();

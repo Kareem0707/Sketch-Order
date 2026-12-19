@@ -37,12 +37,47 @@
 //    fitting until it gains size. document.fonts.ready triggers
 //    one re-measure so late webfonts cannot leave a stale fit.
 import React, {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from 'react';
+
+/**
+ * Cover/static scope (Worker E 60fps gallery): inside a template
+ * cover the canvas width is fixed (1280px scaled desktop / native
+ * dual-phone) and only changes on viewport resize/rotate, so
+ * AutoFit measures once (+ fonts.ready + window resize) and creates
+ * NO ResizeObserver per cover. The gallery wraps each card in this
+ * provider. Live store / preview / Studio keep the shared RO below
+ * (split-screen drag resizes the container without a window resize).
+ */
+export const AutoFitStaticContext = createContext(false);
+
+/** ONE shared ResizeObserver for every non-cover AutoFit instance
+ *  (was: one observer per instance). Width-change-only, rAF-coalesced
+ *  by each instance's schedule(). */
+const autoFitCallbacks = new WeakMap<Element, (width: number) => void>();
+let sharedAutoFitObserver: ResizeObserver | null = null;
+function observeAutoFit(el: Element, cb: (width: number) => void): () => void {
+  if (typeof ResizeObserver === 'undefined') return () => undefined;
+  if (!sharedAutoFitObserver) {
+    sharedAutoFitObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        autoFitCallbacks.get(entry.target)?.(entry.contentRect.width);
+      }
+    });
+  }
+  autoFitCallbacks.set(el, cb);
+  sharedAutoFitObserver.observe(el);
+  return () => {
+    autoFitCallbacks.delete(el);
+    sharedAutoFitObserver?.unobserve(el);
+  };
+}
 
 export interface AutoFitTextProps
   extends Omit<React.HTMLAttributes<HTMLElement>, 'style' | 'className' | 'children'> {
@@ -115,6 +150,7 @@ export const AutoFitText: React.FC<AutoFitTextProps> = React.memo(
     style,
     ...rest
   }) {
+    const staticCover = useContext(AutoFitStaticContext);
     const outerRef = useRef<HTMLElement | null>(null);
     const innerRef = useRef<HTMLSpanElement | null>(null);
     const [fitted, setFitted] = useState<number | null>(null);
@@ -298,15 +334,16 @@ export const AutoFitText: React.FC<AutoFitTextProps> = React.memo(
           measure();
         });
       };
-      let ro: ResizeObserver | null = null;
-      if (typeof ResizeObserver !== 'undefined') {
-        ro = new ResizeObserver((entries) => {
-          const width = entries[0]?.contentRect.width ?? el.clientWidth;
+      // Covers: no ResizeObserver at all — viewport resize/rotate is
+      // the only width change a fixed cover canvas ever sees.
+      // Elsewhere: the one shared observer (see observeAutoFit).
+      let unobserve: (() => void) | null = null;
+      if (!staticCover && typeof ResizeObserver !== 'undefined') {
+        unobserve = observeAutoFit(el, (width) => {
           if (Math.abs(width - lastObservedWidthRef.current) < 0.5) return;
           lastObservedWidthRef.current = width;
           schedule();
         });
-        ro.observe(el);
       } else {
         window.addEventListener('resize', schedule);
       }
@@ -324,12 +361,12 @@ export const AutoFitText: React.FC<AutoFitTextProps> = React.memo(
       }).catch(() => undefined);
       return () => {
         cancelled = true;
-        ro?.disconnect();
+        unobserve?.();
         window.removeEventListener('resize', schedule);
         if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
         rafRef.current = 0;
       };
-    }, [measure]);
+    }, [measure, staticCover]);
 
     const singleLine = maxLines <= 1;
     return (

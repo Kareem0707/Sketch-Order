@@ -69,6 +69,7 @@ import {
   specialAccentVars,
 } from '../../utils/special-color-tokens';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export interface InfernoPizzaProps {
   products: CustomProduct[];
   currency: string;
@@ -905,7 +906,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
           firstFoldOnly ? 'min-h-0 flex-1 pb-10' : 'min-h-[88vh] pb-14'
         }`}
       >
-        <img
+        <SmartStoreImage slot="hero-desktop"
           src={HERO_IMG}
           alt="Inferno pepperoni pizza slice lifted with dripping melted cheese on a dark background"
           data-inferno-hero-img
@@ -1054,13 +1055,13 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
             ))}
           </div>
           <div className={`relative ${desktop ? 'h-[520px]' : 'h-[400px]'}`}>
-            <img decoding="async"
+            <SmartStoreImage decoding="async"
               src={OVEN_IMG}
               alt="Brick oven fire"
               className="absolute start-0 top-0 h-[72%] w-[74%] rounded-3xl border border-white/[0.07] object-cover"
               loading="lazy"
             />
-            <img decoding="async"
+            <SmartStoreImage decoding="async"
               src={SLICE_IMG}
               alt="Sliced Inferno pizza"
               className="absolute bottom-0 end-0 h-[64%] w-[66%] rounded-3xl border border-white/10 object-cover shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)]"
@@ -1130,7 +1131,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                 className="group overflow-hidden rounded-2xl border border-white/[0.07] bg-[#121214] text-start transition-colors hover:border-white/20"
               >
                 <span className="relative block aspect-[4/3] overflow-hidden">
-                  <img decoding="async"
+                  <SmartStoreImage decoding="async"
                     src={p.imageUrl}
                     alt={productName(p)}
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
@@ -1210,7 +1211,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
               rel="noreferrer"
               className="group relative mt-4 block overflow-hidden rounded-2xl border border-white/[0.07]"
             >
-              <img decoding="async"
+              <SmartStoreImage decoding="async"
                 src={MAP_IMG}
                 alt={t.locationLine}
                 className="aspect-[16/10] w-full object-cover opacity-80 transition-opacity group-hover:opacity-100"
@@ -1260,7 +1261,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="relative aspect-[16/10] overflow-hidden">
-              <img
+              <SmartStoreImage
                 src={active.imageUrl}
                 alt={productName(active)}
                 className="h-full w-full object-cover"
@@ -1486,7 +1487,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                         key={`${item.id}-${item.selectedSize ?? ''}-${item.selectedColor ?? ''}-${index}`}
                         className="flex gap-3 rounded-2xl border border-white/[0.07] bg-[#121214] p-3"
                       >
-                        <img loading="lazy" decoding="async"
+                        <SmartStoreImage slot="thumbnail" loading="lazy" decoding="async"
                           src={item.imageUrl}
                           alt={productName(item)}
                           className="h-16 w-16 shrink-0 rounded-xl object-cover"

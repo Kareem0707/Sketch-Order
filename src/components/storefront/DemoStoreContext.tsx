@@ -26,6 +26,7 @@ import type { CustomProduct } from '../../types';
 import type { TemplateCardTheme } from '../templateCardComposition';
 import { isHiddenProduct, isSoldOut } from './productVariants';
 import { deriveActiveCategories } from '../../lib/activeCategories';
+import { sanitizeCartSize } from '../../utils/variantPolicy';
 
 export interface DemoCartLine {
   key: string;
@@ -200,7 +201,7 @@ export const StoreCartProvider: React.FC<{
   const addItem = useCallback(
     (product: CustomProduct, opts?: { size?: string; color?: string | null; qty?: number }) => {
       if (isSoldOut(product)) return; // Module 7: نفذت الكمية
-      const size = opts?.size ?? 'قياسي';
+      const size = sanitizeCartSize(product, opts?.size, { niche: theme.brandNiche ?? theme.niche ?? theme.template.category });
       const color = opts?.color ?? null;
       const qty = opts?.qty ?? 1;
       const key = `${product.id}|${size}|${color ?? ''}`;
@@ -220,7 +221,7 @@ export const StoreCartProvider: React.FC<{
         /* haptics unavailable — ignore */
       }
     },
-    [],
+    [theme],
   );
 
   const updateQty = useCallback((key: string, delta: number) => {

@@ -62,6 +62,7 @@ import type {
 } from './CodQuickOrder';
 import { CountUp } from './CountUp';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export interface HalProofStageProps {
   products: CustomProduct[];
   currency: string;
@@ -567,7 +568,7 @@ export const HalProofStage: React.FC<HalProofStageProps> = ({
         </div>
         {cardIdx === 0 && (
           <>
-            <img decoding="async"
+            <SmartStoreImage decoding="async"
               src={gadgetProduct.imageUrl}
               alt={gadgetProduct.name}
               className="w-full h-36 object-cover rounded-2xl"
@@ -785,7 +786,7 @@ export const HalProofStage: React.FC<HalProofStageProps> = ({
           className="hal-anim absolute inset-0 transition-opacity duration-[180ms]"
           style={{ opacity: scenarioVisible ? 1 : 0 }}
         >
-          <img
+          <SmartStoreImage
             src={scenario.img}
             alt={`قبل — ${scenario.labelAr}`}
             className="absolute inset-0 w-full h-full object-cover"
@@ -806,7 +807,7 @@ export const HalProofStage: React.FC<HalProofStageProps> = ({
             className="absolute inset-0"
             style={{ clipPath: 'inset(0 50% 0 0)' }}
           >
-            <img
+            <SmartStoreImage
               src={scenario.img}
               alt={`بعد — ${scenario.labelAr}`}
               className="absolute inset-0 w-full h-full object-cover"
@@ -1093,7 +1094,7 @@ export const HalProofStage: React.FC<HalProofStageProps> = ({
   ) : (
     <form onSubmit={submitOrder} className="p-4 space-y-4">
       <div className="flex items-start gap-3">
-        <img loading="lazy" decoding="async"
+        <SmartStoreImage slot="thumbnail" loading="lazy" decoding="async"
           src={gadgetProduct.imageUrl}
           alt={gadgetProduct.name}
           className="w-14 h-14 rounded-2xl object-cover shrink-0"

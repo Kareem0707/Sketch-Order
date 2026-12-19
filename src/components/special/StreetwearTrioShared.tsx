@@ -17,6 +17,7 @@ import { specialAccentVars } from '../../utils/special-color-tokens';
 import type { CommerceCopy } from './SpecialCommerce';
 import './primitives/special-primitives.css';
 
+import { SmartStoreImage } from '../storefront/SmartStoreImage';
 export interface TrioCopy extends CommerceCopy {
   pieces: string;
   all: string;
@@ -183,7 +184,7 @@ export const TrioGrid: React.FC<{
           borderRadius: radius,
         }}
       >
-        <img
+        <SmartStoreImage
           src={prod.imageUrl}
           alt={prod.name}
           loading="lazy"

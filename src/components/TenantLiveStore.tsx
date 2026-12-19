@@ -190,6 +190,7 @@ import {
 } from '../lib/cartPersistence';
 import { fetchStoreSlugTaken } from '../lib/tenantStoreReads';
 import { deriveActiveCategories } from '../lib/activeCategories';
+import { variantPolicyFor, sanitizeCartSize } from '../utils/variantPolicy';
 
 // Easy-orders shared constants (data, not per-template copy):
 // Benefit-strip icons, paired with eo.benefits labels by index.
@@ -978,8 +979,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  ? (storeLang === 'en' ? `${Math.floor(toastMinutes / 60)} h ago` : `قبل ${Math.floor(toastMinutes / 60)} ساعة`)
  : (storeLang === 'en' ? `${Math.floor(toastMinutes / 1440)} d ago` : `قبل ${Math.floor(toastMinutes / 1440)} يوم`);
 
- const handleAddToCart = (product: CustomProduct, size = selectedSize, color = selectedColor, qty = 1) => {
+ const handleAddToCart = (product: CustomProduct, sizeIn = selectedSize, color = selectedColor, qty = 1) => {
  if (store.status !== 'active') return; // LIFE-1 gate (defense in depth)
+ // VariantPolicy: never stamp an apparel letter / shoe number on a
+ // product whose policy is none; direct add always works.
+ const size = sanitizeCartSize(product, sizeIn, { niche: storeConfig.brandNiche ?? storeConfig.niche, decision: storeConfig.variantDecision ?? null, variantsOverride: storeConfig.variantsOverride ?? null });
  if (isSoldOut(product)) return; // Module 7: نفذت الكمية never enters the cart
  // M5: clamp to tracked stock (variant-aware); untracked = unlimited.
  const tracked = stockOf(product, size, color);
@@ -1031,7 +1035,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  setActiveProduct(prod);
  // The product page is a full view: start at its top.
  window.scrollTo(0, 0);
- setSelectedSize(prod.sizes && prod.sizes.length > 0 ? prod.sizes[0] : '');
+ setSelectedSize(variantPolicyFor(prod, { niche: storeConfig.brandNiche ?? storeConfig.niche, decision: storeConfig.variantDecision ?? null, variantsOverride: storeConfig.variantsOverride ?? null }).defaultOption);
  setSelectedColor(prod.colors && prod.colors.length > 0 ? prod.colors[0].name : '');
  };
 
@@ -1816,6 +1820,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  mediaToggles={{ frontBack: features?.frontBack, modelGarment: features?.modelGarment }}
  sizeCalc={features?.sizeCalculator}
  specChips={features?.specChips}
+ variantDecision={storeConfig.variantDecision ?? null}
+ variantsOverride={storeConfig.variantsOverride ?? null}
+ variantNiche={storeConfig.brandNiche ?? storeConfig.niche}
  outfit={activeOutfit}
  onAddOutfit={(items) => items.forEach((it) => handleAddToCart(it.product, it.size, it.color, it.qty))}
  cod={features?.codQuickOrder ? { enabled: true, qtyOptions: features.codQuickOrder.qtyOptions, onSubmit: handleCodSubmit, onDone: () => setActiveProduct(null) } : undefined}
@@ -2916,9 +2923,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  ))}
  </div>
  )}
- {features?.quickSize && prod.sizes && prod.sizes.length > 0 && (
+ {features?.quickSize && variantPolicyFor({ ...prod, sizes: features.quickSizes ?? prod.sizes }, { niche: storeConfig.brandNiche ?? storeConfig.niche, decision: storeConfig.variantDecision ?? null, variantsOverride: storeConfig.variantsOverride ?? null }).showSelector && (
  <div className="pt-1">
- <Suspense fallback={null}><QuickSizeMatrix sizes={features.quickSizes ?? prod.sizes} onQuickAdd={(size) => handleAddToCart(prod, size, prod.colors?.[0]?.name ?? '', 1)} accent={liveAccent} onAccText={liveOnAcc} label={st('المقاس:')} /></Suspense>
+ <Suspense fallback={null}><QuickSizeMatrix sizes={variantPolicyFor({ ...prod, sizes: features.quickSizes ?? prod.sizes }, { niche: storeConfig.brandNiche ?? storeConfig.niche, decision: storeConfig.variantDecision ?? null, variantsOverride: storeConfig.variantsOverride ?? null }).options} onQuickAdd={(size) => handleAddToCart(prod, size, prod.colors?.[0]?.name ?? '', 1)} accent={liveAccent} onAccText={liveOnAcc} label={st('المقاس:')} /></Suspense>
  </div>
  )}
  {quickAdd === 'bar' && (

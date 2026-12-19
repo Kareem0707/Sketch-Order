@@ -7,6 +7,7 @@
 import React, { useState } from 'react';
 import type { HotspotDef } from '../templateFeatures';
 
+import { SmartStoreImage } from './SmartStoreImage';
 interface HotspotsProps {
   imageUrl: string;
   alt: string;
@@ -31,7 +32,7 @@ export const Hotspots: React.FC<HotspotsProps> = ({
   const active = activeIndex ?? hovered;
   return (
     <div className={`relative overflow-hidden ${className ?? ''}`}>
-      <img loading="lazy" decoding="async" src={imageUrl} alt={alt} className="w-full h-full object-cover" />
+      <SmartStoreImage loading="lazy" decoding="async" src={imageUrl} alt={alt} className="w-full h-full object-cover" />
       {hotspots.map((h, i) => (
         <button
           key={`${h.label}-${i}`}

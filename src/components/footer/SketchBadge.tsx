@@ -24,6 +24,7 @@
 // New surfaces must import SketchBadge, never SketchOrderSeal
 // directly, so the badge can never drift into per-template variants.
 import { SketchOrderSeal } from './SketchOrderSeal';
+import { SmartStoreImage } from '../storefront/SmartStoreImage';
 import type { SketchOrderSealMode, SketchOrderSealThemeMode } from './SketchOrderSeal';
 
 export type SketchBadgeMode = SketchOrderSealMode;
@@ -59,7 +60,7 @@ export function SketchBadge({ storeSlug, mode, signatureMode, themeMode, classNa
             : 'border-[#141517]/[0.12] bg-white/90 text-[#141517] shadow-[0_6px_16px_-10px_rgba(20,21,23,0.45)]'
         } ${className ?? ''}`}
       >
-        <img
+        <SmartStoreImage slot="thumbnail"
           src="/brand/sketch-order-mascot-seal.png"
           alt=""
           width={24}

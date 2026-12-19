@@ -15,6 +15,7 @@
 import React, { useMemo, useState } from 'react';
 import type { CustomProduct } from '../../types';
 import { CountUp } from './CountUp';
+import { variantPolicyFor } from '../../utils/variantPolicy';
 
 interface BundleCalculatorProps {
   product: CustomProduct;
@@ -36,7 +37,7 @@ export const BundleCalculator: React.FC<BundleCalculatorProps> = ({
   formatPrice,
   onAddToCart,
 }) => {
-  const euSizes = sizes && sizes.length > 0 ? sizes : product.sizes ?? [];
+  const euSizes = variantPolicyFor({ ...product, sizes: sizes && sizes.length > 0 ? sizes : product.sizes }).options;
   const [size, setSize] = useState(euSizes.includes('43') ? '43' : euSizes[0] ?? '');
   const [pairs, setPairs] = useState<1 | 2>(2);
   const fmt = (n: number) => (formatPrice ? formatPrice(n) : `${n} ${currency}`);

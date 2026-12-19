@@ -30,6 +30,7 @@
 // be uploaded via the GitHub web UI BEFORE the text push that
 // references it; the text push cannot carry it.
 import { useEffect, useRef, useState } from 'react';
+import { SmartStoreImage } from '../storefront/SmartStoreImage';
 import type { Transition } from 'motion/react';
 import { ArrowUpLeft } from 'lucide-react';
 
@@ -104,7 +105,7 @@ export function SketchOrderSeal({ storeSlug, mode, signatureMode, themeMode, cla
       {/* Mascot breakout: transparent PNG popping OUTSIDE the pill rim,
           no circle/box wrapper. Asset is 122x128 tight-cropped, so at
           50px display it carries ~2.4x density (crisp on Retina). */}
-      <img
+      <SmartStoreImage slot="thumbnail"
         src={MASCOT_SRC}
         alt=""
         aria-hidden="true"

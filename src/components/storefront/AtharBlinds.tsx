@@ -48,6 +48,7 @@ import {
 } from './CodQuickOrder';
 import { CountUp } from './CountUp';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export interface AtharBlindsProps {
   products: CustomProduct[]; // resolved 20 (explicit first)
   currency: string;
@@ -559,7 +560,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
                     className="athar-breathe absolute inset-0"
                     style={{ background: `radial-gradient(circle at 50% 45%, ${entry.blind.tint} 0%, transparent 65%)` }}
                   />
-                  <img
+                  <SmartStoreImage
                     key={entry.blind.productId}
                     src={entry.product.imageUrl}
                     alt={entry.product.name}
@@ -634,7 +635,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
               <div className="overflow-hidden min-h-0">
                 <div className="px-4 pb-5 space-y-3">
                   <div className="relative rounded-2xl overflow-hidden aspect-[16/10]">
-                    <img src={entry.product.imageUrl} alt={entry.product.name} className="absolute inset-0 w-full h-full object-cover" />
+                    <SmartStoreImage src={entry.product.imageUrl} alt={entry.product.name} className="absolute inset-0 w-full h-full object-cover" />
                     <div className="absolute inset-0" style={{ background: 'linear-gradient(to top, rgba(14,13,12,0.65), transparent 55%)' }} />
                     <span className="absolute bottom-3 start-3 px-3 py-1 rounded-full text-[11px] font-black" style={{ backgroundColor: 'rgba(14,13,12,0.75)', color: IVORY }}>
                       {entry.blind.tag}
@@ -724,7 +725,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
           {/* Bottle viewer + tabs */}
           <div>
             <div className="relative rounded-3xl overflow-hidden aspect-[4/5]" style={{ border: `1px solid ${BRONZE}` }}>
-              <img
+              <SmartStoreImage
                 key={detailTab}
                 src={detail.product.imageUrl}
                 alt={detail.product.name}
@@ -991,7 +992,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
                   const wasDiscounted = discounted < line.price;
                   return (
                     <li key={`${line.id}-${idx}`} className="flex gap-3 rounded-2xl p-3" style={{ backgroundColor: CARD, border: `1px solid ${BRONZE}` }}>
-                      <img loading="lazy" decoding="async" src={line.imageUrl} alt={line.name} className="w-16 h-20 rounded-xl object-cover shrink-0" />
+                      <SmartStoreImage slot="thumbnail" loading="lazy" decoding="async" src={line.imageUrl} alt={line.name} className="w-16 h-20 rounded-xl object-cover shrink-0" />
                       <div className="flex-1 min-w-0">
                         <p className="font-black text-sm truncate">{line.name}</p>
                         <p className="text-[11px] font-bold mt-0.5" style={{ color: 'rgba(244,239,230,0.55)' }}>
@@ -1033,7 +1034,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
 
               {/* 1-click upsell: Discovery Box */}
               <div className="rounded-2xl p-3.5 flex items-center gap-3" style={{ backgroundColor: CARD, border: `1px solid ${GOLD}55` }}>
-                <img loading="lazy" decoding="async" src={ATHAR_CONFIG.discoveryBox.imageUrl} alt={ATHAR_CONFIG.discoveryBox.name} className="w-14 h-14 rounded-xl object-cover shrink-0" />
+                <SmartStoreImage slot="thumbnail" loading="lazy" decoding="async" src={ATHAR_CONFIG.discoveryBox.imageUrl} alt={ATHAR_CONFIG.discoveryBox.name} className="w-14 h-14 rounded-xl object-cover shrink-0" />
                 <div className="flex-1 min-w-0">
                   <p className="font-black text-sm">{ATHAR_CONFIG.discoveryBox.name}</p>
                   <p className="text-[11px] font-bold" style={{ color: 'rgba(244,239,230,0.55)' }}>
@@ -1107,7 +1108,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
             {restProducts.slice(0, 15).map((p) => (
               <article key={p.id} className="rounded-3xl overflow-hidden" style={{ backgroundColor: CARD, border: `1px solid ${BRONZE}` }}>
                 <button type="button" onClick={() => openPoolDetail(p)} className="block w-full text-start" aria-label={`تفاصيل ${p.name}`}>
-                  <img decoding="async" src={p.imageUrl} alt={p.name} className="w-full aspect-[4/5] object-cover" loading="lazy" />
+                  <SmartStoreImage decoding="async" src={p.imageUrl} alt={p.name} className="w-full aspect-[4/5] object-cover" loading="lazy" />
                 </button>
                 <div className="p-3 space-y-2">
                   <p className="font-black text-sm leading-snug line-clamp-2 min-h-10">{p.name}</p>

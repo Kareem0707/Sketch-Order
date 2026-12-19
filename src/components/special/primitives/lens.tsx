@@ -8,6 +8,8 @@ import React, { useCallback, useRef, useState } from 'react';
 import './special-primitives.css';
 import { usePrefersReducedMotion } from './hooks';
 
+import { SmartStoreImage } from '../../storefront/SmartStoreImage';
+import { webpImageUrl } from '../../../utils/smart-image';
 export interface OpticalLensProps {
   src: string;
   alt: string;
@@ -84,7 +86,7 @@ export const OpticalLens: React.FC<OpticalLensProps> = ({
         }
       }}
     >
-      <img
+      <SmartStoreImage
         src={src}
         alt={alt}
         loading="lazy"
@@ -126,7 +128,7 @@ export const OpticalLens: React.FC<OpticalLensProps> = ({
             style={{
               position: 'absolute',
               inset: 0,
-              backgroundImage: `url(${src})`,
+              backgroundImage: `url(${webpImageUrl(src, 'gallery-zoom')})`,
               backgroundSize: `${zoom * 100}% ${zoom * 100}%`,
               backgroundPosition: `${pos.x * 100}% ${pos.y * 100}%`,
               backgroundRepeat: 'no-repeat',

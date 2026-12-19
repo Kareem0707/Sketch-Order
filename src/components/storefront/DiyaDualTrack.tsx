@@ -61,6 +61,7 @@ import type {
 import { CountUp } from './CountUp';
 import { useShippingSettings } from './shippingSettingsContext';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export interface DiyaDualTrackProps {
   products: CustomProduct[];
   currency: string;
@@ -488,7 +489,7 @@ export const DiyaDualTrack: React.FC<DiyaDualTrackProps> = ({
                   setQuery('');
                 }}
               >
-                <img src={p.imageUrl} alt="" />
+                <SmartStoreImage src={p.imageUrl} alt="" />
                 <span className="diya-search-row-text">
                   <strong>{p.name}</strong>
                   <small>
@@ -550,7 +551,7 @@ export const DiyaDualTrack: React.FC<DiyaDualTrackProps> = ({
         {active && (
           <section className="diya-m-banner" style={glowVars}>
             <div className="diya-stage-photo-wrap">
-              <img
+              <SmartStoreImage
                 key={active.id}
                 src={active.imageUrl}
                 alt={active.name}
@@ -813,7 +814,7 @@ export const DiyaDualTrack: React.FC<DiyaDualTrackProps> = ({
               className={`diya-stage-photo-zone diya-curtain-${curtainDir === 1 ? 'f' : 'b'}`}
             >
               <div className="diya-stage-photo-wrap">
-                <img
+                <SmartStoreImage
                   src={active.imageUrl}
                   alt={active.name}
                   className="diya-stage-photo diya-counter-scale"
@@ -1023,7 +1024,7 @@ const ProductCard: React.FC<{
     aria-label={product.name}
   >
     <div className="diya-card-photo">
-      <img src={product.imageUrl} alt={product.name} loading="lazy" />
+      <SmartStoreImage src={product.imageUrl} alt={product.name} loading="lazy" />
       {isActive && (
         <span className="diya-card-badge" style={{ backgroundColor: accent, color: onAccText }}>
           ● معروض الآن
@@ -1140,14 +1141,14 @@ const SpecSheet: React.FC<{
     <p className="diya-spec-price">{formatPrice(product.price)}</p>
     <div className="diya-spec-gallery">
       <div className="diya-spec-shot">
-        <img
+        <SmartStoreImage
           src={product.imageUrl}
           alt={`${product.name} — لقطة مقربة`}
           style={{ objectPosition: 'center 28%' }}
         />
       </div>
       <div className="diya-spec-shot">
-        <img
+        <SmartStoreImage
           src={product.imageUrl}
           alt={`${product.name} — في المكان`}
           style={{ objectPosition: 'center 72%' }}
@@ -1247,7 +1248,7 @@ const CartPanel: React.FC<{
         <ul className="diya-cart-list">
           {cart.map((line, i) => (
             <li key={`${line.id}-${line.selectedSize ?? ''}-${i}`} className="diya-cart-line">
-              <img src={line.imageUrl} alt={line.name} />
+              <SmartStoreImage src={line.imageUrl} alt={line.name} />
               <div className="diya-cart-line-info">
                 <strong>{line.name}</strong>
                 {line.selectedSize && <small>الإضاءة: {line.selectedSize}</small>}
@@ -1485,7 +1486,7 @@ const CodPanel: React.FC<{
       </div>
 
       <div className="diya-cod-summary">
-        <img src={product.imageUrl} alt={product.name} />
+        <SmartStoreImage src={product.imageUrl} alt={product.name} />
         <div>
           <strong>{product.name}</strong>
           <small>

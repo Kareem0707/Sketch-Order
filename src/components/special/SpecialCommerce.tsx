@@ -12,7 +12,9 @@ import { SketchSelect } from '../ui/SketchSelect';
 import { EGYPT_GOVERNORATES } from '../../lib/governorates';
 import type { SpecialAccentTokens } from '../../utils/special-color-tokens';
 import { SpecialBottomSheet } from './primitives/sheets-decks';
+import { variantPolicyFor, sanitizeCartSize, cartSizeLabel } from '../../utils/variantPolicy';
 
+import { SmartStoreImage } from '../storefront/SmartStoreImage';
 export interface SpecialCommerceProps {
   products: CustomProduct[];
   currency: string;
@@ -76,18 +78,18 @@ export function useSpecialCommerce(
   const openQuickAdd = (p: CustomProduct) => {
     if (isCover) return;
     setActive(p);
-    setVariant(p.sizes?.[0] ?? '');
+    setVariant(variantPolicyFor(p).defaultOption);
     setColor(p.colors?.[0]?.name ?? '');
   };
   const addDirect = (p: CustomProduct, v?: string) => {
     if (isCover) return;
-    onAddToCart(p, v ?? p.sizes?.[0] ?? '', p.colors?.[0]?.name ?? '');
+    onAddToCart(p, sanitizeCartSize(p, v), p.colors?.[0]?.name ?? '');
     setToast(t.added);
     window.setTimeout(() => setToast(''), 2600);
   };
   const confirmAdd = () => {
     if (!active) return;
-    onAddToCart(active, variant, color);
+    onAddToCart(active, sanitizeCartSize(active, variant), color);
     setActive(null);
     setToast(t.added);
     window.setTimeout(() => setToast(''), 2600);
@@ -136,13 +138,13 @@ export function useSpecialCommerce(
         open={!!active}
         onOpenChange={(o) => { if (!o) setActive(null); }}
         title={active?.name ?? t.quickAdd}
-        description={active ? `${t.chooseVariant} — ${formatPrice(active.price)}` : undefined}
+        description={active ? `${variantPolicyFor(active).showSelector ? `${t.chooseVariant} — ` : ''}${formatPrice(active.price)}` : undefined}
         rtl={lang === 'ar'}
       >
         {active ? (
           <div style={{ color: ink }}>
             <div className="flex gap-4">
-              <img src={active.imageUrl} alt={active.name}
+              <SmartStoreImage src={active.imageUrl} alt={active.name}
                 className="h-28 w-24 shrink-0 rounded-2xl object-cover" />
               <div className="min-w-0">
                 <p className="text-xs font-black tracking-widest" style={{ color: tokens.mutedText }}>
@@ -154,11 +156,11 @@ export function useSpecialCommerce(
                 </p>
               </div>
             </div>
-            {(active.sizes?.length ?? 0) > 0 ? (
+            {variantPolicyFor(active).showSelector ? (
               <div className="mt-5">
                 <p className="mb-2 text-[13px] font-black">{t.variant}</p>
                 <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t.variant}>
-                  {active.sizes!.map((s) => (
+                  {variantPolicyFor(active).options.map((s) => (
                     <button key={s} type="button" role="radio" aria-checked={variant === s}
                       onClick={() => setVariant(s)}
                       className="sp-tap sp-focus rounded-full px-4 text-sm font-black"
@@ -207,12 +209,12 @@ export function useSpecialCommerce(
                   <li key={`${item.id}-${item.selectedSize}-${i}`}
                     className="flex items-center gap-3 rounded-2xl p-3"
                     style={{ border: '1px solid var(--sp-hairline)' }}>
-                    <img src={item.imageUrl} alt={item.name}
+                    <SmartStoreImage slot="thumbnail" src={item.imageUrl} alt={item.name}
                       className="h-16 w-14 shrink-0 rounded-xl object-cover" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-black">{item.name}</p>
                       <p className="text-xs font-bold" style={{ color: tokens.mutedText }}>
-                        {item.selectedSize ? `${t.variant}: ${item.selectedSize} · ` : ''}
+                        {cartSizeLabel(item, item.selectedSize) ? `${t.variant}: ${cartSizeLabel(item, item.selectedSize)} · ` : ''}
                         {formatPrice(item.price)}
                       </p>
                       <div className="mt-1 flex items-center gap-2">

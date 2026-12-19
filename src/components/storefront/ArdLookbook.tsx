@@ -45,6 +45,7 @@ import type {
 } from './CodQuickOrder';
 import { CountUp } from './CountUp';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export interface ArdLookbookProps {
   products: CustomProduct[];
   currency: string;
@@ -981,7 +982,7 @@ export const ArdLookbook: React.FC<ArdLookbookProps> = ({
           onPointerDown={onDragStart}
           onPointerUp={onDragEnd}
         >
-          <img className="ard-room-img" src={displayImg} alt={displaySpread.tabLabelAr} />
+          <SmartStoreImage className="ard-room-img" src={displayImg} alt={displaySpread.tabLabelAr} />
           <div className="ard-room-shade" />
           <div className="ard-room-label ard-liquid">
             {displaySpread.tabLabelAr} • {displaySpread.pageNum} /{' '}
@@ -990,7 +991,7 @@ export const ArdLookbook: React.FC<ArdLookbookProps> = ({
           {pins}
           {leaf && (
             <div className="ard-leaf">
-              <img src={leaf.fromImg} alt="" />
+              <SmartStoreImage src={leaf.fromImg} alt="" />
               <div className="ard-leaf-shade" />
             </div>
           )}
@@ -1101,7 +1102,7 @@ export const ArdLookbook: React.FC<ArdLookbookProps> = ({
             onPointerDown={onDragStart}
             onPointerUp={onDragEnd}
           >
-            <img
+            <SmartStoreImage
               className="ard-room-img"
               src={displayImg}
               alt={displaySpread.tabLabelAr}
@@ -1114,7 +1115,7 @@ export const ArdLookbook: React.FC<ArdLookbookProps> = ({
             {pins}
             {leaf && (
               <div className="ard-leaf">
-                <img src={leaf.fromImg} alt="" />
+                <SmartStoreImage src={leaf.fromImg} alt="" />
                 <div className="ard-leaf-shade" />
               </div>
             )}

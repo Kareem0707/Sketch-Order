@@ -20,6 +20,7 @@ import { usePrefersReducedMotion, useScrollProgress } from '../special/primitive
 import { useSpecialCommerce, type SpecialCommerceProps } from '../special/SpecialCommerce';
 import { AutoFitText } from './AutoFitText';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export type ChronoVaultProps = SpecialCommerceProps;
 
 // Hero: verified 2026-12-17 (HEAD 200 + viewed, no women, no brands).
@@ -114,7 +115,7 @@ export const ChronoVault: React.FC<ChronoVaultProps> = (props) => {
       ) : (
         <ClipFrame variant="chamfer" surface={CARD} glow>
           <div className="relative overflow-hidden" style={{ aspectRatio: '4/5' }}>
-            <img src={p.imageUrl} alt={p.name} loading="lazy" className="h-full w-full object-cover" />
+            <SmartStoreImage src={p.imageUrl} alt={p.name} loading="lazy" className="h-full w-full object-cover" />
             {p.badge ? (
               <span className="absolute start-3 top-3 z-[3] rounded-full px-3 py-1 text-[11px] font-black"
                 style={{ background: tokens.accentStrong, color: tokens.accentInk }}>{p.badge}</span>

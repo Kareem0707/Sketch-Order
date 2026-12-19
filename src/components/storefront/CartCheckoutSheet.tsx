@@ -23,6 +23,8 @@ import { Bdi, storeLangAttrs, useStoreLanguage } from './storeLanguage';
 import { contrastTextOn, hexLuminance } from '../templateCardComposition';
 import { prepaidPrice } from '../templateFeatures';
 
+import { SmartStoreImage } from './SmartStoreImage';
+import { cartSizeLabel } from '../../utils/variantPolicy';
 type PayMethod = 'cod' | 'instapay' | 'vodafone';
 
 const PAY_METHODS: { id: PayMethod; label: string; hint: string; icon: React.ReactNode }[] = [
@@ -190,7 +192,7 @@ export const CartCheckoutSheet: React.FC = () => {
                       style={{ borderColor: ink(0.1) }}
                       data-cart-line
                     >
-                      <img
+                      <SmartStoreImage slot="thumbnail"
                         src={l.product.imageUrl}
                         alt={l.product.name}
                         className="h-16 w-16 shrink-0 rounded-xl object-cover"
@@ -198,7 +200,7 @@ export const CartCheckoutSheet: React.FC = () => {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-black"><Bdi>{l.product.name}</Bdi></p>
                         <p className="mt-0.5 text-[11px] font-bold opacity-70">
-                          {l.size}
+                          {cartSizeLabel(l.product, l.size, { niche: demo?.theme.brandNiche ?? demo?.theme.niche ?? demo?.theme.template.category })}
                           {l.color ? ` • ${l.color}` : ''}
                         </p>
                         <p className="mt-0.5 text-sm font-black tabular-nums" style={{ color: priceColor }} dir="ltr">

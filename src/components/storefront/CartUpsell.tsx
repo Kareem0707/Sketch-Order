@@ -9,6 +9,7 @@ import { Plus } from 'lucide-react';
 import type { CartItem, CustomProduct } from '../../types';
 import { resolveUpsellProducts } from '../templateFeatures';
 
+import { SmartStoreImage } from './SmartStoreImage';
 interface CartUpsellProps {
   products: CustomProduct[];
   cart: CartItem[];
@@ -42,7 +43,7 @@ export const CartUpsell: React.FC<CartUpsellProps> = ({
       <p className="text-xs font-black">{title}</p>
       {suggestions.map((p) => (
         <div key={p.id} className="flex items-center gap-2 rounded-xl border border-black/10 p-2">
-          <img loading="lazy" decoding="async" src={p.imageUrl} alt={p.name} className="w-10 h-10 rounded-lg object-cover shrink-0 bg-slate-100" />
+          <SmartStoreImage slot="thumbnail" loading="lazy" decoding="async" src={p.imageUrl} alt={p.name} className="w-10 h-10 rounded-lg object-cover shrink-0 bg-slate-100" />
           <div className="flex-1 min-w-0">
             <p className="text-xs font-black truncate" dir="auto">
               {p.name}

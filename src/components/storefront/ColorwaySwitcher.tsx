@@ -31,6 +31,8 @@ import {
   type KicksColorway,
 } from '../templateFeatures';
 
+import { SmartStoreImage } from './SmartStoreImage';
+import { variantPolicyFor } from '../../utils/variantPolicy';
 interface ColorwaySwitcherProps {
   product: CustomProduct;
   /** EU sizes (feature map quickSizes); falls back to the product's sizes. */
@@ -53,7 +55,7 @@ export const ColorwaySwitcher: React.FC<ColorwaySwitcherProps> = ({
 }) => {
   const [colorway, setColorway] = useState<KicksColorway>('red');
   const [angle, setAngle] = useState<KicksAngle>('side');
-  const euSizes = sizes && sizes.length > 0 ? sizes : product.sizes ?? [];
+  const euSizes = variantPolicyFor({ ...product, sizes: sizes && sizes.length > 0 ? sizes : product.sizes }).options;
   const [size, setSize] = useState(euSizes.includes('43') ? '43' : euSizes[0] ?? '');
   const photo = resolveKicksPhoto(colorway, angle, product.imageUrl);
   const colorLabel = KICKS_COLORWAYS.find((c) => c.id === colorway)?.label ?? '';
@@ -69,7 +71,7 @@ export const ColorwaySwitcher: React.FC<ColorwaySwitcherProps> = ({
           {/* Photo + angle tabs */}
           <div className="relative p-3 pb-0 @[40rem]:p-0">
             <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-white/60 @[40rem]:aspect-auto @[40rem]:h-full @[40rem]:rounded-none">
-              <img loading="lazy" decoding="async"
+              <SmartStoreImage loading="lazy" decoding="async"
                 key={photo}
                 src={photo}
                 alt={product.name}

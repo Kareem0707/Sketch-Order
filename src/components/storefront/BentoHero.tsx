@@ -22,6 +22,7 @@ import type { CustomProduct } from '../../types';
 import { formatNum } from '../../utils/format-numbers';
 import { DemoVideoModal } from './DemoVideoModal';
 
+import { SmartStoreImage } from './SmartStoreImage';
 interface BentoHeroProps {
   /** Hero product (Teko's 3-in-1 charger, products[0]). */
   product: CustomProduct;
@@ -94,7 +95,7 @@ export const BentoHero: React.FC<BentoHeroProps> = ({
             className="absolute inset-0 cursor-pointer"
             aria-label={`معاينة ${product.name}`}
           >
-            <img
+            <SmartStoreImage
               src={product.imageUrl}
               alt={product.name}
               className="w-full h-full object-cover"

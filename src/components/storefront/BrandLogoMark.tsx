@@ -8,6 +8,7 @@
 // recolors and light/dark mode with zero extra wiring.
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { BRAND_MARKS, brandMarkFor, type BrandMarkId } from '../../config/brand-logos';
+import { SmartStoreImage } from './SmartStoreImage';
 
 export interface BrandLogoMarkProps {
   templateSlug?: string | null;
@@ -166,7 +167,7 @@ export const BrandLogoMark: React.FC<BrandLogoMarkProps> = ({
         role="img"
         aria-label={title ?? storeName ?? 'شعار المتجر'}
       >
-        <img src={customLogoUrl} alt="" className="h-full w-full object-contain p-[8%]" />
+        <SmartStoreImage slot="logo" src={customLogoUrl} alt="" className="h-full w-full object-contain p-[8%]" />
       </span>
     );
   }

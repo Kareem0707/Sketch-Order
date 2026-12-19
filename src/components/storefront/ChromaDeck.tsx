@@ -42,6 +42,7 @@ import type {
 } from './CodQuickOrder';
 import { CountUp } from './CountUp';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export interface ChromaDeckProps {
   products: CustomProduct[];
   currency: string;
@@ -770,7 +771,7 @@ export const ChromaDeck: React.FC<ChromaDeckProps> = ({
                 <span className="chroma-bgcard-label">
                   {item.indexLabel} / {deckTotalLabel} • {item.categoryId}
                 </span>
-                <img src={p.imageUrl} alt={p.name} draggable={false} />
+                <SmartStoreImage src={p.imageUrl} alt={p.name} draggable={false} />
                 <span className="chroma-bgcard-name">{p.name}</span>
                 <span className="chroma-bgcard-price">{formatPrice(p.price)}</span>
               </span>
@@ -818,7 +819,7 @@ export const ChromaDeck: React.FC<ChromaDeckProps> = ({
                   </div>
                   <div className="chroma-hero-wrap">
                     <span className="chroma-halo" />
-                    <img
+                    <SmartStoreImage
                       className="chroma-hero-img"
                       src={frontProduct.imageUrl}
                       alt={frontProduct.name}
@@ -909,7 +910,7 @@ export const ChromaDeck: React.FC<ChromaDeckProps> = ({
                     </div>
 
                     <div className="chroma-mini">
-                      <img src={frontProduct.imageUrl} alt={frontProduct.name} />
+                      <SmartStoreImage src={frontProduct.imageUrl} alt={frontProduct.name} />
                       <div>
                         <div className="chroma-mini-name">{frontProduct.name}</div>
                         <div className="chroma-mini-cat">{frontProduct.category}</div>
@@ -1185,7 +1186,7 @@ export const ChromaDeck: React.FC<ChromaDeckProps> = ({
               ) : (
                 cart.map((line, i) => (
                   <div key={`${line.id}-${i}`} className="chroma-line">
-                    <img src={line.imageUrl} alt={line.name} />
+                    <SmartStoreImage src={line.imageUrl} alt={line.name} />
                     <div className="chroma-line-info">
                       <div className="chroma-line-name">{line.name}</div>
                       <div className="chroma-line-price">
@@ -1223,7 +1224,7 @@ export const ChromaDeck: React.FC<ChromaDeckProps> = ({
 
               {upsellProduct && !upsellInCart && (
                 <div className="chroma-upsell">
-                  <img src={upsellProduct.imageUrl} alt={upsellProduct.name} />
+                  <SmartStoreImage src={upsellProduct.imageUrl} alt={upsellProduct.name} />
                   <div>
                     <div className="chroma-upsell-name">
                       كمّل طلبك: {upsellProduct.name}

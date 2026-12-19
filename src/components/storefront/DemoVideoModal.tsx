@@ -11,6 +11,7 @@
 import React, { useEffect } from 'react';
 import { X, Play, Zap } from 'lucide-react';
 
+import { SmartStoreImage } from './SmartStoreImage';
 interface DemoVideoModalProps {
   open: boolean;
   onClose: () => void;
@@ -80,7 +81,7 @@ export const DemoVideoModal: React.FC<DemoVideoModalProps> = ({
           />
         ) : (
           <div className="relative aspect-video overflow-hidden bg-[#0B162C]">
-            <img loading="lazy" decoding="async"
+            <SmartStoreImage loading="lazy" decoding="async"
               src={productImage}
               alt={productName}
               className="w-full h-full object-cover opacity-90"

@@ -6,6 +6,7 @@
 import React, { useId } from 'react';
 import './special-primitives.css';
 
+import { SmartStoreImage } from '../../storefront/SmartStoreImage';
 export type SpecialMaskVariant = 'blob' | 'arch' | 'keyhole' | 'stone' | 'capsule';
 
 const PATHS: Record<SpecialMaskVariant, string> = {
@@ -59,7 +60,7 @@ export const MaskedMedia: React.FC<MaskedMediaProps> = ({
           </clipPath>
         </defs>
       </svg>
-      <img
+      <SmartStoreImage
         src={src}
         alt={alt}
         loading={eager ? 'eager' : 'lazy'}
