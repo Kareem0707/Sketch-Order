@@ -16,7 +16,7 @@
 //   - Gemini REST only when process.env.GEMINI_API_KEY is already
 //     present server-side (never VITE_*, never logged/returned).
 //     Model: GEMINI_MODEL when set to a sane id, else
-//     gemini-3.8-flash-lite (verified free-tier, fastest;
+//     gemini-flash-lite-latest (verified free-tier, fastest;
 //     flash 503s/timeouts under load). Single model, no chain
 //     delay, minimal thinking, 10000ms timeout.
 //   - 100% deterministic fallback: no key, provider error/timeout,
@@ -48,7 +48,7 @@ import {
 const RATE_LIMIT = 12;
 const RATE_WINDOW_SEC = 600;
 const GEMINI_TIMEOUT_MS = 10000;
-const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash-lite';
+const DEFAULT_GEMINI_MODEL = 'gemini-flash-lite-latest';
 
 function geminiModel(): string {
   const configured = (env().GEMINI_MODEL || '').trim();
