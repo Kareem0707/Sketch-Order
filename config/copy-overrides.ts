@@ -43,6 +43,193 @@ function cleanCopyText(value: string): string {
   return value.replace(TAG_RE, '').replace(CONTROL_RE, '');
 }
 
+export interface RepeatedCopyText {
+  /** One marquee sentence, without the loop separator/ornament. */
+  unit: string;
+  repeat: number;
+  /** Exact text between two units in the rendered track. */
+  separator: string;
+  /** True when the rendered text also ends with the separator
+   *  (possibly trimmed by textContent.trim() at the field edge). */
+  trailingSeparator: boolean;
+}
+
+const REPEAT_SEPARATORS = [
+  ' ✦ ',
+  ' • ',
+  ' · ',
+  ' | ',
+  ' — ',
+  ' – ',
+  ' - ',
+  ' ✦',
+  '✦ ',
+  ' •',
+  '• ',
+  ' ·',
+  '· ',
+  ' |',
+  '| ',
+  '\n',
+  ' ',
+  '✦',
+  '•',
+  '·',
+  '|',
+] as const;
+
+function repeatedFromRawUnit(
+  rawUnit: string,
+  repeat: number,
+  trailingSeparator: boolean,
+): RepeatedCopyText | null {
+  const unit = rawUnit
+    .trim()
+    .replace(/[\s✦•·|]+$/u, '')
+    .trim();
+  if (!unit) return null;
+  // The separator is whatever the loop put after the sentence:
+  // a space, " ✦", "✦ ", " • ", … Recover it verbatim so a
+  // replacement can be re-expanded into the identical loop.
+  const at = rawUnit.indexOf(unit);
+  const separator = at >= 0 ? rawUnit.slice(at + unit.length) : '';
+  return { unit, repeat, separator, trailingSeparator };
+}
+
+/**
+ * Detect a marquee/ticker field whose visible text is one sentence
+ * repeated for the seamless loop ("جملة جملة جملة", "جملة ✦جملة ✦",
+ * "DROP • DROP •", two clone halves of three, …) and return the
+ * SINGLE sentence. The copy key must be that sentence — keying the
+ * whole repeated track made the editor show the sentence 3–6 times
+ * and a saved replacement collapsed the loop to one copy.
+ *
+ * Conservative: 2–8 exact repeats of a unit at least
+ * `minUnitLength` chars (default 12, so an ordinary repeated short
+ * phrase in static copy is never collapsed by sanitize; the inline
+ * editor passes a smaller floor only inside a known track).
+ */
+export function normalizeRepeatedCopyText(
+  input: string,
+  minUnitLength = 12,
+): RepeatedCopyText | null {
+  const text = input.trim();
+  if (text.length < minUnitLength * 2 || text.length > 3200) return null;
+  // Cheap gate for the boundary's per-element scan: the unit's
+  // opening must recur inside the first half of the text.
+  const probe = text.slice(0, Math.min(16, Math.floor(text.length / 4)));
+  if (probe && text.indexOf(probe, minUnitLength) === -1) return null;
+  // Largest repeat first = smallest unit = the single sentence
+  // (a whole track is two halves × three repeats = six).
+  for (let repeat = 8; repeat >= 2; repeat -= 1) {
+    // Exact period: unit.repeat(repeat) === text. The raw unit may
+    // carry its trailing separator ("sentence ", "tagline ✦").
+    if (text.length % repeat === 0) {
+      const rawUnit = text.slice(0, text.length / repeat);
+      if (
+        rawUnit.trim().length >= minUnitLength &&
+        rawUnit.repeat(repeat) === text
+      ) {
+        const found = repeatedFromRawUnit(rawUnit, repeat, true);
+        if (found && found.unit.length >= minUnitLength) return found;
+      }
+    }
+    // Trimmed period: (unit + separator).repeat(n) with the final
+    // separator trimmed off the field text ("sentence sentence
+    // sentence" from `${s} `.repeat(3), "DROP • DROP •" likewise).
+    for (let missing = 1; missing <= 3; missing += 1) {
+      if ((text.length + missing) % repeat !== 0) continue;
+      const period = (text.length + missing) / repeat;
+      if (period < minUnitLength) continue;
+      const rawUnit = text.slice(0, period);
+      const rebuilt = rawUnit.repeat(repeat);
+      if (
+        rebuilt.slice(0, text.length) === text &&
+        /^[\s✦•·|]+$/u.test(rebuilt.slice(text.length))
+      ) {
+        const found = repeatedFromRawUnit(rawUnit, repeat, true);
+        if (found && found.unit.length >= minUnitLength) return found;
+      }
+    }
+    // Joined period: unit + separator + unit + … with no trailing
+    // separator (clone spans joined by a flex gap read this way).
+    for (const separator of REPEAT_SEPARATORS) {
+      const rest = text.length - (repeat - 1) * separator.length;
+      if (rest <= 0 || rest % repeat !== 0) continue;
+      const unitLength = rest / repeat;
+      if (unitLength < minUnitLength) continue;
+      const unit = text.slice(0, unitLength);
+      if (unit.trim() !== unit) continue;
+      let ok = true;
+      for (let i = 1; i < repeat; i += 1) {
+        const at = i * (unitLength + separator.length);
+        if (
+          text.slice(at - separator.length, at) !== separator ||
+          text.slice(at, at + unitLength) !== unit
+        ) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) {
+        return { unit, repeat, separator, trailingSeparator: false };
+      }
+    }
+  }
+  return null;
+}
+
+/** Re-expand a replacement sentence into the rendered loop shape. */
+export function expandRepeatedCopyText(
+  value: string,
+  repeated: RepeatedCopyText,
+): string {
+  const { repeat, separator, trailingSeparator } = repeated;
+  if (repeat <= 1) return value;
+  const joined = Array.from({ length: repeat }, () => value).join(separator);
+  return trailingSeparator ? `${joined}${separator}`.trimEnd() : joined;
+}
+
+const AMOUNT =
+  '[+\\-−]?\\s*\\d{1,3}(?:[,٬.]\\d{3})+(?:\\.\\d{1,2})?|[+\\-−]?\\s*\\d+(?:\\.\\d{1,2})?';
+const CURRENCY = '(?:ج\\.م|جنيه(?:اً|ا)?|EGP|LE|L\\.E\\.|£|€|\\$|ر\\.س|SAR|AED|د\\.إ)';
+const PURE_AMOUNT_RE = new RegExp(
+  `^(?:${AMOUNT})\\s*${CURRENCY}(?:\\s*(?:بدون خصم|قبل الخصم|بعد الخصم|🎁))?$`,
+  'iu',
+);
+const AMOUNT_PAIR_RE = new RegExp(
+  `^(?:${AMOUNT})\\s*${CURRENCY}\\s*(?:بدل|بدلاً من|was)\\s*(?:${AMOUNT})(?:\\s*${CURRENCY})?$`,
+  'iu',
+);
+const TOTAL_LABEL_AMOUNT_RE = new RegExp(
+  `^(?:الإجمالي|المجموع(?: الفرعي)?|إجمالي الطلب|المبلغ المستحق|الشحن|رسوم الشحن|رسوم الدفع عند الاستلام|الخصم|Subtotal|Grand total|Total|Shipping|Delivery|Discount|COD fee)\\s*[:：\\-—]?\\s*(?:${AMOUNT})(?:\\s*${CURRENCY})?$`,
+  'iu',
+);
+
+/**
+ * A field that IS a live amount (product price, cart/checkout
+ * total, shipping/discount line) rather than merchant copy. Such
+ * strings change with the cart/product, and an override keyed by
+ * one amount would bleed onto every product/total showing it, so
+ * they are locked everywhere (inline editor, boundary, sanitize).
+ * Deliberately narrow: a sentence merely CONTAINING an amount
+ * ("شحن مجاني فوق 999 ج.م"), a bare spec number ("92") and a
+ * total LABEL alone ("الإجمالي") stay editable copy.
+ */
+export function isDynamicCopyText(input: string): boolean {
+  const text = input.trim();
+  if (!text || text.length > 80) return false;
+  return (
+    PURE_AMOUNT_RE.test(text) ||
+    AMOUNT_PAIR_RE.test(text) ||
+    TOTAL_LABEL_AMOUNT_RE.test(text) ||
+    // Computed discount badge ("خصم 18%", "-18%", "18% off").
+    /^(?:خصم|وفّر|وفر|save|discount)\s*-?\d+(?:\.\d+)?%$/iu.test(text) ||
+    /^-\d+(?:\.\d+)?%$/.test(text) ||
+    /^\d+(?:\.\d+)?%\s*(?:خصم|off)$/iu.test(text)
+  );
+}
+
 /**
  * Clean an untrusted copyOverrides value.
  *
@@ -71,12 +258,26 @@ export function sanitizeCopyOverrides(
   )) {
     if (count >= COPY_OVERRIDE_MAX_ENTRIES) break;
     if (typeof rawValue !== 'string') continue;
-    const key = cleanCopyText(rawKey).trim();
-    if (!key || key.length > COPY_OVERRIDE_MAX_KEY_LENGTH) continue;
+    const cleanedKey = cleanCopyText(rawKey).trim();
+    if (!cleanedKey) continue;
     // A key that cleaning changed (tags/control inside) can never
     // match a rendered default exactly — drop rather than guess.
-    if (key !== rawKey.trim()) continue;
-    const value = cleanCopyText(rawValue).slice(
+    if (cleanedKey !== rawKey.trim()) continue;
+    // Legacy marquee keys saved as the whole repeated track (the
+    // sentence 3–6 times, often past the key cap) collapse to the
+    // single sentence; the boundary re-expands the replacement
+    // into the loop. A likewise-repeated value collapses too.
+    const repeatedKey = normalizeRepeatedCopyText(cleanedKey);
+    const key = repeatedKey ? repeatedKey.unit : cleanedKey;
+    if (!key || key.length > COPY_OVERRIDE_MAX_KEY_LENGTH) continue;
+    // Live amounts (price/total) are data, not copy — an override
+    // keyed by one amount bleeds onto every equal amount.
+    if (isDynamicCopyText(key)) continue;
+    const cleanedValue = cleanCopyText(rawValue);
+    const repeatedValue = repeatedKey
+      ? normalizeRepeatedCopyText(cleanedValue.trim())
+      : null;
+    const value = (repeatedValue ? repeatedValue.unit : cleanedValue).slice(
       0,
       COPY_OVERRIDE_MAX_VALUE_LENGTH,
     );

@@ -112,6 +112,9 @@ import { enforceRateLimit } from '../rate-limit.ts';
 import { enforceTurnstile } from '../turnstile.ts';
 import { sanitizeStoreConfigPaymentUrls } from '../payment-url-guard.ts';
 import { sanitizeConfigCopyOverrides } from '../../../config/copy-overrides.ts';
+import { planAllowsTemplate } from '../../../config/template-tiers.ts';
+import { sanitizeImageOverrides } from '../../../config/image-overrides.ts';
+import { verifyBrandPreviewImagesInConfig } from '../upload-validation.ts';
 import { rejectOversizedStoreConfig } from '../payload.ts';
 import { sendAdminOrderEmail } from '../send-admin-order-email.ts';
 import {
@@ -415,12 +418,24 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     // --- Merge: website_orders > admin_orders > payload ------------
     const storeConfigRaw =
       w?.store_config ?? payload.customStoreConfig ?? payload.storeConfig ?? payload.studioConfig;
-    const storeConfig =
+    const storeConfigSanitized =
       storeConfigRaw && typeof storeConfigRaw === 'object'
         ? sanitizeConfigCopyOverrides(
             sanitizeStoreConfigPaymentUrls(storeConfigRaw as Record<string, unknown>),
           )
         : null;
+    // QA: same server-side imageOverrides rules as submit (shared
+    // config/image-overrides.ts caps) — a rebuild payload cannot
+    // smuggle invalid/oversized replacements into the rebuilt row.
+    const storeConfig = storeConfigSanitized
+      ? (() => {
+          const clean: Record<string, unknown> = { ...storeConfigSanitized };
+          const overrides = sanitizeImageOverrides(clean.imageOverrides);
+          if (overrides) clean.imageOverrides = overrides;
+          else delete clean.imageOverrides;
+          return clean;
+        })()
+      : null;
     const plan =
       normalizePlan(str(w?.selected_plan)) ||
       normalizePlan(str(a?.plan_id)) ||
@@ -510,6 +525,71 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     if (!rebuildable && !w) {
       // Mirror exists but is too thin to rebuild the truth row.
       warnings.push('بيانات الطلب ناقصة لإعادة بناء السجل الأساسي — هنحدّث المرآة ونبعت الإيميل بس.');
+    }
+
+    // QA: Special templates are Pro-only — the rebuild path must
+    // not bypass it. When this resend would CREATE the truth row
+    // (no website_orders row) from a plan/template that did not
+    // both come from the existing admin mirror, the merged
+    // plan+template must pass planAllowsTemplate exactly like
+    // submit. An existing order (truth row present, or a mirror
+    // that already carries both fields) is grandfathered and
+    // never re-validated — resending it stays possible.
+    const planFromMirror = normalizePlan(str(a?.plan_id));
+    const templateFromMirror = str(a?.template_slug, 80);
+    const grandfatheredMirror = Boolean(a && planFromMirror && templateFromMirror);
+    if (
+      !w &&
+      rebuildable &&
+      !grandfatheredMirror &&
+      !planAllowsTemplate(order.plan, order.templateId)
+    ) {
+      res.status(400).json({
+        ok: false, stage: 'validation', code: 'special_requires_pro',
+        details: `plan ${order.plan} cannot rebuild special template ${order.templateId}`,
+        errorCode: 'special_requires_pro',
+        messageAr: 'قوالب سبيشيال ضمن باقة برو فقط — اختار باقة برو عشان تكمل.',
+        orderCode,
+      });
+      return;
+    }
+
+    // QA: a rebuild config claiming a different templateId than
+    // the rebuilt order's template is rejected, same as submit.
+    if (!w && rebuildable && storeConfig) {
+      const claimed = storeConfig.templateId;
+      if (claimed !== undefined && claimed !== null && claimed !== '') {
+        const claimedId = typeof claimed === 'string' ? claimed.trim().toLowerCase() : '';
+        if (!claimedId || claimedId !== order.templateId.trim().toLowerCase()) {
+          res.status(400).json({
+            ok: false, stage: 'validation', code: 'template_config_mismatch',
+            errorCode: 'validation',
+            messageAr: 'إعدادات المتجر مش مطابقة للقالب المختار — حدّث الصفحة واختار القالب من جديد.',
+            orderCode,
+          });
+          return;
+        }
+      }
+    }
+
+    // QA (brand-preview magic bytes): a rebuild claiming own-
+    // bucket brand URLs in its payload config gets the same
+    // claim-time sniff + delete-on-mismatch as submit, before any
+    // money/cooldown/receipt work. Existing orders are untouched.
+    if (!w && rebuildable && storeConfig) {
+      const brandCheck = await verifyBrandPreviewImagesInConfig(cfg, storeConfig);
+      if (!brandCheck.ok) {
+        res.status(brandCheck.reason === 'unavailable' ? 502 : 400).json({
+          ok: false, stage: 'validation',
+          code: brandCheck.reason === 'unavailable' ? 'brand_image_unavailable' : 'bad_brand_image',
+          errorCode: 'validation',
+          messageAr: brandCheck.reason === 'unavailable'
+            ? 'تعذّر التأكد من صور البراند من السيرفر — إعادة الإرسال لم تتم، حاول تاني بعد لحظات.'
+            : 'في صورة من صور البراند مش صورة سليمة (WebP أو JPEG أو PNG) — ارفعها من جديد وحاول تاني.',
+          orderCode,
+        });
+        return;
+      }
     }
 
     // --- Money re-derivation (SEC-3) -------------------------------

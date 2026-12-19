@@ -22,6 +22,24 @@
 // Account switch / sign-out (`sketch:account-switched`, lib/userScope)
 // wipes meta + IDB + object URLs: the next account on a shared
 // device never inherits the previous merchant's brand preview.
+//
+// Generation guard: every wipe (account switch, sign-out, manual
+// clear, cross-tab meta removal/replacement) bumps `generation`.
+// Uploads and modal applies capture it at start; if it changed by
+// commit time the work belonged to the previous profile and is
+// dropped (uploaded blob deleted), never resurrected over the new
+// account. IDB wipes are serialized on the registry wipe chain and
+// uploads await that chain, so a late clearAll cannot delete the
+// new account's fresh blobs either.
+//
+// Paused rule (single source of truth): paused = the profile is
+// kept but carries NOWHERE — not to cards/demo, not into Studio,
+// not into a picker-only order (name/phone prefill included).
+// Pressing «تطبيق» in the modal UNPAUSES: applying is the merchant
+// saying "show this", so there is no applied-but-invisible state.
+// A Studio config the merchant already imported/edited while active
+// is their own work product and still travels with their order;
+// pause only stops NEW carry-over.
 
 import { useSyncExternalStore } from 'react';
 import {
@@ -32,7 +50,11 @@ import {
   safeLocalSet,
 } from '../lib/safe';
 import { safeUrl } from '../utils/safe-url';
-import { publishBrandPreview } from '../lib/brandPreviewRegistry';
+import {
+  publishBrandPreview,
+  queueBrandPreviewMediaWipe,
+  whenBrandPreviewWipesSettled,
+} from '../lib/brandPreviewRegistry';
 
 // ---------------------------------------------------------------------------
 // Types (spec-exact; every field optional except the merge mode and
@@ -68,6 +90,9 @@ export interface GlobalBrandPreviewData {
   categories?: string[];
   products?: PreviewProductItem[];
   productMergeMode: 'prepend' | 'only_mine';
+  /** true/absent = merchant categories merge with each template's;
+   *  false = merchant categories replace them. */
+  mergeCategories?: boolean;
   whatsappPhone?: string;
   contactEmail?: string;
   locationText?: string;
@@ -89,6 +114,13 @@ export interface GlobalBrandPreviewState {
   data: GlobalBrandPreviewData;
   paused: boolean;
   revision: number;
+  /** Bumped on every wipe / cross-tab replacement; uploads and
+   *  modal applies captured under an older generation are dropped. */
+  generation: number;
+  /** True while imageIds exist whose object URLs are still being
+   *  resolved from IDB. Studio/Buy import waits for this to clear
+   *  instead of silently dropping the merchant's images. */
+  imageUrlsPending: boolean;
   urls: BrandPreviewUrls;
 }
 
@@ -110,6 +142,8 @@ const EMPTY_STATE: GlobalBrandPreviewState = {
   data: emptyData(),
   paused: false,
   revision: 0,
+  generation: 0,
+  imageUrlsPending: false,
   urls: emptyUrls(),
 };
 
@@ -137,19 +171,76 @@ const imageId = (value: unknown): string | undefined => {
   return clean;
 };
 
-/**
- * Social links: bare domains (instagram.com/shop) get https:// so a
- * paste works; anything safeUrl rejects (javascript:, http:, junk)
- * is dropped rather than stored. UI note: bind social inputs to
- * local field state and commit on blur, or partial typing is eaten.
- */
-const socialUrl = (value: unknown): string | undefined => {
-  const raw = trimmed(value, 500);
-  if (!raw) return undefined;
-  const candidate = /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : `https://${raw}`;
-  const clean = safeUrl(candidate);
-  return clean === '' ? undefined : clean;
+export type BrandPreviewSocialKind = 'instagram' | 'facebook' | 'tiktok';
+
+const SOCIAL_DOMAINS: Record<BrandPreviewSocialKind, string> = {
+  instagram: 'instagram.com',
+  facebook: 'facebook.com',
+  tiktok: 'tiktok.com',
 };
+const SOCIAL_LABELS_AR: Record<BrandPreviewSocialKind, string> = {
+  instagram: 'إنستجرام',
+  facebook: 'فيسبوك',
+  tiktok: 'تيك توك',
+};
+const SOCIAL_HANDLE_RE = /^[A-Za-z0-9._-]{1,64}$/;
+
+/**
+ * Validate/normalize one social field against ITS network:
+ *  - '@handle' (or a bare handle) -> the network's own domain
+ *    (tiktok keeps the @ in the path, instagram/facebook do not);
+ *  - a pasted URL/host must belong to that network
+ *    (www./m. subdomains allowed) — facebook.com in the instagram
+ *    field, or any other domain, is an error, never stored;
+ *  - anything else (javascript:, http:, junk) is an error.
+ * Empty input is valid and means "keep the template's link".
+ * The modal shows `errorAr` under the field and blocks apply;
+ * normalizeData drops invalid values as defense in depth.
+ */
+export function validateBrandPreviewSocial(
+  kind: BrandPreviewSocialKind,
+  value: unknown,
+): { url?: string; errorAr?: string } {
+  const raw = trimmed(value, 500);
+  if (!raw) return {};
+  const domain = SOCIAL_DOMAINS[kind];
+  const label = SOCIAL_LABELS_AR[kind];
+  const wrongDomain = {
+    errorAr: `الرابط ده مش رابط ${label} — حط رابط ${domain} أو اسم الحساب بس (مثال: @yourstore).`,
+  };
+  const handleUrl = (handle: string): string =>
+    kind === 'tiktok'
+      ? `https://${domain}/@${handle}`
+      : `https://${domain}/${handle}`;
+  if (raw.startsWith('@')) {
+    const handle = raw.slice(1);
+    return SOCIAL_HANDLE_RE.test(handle) ? { url: handleUrl(handle) } : wrongDomain;
+  }
+  const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(raw);
+  const looksLikeHost = raw.includes('.') || raw.includes('/');
+  if (!hasScheme && !looksLikeHost) {
+    // Bare handle typed without @.
+    return SOCIAL_HANDLE_RE.test(raw) ? { url: handleUrl(raw) } : wrongDomain;
+  }
+  const candidate = hasScheme ? raw : `https://${raw}`;
+  const clean = safeUrl(candidate);
+  if (!clean) return wrongDomain;
+  let host = '';
+  try {
+    host = new URL(clean).hostname.toLowerCase();
+  } catch {
+    return wrongDomain;
+  }
+  if (host !== domain && host !== `www.${domain}` && host !== `m.${domain}`) {
+    return wrongDomain;
+  }
+  return { url: clean };
+}
+
+const socialUrl = (
+  kind: BrandPreviewSocialKind,
+  value: unknown,
+): string | undefined => validateBrandPreviewSocial(kind, value).url;
 
 const accentColor = (value: unknown): string | undefined => {
   const raw = trimmed(value, 32);
@@ -248,9 +339,13 @@ function normalizeData(raw: unknown): GlobalBrandPreviewData {
   assign('contactEmail', trimmed(pick('contactEmail', 'email'), 120));
   assign('locationText', text(pick('locationText', 'location'), 160));
   assign('workingHours', text(pick('workingHours', 'hours'), 120));
-  assign('instagramUrl', socialUrl(pick('instagramUrl', 'instagram')));
-  assign('facebookUrl', socialUrl(pick('facebookUrl', 'facebook')));
-  assign('tiktokUrl', socialUrl(pick('tiktokUrl', 'tiktok')));
+  assign('instagramUrl', socialUrl('instagram', pick('instagramUrl', 'instagram')));
+  assign('facebookUrl', socialUrl('facebook', pick('facebookUrl', 'facebook')));
+  assign('tiktokUrl', socialUrl('tiktok', pick('tiktokUrl', 'tiktok')));
+  // Stored only when false (absent = merge, the default). Alias
+  // spellings from the modal draft are honored like the others.
+  const mergeCategoriesRaw = pick('mergeCategories', 'categoryMergeMode');
+  if (mergeCategoriesRaw === false) data.mergeCategories = false;
   return data;
 }
 
@@ -313,13 +408,50 @@ export function isBrandPreviewActive(snapshot?: BrandPreviewSnapshot | null): bo
   return !state.paused && filledFieldsCount(state.data) > 0;
 }
 
+/** Product/image counts for clear-all confirmations: filledFields
+ *  counts products as ONE field, so a confirm keyed on it alone
+ *  understates what is about to be deleted. */
+export function brandPreviewClearCounts(
+  snapshot?: Pick<BrandPreviewSnapshot, 'data'> | null,
+): {
+  products: number;
+  images: number;
+} {
+  const state = snapshot ?? getBrandPreviewSnapshot();
+  const products = (state.data.products ?? []).filter(
+    (p) => p.title.trim() !== '' || p.imageId,
+  ).length;
+  const images =
+    (state.data.logoImageId ? 1 : 0) +
+    (state.data.heroImageId ? 1 : 0) +
+    (state.data.secondaryImageId ? 1 : 0) +
+    (state.data.products ?? []).filter((p) => p.imageId).length;
+  return { products, images };
+}
+
+/** Image ids in the profile that have no resolved object URL yet
+ *  (still resolving, or the blob is gone). Import paths check this
+ *  after awaiting resolution so images are never silently dropped. */
+export function missingBrandPreviewImageCount(
+  snapshot?: BrandPreviewSnapshot | null,
+): number {
+  const state = snapshot ?? getBrandPreviewSnapshot();
+  let missing = 0;
+  if (state.data.logoImageId && !state.urls.logo) missing += 1;
+  if (state.data.heroImageId && !state.urls.hero) missing += 1;
+  if (state.data.secondaryImageId && !state.urls.secondary) missing += 1;
+  for (const product of state.data.products ?? []) {
+    if (product.imageId && !state.urls.products[product.id]) missing += 1;
+  }
+  return missing;
+}
+
 // ---------------------------------------------------------------------------
 // External store
 // ---------------------------------------------------------------------------
 
 let state: GlobalBrandPreviewState = EMPTY_STATE;
 let booted = false;
-let metaPresent = false;
 /** Bumped on wipe so in-flight IDB resolves cannot resurrect URLs. */
 let generation = 0;
 const listeners = new Set<() => void>();
@@ -333,9 +465,9 @@ function persist(): void {
   const pristine =
     filledFieldsCount(state.data) === 0 &&
     !state.paused &&
-    state.data.productMergeMode === 'prepend';
+    state.data.productMergeMode === 'prepend' &&
+    state.data.mergeCategories !== false;
   if (pristine) {
-    metaPresent = false;
     try {
       localStorage.removeItem(BRAND_PREVIEW_META_KEY);
     } catch {
@@ -343,7 +475,7 @@ function persist(): void {
     }
     return;
   }
-  metaPresent = safeLocalSet(
+  safeLocalSet(
     BRAND_PREVIEW_META_KEY,
     JSON.stringify({ data: persistableData(state.data), paused: state.paused }),
   );
@@ -372,6 +504,15 @@ function allImageIds(data: GlobalBrandPreviewData): Set<string> {
  * keeps previewMediaIdb + the uploader out of the static graph.
  * Stale generations and ids that changed mid-flight are dropped.
  */
+const resolvingIds = new Set<string>();
+
+function syncImageUrlsPending(): void {
+  const pending = resolvingIds.size > 0;
+  if (state.imageUrlsPending === pending) return;
+  state = { ...state, imageUrlsPending: pending };
+  emit();
+}
+
 function resolveMissingUrls(): void {
   const gen = generation;
   const wanted: Array<{ apply: (url: string) => void; id: string }> = [];
@@ -414,12 +555,17 @@ function resolveMissingUrls(): void {
     }
   }
   if (wanted.length === 0) return;
+  for (const item of wanted) resolvingIds.add(item.id);
+  syncImageUrlsPending();
   void import('../utils/previewMediaIdb')
     .then(async (media) => {
       let changed = false;
       for (const item of wanted) {
-        if (gen !== generation) return;
+        if (gen !== generation) break;
         const url = await media.resolvePreviewMediaUrl(item.id);
+        // Generation changed mid-resolve (wipe/switch): the URL
+        // belongs to the previous profile — drop it. previewMediaIdb
+        // also refuses to mint/register after its own wipe epoch.
         if (gen !== generation || !url) continue;
         const before = state;
         item.apply(url);
@@ -432,6 +578,12 @@ function resolveMissingUrls(): void {
     })
     .catch(() => {
       // IDB unavailable: previews fall back to template images.
+    })
+    .finally(() => {
+      if (gen === generation) {
+        for (const item of wanted) resolvingIds.delete(item.id);
+        syncImageUrlsPending();
+      }
     });
 }
 
@@ -515,33 +667,124 @@ function commitData(
   return true;
 }
 
-async function wipeAll(): Promise<void> {
+/**
+ * Wipe meta + state synchronously, then clear IDB UNCONDITIONALLY
+ * (even when this tab's state looks empty: blobs can outlive meta
+ * from an earlier session/tab, and an account switch must not leave
+ * the previous merchant's images on the device). The IDB clear is
+ * serialized on the registry wipe chain; uploads await that chain,
+ * so the new account's writes are never cleared by a late wipe.
+ */
+function wipeAll(): Promise<void> {
   generation += 1;
-  const hadAnything =
-    metaPresent || filledFieldsCount(state.data) > 0 || state.paused;
+  resolvingIds.clear();
   state = {
     data: emptyData(),
     paused: false,
     revision: state.revision + 1,
+    generation,
+    imageUrlsPending: false,
     urls: emptyUrls(),
   };
-  metaPresent = false;
   try {
     localStorage.removeItem(BRAND_PREVIEW_META_KEY);
   } catch {
     // Private mode.
   }
   emit();
-  if (!hadAnything) return; // never load the media chunk for nothing
-  const media = await import('../utils/previewMediaIdb');
-  await media.clearAllPreviewMedia(); // also revokes every URL
+  return queueBrandPreviewMediaWipe(async () => {
+    const media = await import('../utils/previewMediaIdb');
+    await media.clearAllPreviewMedia(); // also revokes every URL
+  });
+}
+
+/**
+ * Cross-tab sync: another tab applied/paused/cleared the profile,
+ * or switched account (userScope removes the meta key there).
+ * Adopt the new meta (or the wipe) locally without persisting it
+ * back. Generation bumps so this tab's in-flight uploads/applies
+ * from the old profile cannot resurrect it. IDB is shared across
+ * tabs, so on removal we only revoke this tab's object URLs — the
+ * originating tab owns the IDB clear.
+ */
+function handleStorageEvent(event: StorageEvent): void {
+  if (event.key !== BRAND_PREVIEW_META_KEY) return;
+  const prevIds = allImageIds(state.data);
+  generation += 1;
+  resolvingIds.clear();
+  if (event.newValue === null) {
+    state = {
+      data: emptyData(),
+      paused: false,
+      revision: state.revision + 1,
+      generation,
+      imageUrlsPending: false,
+      urls: emptyUrls(),
+    };
+    emit();
+    if (prevIds.size > 0) {
+      void import('../utils/previewMediaIdb')
+        .then((media) => media.revokeAllPreviewMediaUrls())
+        .catch(() => undefined);
+    }
+    // The originating tab is clearing the shared IDB right now; a
+    // fresh upload in this tab must wait that clear out or its blob
+    // would be deleted under it. Barrier only (no clear here, so a
+    // profile adopted from the other tab a moment later is safe).
+    void queueBrandPreviewMediaWipe(
+      () => new Promise<void>((resolve) => window.setTimeout(resolve, 1000)),
+    );
+    return;
+  }
+  const parsed = safeJsonParse<unknown>(event.newValue, null, isRecord);
+  if (!isRecord(parsed)) return;
+  const dataRaw = isRecord(parsed.data) ? parsed.data : parsed;
+  const data = normalizeData(dataRaw);
+  const nextIds = allImageIds(data);
+  // Keep URLs whose blob is still referenced; revoke the rest.
+  const urls: BrandPreviewUrls = { products: {} };
+  (Object.keys(SLOT_ID_KEY) as BrandPreviewImageKind[]).forEach((kind) => {
+    const id = data[SLOT_ID_KEY[kind]];
+    if (id && state.data[SLOT_ID_KEY[kind]] === id && state.urls[kind]) {
+      urls[kind] = state.urls[kind];
+    }
+  });
+  const prevProductImage = new Map(
+    (state.data.products ?? []).map((prod) => [prod.id, prod.imageId] as const),
+  );
+  for (const product of data.products ?? []) {
+    if (
+      product.imageId &&
+      prevProductImage.get(product.id) === product.imageId &&
+      state.urls.products[product.id]
+    ) {
+      urls.products[product.id] = state.urls.products[product.id];
+    }
+  }
+  state = {
+    data,
+    paused: parsed.paused === true,
+    revision: state.revision + 1,
+    generation,
+    imageUrlsPending: false,
+    urls,
+  };
+  emit();
+  const orphanUrls = [...prevIds].filter((id) => !nextIds.has(id));
+  if (orphanUrls.length > 0) {
+    void import('../utils/previewMediaIdb')
+      .then((media) => {
+        for (const id of orphanUrls) media.revokePreviewMediaUrl(id);
+      })
+      .catch(() => undefined);
+  }
+  resolveMissingUrls();
 }
 
 function ensureBoot(): void {
   if (booted || typeof window === 'undefined') return;
   booted = true;
   const raw = safeLocalGet(BRAND_PREVIEW_META_KEY);
-  metaPresent = raw !== null;
   const parsed = safeJsonParse<unknown>(raw, null, isRecord);
   if (isRecord(parsed)) {
     // Current shape {data, paused}; a bare data object is tolerated.
@@ -550,6 +793,8 @@ function ensureBoot(): void {
       data: normalizeData(dataRaw),
       paused: parsed.paused === true,
       revision: 0,
+      generation,
+      imageUrlsPending: false,
       urls: emptyUrls(),
     };
   }
@@ -558,6 +803,7 @@ function ensureBoot(): void {
       // State/meta already wiped synchronously inside wipeAll.
     });
   });
+  window.addEventListener('storage', handleStorageEvent);
   publishBrandPreview(state);
   resolveMissingUrls();
 }
@@ -584,8 +830,17 @@ export function subscribeBrandPreview(callback: () => void): () => void {
  * (4 categories / 12 products) and social-URL validation are
  * enforced here, so every caller gets them for free.
  */
-export function updateBrandPreview(patch: Partial<GlobalBrandPreviewData>): void {
+export function updateBrandPreview(
+  patch: Partial<GlobalBrandPreviewData>,
+  expectedGeneration?: number,
+): boolean {
   ensureBoot();
+  // A draft composed under a previous generation (account switch /
+  // clear / cross-tab replacement while the modal was open) must
+  // never resurrect that profile over the current one.
+  if (expectedGeneration !== undefined && expectedGeneration !== generation) {
+    return false;
+  }
   let effectivePatch = patch;
   if (patch.products) {
     // Product images commit immediately via setProductImage, while
@@ -606,6 +861,36 @@ export function updateBrandPreview(patch: Partial<GlobalBrandPreviewData>): void
     };
   }
   commitData(normalizeData({ ...state.data, ...effectivePatch }));
+  return true;
+}
+
+/**
+ * Wait until pending IDB image-URL resolution settles (or timeout),
+ * then return the snapshot. Studio/Buy import uses this so merchant
+ * images are never silently dropped just because resolution had
+ * not finished when the import ran; callers check
+ * missingBrandPreviewImageCount on the result and surface any
+ * genuinely-missing blob instead of proceeding silently.
+ */
+export async function awaitBrandPreviewUrls(
+  timeoutMs = 6000,
+): Promise<BrandPreviewSnapshot> {
+  ensureBoot();
+  if (!state.imageUrlsPending) return state;
+  await new Promise<void>((resolve) => {
+    const timer = window.setTimeout(() => {
+      unsubscribe();
+      resolve();
+    }, timeoutMs);
+    const unsubscribe = subscribeBrandPreview(() => {
+      if (!state.imageUrlsPending) {
+        window.clearTimeout(timer);
+        unsubscribe();
+        resolve();
+      }
+    });
+  });
+  return state;
 }
 
 export function setBrandPreviewPaused(paused: boolean): void {
@@ -640,15 +925,21 @@ export async function setBrandPreviewImage(
   file: File | null,
 ): Promise<void> {
   ensureBoot();
+  const gen = generation;
   const seq = nextSeq(kind);
   if (!file) {
     commitData(normalizeData({ ...state.data, [SLOT_ID_KEY[kind]]: undefined }));
     return;
   }
+  // Never store a blob while a wipe is still clearing IDB: the
+  // clear would delete it (new account) or it would resurrect the
+  // old profile (upload started before the switch).
+  await whenBrandPreviewWipesSettled();
+  if (gen !== generation) return; // profile wiped/switched mid-upload
   const media = await import('../utils/previewMediaIdb');
   const put = await media.putPreviewMedia(kind, file);
-  if (slotSeq[kind] !== seq) {
-    await media.deletePreviewMedia(put.id); // superseded pick
+  if (slotSeq[kind] !== seq || gen !== generation) {
+    await media.deletePreviewMedia(put.id); // superseded / wiped pick
     return;
   }
   commitData(normalizeData({ ...state.data, [SLOT_ID_KEY[kind]]: put.id }), {
@@ -666,6 +957,7 @@ export async function setBrandPreviewProductImage(
   file: File | null,
 ): Promise<void> {
   ensureBoot();
+  const gen = generation;
   const seq = nextSeq(`product:${productId}`);
   const products = state.data.products ?? [];
   const existing = products.find((p) => p.id === productId);
@@ -684,9 +976,11 @@ export async function setBrandPreviewProductImage(
   if (!existing && products.length >= BRAND_PREVIEW_MAX_PRODUCTS) {
     throw new Error('وصلت للحد الأقصى لمنتجات المعاينة (12 منتج).');
   }
+  await whenBrandPreviewWipesSettled();
+  if (gen !== generation) return; // profile wiped/switched mid-upload
   const media = await import('../utils/previewMediaIdb');
   const put = await media.putPreviewMedia('product', file);
-  if (slotSeq[`product:${productId}`] !== seq) {
+  if (slotSeq[`product:${productId}`] !== seq || gen !== generation) {
     await media.deletePreviewMedia(put.id);
     return;
   }
@@ -709,7 +1003,10 @@ export interface UseGlobalBrandPreviewResult extends GlobalBrandPreviewState {
   filledCount: number;
   /** filledCount > 0 && !paused. */
   active: boolean;
-  update: (patch: Partial<GlobalBrandPreviewData>) => void;
+  update: (
+    patch: Partial<GlobalBrandPreviewData>,
+    expectedGeneration?: number,
+  ) => boolean;
   setPaused: (paused: boolean) => void;
   clearAll: () => Promise<void>;
   setImage: (kind: BrandPreviewImageKind, file: File | null) => Promise<void>;

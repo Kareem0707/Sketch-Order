@@ -15,6 +15,17 @@
 // server-side BEFORE a ticket is minted (webp/jpeg/png, 1MB each),
 // the bucket enforces the same limit/mime list, and storage paths
 // are bare UUIDs — no client name/kind ever reaches the key.
+//
+// QA (magic bytes): ticket minting cannot see the bytes (direct
+// PUT), so a declared image/webp could hide SVG/HTML. Two server
+// checks close that: (1) if a ticket request carries the file head
+// (headBase64/dataUrl/base64) it is sniffed BEFORE minting and a
+// mismatch is rejected; (2) POST { action:'verify', paths:[...] }
+// head-fetches already-uploaded objects, sniffs them against their
+// extension and DELETES + rejects any disguised non-image. The
+// order submit path runs the same verification claim-time before
+// an order may reference these URLs (orders-submit.ts), so a
+// disguised object can never end up claimed by a store.
 import { randomUUID } from 'node:crypto';
 import {
   envNotConfiguredBody,
@@ -28,6 +39,11 @@ import {
   type SupabaseConfig,
 } from '../server.ts';
 import { enforceRateLimit, safeApiError } from '../rate-limit.ts';
+import {
+  decodeBase64Upload,
+  sniffReceiptType,
+  verifyStoredBrandPreviewImage,
+} from '../upload-validation.ts';
 
 const BUCKET = 'store-brand-images';
 const MAX_FILES = 15;
@@ -149,6 +165,41 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
 
+    // Post-upload verification: sniff stored objects, delete and
+    // reject disguised non-images (SVG/HTML/…). Paths are the bare
+    // UUID names this handler minted — anything else is refused.
+    if (str(body.action, 40).toLowerCase() === 'verify') {
+      const rawPaths = Array.isArray(body.paths)
+        ? body.paths
+        : Array.isArray(body.uploads)
+          ? (body.uploads as Row[]).map((u) => (u && typeof u === 'object' ? u.path : u))
+          : [];
+      const paths = rawPaths.map((v) => str(v, 200).trim()).filter(Boolean);
+      if (!paths.length || paths.length > MAX_FILES) {
+        res.status(400).json({ ok: false, errorCode: 'bad_file', messageAr: 'مفيش صور للتحقق منها.' });
+        return;
+      }
+      for (const path of paths) {
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(webp|jpg|jpeg|png)$/i.test(path)) {
+          res.status(400).json({ ok: false, errorCode: 'bad_file', messageAr: 'مسار صورة من الصور مش صالح — حاول تاني.' });
+          return;
+        }
+        const check = await verifyStoredBrandPreviewImage(cfg, path);
+        if (!check.ok) {
+          res.status(check.reason === 'unavailable' ? 502 : 400).json({
+            ok: false,
+            errorCode: check.reason === 'unavailable' ? 'brand_image_unavailable' : 'bad_brand_image',
+            messageAr: check.reason === 'unavailable'
+              ? 'تعذّر التأكد من صورة من الصور — حاول تاني بعد لحظات.'
+              : 'في صورة مش صورة سليمة (WebP أو JPEG أو PNG) واتشالت — ارفعها من جديد.',
+          });
+          return;
+        }
+      }
+      res.status(200).json({ ok: true, verified: paths.length });
+      return;
+    }
+
     const files = Array.isArray(body.files) ? (body.files as Row[]) : [];
     if (!files.length) {
       res.status(400).json({ ok: false, errorCode: 'no_files', messageAr: 'مفيش صور للرفع.' });
@@ -186,6 +237,22 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       if (size > MAX_FILE_BYTES) {
         res.status(400).json({ ok: false, errorCode: 'bad_file', messageAr: 'في صورة أكبر من 1MB — صغّرها وحاول تاني.' });
         return;
+      }
+      // Optional inline head/full bytes: when the client sends
+      // them, the BYTES decide — a declared image mime whose magic
+      // bytes are SVG/HTML/anything else never gets a ticket.
+      const inline = file.headBase64 ?? file.dataUrl ?? file.base64;
+      if (inline !== undefined && inline !== null && inline !== '') {
+        const decoded = decodeBase64Upload(inline, MAX_FILE_BYTES);
+        const sniffed = decoded ? sniffReceiptType(decoded.bytes) : null;
+        if (!sniffed || sniffed.mime !== mime) {
+          res.status(400).json({
+            ok: false,
+            errorCode: 'bad_brand_image',
+            messageAr: 'في صورة مش صورة سليمة (WebP أو JPEG أو PNG) — ارفعها من جديد.',
+          });
+          return;
+        }
       }
       mimes.push(mime);
     }

@@ -105,7 +105,8 @@ import { enforceRateLimit } from '../rate-limit.ts';
 import { enforceTurnstile } from '../turnstile.ts';
 import { sanitizeStoreConfigPaymentUrls } from '../payment-url-guard.ts';
 import { rejectOversizedStoreConfig } from '../payload.ts';
-import { decodeBase64Upload, sniffReceiptType, MAX_RECEIPT_BYTES } from '../upload-validation.ts';
+import { decodeBase64Upload, sniffReceiptType, verifyBrandPreviewImagesInConfig, MAX_RECEIPT_BYTES } from '../upload-validation.ts';
+import { sanitizeImageOverrides } from '../../../config/image-overrides.ts';
 import { adminNotificationEmail, senderPath } from '../email.ts';
 import {
   normalizeEmail,
@@ -248,6 +249,21 @@ export function validate(body: Record<string, unknown>): {
   if (plan && !templateError && !planAllowsTemplate(plan, templateId)) {
     errors.selectedPlan = 'قوالب سبيشيال ضمن باقة برو فقط — اختار باقة برو عشان تكمل.';
   }
+  // QA: the store config must describe the SAME template being
+  // bought. A config claiming another templateId (e.g. a Special
+  // design riding an Economy/flexible order, or vice versa) is
+  // rejected outright — never silently re-stamped — so the paid
+  // template, the stamped config and the live store cannot drift.
+  const configRawForTemplate = body.customStoreConfig ?? body.storeConfig ?? body.store_config;
+  if (configRawForTemplate && typeof configRawForTemplate === 'object' && !Array.isArray(configRawForTemplate)) {
+    const claimed = (configRawForTemplate as Record<string, unknown>).templateId;
+    if (claimed !== undefined && claimed !== null && claimed !== '') {
+      const claimedId = typeof claimed === 'string' ? claimed.trim().toLowerCase() : '';
+      if (!claimedId || claimedId !== templateId) {
+        errors.templateId = 'إعدادات المتجر مش مطابقة للقالب المختار — حدّث الصفحة واختار القالب من جديد.';
+      }
+    }
+  }
   const paymentRaw = str(body.paymentMethod ?? body.payment_method, 40).toLowerCase();
   const paymentMethod =
     paymentRaw === 'vodafone_cash' ? 'vodafone_cash' : paymentRaw === 'instapay' ? 'instapay' : null;
@@ -322,7 +338,18 @@ export function validate(body: Record<string, unknown>): {
     ),
     templateId,
   );
-  const storeConfigOrNull = Object.keys(storeConfig).length ? storeConfig : null;
+  // QA: imageOverrides are sanitized server-side with the exact
+  // shared client rules (config/image-overrides.ts: <=80 entries,
+  // https/data:image/relative values only, per-value length cap,
+  // invalid entries dropped) — a crafted payload cannot smuggle
+  // javascript:/blob:/oversized replacements into the saved order.
+  const sanitizedImageOverrides = sanitizeImageOverrides(
+    (storeConfig as Record<string, unknown>).imageOverrides,
+  );
+  const storeConfigClean: Record<string, unknown> = { ...storeConfig };
+  if (sanitizedImageOverrides) storeConfigClean.imageOverrides = sanitizedImageOverrides;
+  else delete storeConfigClean.imageOverrides;
+  const storeConfigOrNull = Object.keys(storeConfigClean).length ? storeConfigClean : null;
 
   return {
     errors,
@@ -1018,6 +1045,31 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         orderCode: order.orderCode,
       });
       return;
+    }
+
+    // QA (brand-preview magic bytes): brand images were PUT
+    // straight to the public store-brand-images bucket through a
+    // signed ticket, so their bytes never passed this server.
+    // Before the order may claim them, every own-bucket URL in the
+    // config is head-fetched and magic-byte sniffed against its
+    // extension; a disguised non-image (SVG/HTML/…) is deleted
+    // from storage and the order is rejected. Runs after the
+    // idempotent-duplicate return (a saved order stays saved) and
+    // before pricing/promo claim (a rejection burns nothing).
+    if (order.storeConfig) {
+      const brandCheck = await verifyBrandPreviewImagesInConfig(cfg, order.storeConfig);
+      if (!brandCheck.ok) {
+        res.status(brandCheck.reason === 'unavailable' ? 502 : 400).json({
+          ok: false, savedToCloud: false, stage: 'validation',
+          code: brandCheck.reason === 'unavailable' ? 'brand_image_unavailable' : 'bad_brand_image',
+          errorCode: 'validation',
+          messageAr: brandCheck.reason === 'unavailable'
+            ? 'تعذّر التأكد من صور البراند من السيرفر — الطلب لم يُحفظ، حاول تاني بعد لحظات.'
+            : 'في صورة من صور البراند مش صورة سليمة (WebP أو JPEG أو PNG) — ارفعها من جديد وحاول تاني.',
+          orderCode: order.orderCode,
+        });
+        return;
+      }
     }
 
     // Authoritative pricing (Wave 1, SEC-33): admin_pricing_plans is

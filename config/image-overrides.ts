@@ -20,9 +20,14 @@ export function sanitizeImageOverrides(input: unknown): Record<string, string> |
   for (const [k, v] of Object.entries(input as Record<string, unknown>)) {
     if (n >= IMAGE_OVERRIDE_MAX_ENTRIES) break;
     if (typeof v !== 'string' || !k || k.length > 600) continue;
+    // A data:/blob: "original" is itself a replacement, never a
+    // stable slot identity (re-edit resolves via the tagged
+    // original URL, not the showing data URL).
+    if (k.startsWith('data:') || k.startsWith('blob:')) continue;
     const ok = v.startsWith('data:image/') || /^https:\/\//.test(v) || v.startsWith('/');
     if (!ok || v.length > IMAGE_OVERRIDE_MAX_VALUE_LENGTH) continue;
     const key = imageOverrideKey(k);
+    if (!key || key.length > 600) continue;
     if (out[key]) continue;
     out[key] = v; n++;
   }

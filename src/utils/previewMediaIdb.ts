@@ -200,6 +200,21 @@ function runTx<T>(
 const urlRegistry = new Map<string, string>();
 const pendingResolves = new Map<string, Promise<string | null>>();
 
+/**
+ * Wipe epoch + per-id tombstones. A resolve that started before a
+ * clearAll/delete must not mint (and register) an object URL after
+ * the wipe revoked everything — that leaked a live URL to the
+ * previous account's blob and could resurrect it in the registry.
+ * clearAll bumps the epoch; delete bumps that id's version; a
+ * resolve/put that observes a change after its async work drops
+ * its result instead of registering/storing it.
+ */
+let mediaEpoch = 0;
+const idVersions = new Map<string, number>();
+const bumpIdVersion = (id: string): void => {
+  idVersions.set(id, (idVersions.get(id) ?? 0) + 1);
+};
+
 /** The already-minted object URL for an id, if any (no IDB read). */
 export function getRegisteredPreviewMediaUrl(id: string): string | undefined {
   return urlRegistry.get(id);
@@ -258,6 +273,7 @@ export async function putPreviewMedia(
   kind: PreviewMediaKind,
   file: File,
 ): Promise<PutPreviewMediaResult> {
+  const epochAtStart = mediaEpoch;
   await assertPreviewMediaFile(file);
   const { slot, overrides } = SLOT_CONFIG[kind];
   const processed = await processImageForSlot(file, slot, overrides);
@@ -270,6 +286,21 @@ export async function putPreviewMedia(
     createdAt: Date.now(),
   };
   await runTx('readwrite', (store) => store.put(record));
+  if (epochAtStart !== mediaEpoch) {
+    // A wipe (account switch / clear) landed while this upload was
+    // processing/storing: the blob belongs to the previous profile.
+    // Remove the just-stored record and fail instead of handing the
+    // caller an id/url it could commit over the wiped state.
+    bumpIdVersion(id);
+    try {
+      await runTx('readwrite', (store) => store.delete(id));
+    } catch {
+      // The wipe's clear already removed it.
+    }
+    throw new PreviewMediaError(
+      'اتبدّل الحساب أو اتمسحت البيانات أثناء رفع الصورة — ارفعها تاني.',
+    );
+  }
   return {
     id,
     url: registerUrl(id, processed.blob),
@@ -305,10 +336,20 @@ export function resolvePreviewMediaUrl(id: string): Promise<string | null> {
   if (registered) return Promise.resolve(registered);
   const pending = pendingResolves.get(id);
   if (pending) return pending;
-  const promise = getPreviewMediaBlob(id)
-    .then((blob) => (blob ? registerUrl(id, blob) : null))
+  const epochAtStart = mediaEpoch;
+  const versionAtStart = idVersions.get(id) ?? 0;
+  const promise: Promise<string | null> = getPreviewMediaBlob(id)
+    .then((blob) => {
+      // Wiped/deleted mid-read: never mint or register a URL for a
+      // blob the wipe already revoked/cleared.
+      if (epochAtStart !== mediaEpoch) return null;
+      if ((idVersions.get(id) ?? 0) !== versionAtStart) return null;
+      return blob ? registerUrl(id, blob) : null;
+    })
     .finally(() => {
-      pendingResolves.delete(id);
+      // Only clear our own entry: a post-wipe resolve for the same
+      // id may already have replaced it.
+      if (pendingResolves.get(id) === promise) pendingResolves.delete(id);
     });
   pendingResolves.set(id, promise);
   return promise;
@@ -317,6 +358,7 @@ export function resolvePreviewMediaUrl(id: string): Promise<string | null> {
 /** Delete one blob and revoke its object URL. Missing id = no-op. */
 export async function deletePreviewMedia(id: string): Promise<void> {
   if (!id) return;
+  bumpIdVersion(id);
   revokePreviewMediaUrl(id);
   try {
     await runTx('readwrite', (store) => store.delete(id));
@@ -328,6 +370,7 @@ export async function deletePreviewMedia(id: string): Promise<void> {
 
 /** Wipe every preview blob and revoke every registered URL. */
 export async function clearAllPreviewMedia(): Promise<void> {
+  mediaEpoch += 1;
   revokeAllPreviewMediaUrls();
   try {
     await runTx('readwrite', (store) => store.clear());

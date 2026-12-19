@@ -347,8 +347,19 @@ import {
 import { HEADER_STYLES, isHeaderStyle, normalizeAxes, sectionVariantClasses } from './sectionVariants';
 import { STORE_CATEGORIES, storeNicheForTemplate } from './storeCategories';
 import { contrastTextOn, templateCardTheme } from './templateCardComposition';
-import { getBrandPreviewSnapshot, isBrandPreviewActive, subscribeBrandPreview } from '../context/GlobalBrandPreviewContext';
+import {
+  awaitBrandPreviewUrls,
+  getBrandPreviewSnapshot,
+  isBrandPreviewActive,
+  missingBrandPreviewImageCount,
+  subscribeBrandPreview,
+} from '../context/GlobalBrandPreviewContext';
 import { applyBrandPreviewToConfig } from '../utils/mergeBrandPreview';
+import {
+  collectBlobUrlPaths,
+  rehydrateBrandPreviewBlobPaths,
+  stripBlobUrlsDeep,
+} from '../lib/brandPreviewRegistry';
 import './catalogCardData'; // Phase 1.6: register catalog card-data provider
 import {
   Realistic3DIPhoneFrame,
@@ -3253,24 +3264,116 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     return base;
   });
   // Brand-preview carry-over: fresh Studio (no draft/config) imports
-  // «جرّب بيانات متجرك» data once, waiting for IDB urls if needed.
-  const [brandPreviewImported, setBrandPreviewImported] = useState(false);
+  // «جرّب بيانات متجرك» data once. Paused carries nowhere (context
+  // rule). Import WAITS for IDB image-URL resolution instead of
+  // applying text-only and silently dropping the merchant's images;
+  // a genuinely missing blob is surfaced in the banner.
+  const [brandPreviewNotice, setBrandPreviewNotice] = useState<string | null>(null);
   const brandPreviewAppliedRef = React.useRef(false);
+  // Blob slots stripped from the persisted draft (or dead blob: URLs
+  // in an old draft) are re-resolved from IDB on load — the draft
+  // itself never persists a blob: URL (see saveStudioDraft).
+  const brandPreviewBlobPathsRef = React.useRef<string[]>(
+    (initialDraft as { brandPreviewBlobPaths?: string[] } | null)
+      ?.brandPreviewBlobPaths ?? collectBlobUrlPaths(storeConfig),
+  );
   React.useEffect(() => {
-    if (initialConfig || draftMatchesRequest || brandPreviewAppliedRef.current) return;
-    const tryApply = () => {
+    let cancelled = false;
+    // Rehydrate stripped/dead blob slots in a restored draft/config.
+    const blobPaths = brandPreviewBlobPathsRef.current;
+    if (blobPaths.length > 0) {
+      void (async () => {
+        const bp = await awaitBrandPreviewUrls();
+        if (cancelled) return;
+        let stillMissing = false;
+        setStoreConfig((prev) => {
+          const next = rehydrateBrandPreviewBlobPaths(prev, blobPaths, bp);
+          stillMissing = blobPaths.some((path) => {
+            let node: unknown = next;
+            for (const segment of path.split('.')) {
+              if (Array.isArray(node)) node = node[Number(segment)];
+              else if (node && typeof node === 'object') {
+                node = (node as Record<string, unknown>)[segment];
+              } else return false;
+            }
+            return node === '';
+          });
+          return next;
+        });
+        if (stillMissing) {
+          setBrandPreviewNotice(
+            'في صور من بيانات متجرك ما اتحملتش — ارفعها تاني من «جرّب بيانات متجرك» أو من الاستوديو.',
+          );
+        }
+      })();
+    }
+    if (initialConfig || draftMatchesRequest || brandPreviewAppliedRef.current) {
+      return () => {
+        cancelled = true;
+      };
+    }
+    let attempting = false;
+    const tryApply = async (): Promise<boolean> => {
       if (brandPreviewAppliedRef.current) return true;
-      const bp = getBrandPreviewSnapshot();
-      if (!isBrandPreviewActive(bp)) return false;
-      brandPreviewAppliedRef.current = true;
-      setStoreConfig((prev) => applyBrandPreviewToConfig(prev, bp.data, bp.urls));
-      setBrandPreviewImported(true);
-      return true;
+      if (attempting) return false;
+      const before = getBrandPreviewSnapshot();
+      if (!isBrandPreviewActive(before)) return false;
+      attempting = true;
+      try {
+        const bp = before.imageUrlsPending
+          ? await awaitBrandPreviewUrls()
+          : before;
+        if (cancelled || brandPreviewAppliedRef.current) return true;
+        if (!isBrandPreviewActive(bp)) return false;
+        brandPreviewAppliedRef.current = true;
+        const missingImages = missingBrandPreviewImageCount(bp);
+        setStoreConfig((prev) => {
+          const merged = applyBrandPreviewToConfig(prev, bp.data, bp.urls);
+          // Category merge (modal toggle) + locked Special font:
+          // mergeBrandPreview replaces categories and stamps the
+          // merchant font; both are corrected here at import.
+          const categories =
+            bp.data.mergeCategories !== false && bp.data.categories?.length
+              ? [
+                  ...bp.data.categories.slice(0, 4),
+                  ...prev.categories.filter(
+                    (c) =>
+                      !bp.data.categories?.some(
+                        (m) => m.toLowerCase() === c.toLowerCase(),
+                      ),
+                  ),
+                ].slice(0, 8)
+              : merged.categories;
+          return {
+            ...merged,
+            categories,
+            ...(isSpecialTemplate(selectedTemplateId)
+              ? { fontFamily: prev.fontFamily }
+              : {}),
+          };
+        });
+        setBrandPreviewNotice(
+          missingImages > 0
+            ? 'تم استيراد بيانات متجرك، بس في صور ما اتحملتش — ارفعها تاني قبل الحجز.'
+            : 'تم استيراد بيانات متجرك تلقائياً — تقدر تكمل تعديل أو تحجز المتجر فوراً',
+        );
+        return true;
+      } finally {
+        attempting = false;
+      }
     };
-    if (tryApply()) return;
-    const unsub = subscribeBrandPreview(() => { if (tryApply()) unsub(); });
+    void tryApply();
+    const unsub = subscribeBrandPreview(() => {
+      void tryApply().then((done) => {
+        if (done) unsub();
+      });
+    });
     const timer = window.setTimeout(unsub, 8000);
-    return () => { unsub(); window.clearTimeout(timer); };
+    return () => {
+      cancelled = true;
+      unsub();
+      window.clearTimeout(timer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [selectedFont, setSelectedFont] = useState<FontId>(() => {
@@ -3640,9 +3743,16 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       typeof crypto !== 'undefined' && 'randomUUID' in crypto
         ? crypto.randomUUID()
         : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+    // Brand-preview images are session blob: URLs — a persisted
+    // draft (local + cloud) must never carry one. Strip to '' and
+    // record the exact paths; load re-resolves them from IDB.
+    const strippedConfig = stripBlobUrlsDeep(storeConfig);
     const draft = {
       templateId: selectedTemplateId,
-      storeConfig,
+      storeConfig: strippedConfig.value,
+      brandPreviewBlobPaths: strippedConfig.paths.length
+        ? strippedConfig.paths
+        : undefined,
       selectedFont: fontTouched ? selectedFont : undefined,
       colorSchemeId: selectedSchemeId ?? undefined,
       savedAt: new Date().toISOString(),
@@ -3701,7 +3811,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             if (store && store.subdomain === loggedSub) {
               // DB-15: Studio live-push failure is surfaced, never silent.
               void saveTenantStore(
-                { ...store, storeConfig },
+                { ...store, storeConfig: strippedConfig.value },
                 { baseStore: store },
               ).then((ok) => {
                 if (!ok) {
@@ -4443,10 +4553,10 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             }
       }
     >
-      {brandPreviewImported && (
+      {brandPreviewNotice && (
         <div role="status" data-brand-preview-imported className="flex shrink-0 items-center justify-between gap-2 bg-[#F97316] px-4 py-2 text-sm font-black text-white">
-          <span>تم استيراد بيانات متجرك تلقائياً — تقدر تكمل تعديل أو تحجز المتجر فوراً</span>
-          <button type="button" aria-label="إغلاق" className="flex h-11 w-11 shrink-0 items-center justify-center" onClick={() => setBrandPreviewImported(false)}>×</button>
+          <span>{brandPreviewNotice}</span>
+          <button type="button" aria-label="إغلاق" className="flex h-11 w-11 shrink-0 items-center justify-center" onClick={() => setBrandPreviewNotice(null)}>×</button>
         </div>
       )}
       {/* ------------------------------ Top bar ------------------------------ */}

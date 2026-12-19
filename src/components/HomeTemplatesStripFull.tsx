@@ -71,9 +71,10 @@ export const HomeTemplatesStripFull: React.FC<HomeTemplatesStripFullProps> = ({
     }
   };
 
-  // M6: featured overrides boost into the home strip, hidden templates
-  // drop out; with no overrides this is exactly slice(0, 6) of the
-  // flagship-pinned catalog. The count pill / metrics / CTA report the
+  // Home selection is override-proof: exactly 6 Special templates,
+  // Inferno first (homeTemplates), even with featured/hidden/
+  // display-order overrides — overrides only restyle the cards.
+  // The count pill / metrics / CTA report the
   // LIVE visible count, never a stale hardcoded 144.
   const templateOverrides = useTemplateOverrides();
   const visibleTemplates = homeTemplates(STUDIO_TEMPLATES, templateOverrides, 6).slice(0, 6);

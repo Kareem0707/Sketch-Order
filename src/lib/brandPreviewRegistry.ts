@@ -14,6 +14,8 @@ const EMPTY: BrandPreviewSnapshot = {
   data: { productMergeMode: 'prepend', updatedAt: 0 },
   paused: false,
   revision: 0,
+  generation: 0,
+  imageUrlsPending: false,
   urls: { products: {} },
 };
 
@@ -34,6 +36,40 @@ export function subscribeBrandPreviewLite(cb: () => void): () => void {
   return () => listeners.delete(cb);
 }
 
+// ---------------------------------------------------------------------------
+// Media-wipe sequencing (account switch / sign-out / manual clear).
+//
+// The IDB wipe is async (dynamic import + clear), while a NEW account
+// on the same device can start uploading immediately after switching.
+// Every wipe is queued on this one chain — userScope queues one even
+// when the preview context never booted in this session, and the
+// context queues its own — and uploads await the chain until it is
+// stable (no newer wipe queued behind the one they waited for), so a
+// late clearAll can never delete the new account's fresh blobs.
+// ---------------------------------------------------------------------------
+
+let wipeChain: Promise<void> = Promise.resolve();
+
+export function queueBrandPreviewMediaWipe(
+  task: () => Promise<void>,
+): Promise<void> {
+  wipeChain = wipeChain.then(task, task).catch(() => {
+    // A failed wipe must not wedge later wipes/uploads; the meta is
+    // already gone and the next wipe retries the IDB clear.
+  });
+  return wipeChain;
+}
+
+/** Resolves once every wipe queued so far (incl. ones queued while
+ *  waiting) has finished. */
+export async function whenBrandPreviewWipesSettled(): Promise<void> {
+  let tail: Promise<void>;
+  do {
+    tail = wipeChain;
+    await tail;
+  } while (tail !== wipeChain);
+}
+
 export function isBrandPreviewActiveLite(
   snap: BrandPreviewSnapshot | null | undefined = snapshot,
 ): boolean {
@@ -42,7 +78,9 @@ export function isBrandPreviewActiveLite(
   return Boolean(
     d.storeName?.trim() || d.heroTitle?.trim() || d.description?.trim() ||
     d.announcementBar?.trim() || d.accentColor?.trim() || d.fontFamily?.trim() ||
-    d.whatsappPhone?.trim() || d.locationText?.trim() || d.workingHours?.trim() ||
+    d.whatsappPhone?.trim() || d.contactEmail?.trim() ||
+    d.locationText?.trim() || d.workingHours?.trim() ||
+    d.instagramUrl?.trim() || d.facebookUrl?.trim() || d.tiktokUrl?.trim() ||
     snap.urls.logo || snap.urls.hero || snap.urls.secondary ||
     (d.categories && d.categories.length > 0) ||
     (d.products && d.products.some((p) => p.title.trim())),
@@ -76,4 +114,189 @@ export function mergePreviewProductsLite(
   return preview.productMergeMode === 'only_mine'
     ? mapped
     : [...mapped, ...templateProducts];
+}
+
+// ---------------------------------------------------------------------------
+// blob: URL hygiene for persisted configs (Studio draft).
+//
+// Brand-preview images are session object URLs; persisting one in the
+// Studio draft (localStorage / cloud draft) stores a dead link that
+// renders broken after reload and can leak into an order. Drafts
+// therefore strip every blob: string to '' and remember the exact
+// paths stripped; on load those paths are re-resolved from the
+// preview snapshot's IDB-backed URLs (or left empty when the preview
+// was cleared — never a dead blob:).
+// ---------------------------------------------------------------------------
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> => {
+  if (!value || typeof value !== 'object') return false;
+  const proto = Object.getPrototypeOf(value) as unknown;
+  return proto === Object.prototype || proto === null;
+};
+
+/** Dot paths of every blob: string in a plain-object/array tree. */
+export function collectBlobUrlPaths(value: unknown): string[] {
+  const paths: string[] = [];
+  const seen = new WeakSet<object>();
+  const walk = (node: unknown, path: string): void => {
+    if (typeof node === 'string') {
+      if (node.startsWith('blob:')) paths.push(path);
+      return;
+    }
+    if (Array.isArray(node)) {
+      if (seen.has(node)) return;
+      seen.add(node);
+      node.forEach((entry, i) => walk(entry, path ? `${path}.${i}` : `${i}`));
+      return;
+    }
+    if (isPlainObject(node)) {
+      if (seen.has(node)) return;
+      seen.add(node);
+      for (const [key, entry] of Object.entries(node)) {
+        walk(entry, path ? `${path}.${key}` : key);
+      }
+    }
+  };
+  walk(value, '');
+  return paths;
+}
+
+/**
+ * Deep copy with every blob: string replaced by ''. Returns the
+ * stripped paths so the caller can persist them next to the draft
+ * and rehydrate exactly those slots on load (a slot the merchant
+ * cleared by hand is '' with no path recorded, so it stays cleared).
+ */
+export function stripBlobUrlsDeep<T>(value: T): { value: T; paths: string[] } {
+  const paths: string[] = [];
+  const clones = new WeakMap<object, unknown>();
+  const walk = (node: unknown, path: string): unknown => {
+    if (typeof node === 'string') {
+      if (node.startsWith('blob:')) {
+        paths.push(path);
+        return '';
+      }
+      return node;
+    }
+    if (Array.isArray(node)) {
+      const existing = clones.get(node);
+      if (existing) return existing;
+      const copy: unknown[] = [];
+      clones.set(node, copy);
+      node.forEach((entry, i) => {
+        copy.push(walk(entry, path ? `${path}.${i}` : `${i}`));
+      });
+      return copy;
+    }
+    if (isPlainObject(node)) {
+      const existing = clones.get(node);
+      if (existing) return existing;
+      const copy: Record<string, unknown> = {};
+      clones.set(node, copy);
+      for (const [key, entry] of Object.entries(node)) {
+        copy[key] = walk(entry, path ? `${path}.${key}` : key);
+      }
+      return copy;
+    }
+    return node;
+  };
+  return { value: walk(value, '') as T, paths };
+}
+
+function brandUrlForPath(
+  root: unknown,
+  segments: string[],
+  snap: BrandPreviewSnapshot,
+): string | undefined {
+  const last = segments[segments.length - 1] ?? '';
+  const parent = segments[segments.length - 2] ?? '';
+  if (parent === 'images' || segments.includes('images')) {
+    if (last === 'logo') return snap.urls.logo;
+    if (last === 'hero') return snap.urls.hero;
+    if (last === 'banner' || last === 'secondary') return snap.urls.secondary;
+  }
+  // products.<i>.imageUrl / products.<i>.gallery.<j>: the merchant
+  // product id is namespaced `brand-preview-<previewProductId>`.
+  const productsAt = segments.indexOf('products');
+  if (productsAt >= 0) {
+    let node: unknown = root;
+    for (const segment of segments.slice(0, productsAt + 2)) {
+      if (Array.isArray(node)) node = node[Number(segment)];
+      else if (isPlainObject(node)) node = node[segment];
+      else return undefined;
+    }
+    const id = isPlainObject(node) && typeof node.id === 'string' ? node.id : '';
+    if (id.startsWith('brand-preview-')) {
+      return snap.urls.products[id.slice('brand-preview-'.length)];
+    }
+    return undefined;
+  }
+  if (last === 'logo' || last === 'logoUrl') return snap.urls.logo;
+  if (last === 'hero' || last === 'heroImage' || last === 'previewImage') {
+    return snap.urls.hero;
+  }
+  if (last === 'banner' || last === 'secondary') return snap.urls.secondary;
+  return undefined;
+}
+
+/**
+ * Refill stripped/dead blob slots from the preview snapshot. Only
+ * slots that are still '' or blob: are touched (merchant edits win);
+ * a blob: slot with no resolvable preview URL becomes '' so a dead
+ * object URL never renders or re-persists. Same reference when
+ * nothing changed.
+ */
+export function rehydrateBrandPreviewBlobPaths<T>(
+  value: T,
+  paths: readonly string[],
+  snap: BrandPreviewSnapshot,
+): T {
+  if (paths.length === 0) return value;
+  let root: unknown = value;
+  let changed = false;
+  for (const path of paths) {
+    if (!path) continue;
+    const segments = path.split('.');
+    // Read current value.
+    let node: unknown = root;
+    for (const segment of segments) {
+      if (Array.isArray(node)) node = node[Number(segment)];
+      else if (isPlainObject(node)) node = node[segment];
+      else {
+        node = undefined;
+        break;
+      }
+    }
+    if (typeof node !== 'string' || (node !== '' && !node.startsWith('blob:'))) {
+      continue;
+    }
+    const url = brandUrlForPath(root, segments, snap);
+    const nextValue = url ?? (node.startsWith('blob:') ? '' : node);
+    if (nextValue === node) continue;
+    // Clone along the path and set.
+    const setAt = (current: unknown, depth: number): unknown => {
+      const segment = segments[depth] as string;
+      if (depth === segments.length - 1) {
+        if (Array.isArray(current)) {
+          const copy = [...current];
+          copy[Number(segment)] = nextValue;
+          return copy;
+        }
+        if (isPlainObject(current)) return { ...current, [segment]: nextValue };
+        return current;
+      }
+      if (Array.isArray(current)) {
+        const copy = [...current];
+        copy[Number(segment)] = setAt(current[Number(segment)], depth + 1);
+        return copy;
+      }
+      if (isPlainObject(current)) {
+        return { ...current, [segment]: setAt(current[segment], depth + 1) };
+      }
+      return current;
+    };
+    root = setAt(root, 0);
+    changed = true;
+  }
+  return changed ? (root as T) : value;
 }

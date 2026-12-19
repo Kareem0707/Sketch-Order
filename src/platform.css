@@ -801,16 +801,11 @@ html body {
   color: #ffffff;
 }
 
-/* Easy-orders marquee bar: duplicated text scrolls seamlessly. */
-.eo-marquee-track {
-  display: flex;
-  width: max-content;
-  animation: eo-marquee 22s linear infinite;
-}
-@keyframes eo-marquee {
-  from { transform: translateX(0); }
-  to { transform: translateX(50%); }
-}
+/* Easy-orders marquee bar (.eo-marquee-track): single definition
+   lives in storefront.css (26s, RTL/LTR keyframes) — every surface
+   rendering it (Studio preview, tenant store, demo) imports
+   storefront.css. The duplicate 22s platform definition made the
+   speed depend on chunk load order. */
 
 /* ==========================================================================
    TEMPLATE CARD ANGLED COLLAGE (Task 6 clarification, 2026-12-06)

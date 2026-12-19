@@ -29,6 +29,8 @@
 // plans (platform content), and the Supabase auth token itself
 // (sb-*-auth-token, owned by supabase-js signOut).
 
+import { queueBrandPreviewMediaWipe } from './brandPreviewRegistry';
+
 /** This device's tenant-store record (Record<subdomain, store>). */
 export const LOCAL_TENANT_STORES_KEY = 'sketch_tenant_stores';
 /** This device's website-order requests (ClientOrderRequest[]). */
@@ -68,6 +70,11 @@ export const USER_SCOPED_LOCAL_KEYS = [
   'sketch-template-likes-v1',
   // Drafts / requests the client typed.
   'sketch_studio_draft_v1',
+  // Universal Brand Preview profile («جرّب بيانات متجرك»): the next
+  // account on a shared device must never inherit the previous
+  // merchant's brand data. Its image blobs live in IndexedDB and
+  // are wiped unconditionally in wipeUserScopedStorage below.
+  'sketch_brand_preview_meta_v1',
   'sketch-custom-quotes-local',
   // Support thread identity (CODE-2): without wiping ALL THREE, the
   // next account on a shared device inherits the previous visitor's
@@ -180,6 +187,18 @@ export function wipeUserScopedStorage(keepIdentity: boolean): string[] {
       // Session storage unavailable.
     }
   }
+  // Brand-preview image blobs (IndexedDB) are wiped UNCONDITIONALLY
+  // on sign-out/switch — even when the meta key was already absent
+  // (blobs can outlive meta) and even when the preview context
+  // never booted this session to hear the account-switched event.
+  // Serialized on the registry wipe chain: uploads await it, so a
+  // late clear cannot delete the new account's fresh images. The
+  // dynamic import keeps the media/uploader chunk out of every
+  // bundle that merely imports this registry.
+  void queueBrandPreviewMediaWipe(async () => {
+    const media = await import('../utils/previewMediaIdb');
+    await media.clearAllPreviewMedia();
+  });
   return removed;
 }
 

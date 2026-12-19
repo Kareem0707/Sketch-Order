@@ -156,3 +156,107 @@ export async function deleteStoredObject(
     // Orphan cleanup is best-effort; the claim is already refused.
   }
 }
+
+// ---------------------------------------------------------------------------
+// Brand-preview images (QA): the client PUTs brand blobs straight to
+// the PUBLIC store-brand-images bucket through a signed ticket, so
+// ticket minting never sees the bytes and the declared mime is
+// attacker-controlled. Enforcement is claim-time, same pattern as
+// support attachments: before an order may claim own-bucket URLs in
+// its store config, each object is head-fetched (service role) and
+// magic-byte sniffed against its extension. SVG/HTML/text disguised
+// as .webp/.jpg/.png sniffs as nothing allowed -> the object is
+// DELETED and the claim is refused. A head that cannot be read
+// (missing object / storage error) also refuses the claim
+// (fail closed, retryable) but deletes nothing.
+// ---------------------------------------------------------------------------
+
+export const BRAND_PREVIEW_BUCKET = 'store-brand-images';
+export const MAX_BRAND_PREVIEW_CLAIMS = 80;
+
+const BRAND_EXT_MIME: Record<string, string> = {
+  webp: 'image/webp',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+};
+
+/** Own-bucket object paths referenced anywhere inside a config. */
+export function brandPreviewPathsInConfig(
+  cfg: SupabaseConfig,
+  config: unknown,
+): string[] {
+  let text = '';
+  try {
+    text = JSON.stringify(config) ?? '';
+  } catch {
+    return [];
+  }
+  let ownOrigin = '';
+  try {
+    ownOrigin = new URL(cfg.url).origin;
+  } catch {
+    ownOrigin = '';
+  }
+  const paths = new Set<string>();
+  const re =
+    /https?:\/\/[^\s"'\\]+\/storage\/v1\/object\/(?:public|sign|authenticated)\/store-brand-images\/([A-Za-z0-9._-]+)/g;
+  for (const match of text.matchAll(re)) {
+    // Only THIS project's bucket is ours to verify/delete; a
+    // same-shaped URL on another host is just an external image.
+    try {
+      if (ownOrigin && new URL(match[0]).origin !== ownOrigin) continue;
+    } catch {
+      continue;
+    }
+    const path = match[1] ?? '';
+    if (path && !path.includes('..')) paths.add(path);
+  }
+  return [...paths];
+}
+
+export type BrandPreviewCheck =
+  | { ok: true; checked: number }
+  | { ok: false; reason: 'mismatch' | 'unavailable' | 'too_many'; path?: string };
+
+/** Magic-byte verify one stored brand object; deletes on mismatch. */
+export async function verifyStoredBrandPreviewImage(
+  cfg: SupabaseConfig,
+  path: string,
+): Promise<BrandPreviewCheck> {
+  const ext = (path.split('.').pop() ?? '').toLowerCase();
+  const expectedMime = BRAND_EXT_MIME[ext];
+  if (!expectedMime || path.includes('/') || path.includes('..')) {
+    return { ok: false, reason: 'mismatch', path };
+  }
+  const head = await fetchStoredHead(cfg, BRAND_PREVIEW_BUCKET, path);
+  if (!head) return { ok: false, reason: 'unavailable', path };
+  const sniffed = sniffReceiptType(head);
+  if (!sniffed || sniffed.mime !== expectedMime) {
+    await deleteStoredObject(cfg, BRAND_PREVIEW_BUCKET, path);
+    return { ok: false, reason: 'mismatch', path };
+  }
+  return { ok: true, checked: 1 };
+}
+
+/** Verify every own-bucket brand URL a config claims. */
+export async function verifyBrandPreviewImagesInConfig(
+  cfg: SupabaseConfig,
+  config: unknown,
+): Promise<BrandPreviewCheck> {
+  const paths = brandPreviewPathsInConfig(cfg, config);
+  if (paths.length > MAX_BRAND_PREVIEW_CLAIMS) {
+    return { ok: false, reason: 'too_many' };
+  }
+  const results: BrandPreviewCheck[] = [];
+  for (let i = 0; i < paths.length; i += 10) {
+    results.push(
+      ...(await Promise.all(
+        paths.slice(i, i + 10).map((path) => verifyStoredBrandPreviewImage(cfg, path)),
+      )),
+    );
+  }
+  const bad = results.find((r) => !r.ok);
+  if (bad && !bad.ok) return bad;
+  return { ok: true, checked: paths.length };
+}

@@ -291,11 +291,11 @@
   white-space: nowrap;
   padding-inline-end: 8px;
 }
-/* eo-marquee (Studio/Tenant announcement strip): the track had NO
-   base animation/flex rule at all — only a hover-pause and the
-   static override below — so the two clone spans wrapped/jumped
-   in preview. Two identical halves, translateX(50%) loop in RTL
-   (track is right-anchored), -50% in LTR. */
+/* eo-marquee (Studio/Tenant announcement strip): SINGLE
+   definition of .eo-marquee-track (platform.css carried a
+   duplicate 22s rule; speed depended on chunk order). Two
+   identical halves, translateX(50%) loop in RTL (track is
+   right-anchored), -50% in LTR, one 26s speed everywhere. */
 .eo-marquee-track {
   display: flex;
   width: max-content;

@@ -1,5 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { imageOverrideKey } from '../../../config/image-overrides';
+import {
+  IMAGE_OVERRIDE_MAX_ENTRIES,
+  IMAGE_OVERRIDE_MAX_VALUE_LENGTH,
+  imageOverrideKey,
+} from '../../../config/image-overrides';
+import {
+  COPY_OVERRIDE_MAX_ENTRIES,
+  COPY_OVERRIDE_MAX_VALUE_LENGTH,
+  normalizeRepeatedCopyText,
+} from '../../../config/copy-overrides';
+import { isDynamicCopyField } from '../storefront/CopyOverrideBoundary';
 import { blobToDataUrl, processImageForSlot } from '../../utils/high-res-uploader';
 
 // Inline editing inside the Studio preview (Kareem 2026-12-18):
@@ -7,9 +17,17 @@ import { blobToDataUrl, processImageForSlot } from '../../utils/high-res-uploade
 // word fragment — word styling stays in the separate word styler);
 // long-press / double-click any image -> replace/remove sheet.
 // Images include <img>, <picture><source>, SVG <image>, video
-// posters and CSS background-image heroes (the old img-only probe
-// is why hero long-press silently failed: most heroes are
-// background-image divs under gradient overlays).
+// posters and CSS background-image on any element, including a
+// hero image sitting as a SIBLING under a gradient overlay (the
+// ancestor-only probe missed it: the press target is the overlay
+// or its headline, the image is neither target nor ancestor).
+// Marquee/ticker text is one sentence repeated for the loop:
+// the editor key is the single sentence and the boundary
+// re-expands it, so the loop never collapses. Dynamic data
+// (product name/price, store name, totals) and interactive
+// elements (button/a/nav) are NOT copy-editable here — their
+// clicks pass through so the preview still navigates like the
+// live store; those fields have dedicated editors.
 export const INLINE_HELP_EVENT = 'sketch-inline-help';
 
 const INLINE_TAGS = new Set([
@@ -22,6 +40,13 @@ const FIELD_TAGS = new Set([
   'FIGCAPTION', 'BLOCKQUOTE', 'TD', 'TH', 'LABEL', 'LEGEND',
   'SUMMARY', 'CAPTION', 'DT', 'DD',
 ]);
+const TRACK_SELECTOR =
+  '.eo-marquee-track,.fx-marquee-track,.header-ticker-track,' +
+  '.sp-marquee-track,.riwaq-track,.at-rail-track';
+const INTERACTIVE_SELECTOR =
+  'button,a,[role="button"],[role="link"],[role="tab"],' +
+  '[role="menuitem"],[role="option"],[role="switch"],summary,label';
+const BG_URL = /url\(["']?([^"')]+)["']?\)/;
 
 function isInlineOnly(el: Element): boolean {
   for (const child of Array.from(el.children)) {
@@ -31,46 +56,224 @@ function isInlineOnly(el: Element): boolean {
   return true;
 }
 
-const BG_URL = /url\(["']?([^"')]+)["']?\)/;
+function firstSrcsetUrl(srcset: string | null): string {
+  return (srcset ?? '').split(',')[0]?.trim().split(/\s+/)[0] ?? '';
+}
 
-/** Original image URL for a press target: img/source/svg/poster/bg. */
-function imageOriginalAt(target: Element, root: Element): string | null {
+/** Media identity of ONE element (no ancestors, no bg): the
+ *  tagged original first, so re-editing a showing replacement
+ *  (data URL) still resolves the original slot key. */
+function mediaOriginalOf(
+  el: Element,
+  imageOverrides?: Record<string, string>,
+): string | null {
+  const tagged = (el as HTMLElement | SVGElement).dataset?.imageOriginal;
+  if (tagged) return tagged;
+  if (el.tagName === 'IMG') {
+    const img = el as HTMLImageElement;
+    const src = img.getAttribute('src') || '';
+    if (src && !src.startsWith('data:')) return src;
+    const fromSrcset = firstSrcsetUrl(img.getAttribute('srcset'));
+    if (fromSrcset && !fromSrcset.startsWith('data:')) return fromSrcset;
+    const source = img.closest('picture')?.querySelector('source');
+    if (source) {
+      const fromSource = mediaOriginalOf(source, imageOverrides);
+      if (fromSource) return fromSource;
+    }
+    if (img.currentSrc && !img.currentSrc.startsWith('data:')) {
+      return img.currentSrc;
+    }
+    // Untagged replacement showing: reverse-lookup its key.
+    if (src.startsWith('data:') && imageOverrides) {
+      const entry = Object.entries(imageOverrides).find(
+        ([, v]) => v === src,
+      );
+      if (entry) return entry[0];
+    }
+    return src || null;
+  }
+  if (el.tagName === 'SOURCE') {
+    const fromSrcset = firstSrcsetUrl(el.getAttribute('srcset'));
+    return fromSrcset && !fromSrcset.startsWith('data:')
+      ? fromSrcset
+      : null;
+  }
+  if (el.tagName === 'PICTURE') {
+    const source = el.querySelector('source');
+    const img = el.querySelector('img');
+    return (
+      (source && mediaOriginalOf(source, imageOverrides)) ||
+      (img && mediaOriginalOf(img, imageOverrides)) ||
+      null
+    );
+  }
+  if (el.tagName === 'image') {
+    const href = el.getAttribute('href') || el.getAttribute('xlink:href');
+    if (href && !href.startsWith('data:')) return href;
+    if (href?.startsWith('data:') && imageOverrides) {
+      const entry = Object.entries(imageOverrides).find(
+        ([, v]) => v === href,
+      );
+      if (entry) return entry[0];
+    }
+    return href;
+  }
+  if (el.tagName === 'VIDEO') {
+    const poster = (el as HTMLVideoElement).getAttribute('poster');
+    if (poster && !poster.startsWith('data:')) return poster;
+    if (poster?.startsWith('data:') && imageOverrides) {
+      const entry = Object.entries(imageOverrides).find(
+        ([, v]) => v === poster,
+      );
+      if (entry) return entry[0];
+    }
+    return poster;
+  }
+  return null;
+}
+
+/** CSS background-image identity of ONE element, any tag, any
+ *  size (small chips and hidden surfaces are real slots too). */
+function bgOriginalOf(el: Element): string | null {
+  if (!(el instanceof HTMLElement)) return null;
+  const tagged = el.dataset?.imageOriginal;
+  const bg = getComputedStyle(el).backgroundImage || '';
+  const m = bg.match(BG_URL);
+  if (m && !m[1].startsWith('data:')) return m[1];
+  // Replacement data-URL bg showing: the tag is the original.
+  if (m && tagged) return tagged;
+  return null;
+}
+
+function isLockedTarget(el: Element): boolean {
+  return Boolean(el.closest('[data-copy-locked],[data-inline-ui]'));
+}
+
+/** Distance from el up to ancestor (Infinity when not contained). */
+function distanceTo(el: Element, ancestor: Element): number {
+  let node: Element | null = el;
+  let hops = 0;
+  while (node) {
+    if (node === ancestor) return hops;
+    node = node.parentElement;
+    hops += 1;
+  }
+  return Infinity;
+}
+
+/**
+ * Original image URL for a press at (x, y) on `target`:
+ * 1. target/ancestor media (img/source/svg/video/tagged slot);
+ * 2. the elementFromPoint STACK under the press — a hero image
+ *    or bg surface sitting as a sibling under a gradient/text
+ *    overlay, guarded to a near common ancestor so a modal's
+ *    underlying page image is never picked;
+ * 3. sibling media inside a near ancestor whose rect contains
+ *    the point (pointer-events:none heroes are absent from the
+ *    hit stack);
+ * 4. ancestor CSS background (any element, any size).
+ */
+function imageOriginalAt(
+  target: Element,
+  root: Element,
+  x: number,
+  y: number,
+  imageOverrides?: Record<string, string>,
+): string | null {
+  if (isLockedTarget(target)) return null;
   let node: Element | null = target;
   let hops = 0;
   while (node && node !== root && hops < 8) {
-    if (node.closest('[data-copy-locked],[data-inline-ui]')) return null;
-    const tagged = (node as HTMLElement).dataset?.imageOriginal;
-    if (tagged) return tagged;
-    if (node.tagName === 'IMG') {
-      const img = node as HTMLImageElement;
-      const src = img.getAttribute('src') || img.currentSrc || '';
-      if (src && !src.startsWith('data:')) return src;
-      const srcset = img.getAttribute('srcset') || '';
-      const first = srcset.split(',')[0]?.trim().split(/\s+/)[0];
-      if (first) return first;
-      if (src) return src;
+    const media = mediaOriginalOf(node, imageOverrides);
+    if (media) return media;
+    node = node.parentElement;
+    hops += 1;
+  }
+  const nearCommonAncestor = (candidate: Element): boolean => {
+    let ancestor: Element | null = target;
+    while (ancestor && ancestor !== root) {
+      if (
+        ancestor.contains(candidate) &&
+        distanceTo(target, ancestor) <= 6 &&
+        distanceTo(candidate, ancestor) <= 6
+      ) {
+        return true;
+      }
+      ancestor = ancestor.parentElement;
     }
-    if (node.tagName === 'image') {
-      const href = node.getAttribute('href') || node.getAttribute('xlink:href');
-      if (href) return href;
+    return false;
+  };
+  if (Number.isFinite(x) && Number.isFinite(y)) {
+    const stack = document
+      .elementsFromPoint(x, y)
+      .filter(
+        (el) =>
+          root.contains(el) && el !== root && !isLockedTarget(el),
+      );
+    for (const el of stack) {
+      const media = mediaOriginalOf(el, imageOverrides);
+      if (media && nearCommonAncestor(el)) return media;
     }
-    if (node.tagName === 'VIDEO') {
-      const poster = (node as HTMLVideoElement).getAttribute('poster');
-      if (poster) return poster;
+    // Sibling media the hit stack cannot see (pointer-events:
+    // none). Only inside near ancestors of the press target, so
+    // an open sheet never reaches the page behind it.
+    let ancestor: Element | null = target.parentElement;
+    let depth = 0;
+    while (ancestor && ancestor !== root && depth < 6) {
+      const candidates = ancestor.querySelectorAll(
+        'img,video,image,[data-image-original]',
+      );
+      let best: { original: string; area: number } | null = null;
+      candidates.forEach((candidate) => {
+        if (isLockedTarget(candidate)) return;
+        const rect = candidate.getBoundingClientRect();
+        if (
+          rect.width === 0 ||
+          rect.height === 0 ||
+          x < rect.left ||
+          x > rect.right ||
+          y < rect.top ||
+          y > rect.bottom
+        ) {
+          return;
+        }
+        const area = rect.width * rect.height;
+        const tagged = (candidate as HTMLElement).dataset
+          ?.imageOriginal;
+        if (!tagged && (rect.width < 72 || rect.height < 48)) return;
+        const original = mediaOriginalOf(candidate, imageOverrides);
+        if (original && (!best || area < best.area)) {
+          best = { original, area };
+        }
+      });
+      if (best) return (best as { original: string }).original;
+      ancestor = ancestor.parentElement;
+      depth += 1;
     }
-    // CSS background (inline or class-driven hero): only treat as an
-    // image slot when the element is a real visual surface, so a
-    // press on a small chip/gradient never opens the sheet.
-    const el = node as HTMLElement;
-    if (el.offsetWidth >= 72 && el.offsetHeight >= 48) {
-      const bg = getComputedStyle(el).backgroundImage || '';
-      const m = bg.match(BG_URL);
-      if (m && !m[1].startsWith('data:')) return m[1];
+    for (const el of stack) {
+      if (el.contains(target)) continue; // ancestor bg: step 4
+      const bg = bgOriginalOf(el);
+      if (bg && nearCommonAncestor(el)) return bg;
     }
+  }
+  node = target;
+  hops = 0;
+  while (node && node !== root && hops < 8) {
+    const bg = bgOriginalOf(node);
+    if (bg) return bg;
     node = node.parentElement;
     hops += 1;
   }
   return null;
+}
+
+interface TextEditState {
+  original: string;
+  value: string;
+  x: number;
+  y: number;
+  dir: string;
+  lang?: string;
 }
 
 export const InlinePreviewEditor: React.FC<{
@@ -81,14 +284,31 @@ export const InlinePreviewEditor: React.FC<{
   children: React.ReactNode;
 }> = ({ copyOverrides, onCopyChange, imageOverrides, onImageChange, children }) => {
   const rootRef = useRef<HTMLDivElement>(null);
-  const [textEdit, setTextEdit] = useState<{ original: string; value: string; x: number; y: number } | null>(null);
+  const [textEdit, setTextEdit] = useState<TextEditState | null>(null);
   const [imgEdit, setImgEdit] = useState<{ original: string } | null>(null);
   const [hint, setHint] = useState(() => { try { return localStorage.getItem('sketch-inline-hint') !== 'seen'; } catch { return true; } });
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [visibleRect, setVisibleRect] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  } | null>(null);
   const pressTimer = useRef<number | undefined>(undefined);
   const pressStart = useRef<{ x: number; y: number } | null>(null);
+  const pressLast = useRef<{ x: number; y: number } | null>(null);
+  const pressTarget = useRef<Element | null>(null);
   const suppressClickUntil = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
+  const textAnchor = useRef<Element | null>(null);
+  const textEditRef = useRef<TextEditState | null>(null);
+  const imgEditRef = useRef<{ original: string } | null>(null);
+  const pausedTracks = useRef(
+    new Map<HTMLElement, string>(),
+  );
+  textEditRef.current = textEdit;
+  imgEditRef.current = imgEdit;
 
   // Studio top-bar «؟» (desktop + mobile) reopens the hint — the
   // in-preview button alone disappeared on PC (scaled/clipped frame).
@@ -98,74 +318,360 @@ export const InlinePreviewEditor: React.FC<{
     return () => window.removeEventListener(INLINE_HELP_EVENT, open);
   }, []);
 
+  const pauseTrack = (track: Element | null) => {
+    if (!(track instanceof HTMLElement)) return;
+    if (!pausedTracks.current.has(track)) {
+      pausedTracks.current.set(track, track.style.animationPlayState);
+    }
+    track.style.animationPlayState = 'paused';
+  };
+  const resumeTracks = () => {
+    pausedTracks.current.forEach((previous, track) => {
+      track.style.animationPlayState = previous;
+    });
+    pausedTracks.current.clear();
+  };
+  // A marquee paused for an edit resumes when the editor closes.
   useEffect(() => {
-    const root = rootRef.current; if (!root) return;
+    if (!textEdit && !imgEdit) resumeTracks();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [textEdit, imgEdit]);
+
+  // Help hint + button stay FIXED to the visible preview rect
+  // (root clipped by every overflow ancestor + the viewport), so
+  // scrolling the preview never scrolls them away. The inline
+  // popup repositions to its anchor field on scroll/resize/panel
+  // toggle (root resize) and closes if the field leaves view.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    let raf = 0;
+    const update = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        let rect = root.getBoundingClientRect();
+        let ancestor: Element | null = root.parentElement;
+        while (ancestor && ancestor !== document.body) {
+          const style = getComputedStyle(ancestor);
+          if (
+            /(auto|scroll|hidden|clip)/.test(
+              `${style.overflow} ${style.overflowX} ${style.overflowY}`,
+            )
+          ) {
+            const clip = ancestor.getBoundingClientRect();
+            const left = Math.max(rect.left, clip.left);
+            const top = Math.max(rect.top, clip.top);
+            const right = Math.min(rect.right, clip.right);
+            const bottom = Math.min(rect.bottom, clip.bottom);
+            rect = {
+              left,
+              top,
+              right,
+              bottom,
+              width: Math.max(0, right - left),
+              height: Math.max(0, bottom - top),
+              x: left,
+              y: top,
+              toJSON: () => ({}),
+            } as DOMRect;
+          }
+          ancestor = ancestor.parentElement;
+        }
+        const left = Math.max(rect.left, 0);
+        const top = Math.max(rect.top, 0);
+        const width = Math.min(rect.right, window.innerWidth) - left;
+        const height = Math.min(rect.bottom, window.innerHeight) - top;
+        const next =
+          width >= 80 && height >= 80
+            ? { left, top, width, height }
+            : null;
+        setVisibleRect((previous) =>
+          previous &&
+          next &&
+          Math.abs(previous.left - next.left) < 1 &&
+          Math.abs(previous.top - next.top) < 1 &&
+          Math.abs(previous.width - next.width) < 1 &&
+          Math.abs(previous.height - next.height) < 1
+            ? previous
+            : next,
+        );
+        const anchor = textAnchor.current;
+        if (textEditRef.current && anchor) {
+          if (!anchor.isConnected) {
+            textAnchor.current = null;
+            setTextEdit(null);
+            return;
+          }
+          const anchorRect = anchor.getBoundingClientRect();
+          const inView =
+            anchorRect.bottom > top &&
+            anchorRect.top < top + height &&
+            anchorRect.right > left &&
+            anchorRect.left < left + width;
+          if (!inView) {
+            textAnchor.current = null;
+            setTextEdit(null);
+            return;
+          }
+          const x = Math.max(
+            8,
+            Math.min(anchorRect.left, window.innerWidth - 308),
+          );
+          const y = Math.max(
+            8,
+            Math.min(anchorRect.bottom + 8, window.innerHeight - 228),
+          );
+          setTextEdit((previous) =>
+            previous &&
+            (Math.abs(previous.x - x) > 2 || Math.abs(previous.y - y) > 2)
+              ? { ...previous, x, y }
+              : previous,
+          );
+        }
+      });
+    };
+    update();
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, true);
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(update)
+        : null;
+    resizeObserver?.observe(root);
+    if (root.parentElement) resizeObserver?.observe(root.parentElement);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, true);
+      resizeObserver?.disconnect();
+    };
+  }, []);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const trackOf = (el: Element): Element | null => {
+      const track = el.closest(TRACK_SELECTOR);
+      return track && root.contains(track) ? track : null;
+    };
     // WHOLE-field resolution: climb from the tapped node while the
     // parent is still one text field (all-inline children, one
-    // sentence), stopping at the field/block element. A word span
-    // inside a hero <h1> therefore edits the full headline, and a
-    // fragment inside an about <p> edits the full paragraph.
-    const originalOfText = (el: Element): string | null => {
-      if (el.closest('[data-copy-locked],[data-inline-ui]')) return null;
+    // sentence), stopping at the field/block element — and never
+    // climbing into a marquee track (the clone half is the field,
+    // its repeated text normalizes to the single sentence). A
+    // word span inside a hero <h1> therefore edits the full
+    // headline, and a fragment inside an about <p> the paragraph.
+    const resolveText = (
+      el: Element,
+    ): { field: Element; original: string; current: string } | null => {
+      if (isLockedTarget(el)) return null;
+      const track = trackOf(el);
+      const limit = track ? 3200 : 800;
       let node: Element | null = el;
       let best: Element | null = null;
       while (node && node !== root) {
         const t = (node.textContent ?? '').trim();
-        if (t && t.length <= 800 && isInlineOnly(node)) best = node;
-        if (FIELD_TAGS.has(node.tagName)) { if (t && t.length <= 800) best = node; break; }
+        if (t && t.length <= limit && isInlineOnly(node)) best = node;
+        if (FIELD_TAGS.has(node.tagName)) {
+          if (t && t.length <= limit) best = node;
+          break;
+        }
+        // Never climb OUT of a dynamic slot (price/store/product
+        // name) into its row — the row text is not a sentence.
+        if (t && isDynamicCopyField(node, root, t, true)) {
+          best = node;
+          break;
+        }
         const parent: Element | null = node.parentElement;
-        if (!parent || parent === root) break;
+        if (!parent || parent === root || parent === track) break;
         const pt = (parent.textContent ?? '').trim();
         // Parent holds more than this field (sibling fields/cards):
-        // stop — the current node is the whole field.
-        if (!pt || pt.length > 800 || !isInlineOnly(parent)) break;
+        // stop — the current node is the whole field. A flex/grid
+        // parent is a row of separate fields (index/name/price),
+        // never one sentence, marquee clones excepted.
+        if (!pt || pt.length > limit || !isInlineOnly(parent)) break;
+        if (
+          !track &&
+          !FIELD_TAGS.has(parent.tagName) &&
+          /(?:flex|grid|table)/.test(getComputedStyle(parent).display)
+        ) {
+          break;
+        }
         node = parent;
       }
       if (!best) return null;
-      const t = (best.textContent ?? '').trim();
-      if (!t) return null;
-      const entry = Object.entries(copyOverrides ?? {}).find(([, v]) => v === t);
-      return entry ? entry[0] : t;
+      const text = (best.textContent ?? '').trim();
+      if (!text) return null;
+      const repeated = normalizeRepeatedCopyText(text, track ? 3 : 12);
+      const unit =
+        repeated?.unit ??
+        (track ? text.replace(/\s*[✦•·|]$/u, '').trim() : text);
+      if (!unit || unit.length > 800) return null;
+      // Product/store/price/total data: not copy, click passes.
+      if (isDynamicCopyField(best, root, unit, true)) return null;
+      const entries = Object.entries(copyOverrides ?? {});
+      const entry =
+        entries.find(([k]) => k === unit) ??
+        entries.find(
+          ([k]) => normalizeRepeatedCopyText(k, 3)?.unit === unit,
+        ) ??
+        entries.find(([, v]) => v === text || v === unit);
+      const current = entry
+        ? (normalizeRepeatedCopyText(entry[1], 3)?.unit ?? entry[1])
+        : unit;
+      return { field: best, original: unit, current };
+    };
+    const storeDirOf = (el: Element): { dir: string; lang?: string } => {
+      const scoped =
+        el.closest('[data-store-language]') ??
+        root.querySelector('[data-store-language]');
+      const dir =
+        scoped?.getAttribute('dir') ??
+        el.closest('[dir]')?.getAttribute('dir') ??
+        'auto';
+      const lang =
+        scoped?.getAttribute('lang') ??
+        scoped?.getAttribute('data-store-language') ??
+        undefined;
+      return { dir, lang: lang ?? undefined };
     };
     const onClick = (e: MouseEvent) => {
-      if (Date.now() < suppressClickUntil.current) { e.preventDefault(); e.stopPropagation(); return; }
+      if (Date.now() < suppressClickUntil.current) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       const target = e.target as Element;
       if (target.closest('[data-inline-ui]')) return;
       if (target.closest('input,textarea,select')) return;
-      if (e.detail >= 2 && imageOriginalAt(target, root)) return; // dblclick handles image
-      const original = originalOfText(target);
-      if (!original) return;
-      e.preventDefault(); e.stopPropagation();
-      const current = copyOverrides?.[original] ?? original;
-      setTextEdit({ original, value: current, x: Math.min(e.clientX, window.innerWidth - 320), y: Math.min(e.clientY, window.innerHeight - 220) });
+      // Navigation/interactive clicks pass through untouched:
+      // buttons, links, tabs, product-card CTAs behave exactly
+      // like the live store instead of opening the text editor.
+      const interactive = target.closest(INTERACTIVE_SELECTOR);
+      if (interactive && root.contains(interactive)) return;
+      if (
+        e.detail >= 2 &&
+        imageOriginalAt(target, root, e.clientX, e.clientY, imageOverrides)
+      ) {
+        return; // dblclick handles image
+      }
+      const resolved = resolveText(target);
+      if (!resolved) return; // dynamic/empty: click passes through
+      e.preventDefault();
+      e.stopPropagation();
+      pauseTrack(trackOf(resolved.field));
+      textAnchor.current = resolved.field;
+      setError(null);
+      const { dir, lang } = storeDirOf(resolved.field);
+      setTextEdit({
+        original: resolved.original,
+        value: resolved.current,
+        x: Math.max(8, Math.min(e.clientX, window.innerWidth - 308)),
+        y: Math.max(8, Math.min(e.clientY, window.innerHeight - 228)),
+        dir,
+        lang,
+      });
     };
     const openImage = (original: string) => {
       suppressClickUntil.current = Date.now() + 700;
+      setError(null);
+      setTextEdit(null);
+      textAnchor.current = null;
       setImgEdit({ original });
     };
     const onDbl = (e: MouseEvent) => {
-      const original = imageOriginalAt(e.target as Element, root);
-      if (original) { e.preventDefault(); e.stopPropagation(); openImage(original); }
-    };
-    const onDown = (e: PointerEvent) => {
-      const original = imageOriginalAt(e.target as Element, root);
-      if (!original) return;
-      pressStart.current = { x: e.clientX, y: e.clientY };
-      window.clearTimeout(pressTimer.current);
-      pressTimer.current = window.setTimeout(() => openImage(original), 550);
-    };
-    const onMove = (e: PointerEvent) => {
-      // Only a real drag/scroll cancels — micro-jitter must not
-      // (the old any-move cancel killed most hero long-presses).
-      if (!pressStart.current) return;
-      if (Math.hypot(e.clientX - pressStart.current.x, e.clientY - pressStart.current.y) > 12) {
-        window.clearTimeout(pressTimer.current);
-        pressStart.current = null;
+      const target = e.target as Element;
+      if (target.closest('[data-inline-ui]')) return;
+      const original = imageOriginalAt(
+        target,
+        root,
+        e.clientX,
+        e.clientY,
+        imageOverrides,
+      );
+      if (original) {
+        e.preventDefault();
+        e.stopPropagation();
+        pauseTrack(trackOf(target));
+        openImage(original);
       }
     };
-    const clear = () => { window.clearTimeout(pressTimer.current); pressStart.current = null; };
-    const onContext = (e: Event) => {
-      if (imageOriginalAt(e.target as Element, root)) e.preventDefault();
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Element;
+      if (target.closest('[data-inline-ui]')) return;
+      if (target.closest('input,textarea,select')) return;
+      if (isLockedTarget(target)) return;
+      // Freeze the marquee under the finger so the press target
+      // cannot slide away before the click/long-press fires.
+      pauseTrack(trackOf(target));
+      pressStart.current = { x: e.clientX, y: e.clientY };
+      pressLast.current = { x: e.clientX, y: e.clientY };
+      pressTarget.current = target;
+      window.clearTimeout(pressTimer.current);
+      pressTimer.current = window.setTimeout(() => {
+        // Recheck at fire time: what is under the finger NOW
+        // (marquee/carousel may have moved despite the pause).
+        const point = pressLast.current ?? pressStart.current;
+        const pressEl = pressTarget.current;
+        if (!point || !pressEl) return;
+        const hit = document.elementFromPoint(point.x, point.y);
+        const original = imageOriginalAt(
+          hit && root.contains(hit) ? hit : pressEl,
+          root,
+          point.x,
+          point.y,
+          imageOverrides,
+        );
+        if (original) openImage(original);
+      }, 550);
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!pressStart.current) return;
+      pressLast.current = { x: e.clientX, y: e.clientY };
+      // Only a real drag/scroll cancels — micro-jitter must not
+      // (the old any-move cancel killed most hero long-presses).
+      if (
+        Math.hypot(
+          e.clientX - pressStart.current.x,
+          e.clientY - pressStart.current.y,
+        ) > 12
+      ) {
+        window.clearTimeout(pressTimer.current);
+        pressStart.current = null;
+        pressTarget.current = null;
+        if (!textEditRef.current && !imgEditRef.current) resumeTracks();
+      }
+    };
+    const clear = () => {
+      // The release click after a long-press image sheet must
+      // not also open the text editor under it, however long
+      // the press was held before release.
+      if (imgEditRef.current) {
+        suppressClickUntil.current = Date.now() + 700;
+      }
+      window.clearTimeout(pressTimer.current);
+      pressStart.current = null;
+      pressTarget.current = null;
+      // Keep a marquee paused while its editor/sheet is open;
+      // the close effect resumes it.
+      if (!textEditRef.current && !imgEditRef.current) {
+        window.setTimeout(() => {
+          if (!textEditRef.current && !imgEditRef.current) resumeTracks();
+        }, 60);
+      }
+    };
+    const onContext = (e: MouseEvent) => {
+      if (
+        imageOriginalAt(
+          e.target as Element,
+          root,
+          e.clientX,
+          e.clientY,
+          imageOverrides,
+        )
+      ) {
+        e.preventDefault();
+      }
     };
     const onDragStart = (e: Event) => {
       if ((e.target as Element).closest?.('img')) e.preventDefault();
@@ -188,66 +694,186 @@ export const InlinePreviewEditor: React.FC<{
       root.removeEventListener('contextmenu', onContext, true);
       root.removeEventListener('dragstart', onDragStart, true);
     };
-  }, [copyOverrides]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [copyOverrides, imageOverrides]);
 
+  const closeText = () => {
+    setTextEdit(null);
+    textAnchor.current = null;
+    setError(null);
+  };
   const saveText = () => {
     if (!textEdit) return;
     const next = { ...(copyOverrides ?? {}) };
     const v = textEdit.value.trim();
-    if (!v || v === textEdit.original) delete next[textEdit.original];
-    else next[textEdit.original] = v;
-    onCopyChange(next); setTextEdit(null);
+    // Drop any legacy repeated-track key for this sentence.
+    for (const key of Object.keys(next)) {
+      if (
+        key !== textEdit.original &&
+        normalizeRepeatedCopyText(key, 3)?.unit === textEdit.original
+      ) {
+        delete next[key];
+      }
+    }
+    if (!v || v === textEdit.original) {
+      delete next[textEdit.original];
+    } else {
+      if (v.length > COPY_OVERRIDE_MAX_VALUE_LENGTH) {
+        setError(
+          `النص طويل زيادة — الحد الأقصى ${COPY_OVERRIDE_MAX_VALUE_LENGTH} حرف.`,
+        );
+        return;
+      }
+      const isNew = !(textEdit.original in next);
+      if (isNew && Object.keys(next).length >= COPY_OVERRIDE_MAX_ENTRIES) {
+        setError(
+          `وصلت لحد ${COPY_OVERRIDE_MAX_ENTRIES} نص معدّل في المتجر ده — امسح تعديل قديم الأول عشان تقدر تضيف ده.`,
+        );
+        return;
+      }
+      next[textEdit.original] = v;
+    }
+    onCopyChange(next);
+    closeText();
   };
   const pickImage = async (file: File | undefined) => {
     if (!file || !imgEdit) return;
+    const key = imageOverrideKey(imgEdit.original);
+    const isNew = !(key in (imageOverrides ?? {}));
+    if (
+      isNew &&
+      Object.keys(imageOverrides ?? {}).length >= IMAGE_OVERRIDE_MAX_ENTRIES
+    ) {
+      setError(
+        `وصلت لحد ${IMAGE_OVERRIDE_MAX_ENTRIES} صورة معدّلة في المتجر ده — رجّع صورة أصلية الأول عشان تقدر تبدّل دي.`,
+      );
+      return;
+    }
     setBusy(true);
+    setError(null);
     try {
       const processed = await processImageForSlot(file, 'hero');
       const dataUrl = await blobToDataUrl(processed.blob);
-      onImageChange({ ...(imageOverrides ?? {}), [imageOverrideKey(imgEdit.original)]: dataUrl });
+      if (dataUrl.length > IMAGE_OVERRIDE_MAX_VALUE_LENGTH) {
+        setError('الصورة دي كبيرة زيادة بعد المعالجة — جرّب صورة أصغر.');
+        return;
+      }
+      onImageChange({ ...(imageOverrides ?? {}), [key]: dataUrl });
       setImgEdit(null);
-    } finally { setBusy(false); }
+    } catch {
+      setError('معرفناش نجهّز الصورة دي — جرّب صورة تانية.');
+    } finally {
+      setBusy(false);
+    }
   };
   const removeImage = () => {
     if (!imgEdit) return;
     const next = { ...(imageOverrides ?? {}) };
     delete next[imageOverrideKey(imgEdit.original)];
-    onImageChange(next); setImgEdit(null);
+    onImageChange(next);
+    setImgEdit(null);
+    setError(null);
   };
-  const dismissHint = () => { setHint(false); try { localStorage.setItem('sketch-inline-hint', 'seen'); } catch { /* noop */ } };
+  const dismissHint = () => {
+    setHint(false);
+    try {
+      localStorage.setItem('sketch-inline-hint', 'seen');
+    } catch {
+      /* noop */
+    }
+  };
 
   return (
     <div ref={rootRef} className="relative" data-inline-editor>
       {children}
-      <button type="button" data-inline-ui data-inline-help aria-label="طريقة التعديل" onClick={() => setHint(true)}
-        className="absolute top-2 left-2 z-[80] flex h-11 w-11 items-center justify-center rounded-full bg-black/80 text-lg font-black text-white shadow">؟</button>
-      {hint && (
-        <div data-inline-ui dir="rtl" className="absolute inset-x-3 top-14 z-[81] rounded-2xl border-2 border-black bg-amber-100 p-3 text-sm font-bold text-black shadow-xl">
+      {visibleRect && (
+        <button
+          type="button"
+          data-inline-ui
+          data-inline-help
+          aria-label="طريقة التعديل"
+          onClick={() => setHint(true)}
+          className="fixed z-[80] flex h-11 w-11 items-center justify-center rounded-full bg-black/80 text-lg font-black text-white shadow"
+          style={{ left: visibleRect.left + 8, top: visibleRect.top + 8 }}
+        >
+          ؟
+        </button>
+      )}
+      {hint && visibleRect && (
+        <div
+          data-inline-ui
+          dir="rtl"
+          className="fixed z-[81] overflow-y-auto rounded-2xl border-2 border-black bg-amber-100 p-3 text-sm font-bold text-black shadow-xl"
+          style={{
+            left: visibleRect.left + 12,
+            top: visibleRect.top + 56,
+            width: Math.max(0, visibleRect.width - 24),
+            maxHeight: Math.max(0, visibleRect.height - 68),
+          }}
+        >
           <p>✏️ دوس على أي نص في المعاينة عشان تعدّل الجملة كلها مكانها على طول.</p>
           <p className="mt-1">🖼️ دوسة مطولة على أي صورة — حتى صورة الهيرو الكبيرة — أو دوسة مزدوجة عشان تبدّلها بصورة من عندك.</p>
           <button type="button" onClick={dismissHint} className="mt-2 min-h-11 rounded-xl bg-black px-4 font-black text-white">فهمت</button>
         </div>
       )}
       {textEdit && (
-        <div data-inline-ui dir="auto" className="fixed z-[90] w-[300px] max-w-[calc(100vw-16px)] rounded-2xl border-2 border-black bg-white p-3 shadow-2xl" style={{ left: Math.max(8, textEdit.x), top: Math.max(8, textEdit.y) }}>
-          <textarea autoFocus value={textEdit.value} rows={3} maxLength={800}
-            onChange={(e) => setTextEdit({ ...textEdit, value: e.target.value })}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveText(); } if (e.key === 'Escape') setTextEdit(null); }}
-            className="w-full rounded-xl border-2 border-black/30 p-2 text-base font-bold text-black" />
+        <div
+          data-inline-ui
+          dir={textEdit.dir}
+          lang={textEdit.lang}
+          className="fixed z-[90] w-[300px] max-w-[calc(100vw-16px)] rounded-2xl border-2 border-black bg-white p-3 shadow-2xl"
+          style={{ left: textEdit.x, top: textEdit.y }}
+        >
+          <textarea
+            autoFocus
+            value={textEdit.value}
+            rows={3}
+            onChange={(e) => {
+              setError(null);
+              setTextEdit({ ...textEdit, value: e.target.value });
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                saveText();
+              }
+              if (e.key === 'Escape') closeText();
+            }}
+            className="w-full rounded-xl border-2 border-black/30 p-2 text-base font-bold text-black"
+          />
+          {error && (
+            <p role="alert" dir="rtl" className="mt-2 rounded-xl bg-red-50 p-2 text-sm font-bold text-red-700">
+              {error}
+            </p>
+          )}
           <div className="mt-2 flex gap-2">
             <button type="button" onClick={saveText} className="min-h-11 flex-1 rounded-xl bg-black font-black text-white">حفظ</button>
-            <button type="button" onClick={() => setTextEdit(null)} className="min-h-11 flex-1 rounded-xl border-2 border-black/30 font-black text-black">إلغاء</button>
+            <button type="button" onClick={closeText} className="min-h-11 flex-1 rounded-xl border-2 border-black/30 font-black text-black">إلغاء</button>
           </div>
         </div>
       )}
       {imgEdit && (
         <div data-inline-ui dir="rtl" className="fixed inset-x-3 bottom-3 z-[90] mx-auto max-w-md rounded-2xl border-2 border-black bg-white p-3 shadow-2xl">
           <p className="text-sm font-black text-black">تبديل الصورة دي</p>
-          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void pickImage(e.target.files?.[0]); e.target.value = ''; }} />
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              void pickImage(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+          {error && (
+            <p role="alert" className="mt-2 rounded-xl bg-red-50 p-2 text-sm font-bold text-red-700">
+              {error}
+            </p>
+          )}
           <div className="mt-2 flex gap-2">
             <button type="button" disabled={busy} onClick={() => fileRef.current?.click()} className="min-h-11 flex-1 rounded-xl bg-black font-black text-white disabled:opacity-50">{busy ? 'جاري الرفع…' : 'ارفع صورة بديلة'}</button>
             <button type="button" onClick={removeImage} className="min-h-11 rounded-xl border-2 border-red-300 px-3 font-black text-red-600">الأصلية</button>
-            <button type="button" onClick={() => setImgEdit(null)} className="min-h-11 rounded-xl border-2 border-black/30 px-3 font-black text-black">إلغاء</button>
+            <button type="button" onClick={() => { setImgEdit(null); setError(null); }} className="min-h-11 rounded-xl border-2 border-black/30 px-3 font-black text-black">إلغاء</button>
           </div>
         </div>
       )}

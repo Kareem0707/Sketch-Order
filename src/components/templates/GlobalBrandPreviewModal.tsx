@@ -17,7 +17,7 @@
 //   catalogue behind the sheet updates live.
 // - Every field is optional: an empty field means "keep each
 //   template's own value".
-import React, { useId, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   AtSign,
   Check,
@@ -25,6 +25,7 @@ import {
   Eraser,
   Image as ImageIcon,
   ImagePlus,
+  Mail,
   MapPin,
   Megaphone,
   Package,
@@ -38,7 +39,9 @@ import {
 } from 'lucide-react';
 import { AccessibleModal } from '../ui/AccessibleModal';
 import {
+  brandPreviewClearCounts,
   useGlobalBrandPreview,
+  validateBrandPreviewSocial,
   type GlobalBrandPreviewData,
   type PreviewProductItem,
 } from '../../context/GlobalBrandPreviewContext';
@@ -99,8 +102,10 @@ interface Draft {
   fontFamily: string | null;
   categories: string[];
   mergeCategories: boolean;
+  productMergeMode: 'prepend' | 'only_mine';
   products: PreviewProductItem[];
   whatsapp: string;
+  contactEmail: string;
   announcement: string;
   location: string;
   hours: string;
@@ -117,8 +122,10 @@ const EMPTY_DRAFT: Draft = {
   fontFamily: null,
   categories: [],
   mergeCategories: true,
+  productMergeMode: 'prepend',
   products: [],
   whatsapp: '',
+  contactEmail: '',
   announcement: '',
   location: '',
   hours: '',
@@ -180,8 +187,10 @@ function draftFromData(data: GlobalBrandPreviewData | null | undefined): Draft {
         : typeof raw.categoryMergeMode === 'boolean'
           ? raw.categoryMergeMode
           : true,
+    productMergeMode: raw.productMergeMode === 'only_mine' ? 'only_mine' : 'prepend',
     products,
     whatsapp: str('whatsappPhone', 'whatsapp'),
+    contactEmail: str('contactEmail', 'email'),
     announcement: str('announcementBar', 'announcement'),
     location: str('locationText', 'location'),
     hours: str('hours', 'workingHours'),
@@ -207,7 +216,8 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
   onClose,
   onApplied,
 }) => {
-  const { data, urls, update, clearAll, setImage, setProductImage } = useGlobalBrandPreview();
+  const { data, urls, paused, generation, update, setPaused, clearAll, setImage, setProductImage } =
+    useGlobalBrandPreview();
   const [tab, setTab] = useState<TabId>('identity');
   const [draft, setDraft] = useState<Draft>(() => draftFromData(data));
   const [categoryInput, setCategoryInput] = useState('');
@@ -216,6 +226,22 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
   const [confirmClear, setConfirmClear] = useState(false);
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const categoryInputRef = useRef<HTMLInputElement>(null);
+  // Generation guard: if the profile was wiped/replaced under this
+  // open sheet (account switch, clear, another tab), the local draft
+  // belongs to the previous profile — reset it instead of letting
+  // «تطبيق» resurrect the old merchant's data.
+  const generationRef = useRef(generation);
+  useEffect(() => {
+    if (generationRef.current === generation) return;
+    generationRef.current = generation;
+    setDraft(draftFromData(data));
+    setCategoryInput('');
+    setConfirmClear(false);
+    setErrors({
+      form: 'البيانات اتغيّرت أو اتبدّل الحساب — راجع البيانات قبل التطبيق.',
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [generation]);
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((prev) => ({ ...prev, [key]: value }));
@@ -227,6 +253,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       draft.heroTitle,
       draft.description,
       draft.whatsapp,
+      draft.contactEmail,
       draft.announcement,
       draft.location,
       draft.hours,
@@ -273,8 +300,13 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
     try {
       await setImage(kind, file);
       setSlotError(kind, null);
-    } catch {
-      setSlotError(kind, 'معرفناش نرفع الصورة. جرّب تاني، ولو المشكلة فضلت جرّب صورة تانية.');
+    } catch (err) {
+      setSlotError(
+        kind,
+        err instanceof Error && err.message
+          ? err.message
+          : 'معرفناش نرفع الصورة. جرّب تاني، ولو المشكلة فضلت جرّب صورة تانية.',
+      );
     } finally {
       setBusySlot(null);
     }
@@ -287,8 +319,11 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
     try {
       await setProductImage(productId, file);
       setSlotError(slot, null);
-    } catch {
-      setSlotError(slot, 'معرفناش نرفع صورة المنتج. جرّب تاني.');
+    } catch (err) {
+      setSlotError(
+        slot,
+        err instanceof Error && err.message ? err.message : 'معرفناش نرفع صورة المنتج. جرّب تاني.',
+      );
     } finally {
       setBusySlot(null);
     }
@@ -327,6 +362,27 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
   };
 
   const apply = () => {
+    // Social links must belong to their own network (@handle is
+    // expanded to that network's domain); a wrong-domain link is a
+    // visible error here, never silently dropped at apply time.
+    const socialChecks = [
+      ['instagram', validateBrandPreviewSocial('instagram', draft.instagram)],
+      ['facebook', validateBrandPreviewSocial('facebook', draft.facebook)],
+      ['tiktok', validateBrandPreviewSocial('tiktok', draft.tiktok)],
+    ] as const;
+    const nextErrors: Record<string, string> = {};
+    for (const [field, result] of socialChecks) {
+      if (result.errorAr) nextErrors[field] = result.errorAr;
+    }
+    const email = draft.contactEmail.trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      nextErrors.contactEmail = 'الإيميل ده شكله مش مظبوط — راجعه وحاول تاني.';
+    }
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors((prev) => ({ ...prev, ...nextErrors }));
+      setTab('contact');
+      return;
+    }
     const patch = {
       storeName: draft.storeName.trim(),
       heroTitle: draft.heroTitle.trim(),
@@ -338,6 +394,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       categories: draft.categories,
       mergeCategories: draft.mergeCategories,
       categoryMergeMode: draft.mergeCategories,
+      productMergeMode: draft.productMergeMode,
       products: draft.products
         .filter((p) => p.title.trim() || p.price > 0)
         .map((p) => ({
@@ -348,6 +405,8 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
           description: p.description?.trim() ?? '',
         })),
       whatsapp: draft.whatsapp.trim(),
+      contactEmail: email,
+      email,
       announcement: draft.announcement.trim(),
       location: draft.location.trim(),
       hours: draft.hours.trim(),
@@ -356,12 +415,42 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       facebook: draft.facebook.trim(),
       tiktok: draft.tiktok.trim(),
     };
-    update(patch as Partial<GlobalBrandPreviewData>);
+    const applied = update(
+      patch as Partial<GlobalBrandPreviewData>,
+      generationRef.current,
+    );
+    if (!applied) {
+      setErrors((prev) => ({
+        ...prev,
+        form: 'البيانات اتغيّرت أو اتبدّل الحساب — راجع البيانات قبل التطبيق.',
+      }));
+      return;
+    }
+    // Paused rule: «تطبيق» unpauses — applying means "show this on
+    // the templates", never an applied-but-invisible profile.
+    if (paused) setPaused(false);
     onApplied?.();
     onClose();
   };
 
+  const committedClearCounts = brandPreviewClearCounts({ data });
+  const clearCounts = {
+    products: Math.max(
+      committedClearCounts.products,
+      draft.products.filter((prod) => prod.title.trim()).length,
+    ),
+    images: Math.max(
+      committedClearCounts.images,
+      (urls?.logo ? 1 : 0) +
+        (urls?.hero ? 1 : 0) +
+        (urls?.secondary ? 1 : 0) +
+        Object.keys(urls?.products ?? {}).length,
+    ),
+  };
   const clearEverything = () => {
+    // Our own clear bumps the generation; pre-accept that exact
+    // bump so the guard above does not warn about our own action.
+    generationRef.current = generation + 1;
     clearAll();
     setDraft(EMPTY_DRAFT);
     setCategoryInput('');
@@ -455,6 +544,16 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
             كل الحقول اختيارية — املأ اللي تحب تشوفه بس، والباقي يفضل زي ما هو في كل قالب من الـ
             {templateCount} قالب.
           </p>
+          {paused && (
+            <p className="mt-2 rounded-xl bg-amber-500/15 px-3 py-2 text-sm font-bold leading-6 text-amber-700 dark:text-amber-300">
+              المعاينة متوقفة مؤقتًا دلوقتي — أول ما تضغط «تطبيق» هتشتغل وتظهر على القوالب.
+            </p>
+          )}
+          {errors.form && (
+            <p role="alert" className={errorClass}>
+              {errors.form}
+            </p>
+          )}
         </div>
         <button
           type="button"
@@ -767,6 +866,31 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
               </div>
             </div>
 
+            {/* Product merge mode */}
+            <fieldset>
+              <legend className={labelClass}>منتجاتك تظهر إزاي في القوالب؟</legend>
+              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-base font-semibold">
+                <input
+                  type="radio"
+                  name={`${uid}-product-merge-mode`}
+                  checked={draft.productMergeMode === 'prepend'}
+                  onChange={() => set('productMergeMode', 'prepend')}
+                  className="h-5 w-5 accent-[#F97316]"
+                />
+                منتجاتي الأول، ومنتجات القالب التجريبية تكمّل الشكل
+              </label>
+              <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-base font-semibold">
+                <input
+                  type="radio"
+                  name={`${uid}-product-merge-mode`}
+                  checked={draft.productMergeMode === 'only_mine'}
+                  onChange={() => set('productMergeMode', 'only_mine')}
+                  className="h-5 w-5 accent-[#F97316]"
+                />
+                منتجاتي بس، من غير منتجات القالب التجريبية
+              </label>
+            </fieldset>
+
             {/* Products */}
             <div>
               <span className={labelClass}>
@@ -922,7 +1046,9 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                 {draft.products.length >= MAX_PRODUCTS && ` (وصلت للحد الأقصى ${MAX_PRODUCTS})`}
               </button>
               <p className={hintClass}>
-                منتجاتك هتظهر في أول القوالب، وباقي منتجات القالب التجريبية تكمل الشكل.
+                {draft.productMergeMode === 'only_mine'
+                  ? 'القوالب هتعرض منتجاتك بس.'
+                  : 'منتجاتك هتظهر في أول القوالب، وباقي منتجات القالب التجريبية تكمل الشكل.'}
               </p>
             </div>
           </div>
@@ -948,6 +1074,30 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
               {draft.whatsapp.trim() && (
                 <p className={hintClass}>
                   الرقم زي ما هيظهر: <bdi>{draft.whatsapp.trim()}</bdi>
+                </p>
+              )}
+            </div>
+            <div>
+              <label htmlFor={`${uid}-contactEmail`} className={labelClass}>
+                <span className="inline-flex items-center gap-1.5">
+                  <Mail size={16} aria-hidden />
+                  الإيميل
+                </span>
+              </label>
+              <input
+                id={`${uid}-contactEmail`}
+                className={inputClass}
+                value={draft.contactEmail}
+                onChange={(e) => set('contactEmail', e.target.value)}
+                placeholder="store@example.com"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                dir="ltr"
+              />
+              {errors.contactEmail && (
+                <p role="alert" className={errorClass}>
+                  {errors.contactEmail}
                 </p>
               )}
             </div>
@@ -1013,6 +1163,13 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                 dir="ltr"
                 autoComplete="off"
               />
+              {errors.instagram ? (
+                <p role="alert" className={errorClass}>
+                  {errors.instagram}
+                </p>
+              ) : (
+                <p className={hintClass}>اكتب اسم الحساب (@yourstore) أو رابط إنستجرام كامل.</p>
+              )}
             </div>
             <div>
               <label htmlFor={`${uid}-facebook`} className={labelClass}>
@@ -1027,6 +1184,13 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                 dir="ltr"
                 autoComplete="off"
               />
+              {errors.facebook ? (
+                <p role="alert" className={errorClass}>
+                  {errors.facebook}
+                </p>
+              ) : (
+                <p className={hintClass}>اكتب اسم الصفحة أو رابط فيسبوك كامل.</p>
+              )}
             </div>
             <div>
               <label htmlFor={`${uid}-tiktok`} className={labelClass}>
@@ -1041,6 +1205,13 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                 dir="ltr"
                 autoComplete="off"
               />
+              {errors.tiktok ? (
+                <p role="alert" className={errorClass}>
+                  {errors.tiktok}
+                </p>
+              ) : (
+                <p className={hintClass}>اكتب اسم الحساب (@yourstore) أو رابط تيك توك كامل.</p>
+              )}
             </div>
           </div>
         )}
@@ -1053,7 +1224,10 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
             {filledLocal > 0 ? `${filledLocal} عنصر مُدخل` : 'لسه مدخلتش أي بيانات'}
           </p>
           {confirmClear ? (
-            <span className="inline-flex items-center gap-2">
+            <span className="inline-flex flex-wrap items-center gap-2">
+              <span className="text-sm font-bold text-red-600 dark:text-red-400">
+                هيتمسح {clearCounts.products} منتج و{clearCounts.images} صورة وكل البيانات؟
+              </span>
               <button
                 type="button"
                 onClick={clearEverything}
@@ -1072,7 +1246,11 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
           ) : (
             <button
               type="button"
-              onClick={() => (filledLocal > 2 ? setConfirmClear(true) : clearEverything())}
+              onClick={() =>
+                filledLocal > 2 || clearCounts.products > 0 || clearCounts.images > 0
+                  ? setConfirmClear(true)
+                  : clearEverything()
+              }
               disabled={filledLocal === 0}
               className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-bold text-[#5A5E68] transition enabled:hover:text-red-600 disabled:opacity-40 dark:text-white/60"
             >

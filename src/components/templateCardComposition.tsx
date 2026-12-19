@@ -341,12 +341,18 @@ export function templateCardTheme(
     bpTagline = clean(d.description) || clean(d.heroTitle);
     bpPreviewImage = bp.urls.hero;
     const headline = clean(d.heroTitle) || clean(d.description);
+    // Locked Special templates keep their own typography: the
+    // merchant font never applies to a Special preview (accent and
+    // copy/images still carry — those are the editable slots).
+    const merchantFont = isSpecialTemplate(template.id)
+      ? undefined
+      : clean(d.fontFamily);
     const mergedTemplate: StudioTemplateMeta = {
       ...template,
       ...(headline ? { description: headline } : {}),
       ...(bp.urls.hero ? { previewImage: bp.urls.hero } : {}),
       ...(clean(d.accentColor) ? { accentColor: clean(d.accentColor)! } : {}),
-      ...(clean(d.fontFamily) ? { fontFamily: clean(d.fontFamily)! } : {}),
+      ...(merchantFont ? { fontFamily: merchantFont } : {}),
       ...(clean(d.announcementBar) ? { tag: clean(d.announcementBar)! } : {}),
     };
     // Rebind the local template reference via Object.assign on a copy
@@ -354,13 +360,38 @@ export function templateCardTheme(
     // through the bp* vars; renderers reading theme.template get the
     // merged meta because we return it.
     template = mergedTemplate;
+    // Secondary-image target is chosen from the TEMPLATE's products
+    // BEFORE the merchant merge, and never an image a merchant
+    // product ended up showing — otherwise the secondary override
+    // clobbers the merchant's own first product photo.
+    const templateProductsPreMerge = products;
     products = mergePreviewProducts(products, d, bp.urls.products, bp.urls.hero || template.previewImage);
-    if (d.categories && d.categories.length > 0) rawCats = d.categories.slice(0, 4);
+    if (d.categories && d.categories.length > 0) {
+      const mine = d.categories.slice(0, 4);
+      rawCats =
+        d.mergeCategories === false
+          ? mine
+          : [
+              ...mine,
+              ...rawCats.filter(
+                (c) => !mine.some((m) => m.toLowerCase() === c.toLowerCase()),
+              ),
+            ].slice(0, 8);
+    }
     const overridesMap: Record<string, string> = {};
     if (bp.urls.hero) overridesMap[templateIn.previewImage] = bp.urls.hero;
     if (bp.urls.secondary) {
-      const secondaryOriginal =
-        products.find((p) => p.imageUrl && p.imageUrl !== templateIn.previewImage)?.imageUrl;
+      const merchantProductImages = new Set(
+        products
+          .filter((p) => p.id.startsWith('brand-preview-'))
+          .map((p) => p.imageUrl),
+      );
+      const secondaryOriginal = templateProductsPreMerge.find(
+        (p) =>
+          p.imageUrl &&
+          p.imageUrl !== templateIn.previewImage &&
+          !merchantProductImages.has(p.imageUrl),
+      )?.imageUrl;
       if (secondaryOriginal) overridesMap[secondaryOriginal] = bp.urls.secondary;
     }
     bpExtras = {
@@ -4567,7 +4598,7 @@ const InfernoCoverFirstFold: React.FC<{
     cartSubtotal={0}
     shippingFee={0}
     grandTotal={0}
-    freeShipThreshold={1000}
+    freeShipThreshold={theme.template.eo?.freeShippingThreshold}
     onCodSubmit={async () => ({ ok: false, error: 'cover' })}
     storeName={theme.storeName}
     tagline={theme.tagline}
@@ -4631,7 +4662,7 @@ const ParadigmCoverFirstFold: React.FC<{
       cartSubtotal={0}
       shippingFee={0}
       grandTotal={0}
-      freeShipThreshold={1000}
+      freeShipThreshold={theme.template.eo?.freeShippingThreshold}
       onCodSubmit={async () => ({ ok: false, error: 'cover' })}
       storeName={theme.storeName}
     />
@@ -5105,8 +5136,9 @@ export const TemplateLiveStorefront: React.FC<{
         onRemoveFromCart={(index) => { const line = demo.lines[index]; if (line) demo.removeItem(line.key); }}
         bundleResult={{ lines: [], discount: 0, applied: false }}
         cartSubtotal={demo.subtotal}
-        shippingFee={codShipping(demo.subtotal, 1000, false, { governorate: 'الجيزة' })}
-        grandTotal={demo.subtotal + codShipping(demo.subtotal, 1000, false, { governorate: 'الجيزة' })}
+        shippingFee={codShipping(demo.subtotal, theme.template.eo?.freeShippingThreshold, false, { governorate: 'الجيزة' })}
+        grandTotal={demo.subtotal + codShipping(demo.subtotal, theme.template.eo?.freeShippingThreshold, false, { governorate: 'الجيزة' })}
+        freeShipThreshold={theme.template.eo?.freeShippingThreshold}
         onCodSubmit={async () => { demo.clearCart(); demo.showToast('محاكاة طلب تجريبي ناجحة ✓'); return { ok: true, orderId: `DEMO-${Math.floor(1000 + Math.random() * 9000)}` }; }}
         storeName={theme.storeName}
         tagline={theme.tagline}
@@ -5142,9 +5174,9 @@ export const TemplateLiveStorefront: React.FC<{
         }}
         bundleResult={{ lines: [], discount: 0, applied: false }}
         cartSubtotal={demo.subtotal}
-        shippingFee={codShipping(demo.subtotal, 1000, false, { governorate: 'الجيزة' })}
-        grandTotal={demo.subtotal + codShipping(demo.subtotal, 1000, false, { governorate: 'الجيزة' })}
-        freeShipThreshold={1000}
+        shippingFee={codShipping(demo.subtotal, theme.template.eo?.freeShippingThreshold, false, { governorate: 'الجيزة' })}
+        grandTotal={demo.subtotal + codShipping(demo.subtotal, theme.template.eo?.freeShippingThreshold, false, { governorate: 'الجيزة' })}
+        freeShipThreshold={theme.template.eo?.freeShippingThreshold}
         onCodSubmit={async () => {
           // Demo simulation only — never a real order (DemoStoreContext).
           demo.clearCart();

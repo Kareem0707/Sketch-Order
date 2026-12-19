@@ -10,7 +10,10 @@
 // never open it.
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Check, Pause, Pencil, Play, SlidersHorizontal, Store, Trash } from 'lucide-react';
-import { useGlobalBrandPreview } from '../../context/GlobalBrandPreviewContext';
+import {
+  brandPreviewClearCounts,
+  useGlobalBrandPreview,
+} from '../../context/GlobalBrandPreviewContext';
 
 const GlobalBrandPreviewModal = lazy(() => import('./GlobalBrandPreviewModal'));
 
@@ -24,7 +27,7 @@ export const BrandPreviewTriggerBar: React.FC<BrandPreviewTriggerBarProps> = ({
   templateCount,
   className = '',
 }) => {
-  const { data, paused, urls, filledCount, active, setPaused, clearAll } =
+  const { data, paused, generation, urls, filledCount, active, setPaused, clearAll } =
     useGlobalBrandPreview();
   const [modalOpen, setModalOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -42,15 +45,26 @@ export const BrandPreviewTriggerBar: React.FC<BrandPreviewTriggerBarProps> = ({
     [],
   );
 
+  // A wipe/account switch under an open confirm must not let the
+  // stale «أيوه، مسح الكل» delete the new profile.
+  useEffect(() => {
+    setConfirmClear(false);
+  }, [generation]);
+
   const showToast = (message: string) => {
     setToast(message);
     if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), 3500);
   };
 
+  const clearCounts = brandPreviewClearCounts({ data });
   const handleClear = () => {
-    // Confirm only when there's real work to lose (>2 fields/images).
-    if (filledCount > 2 && !confirmClear) {
+    // Confirm when there's real work to lose: >2 fields, or any
+    // products/images (filledCount counts products as one field).
+    if (
+      (filledCount > 2 || clearCounts.products > 0 || clearCounts.images > 0) &&
+      !confirmClear
+    ) {
       setConfirmClear(true);
       return;
     }
@@ -107,7 +121,7 @@ export const BrandPreviewTriggerBar: React.FC<BrandPreviewTriggerBarProps> = ({
             {confirmClear ? (
               <>
                 <span className="text-sm font-bold text-[#141517] dark:text-white">
-                  مسح كل البيانات؟
+                  هيتمسح {clearCounts.products} منتج و{clearCounts.images} صورة وكل البيانات؟
                 </span>
                 <button
                   type="button"

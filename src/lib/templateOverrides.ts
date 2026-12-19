@@ -16,8 +16,10 @@
 //   - hidden templates (is_visible=false) are excluded everywhere
 //     public; the Studio picker hides them too (a deep-linked current
 //     selection stays selectable so an open draft never breaks).
-//   - featured templates boost to the home strip (featured first, in
-//     effective order, then the top-8 showcase fills the rest).
+//   - the home strip is ALWAYS exactly 6 Special templates with
+//     Inferno first (Kareem 2026-12-18) — featured/hidden/display-
+//     order overrides never change that selection; they still
+//     restyle the cards and govern the الكل catalog view.
 //   - display_order is respected in the الكل view once any override
 //     exists; with zero overrides the catalog renders EXACTLY as
 //     before (top-8 showcase + interleave + Darb #143 last).
@@ -63,6 +65,7 @@ import type {
 } from '../types';
 import type { StudioTemplateMeta } from '../components/studioData';
 import { safeLocalSet, safeJsonParse } from './safe';
+import { isSpecialTemplate } from '../../config/template-tiers';
 import { fetchAllPaginated, mayReplaceWithRead } from './paginated';
 
 export const TEMPLATE_OVERRIDES_STORAGE_KEY = 'sketch_template_overrides_v1';
@@ -680,30 +683,24 @@ export function publicCatalogOrder<T extends { id: string }>(
 }
 
 /**
- * Home strip: featured (visible) first in effective order, then the
- * remaining catalog in default order (top-8 showcase first), hidden
- * excluded. No overrides -> exactly the first `count` templates.
+ * Home strip (Kareem 2026-12-18): ALWAYS exactly `count` (6)
+ * Special templates, Inferno first, in catalog order — even when
+ * admin overrides exist. Featured flags, display_order and even
+ * is_visible on a Special never displace/reorder/hide a home card
+ * (overrides still restyle the rendered cards via
+ * templateCardTheme and still govern the الكل catalog view).
+ * The lite strip (homeFlagshipsLite) carries the same six.
  */
 export function homeTemplates<T extends { id: string }>(
   items: readonly T[],
   overrides: TemplateOverrideMap,
   count = 6,
 ): T[] {
-  if (overrides.size === 0) return items.slice(0, count);
-  const indexed = items
-    .map((item, index) => ({ item, index }))
-    .filter(({ item }) => isTemplateVisible(item.id, overrides));
-  const featured = indexed
-    .filter(({ item }) => overrides.get(item.id)?.isFeatured)
-    .sort((a, b) => {
-      const diff =
-        effectiveOrder(a.item.id, a.index, overrides) -
-        effectiveOrder(b.item.id, b.index, overrides);
-      return diff !== 0 ? diff : a.index - b.index;
-    });
-  const featuredIds = new Set(featured.map(({ item }) => item.id));
-  const rest = indexed.filter(({ item }) => !featuredIds.has(item.id));
-  return [...featured, ...rest].slice(0, count).map(({ item }) => item);
+  void overrides; // selection is override-proof by design (above)
+  const specials = items.filter((item) => isSpecialTemplate(item.id));
+  const inferno = specials.filter((item) => item.id.trim().toLowerCase() === 'inferno');
+  const rest = specials.filter((item) => item.id.trim().toLowerCase() !== 'inferno');
+  return [...inferno, ...rest].slice(0, count);
 }
 
 /** Visible count for public counters (الكل (N قالباً)). */

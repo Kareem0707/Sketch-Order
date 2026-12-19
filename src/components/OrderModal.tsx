@@ -71,7 +71,12 @@ import {
 import { InstaPayLogo, VodafoneCashLogo } from './PaymentMethodLogos';
 import { SketchSelect } from './ui/SketchSelect';
 import { generateStoreSlug } from '../utils/auto-slugify';
-import { getBrandPreviewSnapshot, isBrandPreviewActive } from '../context/GlobalBrandPreviewContext';
+import {
+  awaitBrandPreviewUrls,
+  getBrandPreviewSnapshot,
+  isBrandPreviewActive,
+  missingBrandPreviewImageCount,
+} from '../context/GlobalBrandPreviewContext';
 import { applyBrandPreviewToConfig } from '../utils/mergeBrandPreview';
 import { replaceBlobUrlsInConfig } from '../lib/brandPreviewUpload';
 import logoImg from '../assets/sketch-order-logo.png';
@@ -604,6 +609,10 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    setSlugManual(Boolean(studioSlug));
    // Brand-preview carry-over: prefill name/slug/whatsapp from the
    // merchant's «جرّب بيانات متجرك» data when Studio gave nothing.
+   // Paused rule: paused carries NOWHERE — no prefill here and no
+   // config merge at submit, so a paused profile never partially
+   // carries into an order. (Name/phone the merchant sees/edits in
+   // the form are their form input, not silent carry-over.)
    const bp = getBrandPreviewSnapshot();
    const bpName = isBrandPreviewActive(bp) ? (bp.data.storeName?.trim() ?? '') : '';
    const bpPhone = isBrandPreviewActive(bp) ? (bp.data.whatsappPhone?.trim() ?? '') : '';
@@ -1091,11 +1100,48 @@ export const OrderModal: React.FC<OrderModalProps> = ({
      // Brand-preview carry-over into a picker-only order (Studio
      // configs already carry the merged data). Preview images are
      // blob: URLs here — uploaded to Storage below, never base64.
-     const bpSnap = getBrandPreviewSnapshot();
-     const baseConfig =
-       !formData.customStoreConfig && isBrandPreviewActive(bpSnap)
-         ? applyBrandPreviewToConfig(rawBaseConfig, bpSnap.data, bpSnap.urls)
-         : rawBaseConfig;
+     // Paused = no merge at all (never a partial carry). Wait for
+     // IDB image-URL resolution first: submitting text-only while
+     // the merchant's images were still resolving would silently
+     // drop them from the paid order.
+     const bpBefore = getBrandPreviewSnapshot();
+     const bpSnap =
+       !formData.customStoreConfig && isBrandPreviewActive(bpBefore)
+         ? await awaitBrandPreviewUrls()
+         : bpBefore;
+     const bpCarries =
+       !formData.customStoreConfig && isBrandPreviewActive(bpSnap);
+     if (bpCarries && missingBrandPreviewImageCount(bpSnap) > 0) {
+       throw new Error(
+         'في صور من بيانات متجرك ما اتحملتش — افتح «جرّب بيانات متجرك» وارفعها تاني، وبعدين كمّل الطلب.',
+       );
+     }
+     const bpMerged = bpCarries
+       ? applyBrandPreviewToConfig(rawBaseConfig, bpSnap.data, bpSnap.urls)
+       : rawBaseConfig;
+     const baseConfig = bpCarries
+       ? {
+           ...bpMerged,
+           // Category merge toggle + locked Special font, corrected
+           // at import (mergeBrandPreview replaces/stamps both).
+           categories:
+             bpSnap.data.mergeCategories !== false &&
+             bpSnap.data.categories?.length
+               ? [
+                   ...bpSnap.data.categories.slice(0, 4),
+                   ...rawBaseConfig.categories.filter(
+                     (c) =>
+                       !bpSnap.data.categories?.some(
+                         (m) => m.toLowerCase() === c.toLowerCase(),
+                       ),
+                   ),
+                 ].slice(0, 8)
+               : bpMerged.categories,
+           ...(isSpecialTemplate(selectedTemplate.id)
+             ? { fontFamily: rawBaseConfig.fontFamily }
+             : {}),
+         }
+       : bpMerged;
      const mergedConfig: CustomStoreConfig = {
        ...baseConfig,
        storeName: formData.storeName.trim(),
