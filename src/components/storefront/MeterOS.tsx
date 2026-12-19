@@ -58,6 +58,7 @@ import { useShippingSettings } from './shippingSettingsContext';
 import type { CartItem, CustomProduct } from '../../types';
 import { CountUp } from './CountUp';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export interface MeterOSProps {
   products: CustomProduct[];
   currency: string;
@@ -683,7 +684,7 @@ function PreviewBody({
             >
               {/* Back crop: same photo, different object-position + zoom —
                   no second photo exists in the repo. */}
-              <img
+              <SmartStoreImage
                 src={shownProduct.imageUrl}
                 alt=""
                 aria-hidden
@@ -691,7 +692,7 @@ function PreviewBody({
                 className="meter-showcase-img meter-showcase-img-back"
                 style={{ clipPath: `inset(0 0 0 ${core.scrub}%)` }}
               />
-              <img
+              <SmartStoreImage
                 src={shownProduct.imageUrl}
                 alt={shownSku.nameAr}
                 draggable={false}
@@ -1152,7 +1153,7 @@ function CartBody({
         <div className="meter-cart-list">
           {cart.map((line, i) => (
             <div key={`${line.id}-${i}`} className="meter-cart-row">
-              <img src={line.imageUrl} alt={line.name} />
+              <SmartStoreImage src={line.imageUrl} alt={line.name} />
               <div className="meter-cart-info">
                 <span className="meter-cart-name">{line.name}</span>
                 {line.selectedSize ? <span className="meter-cart-meta">مقاس {line.selectedSize}</span> : null}
@@ -1179,7 +1180,7 @@ function CartBody({
 
       {!core.socksInCart ? (
         <div className="meter-upsell">
-          <img src={socks.imageUrl} alt={socks.name} />
+          <SmartStoreImage src={socks.imageUrl} alt={socks.name} />
           <div className="meter-upsell-info">
             <span>+ أكمل الطقم: {socks.name}</span>
             <span style={mono}>{formatPrice(socks.price)}</span>
@@ -1190,7 +1191,7 @@ function CartBody({
         </div>
       ) : (
         <div className="meter-upsell meter-upsell-added">
-          <img src={socks.imageUrl} alt={socks.name} />
+          <SmartStoreImage src={socks.imageUrl} alt={socks.name} />
           <div className="meter-upsell-info">
             <span>{socks.name}</span>
             <span style={mono}>{formatPrice(socks.price)}</span>
@@ -1281,7 +1282,7 @@ function SpotlightPanel({
                 onClose();
               }}
             >
-              <img src={p.imageUrl} alt="" />
+              <SmartStoreImage src={p.imageUrl} alt="" />
               <span className="meter-spot-name">{p.name}</span>
               {sku ? <span className="meter-spot-sku" style={mono}>{sku.sku}{sku.gsm ? ` • ${sku.gsm}` : ''}</span> : null}
             </button>

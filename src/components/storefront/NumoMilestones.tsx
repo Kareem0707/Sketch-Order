@@ -41,6 +41,7 @@ import { NUMO_CONFIG, prepaidPrice, type BundleResult } from '../templateFeature
 import type { CodFields, CodOrder, CodSubmitResult } from './CodQuickOrder';
 import { CountUp } from './CountUp';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export interface NumoMilestonesProps {
   products: CustomProduct[];
   currency: string;
@@ -789,7 +790,7 @@ export const NumoMilestones: React.FC<NumoMilestonesProps> = ({
             مُصمّم لسن {milestone.ageLabelAr} • خشب زان طبيعي آمن 100%
           </span>
           <div style={{ marginTop: 12, borderRadius: 18, overflow: 'hidden', aspectRatio: '16 / 10', background: '#fff' }}>
-            <img
+            <SmartStoreImage
               key={box.imageUrl}
               src={box.imageUrl}
               alt={box.name}
@@ -904,7 +905,7 @@ export const NumoMilestones: React.FC<NumoMilestonesProps> = ({
                     }}
                   >
                     <div style={{ borderRadius: 14, overflow: 'hidden', aspectRatio: '4 / 3', background: '#fff' }}>
-                      <img src={p.imageUrl} alt={p.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                      <SmartStoreImage src={p.imageUrl} alt={p.name} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                     </div>
                     <p style={{ fontWeight: 900, fontSize: 13, margin: 0, lineHeight: 1.5, minHeight: 38 }}>{p.name}</p>
                     <span style={{ alignSelf: 'flex-start', fontSize: 11, fontWeight: 800, background: `${SKY}22`, color: NAVY, borderRadius: 999, padding: '4px 9px' }}>

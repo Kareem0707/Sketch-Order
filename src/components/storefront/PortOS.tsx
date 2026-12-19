@@ -52,6 +52,7 @@ import { useShippingSettings } from './shippingSettingsContext';
 import type { CartItem, CustomProduct } from '../../types';
 import { CountUp } from './CountUp';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export interface PortOSProps {
   products: CustomProduct[];
   currency: string;
@@ -600,7 +601,7 @@ function InspectorBody({
             aria-label={`معاينة ${shownSku.nameAr} — اسحب للتدوير`}
           >
             {shownProduct ? (
-              <img
+              <SmartStoreImage
                 key={shownId}
                 src={shownProduct.imageUrl}
                 alt={shownSku.nameAr}
@@ -967,7 +968,7 @@ function CompareBody({
     <div className="port-compare">
       <div className="port-compare-head">
         <div className="port-compare-side">
-          {aProduct ? <img src={aProduct.imageUrl} alt={a.nameAr} /> : null}
+          {aProduct ? <SmartStoreImage src={aProduct.imageUrl} alt={a.nameAr} /> : null}
           <span className="port-compare-name">{a.nameAr}</span>
           <span className="port-compare-price" style={mono}>{aProduct ? formatPrice(aProduct.price) : ''}</span>
           {winner === 'a' ? <span className="port-winner-badge">الأخف والأسرع</span> : null}
@@ -984,7 +985,7 @@ function CompareBody({
                 accentColor="#00E599"
             className="port-compare-select"
           />
-          {bProduct ? <img src={bProduct.imageUrl} alt={b?.nameAr ?? ''} /> : null}
+          {bProduct ? <SmartStoreImage src={bProduct.imageUrl} alt={b?.nameAr ?? ''} /> : null}
           <span className="port-compare-name">{b?.nameAr ?? ''}</span>
           <span className="port-compare-price" style={mono}>{bProduct ? formatPrice(bProduct.price) : ''}</span>
           {winner === 'b' ? <span className="port-winner-badge">الأخف والأسرع</span> : null}
@@ -1074,7 +1075,7 @@ function CartBody({
         <div className="port-cart-list">
           {cart.map((line, i) => (
             <div key={`${line.id}-${i}`} className="port-cart-row">
-              <img src={line.imageUrl} alt={line.name} />
+              <SmartStoreImage src={line.imageUrl} alt={line.name} />
               <div className="port-cart-info">
                 <span className="port-cart-name">{line.name}</span>
                 {line.selectedColor ? <span className="port-cart-meta">{line.selectedColor}</span> : null}
@@ -1102,7 +1103,7 @@ function CartBody({
 
       {!gripInCart ? (
         <div className="port-upsell">
-          <img src={grip.imageUrl} alt={grip.name} />
+          <SmartStoreImage src={grip.imageUrl} alt={grip.name} />
           <div className="port-upsell-info">
             <span>{grip.name}</span>
             <span style={mono}>{formatPrice(grip.price)}</span>
@@ -1195,7 +1196,7 @@ function SpotlightPanel({
                 onClose();
               }}
             >
-              <img src={p.imageUrl} alt="" />
+              <SmartStoreImage src={p.imageUrl} alt="" />
               <span className="port-spot-name">{p.name}</span>
               {sku ? <span className="port-spot-sku" style={mono}>{sku.sku} • {sku.weight} • {sku.polling}</span> : null}
             </button>

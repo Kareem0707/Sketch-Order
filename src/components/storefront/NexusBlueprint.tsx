@@ -19,6 +19,7 @@ import { usePrefersReducedMotion, useScrollProgress } from '../special/primitive
 import { useSpecialCommerce, type SpecialCommerceProps } from '../special/SpecialCommerce';
 import { AutoFitText } from './AutoFitText';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export type NexusBlueprintProps = SpecialCommerceProps;
 
 // Hero: verified 2026-12-17 (HEAD 200 + viewed, no women, no brands).
@@ -137,7 +138,7 @@ export const NexusBlueprint: React.FC<NexusBlueprintProps> = (props) => {
     <article key={p.id} className="nx-card" data-nx-product={p.id}>
       <ClipFrame variant="octagon" surface={CARD} glow>
         <div className="nx-sweep relative" style={{ aspectRatio: '4/3.4' }}>
-          <img src={p.imageUrl} alt={p.name} loading="lazy"
+          <SmartStoreImage src={p.imageUrl} alt={p.name} loading="lazy"
             className="nx-img h-full w-full object-cover" />
           <CornerCrosshairs inset={10} />
           {p.badge ? (
@@ -234,7 +235,7 @@ export const NexusBlueprint: React.FC<NexusBlueprintProps> = (props) => {
           <div className="relative col-span-6">
             <ClipFrame variant="octagon" surface={CARD} glow>
               <div className="nx-sweep relative" style={{ aspectRatio: '4/3.6' }}>
-                <img src={HERO_IMG} alt={storeName} className="h-full w-full object-cover" />
+                <SmartStoreImage src={HERO_IMG} alt={storeName} className="h-full w-full object-cover" />
                 {[[24, 30], [62, 52], [40, 74]].map(([x, y], i) => (
                   <button key={i} type="button" onClick={() => setHot(i)}
                     aria-pressed={hot === i} aria-label={t.hotspots[i][0]}
@@ -262,7 +263,7 @@ export const NexusBlueprint: React.FC<NexusBlueprintProps> = (props) => {
           <div className="nx-rise mt-6">
             <ClipFrame variant="octagon" surface={CARD} glow>
               <div className="relative" style={{ aspectRatio: '4/3.4' }}>
-                <img src={HERO_IMG} alt={storeName} className="h-full w-full object-cover" />
+                <SmartStoreImage src={HERO_IMG} alt={storeName} className="h-full w-full object-cover" />
                 <CornerCrosshairs inset={10} />
               </div>
             </ClipFrame>

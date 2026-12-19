@@ -19,7 +19,9 @@ import { contrastTextOn, hexLuminance } from '../templateCardComposition';
 import { CrossfadeStoreImage, PromoBadge, StockBadge } from './ProductVariantBits';
 import { galleryForVariant, isSoldOut, variantsOf } from './productVariants';
 import { stockOf, clampQtyToStock, LOW_STOCK_THRESHOLD } from '../../lib/merchantOs';
+import { variantPolicyFor, sanitizeCartSize } from '../../utils/variantPolicy';
 
+import { SmartStoreImage } from './SmartStoreImage';
 type AngleId = 'main' | 'detail' | 'context';
 
 const ANGLES: { id: AngleId; label: string }[] = [
@@ -28,11 +30,6 @@ const ANGLES: { id: AngleId; label: string }[] = [
   { id: 'context', label: 'في المتجر' },
 ];
 
-/** Default sizes when the product ships none: clothing templates get
- *  S–XL, everything else is one-size. */
-function defaultSizes(templateCategory: string): string[] {
-  return templateCategory === 'fashion' ? ['S', 'M', 'L', 'XL'] : ['قياسي'];
-}
 
 
 /** Accent adjusted toward the sheet ink until it clears 4.5:1 on the
@@ -80,7 +77,7 @@ export const QuickViewDrawer: React.FC = () => {
   useEffect(() => {
     if (!product || !theme) return;
     setAngle('main');
-    setSize((product.sizes && product.sizes[0]) || defaultSizes(theme.template.category)[0]);
+    setSize(variantPolicyFor(product, { niche: theme.brandNiche ?? theme.niche ?? theme.template.category }).defaultOption);
     setColor(variantsOf(product)[0]?.nameAr ?? null);
     setGalleryIdx(0);
     setColorTouched(false);
@@ -95,7 +92,8 @@ export const QuickViewDrawer: React.FC = () => {
   }, [added]);
 
   const open = !!product;
-  const sizes = product?.sizes ?? (theme ? defaultSizes(theme.template.category) : [st('قياسي')]);
+  const variantPolicy = product ? variantPolicyFor(product, { niche: theme?.brandNiche ?? theme?.niche ?? theme?.template.category }) : null;
+  const sizes = variantPolicy?.options ?? [];
   // Module 7: colour variants (legacy colors migrate on the fly); the
   // selected colour drives the gallery + thumbs below.
   const variants = product ? variantsOf(product) : [];
@@ -175,7 +173,7 @@ export const QuickViewDrawer: React.FC = () => {
                   className="h-full w-full overflow-hidden"
                 >
                   {angle === 'context' && theme ? (
-                    <img loading="lazy" decoding="async" src={theme.previewImage} alt={st('في المتجر')} className="h-full w-full object-cover" />
+                    <SmartStoreImage loading="lazy" decoding="async" src={theme.previewImage} alt={st('في المتجر')} className="h-full w-full object-cover" />
                   ) : (
                     <CrossfadeStoreImage
                       src={gallery[Math.min(galleryIdx, gallery.length - 1)] ?? product.imageUrl}
@@ -257,7 +255,7 @@ export const QuickViewDrawer: React.FC = () => {
                       className="h-14 w-14 shrink-0 overflow-hidden rounded-xl transition-all"
                       style={{ boxShadow: galleryIdx === i ? `0 0 0 2px ${cardBg}, 0 0 0 4px ${accent}` : undefined, opacity: galleryIdx === i ? 1 : 0.65 }}
                     >
-                      <img loading="lazy" decoding="async" src={src} alt="" className="h-14 w-14 rounded-xl object-cover" />
+                      <SmartStoreImage slot="thumbnail" loading="lazy" decoding="async" src={src} alt="" className="h-14 w-14 rounded-xl object-cover" />
                     </button>
                   ))}
                 </div>
@@ -287,9 +285,12 @@ export const QuickViewDrawer: React.FC = () => {
               </div>
               {product.description && <p className="text-sm leading-relaxed opacity-75">{product.description}</p>}
 
-              {/* Size selector. */}
+              {/* Variant selector — VariantPolicy: hidden entirely
+                  when policy is none (food/electronics/perfume-volume
+                  rules etc.), never apparel pills on non-apparel. */}
+              {variantPolicy?.showSelector && (
               <div>
-                <p className="mb-2 text-xs font-black opacity-70">{st('المقاس')}</p>
+                <p className="mb-2 text-xs font-black opacity-70">{st(variantPolicy.labelAr)}</p>
                 <div className="flex gap-2 overflow-x-auto no-scrollbar py-0.5">
                   {sizes.map((s) => (
                     <button
@@ -309,6 +310,7 @@ export const QuickViewDrawer: React.FC = () => {
                   ))}
                 </div>
               </div>
+              )}
 
               {/* Colour selector — clicking a colour crossfades the photo
                   to that colour's gallery (Module 7). */}
@@ -367,7 +369,7 @@ export const QuickViewDrawer: React.FC = () => {
                   disabled={soldOut}
                   onClick={() => {
                     if (soldOut) return;
-                    demo?.addItem(product, { size, color, qty });
+                    demo?.addItem(product, { size: sanitizeCartSize(product, size, { niche: theme?.brandNiche ?? theme?.niche ?? theme?.template.category }), color, qty });
                     setAdded(true);
                   }}
                   className="flex h-[44px] min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl text-[13.5px] font-bold shadow-lg disabled:cursor-not-allowed disabled:opacity-50"

@@ -54,6 +54,8 @@ import type {
 } from './CodQuickOrder';
 import { CountUp } from './CountUp';
 
+import { SmartStoreImage } from './SmartStoreImage';
+import { webpImageUrl } from '../../utils/smart-image';
 export interface KadrFilmstripProps {
   products: CustomProduct[];
   currency: string;
@@ -393,7 +395,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
           <div className="kadr-sprocket" aria-hidden />
           <div className={isMobile ? 'flex flex-col' : 'grid grid-cols-2'}>
             <div className="relative">
-              <img
+              <SmartStoreImage slot="hero-desktop"
                 src={hero.imageUrl}
                 alt={hero.name}
                 className="h-72 w-full object-cover object-top @[40rem]:h-96"
@@ -489,7 +491,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
                   aria-pressed={selected?.id === p.id}
                   aria-label={`كادر ${frameNo(i)} — ${p.name}`}
                 >
-                  <img decoding="async" src={p.imageUrl} alt={p.name} className="h-32 w-full object-cover @[40rem]:h-36" loading="lazy" />
+                  <SmartStoreImage decoding="async" src={p.imageUrl} alt={p.name} className="h-32 w-full object-cover @[40rem]:h-36" loading="lazy" />
                   <div className="p-1.5">
                     <p className="text-[10px] font-black" style={{ color: '#D9A441' }}>كادر {frameNo(i)}</p>
                     <p className="mt-0.5 line-clamp-1 text-[11px] font-bold leading-snug">{p.name}</p>
@@ -527,14 +529,14 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
                   <div
                     className="h-72 w-full rounded-2xl border"
                     style={{
-                      backgroundImage: `url(${selected.imageUrl})`,
+                      backgroundImage: `url(${webpImageUrl(selected.imageUrl, 'gallery-zoom')})`,
                       backgroundSize: `${KADR_CONFIG.loupeZoom * 100}%`,
                       backgroundPosition: '50% 30%',
                       borderColor: 'rgba(217,164,65,0.5)',
                     }}
                   />
                 ) : (
-                  <img src={selected.imageUrl} alt={selected.name} className="h-72 w-full object-cover @[40rem]:h-80" />
+                  <SmartStoreImage src={selected.imageUrl} alt={selected.name} className="h-72 w-full object-cover @[40rem]:h-80" />
                 )}
                 {/* desktop loupe lens */}
                 {!isMobile && loupe.show && (
@@ -547,7 +549,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
                       top: `${loupe.y}%`,
                       transform: 'translate(-50%, -50%)',
                       borderColor: '#D9A441',
-                      backgroundImage: `url(${selected.imageUrl})`,
+                      backgroundImage: `url(${webpImageUrl(selected.imageUrl, 'gallery-zoom')})`,
                       backgroundSize: `${KADR_CONFIG.loupeZoom * 100}%`,
                       backgroundPosition: `${loupe.x}% ${loupe.y}%`,
                       backgroundRepeat: 'no-repeat',
@@ -691,7 +693,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
                         className="overflow-hidden rounded-2xl text-right"
                         aria-label={`فحص ${p.name}`}
                       >
-                        <img decoding="async" src={p.imageUrl} alt={p.name} className="h-32 w-full object-cover" loading="lazy" />
+                        <SmartStoreImage decoding="async" src={p.imageUrl} alt={p.name} className="h-32 w-full object-cover" loading="lazy" />
                         <p className="mt-1.5 line-clamp-1 px-0.5 text-[11px] font-bold">{p.name}</p>
                         <p className="px-0.5 text-[11px] font-black" style={{ color: '#D9A441' }}>{formatPrice(p.price)}</p>
                       </button>
@@ -741,7 +743,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
           </div>
           {/* denim feature strip */}
           <article className="kadr-card mt-3 flex items-center gap-3 rounded-3xl p-3">
-            <img decoding="async" src={denim.imageUrl} alt={denim.name} className="h-16 w-16 shrink-0 rounded-2xl object-cover" loading="lazy" />
+            <SmartStoreImage slot="thumbnail" decoding="async" src={denim.imageUrl} alt={denim.name} className="h-16 w-16 shrink-0 rounded-2xl object-cover" loading="lazy" />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-black">{denim.name}</p>
               <p className="text-[11px] font-bold leading-relaxed" style={{ color: '#B9AE9C' }}>
@@ -800,7 +802,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
                     className="block w-full overflow-hidden rounded-2xl"
                     aria-label={`فحص ${p.name} بالعدسة`}
                   >
-                    <img decoding="async" src={p.imageUrl} alt={p.name} className="h-36 w-full object-cover transition-transform duration-300 hover:scale-[1.03]" loading="lazy" />
+                    <SmartStoreImage decoding="async" src={p.imageUrl} alt={p.name} className="h-36 w-full object-cover transition-transform duration-300 hover:scale-[1.03]" loading="lazy" />
                   </button>
                   <p className="mt-2 text-[10px] font-black" style={{ color: '#D9A441' }}>{p.category}</p>
                   <h3 className="mt-0.5 line-clamp-2 min-h-[2.2em] text-sm font-black leading-snug">{p.name}</h3>
@@ -961,7 +963,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
                 <div className="mt-3 rounded-2xl p-3" style={{ backgroundColor: 'rgba(242,237,227,0.08)' }}>
                   <div className="flex items-center gap-2">
                     {order.lines.slice(0, 3).map((l) => (
-                      <img loading="lazy" decoding="async"
+                      <SmartStoreImage slot="thumbnail" loading="lazy" decoding="async"
                         key={l.product.id}
                         src={l.product.imageUrl}
                         alt={l.product.name}

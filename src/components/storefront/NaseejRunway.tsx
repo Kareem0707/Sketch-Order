@@ -52,6 +52,7 @@ import type {
 } from './CodQuickOrder';
 import { CountUp } from './CountUp';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export interface NaseejRunwayProps {
   products: CustomProduct[];
   currency: string;
@@ -421,7 +422,7 @@ export const NaseejRunway: React.FC<NaseejRunwayProps> = ({
               aria-label={`${f.code} ${f.fabricShortAr}`}
               aria-pressed={isActive}
             >
-              <img src={f.swatchMacroImg} alt={f.fabricShortAr} />
+              <SmartStoreImage src={f.swatchMacroImg} alt={f.fabricShortAr} />
               <span className="naseej-swatch-tag">{f.gsmWeight}</span>
             </button>
             {!isMobile && (
@@ -683,8 +684,8 @@ export const NaseejRunway: React.FC<NaseejRunwayProps> = ({
 
       {/* Full-bleed runway stage */}
       <div className="naseej-runway" aria-hidden="true">
-        {wipe && <img src={wipe.prevImg} alt="" className="naseej-runway-img naseej-runway-under" />}
-        <img
+        {wipe && <SmartStoreImage src={wipe.prevImg} alt="" className="naseej-runway-img naseej-runway-under" />}
+        <SmartStoreImage
           key={fabric.code}
           src={runwayImg}
           alt=""
@@ -822,7 +823,7 @@ export const NaseejRunway: React.FC<NaseejRunwayProps> = ({
                 </button>
               </div>
               <div className="naseej-fabric-badge">
-                <img src={fabric.swatchMacroImg} alt={fabric.fabricShortAr} />
+                <SmartStoreImage src={fabric.swatchMacroImg} alt={fabric.fabricShortAr} />
                 <div>
                   <b>{fabric.fabricShortAr}</b>
                   <span>{fabric.drapeNote} • الطول {fabric.lengthRangeCm.min}–{fabric.lengthRangeCm.max} سم</span>

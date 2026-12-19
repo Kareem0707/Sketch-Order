@@ -64,6 +64,7 @@ import type {
 } from './CodQuickOrder';
 import { CountUp } from './CountUp';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export interface NasaqBroadsheetProps {
   products: CustomProduct[];
   currency: string;
@@ -531,7 +532,7 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
               style={{ borderColor: 'rgba(28,26,23,0.25)' }}
               aria-label={`تفاصيل ${cover.name}`}
             >
-              <img
+              <SmartStoreImage
                 src={cover.imageUrl}
                 alt={cover.name}
                 className="h-80 w-full object-cover object-top transition-transform duration-300 hover:scale-[1.02] @[40rem]:h-[420px]"
@@ -612,7 +613,7 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
             <div className="grid grid-cols-3 gap-3">
               {bundleProducts.map((p) => (
                 <div key={p.id} className="text-center">
-                  <img decoding="async"
+                  <SmartStoreImage decoding="async"
                     src={p.imageUrl}
                     alt={p.name}
                     className="h-28 w-full rounded-sm object-cover @[40rem]:h-40"
@@ -699,7 +700,7 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
                     className="block w-full overflow-hidden rounded-sm"
                     aria-label={`تفاصيل ${p.name}`}
                   >
-                    <img decoding="async"
+                    <SmartStoreImage decoding="async"
                       src={p.imageUrl}
                       alt={p.name}
                       className="h-44 w-full object-cover transition-transform duration-300 hover:scale-[1.03]"
@@ -936,7 +937,7 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
                   <p className="text-xs font-black">{drawerOrder.title}</p>
                   <div className="mt-2 flex items-center gap-2">
                     {drawerOrder.lines.slice(0, 4).map((l) => (
-                      <img loading="lazy" decoding="async"
+                      <SmartStoreImage slot="thumbnail" loading="lazy" decoding="async"
                         key={`${l.product.id}-${l.unitPrice}`}
                         src={l.product.imageUrl}
                         alt={l.product.name}

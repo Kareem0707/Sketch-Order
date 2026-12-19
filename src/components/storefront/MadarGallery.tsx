@@ -59,6 +59,7 @@ import {
 } from './CodQuickOrder';
 import { CountUp } from './CountUp';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export interface MadarGalleryProps {
   products: CustomProduct[]; // resolved 20: 8 frames first, then 12 pool watches
   currency: string;
@@ -206,11 +207,20 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
     [frameEntries, filter],
   );
   const activeFilter = filter === 'facefit' ? 'facefit' : derivedFilter;
-  const filterTabDefs = filterTabs.map((id) => ({
-    id,
-    label:
-      FILTERS.find((f) => f.id === id)?.label ?? (id === 'all' ? 'الكل' : id),
-  }));
+  // Memoized: the capsule-measure effect depends on this array;
+  // a fresh array per render + setCapsule in that effect looped
+  // renders forever and froze the whole gallery page whenever
+  // the Madar cover mounted (desktop watches category).
+  const filterTabDefs = useMemo(
+    () =>
+      filterTabs.map((id) => ({
+        id,
+        label:
+          FILTERS.find((f) => f.id === id)?.label ??
+          (id === 'all' ? 'الكل' : id),
+      })),
+    [filterTabs],
+  );
   const [enterTick, setEnterTick] = useState(0);
   const [activeIdx, setActiveIdx] = useState(1); // desktop: nearest focal card
   const [mobileActive, setMobileActive] = useState(1);
@@ -573,7 +583,10 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
       if (!wrap || !btn) return;
       const wr = wrap.getBoundingClientRect();
       const br = btn.getBoundingClientRect();
-      setCapsule({ x: br.left - wr.left, w: br.width });
+      const next = { x: br.left - wr.left, w: br.width };
+      setCapsule((prev) =>
+        prev.x === next.x && prev.w === next.w ? prev : next,
+      );
     };
     measure();
     window.addEventListener('resize', measure);
@@ -684,7 +697,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
       return (
         <div className="flex h-full w-full overflow-hidden">
           <div className="relative w-[58%] h-full overflow-hidden">
-            <img
+            <SmartStoreImage
               src={product.imageUrl}
               alt={product.name}
               className="madar-photo w-full h-full object-cover"
@@ -693,7 +706,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
             />
           </div>
           <div className="relative w-[42%] h-full overflow-hidden bg-[#EDEDEA]">
-            <img
+            <SmartStoreImage
               src={product.imageUrl}
               alt=""
               aria-hidden
@@ -727,7 +740,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
     }
     return (
       <div className="relative h-full w-full overflow-hidden">
-        <img
+        <SmartStoreImage
           src={product.imageUrl}
           alt={product.name}
           className="madar-photo w-full h-full object-cover"
@@ -876,7 +889,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
         >
           <div className="madar-card-inner w-full h-full bg-white rounded-[20px] border border-[#E4E4E7] overflow-hidden flex flex-col">
             <div className="relative h-[62%] overflow-hidden">
-              <img
+              <SmartStoreImage
                 src={p.imageUrl}
                 alt={p.name}
                 className="madar-photo w-full h-full object-cover"
@@ -962,7 +975,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
           {/* photo + photochromic simulator */}
           <div className="p-4 @[48rem]:p-5">
             <div className="relative rounded-[20px] overflow-hidden bg-[#EDEDEA] aspect-[4/5] max-h-[520px] w-full">
-              <img
+              <SmartStoreImage
                 src={preview.imageUrl}
                 alt={preview.name}
                 className="w-full h-full object-cover"
@@ -1225,7 +1238,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
                       }}
                       className="w-full flex items-center gap-3 p-2 rounded-2xl border border-black/10 text-start"
                     >
-                      <img
+                      <SmartStoreImage slot="thumbnail"
                         src={product.imageUrl}
                         alt=""
                         className="w-12 h-12 rounded-xl object-cover shrink-0"
@@ -1323,7 +1336,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
                 onClick={() => openPreview(p)}
                 className="w-full flex items-center gap-3 p-2 rounded-2xl hover:bg-black/[0.04] text-start"
               >
-                <img
+                <SmartStoreImage slot="thumbnail"
                   src={p.imageUrl}
                   alt=""
                   className="w-12 h-12 rounded-xl object-cover shrink-0"
@@ -1404,7 +1417,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
               key={`${line.id}-${idx}`}
               className="flex gap-3 p-2 rounded-2xl border border-black/10"
             >
-              <img
+              <SmartStoreImage slot="thumbnail"
                 src={line.imageUrl}
                 alt=""
                 className="w-16 h-16 rounded-xl object-cover shrink-0"
@@ -1813,7 +1826,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
                 }}
               >
                 <div className="relative h-[58%] overflow-hidden shrink-0">
-                  <img
+                  <SmartStoreImage
                     src={p.imageUrl}
                     alt={p.name}
                     className="w-full h-full object-cover"

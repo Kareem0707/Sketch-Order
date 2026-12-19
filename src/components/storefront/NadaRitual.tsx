@@ -58,6 +58,7 @@ import type {
 } from './CodQuickOrder';
 import { CountUp } from './CountUp';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export interface NadaRitualProps {
   products: CustomProduct[];
   currency: string;
@@ -512,7 +513,7 @@ export const NadaRitual: React.FC<NadaRitualProps> = (props) => {
                     className="mt-2 block w-full overflow-hidden rounded-2xl"
                     aria-label={`تفاصيل ${p.name}`}
                   >
-                    <img decoding="async"
+                    <SmartStoreImage decoding="async"
                       src={p.imageUrl}
                       alt={p.name}
                       className="h-44 w-full object-cover transition-transform duration-300 hover:scale-[1.03]"
@@ -626,7 +627,7 @@ export const NadaRitual: React.FC<NadaRitualProps> = (props) => {
         {/* ---------- gua sha upsell ---------- */}
         {guaSha && (
           <section className="nada-card mx-auto mt-4 flex w-full max-w-2xl items-center gap-3 rounded-3xl p-3">
-            <img decoding="async" src={guaSha.imageUrl} alt={guaSha.name} className="h-16 w-16 shrink-0 rounded-2xl object-cover" loading="lazy" />
+            <SmartStoreImage slot="thumbnail" decoding="async" src={guaSha.imageUrl} alt={guaSha.name} className="h-16 w-16 shrink-0 rounded-2xl object-cover" loading="lazy" />
             <div className="min-w-0 flex-1">
               <p className="text-sm font-black">{guaSha.name}</p>
               <p className="text-[11px] font-bold leading-relaxed" style={{ color: '#6A535C' }}>
@@ -670,7 +671,7 @@ export const NadaRitual: React.FC<NadaRitualProps> = (props) => {
               const inCart = ci >= 0;
               return (
                 <article key={p.id} className="nada-card rounded-3xl p-3">
-                  <img decoding="async" src={p.imageUrl} alt={p.name} className="h-36 w-full rounded-2xl object-cover" loading="lazy" />
+                  <SmartStoreImage decoding="async" src={p.imageUrl} alt={p.name} className="h-36 w-full rounded-2xl object-cover" loading="lazy" />
                   <h3 className="mt-2 text-sm font-black leading-snug">{p.name}</h3>
                   <div className="mt-2 flex items-center justify-between">
                     <span className="text-sm font-black" style={{ color: '#6B1D3A' }}>{formatPrice(p.price)}</span>
@@ -836,7 +837,7 @@ export const NadaRitual: React.FC<NadaRitualProps> = (props) => {
                 <div className="mt-3 rounded-2xl bg-white/85 p-3">
                   <div className="flex items-center gap-2">
                     {includedSteps.map((s) => (
-                      <img loading="lazy" decoding="async"
+                      <SmartStoreImage slot="thumbnail" loading="lazy" decoding="async"
                         key={s.product.id}
                         src={s.product.imageUrl}
                         alt={s.product.name}
@@ -844,7 +845,7 @@ export const NadaRitual: React.FC<NadaRitualProps> = (props) => {
                       />
                     ))}
                     {guaShaOn && guaSha && (
-                      <img loading="lazy" decoding="async" src={guaSha.imageUrl} alt={guaSha.name} className="h-12 w-12 rounded-xl object-cover" />
+                      <SmartStoreImage slot="thumbnail" loading="lazy" decoding="async" src={guaSha.imageUrl} alt={guaSha.name} className="h-12 w-12 rounded-xl object-cover" />
                     )}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-black">

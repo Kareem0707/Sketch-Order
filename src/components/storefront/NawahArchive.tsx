@@ -59,6 +59,7 @@ import type {
 import { CountUp } from './CountUp';
 import { useShippingSettings } from './shippingSettingsContext';
 
+import { SmartStoreImage } from './SmartStoreImage';
 // Tokens — paper-tech / chalk / carbon / signal orange.
 const PAPER = '#F2F1ED';
 const CHALK = '#FAF9F6';
@@ -852,7 +853,7 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
         {/* RIGHT column (logical start): studio image + angles + options */}
         <div className="nawah-panel-media">
           <div className="nawah-photo-wrap">
-            <img
+            <SmartStoreImage
               key={angleIdx}
               src={p.imageUrl}
               alt={row.displayName}
@@ -871,7 +872,7 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
                 onClick={() => setAngleIdx(i)}
                 className={`nawah-thumb ${angleIdx === i ? 'nawah-thumb-active' : ''}`}
               >
-                <img
+                <SmartStoreImage
                   src={p.imageUrl}
                   alt={label}
                   style={{ objectPosition: ANGLE_POSITIONS[i] }}
@@ -1055,7 +1056,7 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
             <ul className="nawah-cart-items">
               {bundleResult.lines.map((l, i) => (
                 <li key={`${l.id}-${i}`} className="nawah-cart-item">
-                  <img src={l.imageUrl} alt="" className="nawah-cart-thumb" />
+                  <SmartStoreImage src={l.imageUrl} alt="" className="nawah-cart-thumb" />
                   <div className="nawah-cart-item-info">
                     <p className="nawah-cart-item-name">{stripSkuPrefix(l.name)}</p>
                     <p className="nawah-cart-item-price">
@@ -1202,7 +1203,7 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
             style={{ transform: `translateY(-${stripIdx * 100}%)` }}
           >
             {ANGLE_POSITIONS.map((pos) => (
-              <img
+              <SmartStoreImage
                 key={pos}
                 src={r.product.imageUrl}
                 alt=""
@@ -1349,7 +1350,7 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
               aria-expanded={expanded}
             >
               <div className="nawah-grid-img-wrap">
-                <img src={r.product.imageUrl} alt={r.displayName} loading="lazy" />
+                <SmartStoreImage src={r.product.imageUrl} alt={r.displayName} loading="lazy" />
                 <span className="nawah-grid-sku">{r.sku?.sku ?? 'NAWAH'}</span>
               </div>
               <div className="nawah-grid-info">
@@ -1583,7 +1584,7 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
                   }}
                   aria-expanded={isOpen}
                 >
-                  <img src={r.product.imageUrl} alt="" className="nawah-m-thumb" loading="lazy" />
+                  <SmartStoreImage src={r.product.imageUrl} alt="" className="nawah-m-thumb" loading="lazy" />
                   <div className="nawah-m-row-info">
                     <span className="nawah-m-sku">{r.sku?.sku ?? 'NAWAH'}</span>
                     <span className="nawah-m-name">{r.displayName}</span>

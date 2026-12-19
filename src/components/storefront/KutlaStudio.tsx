@@ -15,11 +15,13 @@ import { deriveActiveCategories, filterByActiveCategory } from '../../lib/active
 import { usePrefersReducedMotion } from '../special/primitives/hooks';
 import { useSpecialCommerce, type SpecialCommerceProps } from '../special/SpecialCommerce';
 import { AutoFitText } from './AutoFitText';
+import { variantPolicyFor } from '../../utils/variantPolicy';
 import {
   TrioDock, TrioFooter, TrioGrid, TrioHeader, TrioTagline,
   trioRootStyle, trioScrollTo, type TrioCopy,
 } from '../special/StreetwearTrioShared';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export type KutlaStudioProps = SpecialCommerceProps;
 
 // Photography verified 2026-12-18 (HEAD 200 + viewed): white
@@ -149,6 +151,11 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
       Number(lead.test(b.category)) - Number(lead.test(a.category)));
   }, [visible, activeFilter, sil]);
   const featured = visible[0];
+  // Variant policy: the size row + fit finder are apparel-only
+  // widgets — an adapted off-niche preview (food/perfume/…) must
+  // never show S/M/L/XL or a height/weight size recommender.
+  const apparelFeatured =
+    featured !== undefined && variantPolicyFor(featured).kind === 'apparel';
   const flipLang = (next: StoreLanguage) => { setLang(next); onLangChange?.(next); };
   const go = (id: string) => trioScrollTo(rootRef, id, reduced, isCover);
   const silDesc = sil === 'wide' ? raw.silWideD : sil === 'straight' ? raw.silStraightD : raw.silRelaxedD;
@@ -201,11 +208,11 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
         </div>
         <div className="relative grid" style={{ gridTemplateColumns: '70% 30%' }}>
           <div className="relative overflow-hidden">
-            <img src={HERO_IMG} alt={storeName}
+            <SmartStoreImage src={HERO_IMG} alt={storeName}
               className="absolute inset-0 h-full w-full object-cover" />
           </div>
           <div className="relative overflow-hidden" style={{ borderInlineStart: `1px solid ${HAIR}` }}>
-            <img src={MACRO_IMG} alt={raw.macro}
+            <SmartStoreImage src={MACRO_IMG} alt={raw.macro}
               className="absolute inset-0 h-full w-full object-cover" />
             <p className="absolute inset-x-0 bottom-0 p-4 text-[11px] font-black tracking-[0.24em]"
               style={{ background: 'rgba(28,27,25,0.72)', color: SAND }}>
@@ -220,7 +227,7 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
   const heroMobile = (
     <section className="relative overflow-hidden" style={{ background: BASALT }}>
       <div className="relative" style={{ height: '68dvh', minHeight: 460 }}>
-        <img src={MOBILE_IMG} alt={storeName}
+        <SmartStoreImage src={MOBILE_IMG} alt={storeName}
           className="absolute inset-0 h-full w-full object-cover" />
         <div aria-hidden="true" className="absolute inset-0"
           style={{ background: 'linear-gradient(180deg, rgba(28,27,25,0.42), transparent 34%, transparent 62%, rgba(28,27,25,0.55))' }} />
@@ -248,6 +255,7 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
               <p className="min-w-0 truncate text-base font-black">{featured.name}</p>
               {commerce.price(featured)}
             </div>
+            {apparelFeatured ? (
             <div className="mt-3 grid grid-cols-5 gap-2" role="group" aria-label={t.variant}>
               {SIZES.map((s) => (
                 <button key={s} type="button" onClick={() => commerce.openQuickAdd(featured)}
@@ -262,6 +270,7 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
                 </button>
               ))}
             </div>
+            ) : null}
             <button type="button" onClick={() => commerce.openQuickAdd(featured)}
               className="sp-tap sp-focus mt-3 w-full py-4 text-sm font-black tracking-[0.18em]"
               style={{ background: tokens.accentStrong, color: tokens.accentInk, minHeight: 52 }}>
@@ -354,7 +363,7 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
           <div className="relative overflow-hidden"
             style={{ aspectRatio: desktop ? '4 / 4.4' : '4 / 4.6', border: `1px solid ${HAIR}`, background: BASALT }}>
             {DRAPE_IMGS.map((src, i) => (
-              <img key={src} src={src} alt={drapeLabel} loading="lazy"
+              <SmartStoreImage key={src} src={src} alt={drapeLabel} loading="lazy"
                 className="kt-drape-img absolute inset-0 h-full w-full object-cover"
                 style={{
                   opacity: i === gsmIdx ? 1 : 0,
@@ -400,6 +409,7 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
         </p>
       </section>
 
+      {apparelFeatured ? (
       <section data-trio-section="fit"
         style={{ paddingInline: desktop ? 56 : 20, paddingBlock: desktop ? 64 : 44 }}>
         <div className="grid items-center" style={{
@@ -437,11 +447,12 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
           </div>
         </div>
       </section>
+      ) : null}
 
       <TrioGrid variant="kutla" desktop={desktop} ink={INK} cardBg={CARD} tokens={tokens}
         t={t} categories={categories} filter={filter} onFilter={setFilter}
         shown={shown} commerce={commerce} sectionId="pieces"
-        badgeFor={() => `${t.variant}: ${size}`} />
+        badgeFor={(p) => (variantPolicyFor(p).kind === 'apparel' ? `${t.variant}: ${size}` : null)} />
       <TrioFooter storeName={storeName} footer={t.footer} tokens={tokens} desktop={desktop} />
       <TrioDock desktop={desktop} label={t.checkout} cartCount={commerce.cartCount}
         tokens={tokens} radius={0} onCart={commerce.openCart} />

@@ -24,10 +24,12 @@ import { deriveSpecialAccentTokens, specialAccentVars } from '../../utils/specia
 import { ClipFrame } from '../special/primitives/frames';
 import { VerticalIndexRail } from '../special/primitives/navigation';
 import { AutoFitText } from './AutoFitText';
+import { variantPolicyFor, sanitizeCartSize, cartSizeLabel } from '../../utils/variantPolicy';
 import { SpecialBottomSheet, SnapDeck } from '../special/primitives/sheets-decks';
 import { VelocityMarquee } from '../special/primitives/scroll-art';
 import { usePrefersReducedMotion } from '../special/primitives/hooks';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export interface MonolithDropProps {
   products: CustomProduct[];
   currency: string;
@@ -197,12 +199,13 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
   const openQuickAdd = (p: CustomProduct) => {
     if (isCover) return;
     setActive(p);
-    setSize(p.sizes?.includes('L') ? 'L' : p.sizes?.[0] ?? 'L');
+    const opts = variantPolicyFor(p).options;
+    setSize(opts.includes('L') ? 'L' : opts[0] ?? '');
     setColor(p.colors?.[0]?.name ?? '');
   };
   const confirmAdd = () => {
     if (!active) return;
-    onAddToCart(active, size, color);
+    onAddToCart(active, sanitizeCartSize(active, size), color);
     setActive(null);
     setToast(t.added);
     window.setTimeout(() => setToast(''), 2600);
@@ -236,7 +239,7 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
     <article key={p.id} className="mono-card" data-mono-product={p.id}>
       <ClipFrame variant="chamfer-sm" surface={CARD}>
         <div className="mono-shutter" style={{ aspectRatio: tall ? '3/4' : '4/5', background: CARD }}>
-          <img src={p.imageUrl} alt={p.name} loading="lazy" className="h-full w-full object-cover" />
+          <SmartStoreImage src={p.imageUrl} alt={p.name} loading="lazy" className="h-full w-full object-cover" />
           {p.badge ? (
             <span className="absolute top-3 start-3 z-[3] px-2.5 py-1 text-[11px] font-black tracking-wider"
               style={{ background: tokens.accentStrong, color: tokens.accentInk, clipPath: 'polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)' }}>
@@ -308,7 +311,7 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
   const hero = desktop ? (
     <section data-mono-section="drop" className="relative overflow-hidden" style={{ minHeight: firstFoldOnly ? 800 : '100dvh', background: BG }}>
       <div className="absolute inset-y-0 end-0 w-[58%]" style={{ clipPath: 'polygon(18% 0,100% 0,100% 100%,0 100%)' }}>
-        {heroImg ? <img src={heroImg} alt="" className="h-full w-full object-cover" fetchPriority="high" /> : null}
+        {heroImg ? <SmartStoreImage slot="hero-desktop" src={heroImg} alt="" className="h-full w-full object-cover" fetchPriority="high" /> : null}
         <div className="absolute inset-0" style={{ background: `linear-gradient(to ${dir === 'rtl' ? 'left' : 'right'}, ${BG} 4%, transparent 46%)` }} />
       </div>
       <div aria-hidden="true" className="absolute inset-y-0 end-[52%] w-px rotate-[9deg]" style={{ background: tokens.hairlineStrong }} />
@@ -322,7 +325,7 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
     </section>
   ) : (
     <section data-mono-section="drop" className="relative overflow-hidden" style={{ minHeight: firstFoldOnly ? 844 : '100dvh', background: BG }}>
-      {heroImg ? <img src={heroImg} alt="" className="absolute inset-0 h-full w-full object-cover" fetchPriority="high" style={{ aspectRatio: '9/16' }} /> : null}
+      {heroImg ? <SmartStoreImage slot="hero-desktop" src={heroImg} alt="" className="absolute inset-0 h-full w-full object-cover" fetchPriority="high" style={{ aspectRatio: '9/16' }} /> : null}
       <div className="absolute inset-0" style={{ background: `linear-gradient(to top, ${BG} 26%, transparent 62%)` }} />
       <div aria-hidden="true" className="absolute inset-x-0 top-[54%] h-px -rotate-6" style={{ background: tokens.hairlineStrong }} />
       {header}
@@ -353,10 +356,10 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
       <ul className="divide-y" style={{ borderColor: tokens.hairline }}>
         {cart.map((item, i) => (
           <li key={`${item.id}-${item.selectedSize}-${item.selectedColor}-${i}`} className="flex gap-3 py-3">
-            <img src={item.imageUrl} alt="" className="h-16 w-14 shrink-0 object-cover" style={{ clipPath: 'polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)' }} />
+            <SmartStoreImage slot="thumbnail" src={item.imageUrl} alt="" className="h-16 w-14 shrink-0 object-cover" style={{ clipPath: 'polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)' }} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-black" style={{ color: INK }}>{item.name}</p>
-              <p className="text-xs font-bold" style={{ color: tokens.mutedText }}>{t.size}: {item.selectedSize || '—'}{item.selectedColor ? ` · ${item.selectedColor}` : ''}</p>
+              <p className="text-xs font-bold" style={{ color: tokens.mutedText }}>{cartSizeLabel(item, item.selectedSize) ? `${t.size}: ${cartSizeLabel(item, item.selectedSize)}` : ''}{item.selectedColor ? `${cartSizeLabel(item, item.selectedSize) ? ' · ' : ''}${item.selectedColor}` : ''}</p>
               <div className="mt-1 flex items-center justify-between">
                 <span className="flex items-center gap-1">
                   <button type="button" aria-label="-" className="mono-tap mono-focus grid place-items-center" style={{ border: `1px solid ${tokens.hairlineStrong}`, color: INK }} onClick={() => onUpdateQty(i, -1)}><Minus className="h-4 w-4" /></button>
@@ -503,12 +506,13 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
         {active ? (
           <div>
             <div style={{ aspectRatio: '4/3', clipPath: 'polygon(18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%,0 18px)' }} className="overflow-hidden">
-              <img src={active.imageUrl} alt={active.name} className="h-full w-full object-cover" />
+              <SmartStoreImage src={active.imageUrl} alt={active.name} className="h-full w-full object-cover" />
             </div>
             {active.description ? <p className="mt-3 text-sm font-semibold" style={{ color: tokens.mutedText }}>{active.description}</p> : null}
+            {variantPolicyFor(active).showSelector ? (<>
             <p className="mt-4 text-xs font-black tracking-wider" style={{ color: tokens.mutedText }}>{t.chooseSize}</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              {(active.sizes?.length ? active.sizes : ['S', 'M', 'L', 'XL']).map((s) => (
+              {variantPolicyFor(active).options.map((s) => (
                 <button key={s} type="button" aria-pressed={size === s} onClick={() => setSize(s)}
                   className="mono-tap mono-focus min-w-14 px-4 font-black"
                   style={size === s
@@ -518,6 +522,7 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
                 </button>
               ))}
             </div>
+            </>) : null}
             {active.colors?.length ? (
               <div className="mt-4 flex gap-2">
                 {active.colors.map((c) => (

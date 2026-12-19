@@ -65,6 +65,7 @@ import { CountUp } from './CountUp';
 import { useShippingSettings } from './shippingSettingsContext';
 import { codShipping } from '../templateFeatures';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export interface RashfaDispenserProps {
   products: CustomProduct[];
   currency: string;
@@ -410,7 +411,7 @@ function FlightGhost({
       className="rashfa-ghost"
       style={{ left: ghost.x, top: ghost.y, width: ghost.w, height: ghost.h }}
     >
-      <img src={ghost.src} alt="" />
+      <SmartStoreImage src={ghost.src} alt="" />
     </div>
   );
 }
@@ -848,7 +849,7 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
           onClick={(e) => openPopover(p, e.currentTarget)}
           aria-label={`تفاصيل ${p.name}`}
         >
-          <img
+          <SmartStoreImage
             ref={(el) => {
               if (el) imgRefs.current.set(p.id, el);
               else imgRefs.current.delete(p.id);
@@ -940,7 +941,7 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
         {p ? (
           <>
             <div className={`rashfa-slot-img ${landed ? 'rashfa-settle' : ''}`}>
-              <img src={p.imageUrl} alt={p.name} />
+              <SmartStoreImage src={p.imageUrl} alt={p.name} />
             </div>
             <span className="rashfa-slot-label">{p.name}</span>
             {bonus && (
@@ -1263,7 +1264,7 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
             >
               {p ? (
                 <>
-                  <img src={p.imageUrl} alt={p.name} />
+                  <SmartStoreImage src={p.imageUrl} alt={p.name} />
                   {selected && (
                     <span
                       className="rashfa-mini-x"
@@ -1321,7 +1322,7 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
             {packed.map((id, i) => {
               const p = byId.get(id);
               return p ? (
-                <img key={`${id}-${i}`} src={p.imageUrl} alt={p.name} />
+                <SmartStoreImage key={`${id}-${i}`} src={p.imageUrl} alt={p.name} />
               ) : null;
             })}
           </div>
@@ -1372,7 +1373,7 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
             }
             return (
               <span key={`${id}-${i}`} className="rashfa-packed-thumb">
-                <img src={p.imageUrl} alt={p.name} />
+                <SmartStoreImage src={p.imageUrl} alt={p.name} />
                 {isBonusSlot(i) && (
                   <span className="rashfa-packed-free">0 ج.م 🎁</span>
                 )}
@@ -1456,7 +1457,7 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
 
         {/* whisk upsell */}
         <div className="rashfa-whisk">
-          <img
+          <SmartStoreImage
             src={RASHFA_CONFIG.whiskUpsell.imageUrl}
             alt={RASHFA_CONFIG.whiskUpsell.name}
           />

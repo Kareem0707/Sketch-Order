@@ -17,6 +17,7 @@ import {
   trioRootStyle, trioScrollTo, type TrioCopy,
 } from '../special/StreetwearTrioShared';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export type NoiseStreetProps = SpecialCommerceProps;
 
 // Hero: verified 2026-12-18 (HEAD 200 + viewed, man, no brands).
@@ -163,7 +164,7 @@ export const NoiseStreet: React.FC<NoiseStreetProps> = (props) => {
               transform: 'rotate(1.5deg)',
               boxShadow: `12px 12px 0 ${tokens.hairline}`,
             }}>
-            <img src={HERO_IMG} alt={storeName} className="h-full w-full object-cover" />
+            <SmartStoreImage src={HERO_IMG} alt={storeName} className="h-full w-full object-cover" />
             <span aria-hidden="true" className="absolute start-1/2 top-2 h-6 w-28 -translate-x-1/2 -rotate-3"
               style={{ background: 'rgba(255,235,170,0.85)' }} />
             {hotspots.map((h, i) => (
@@ -226,7 +227,7 @@ export const NoiseStreet: React.FC<NoiseStreetProps> = (props) => {
                   padding: 14, boxShadow: `10px 10px 0 ${tokens.hairline}`,
                 }}>
                 <div className="relative overflow-hidden" style={{ aspectRatio: '4 / 4.2', borderRadius: 4 }}>
-                  <img src={p.imageUrl} alt={p.name} loading="lazy" className="h-full w-full object-cover" />
+                  <SmartStoreImage src={p.imageUrl} alt={p.name} loading="lazy" className="h-full w-full object-cover" />
                   <span className="absolute start-3 top-3 -rotate-3 px-3 py-1 text-[11px] font-black tracking-widest"
                     style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
                     {raw.look} {String(i + 1).padStart(2, '0')} / 03
@@ -284,7 +285,7 @@ export const NoiseStreet: React.FC<NoiseStreetProps> = (props) => {
                 aspectRatio: '3 / 4', border: `2px solid ${INK}`, borderRadius: 6,
                 transform: `rotate(${i % 2 === 0 ? -1.5 : 1.5}deg)`, padding: 0,
               }}>
-              <img src={p.imageUrl} alt={p.name} loading="lazy" className="h-full w-full object-cover" />
+              <SmartStoreImage src={p.imageUrl} alt={p.name} loading="lazy" className="h-full w-full object-cover" />
               <span className="absolute inset-x-0 bottom-0 px-2 py-1.5 text-[11px] font-black"
                 style={{ background: 'rgba(26,18,20,0.82)', color: '#FFFDF8' }}>
                 {raw.streetLook} {String(i + 1).padStart(2, '0')}

@@ -14,6 +14,8 @@ import { Check } from 'lucide-react';
 import type { CustomProduct } from '../../types';
 import { CodQuickOrder, type CodFields, type CodOrder, type CodSubmitResult } from './CodQuickOrder';
 
+import { SmartStoreImage } from './SmartStoreImage';
+import { variantPolicyFor, sanitizeCartSize } from '../../utils/variantPolicy';
 export interface OutfitBuilderProps {
   pieces: CustomProduct[];
   bundlePercent: number;
@@ -46,7 +48,7 @@ export const OutfitBuilder: React.FC<OutfitBuilderProps> = ({
 }) => {
   const [selected, setSelected] = useState<boolean[]>(() => pieces.map(() => true));
   const [sizes, setSizes] = useState<string[]>(() =>
-    pieces.map((p) => (p.sizes && p.sizes.length > 0 ? p.sizes[0] : '')),
+    pieces.map((p) => variantPolicyFor(p).defaultOption),
   );
   const fmt = (n: number) => (formatPrice ? formatPrice(n) : `${n} ${currency}`);
 
@@ -71,7 +73,7 @@ export const OutfitBuilder: React.FC<OutfitBuilderProps> = ({
     const i = pieces.indexOf(p);
     return {
       product: p,
-      size: sizes[i] ?? '',
+      size: sanitizeCartSize(p, sizes[i]),
       color: p.colors?.[0]?.name ?? '',
       qty: 1,
     };
@@ -110,15 +112,15 @@ export const OutfitBuilder: React.FC<OutfitBuilderProps> = ({
               >
                 {selected[i] && <Check className="w-4 h-4" />}
               </button>
-              <img loading="lazy" decoding="async" src={p.imageUrl} alt={p.name} className="w-12 h-12 rounded-xl object-cover shrink-0 bg-slate-100" />
+              <SmartStoreImage slot="thumbnail" loading="lazy" decoding="async" src={p.imageUrl} alt={p.name} className="w-12 h-12 rounded-xl object-cover shrink-0 bg-slate-100" />
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-black truncate" dir="auto">
                   {i + 1}. {p.name}
                 </p>
                 <p className="text-xs font-black opacity-70 mt-0.5">{fmt(p.price)}</p>
-                {p.sizes && p.sizes.length > 0 && (
+                {variantPolicyFor(p).showSelector && (
                   <div className="flex gap-1 mt-1.5 flex-wrap">
-                    {p.sizes.map((s) => (
+                    {variantPolicyFor(p).options.map((s) => (
                       <button
                         key={s}
                         type="button"

@@ -61,6 +61,7 @@ import type {
 } from './CodQuickOrder';
 import { CountUp } from './CountUp';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export interface MihwarBentoProps {
   products: CustomProduct[];
   currency: string;
@@ -322,7 +323,7 @@ export const MihwarBento: React.FC<MihwarBentoProps> = (props) => {
           aria-expanded={expanded}
           aria-label={`تفاصيل ${p.name}`}
         >
-          <img decoding="async"
+          <SmartStoreImage decoding="async"
             src={p.imageUrl}
             alt={p.name}
             className={`w-full object-cover transition-transform duration-300 hover:scale-[1.03] ${
@@ -564,9 +565,9 @@ export const MihwarBento: React.FC<MihwarBentoProps> = (props) => {
         >
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex shrink-0 items-center">
-              <img decoding="async" src={watch.imageUrl} alt={watch.name} className="h-20 w-20 rounded-2xl object-cover" loading="lazy" />
+              <SmartStoreImage slot="thumbnail" decoding="async" src={watch.imageUrl} alt={watch.name} className="h-20 w-20 rounded-2xl object-cover" loading="lazy" />
               <span className="z-10 -mr-3 flex h-8 w-8 items-center justify-center rounded-full text-lg font-black" style={{ backgroundColor: '#D9A441', color: '#101216' }}>+</span>
-              <img decoding="async" src={strap.imageUrl} alt={strap.name} className="h-20 w-20 rounded-2xl object-cover" loading="lazy" />
+              <SmartStoreImage slot="thumbnail" decoding="async" src={strap.imageUrl} alt={strap.name} className="h-20 w-20 rounded-2xl object-cover" loading="lazy" />
             </div>
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1.5 text-base font-black">
@@ -666,7 +667,7 @@ export const MihwarBento: React.FC<MihwarBentoProps> = (props) => {
               {cart.map((item, i) => (
                 <li key={`${item.id}-${i}`} className="flex items-center gap-2.5 rounded-2xl p-2" style={{ backgroundColor: 'rgba(255,255,255,0.04)' }}>
                   {item.imageUrl && (
-                    <img decoding="async" src={item.imageUrl} alt={item.name} className="h-12 w-12 shrink-0 rounded-xl object-cover" loading="lazy" />
+                    <SmartStoreImage slot="thumbnail" decoding="async" src={item.imageUrl} alt={item.name} className="h-12 w-12 shrink-0 rounded-xl object-cover" loading="lazy" />
                   )}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-black">{item.name}</p>
@@ -821,9 +822,9 @@ export const MihwarBento: React.FC<MihwarBentoProps> = (props) => {
                 {/* order summary */}
                 <div className="mt-3 rounded-2xl p-3" style={{ backgroundColor: 'rgba(255,255,255,0.06)' }}>
                   <div className="flex items-center gap-2">
-                    <img loading="lazy" decoding="async" src={watch.imageUrl} alt={watch.name} className="h-12 w-12 rounded-xl object-cover" />
+                    <SmartStoreImage slot="thumbnail" loading="lazy" decoding="async" src={watch.imageUrl} alt={watch.name} className="h-12 w-12 rounded-xl object-cover" />
                     {bundleOn && strap && (
-                      <img loading="lazy" decoding="async" src={strap.imageUrl} alt={strap.name} className="h-12 w-12 rounded-xl object-cover" />
+                      <SmartStoreImage slot="thumbnail" loading="lazy" decoding="async" src={strap.imageUrl} alt={strap.name} className="h-12 w-12 rounded-xl object-cover" />
                     )}
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-black">
