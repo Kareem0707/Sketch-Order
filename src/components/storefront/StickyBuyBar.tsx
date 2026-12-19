@@ -7,6 +7,7 @@
 import React from 'react';
 import type { CustomProduct } from '../../types';
 
+import { SmartStoreImage } from './SmartStoreImage';
 interface StickyBuyBarProps {
   product: CustomProduct;
   currency: string;
@@ -30,7 +31,7 @@ export const StickyBuyBar: React.FC<StickyBuyBarProps> = ({
   return (
     <>
       <div className="store-cart slide-up-in fixed bottom-0 inset-x-0 z-40 border-t border-black/10 bg-white/95 backdrop-blur px-4 py-3 flex items-center gap-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] text-slate-900">
-        <img loading="lazy" decoding="async" src={product.imageUrl} alt="" className="w-10 h-10 rounded-xl object-cover shrink-0" />
+        <SmartStoreImage slot="thumbnail" loading="lazy" decoding="async" src={product.imageUrl} alt="" className="w-10 h-10 rounded-xl object-cover shrink-0" />
         <div className="flex-1 min-w-0">
           <p className="text-xs font-black truncate" dir="auto">
             {product.name}

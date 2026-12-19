@@ -62,6 +62,7 @@ import type {
 } from './CodQuickOrder';
 import { CountUp } from './CountUp';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export interface SabkChaptersProps {
   products: CustomProduct[];
   currency: string;
@@ -422,7 +423,7 @@ export const SabkChapters: React.FC<SabkChaptersProps> = (props) => {
         {/* ---------- camera macro-zoom stage ---------- */}
         <section className="sabk-card mt-5 overflow-hidden rounded-3xl">
           <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#D8DDE2] @[40rem]:aspect-[16/9]">
-            <img
+            <SmartStoreImage
               src={cabin.imageUrl}
               alt={cabin.name}
               className="sabk-stage-img h-full w-full object-cover"
@@ -617,7 +618,7 @@ export const SabkChapters: React.FC<SabkChaptersProps> = (props) => {
               const inCart = ci >= 0;
               return (
                 <article key={p.id} className="sabk-card rounded-3xl p-3">
-                  <img decoding="async" src={p.imageUrl} alt={p.name} className="h-36 w-full rounded-2xl object-cover" loading="lazy" />
+                  <SmartStoreImage decoding="async" src={p.imageUrl} alt={p.name} className="h-36 w-full rounded-2xl object-cover" loading="lazy" />
                   <h3 className="mt-2 text-sm font-black leading-snug">{p.name}</h3>
                   <div className="mt-2 flex items-center justify-between">
                     <span className="text-sm font-black" style={{ color: '#232A31' }}>{formatPrice(p.price)}</span>
@@ -771,7 +772,7 @@ export const SabkChapters: React.FC<SabkChaptersProps> = (props) => {
                 {/* order summary */}
                 <div className="mt-3 rounded-2xl bg-white/85 p-3">
                   <div className="flex items-center gap-2">
-                    <img loading="lazy" decoding="async" src={cabin.imageUrl} alt={cabin.name} className="h-12 w-12 rounded-xl object-cover" />
+                    <SmartStoreImage slot="thumbnail" loading="lazy" decoding="async" src={cabin.imageUrl} alt={cabin.name} className="h-12 w-12 rounded-xl object-cover" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-black">{orderLabel}</p>
                       <p className="text-[11px] font-bold" style={{ color: '#5B6B7A' }}>

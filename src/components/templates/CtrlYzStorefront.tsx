@@ -20,6 +20,8 @@ import {
   filterByActiveCategory,
 } from '../../lib/activeCategories';
 
+import { SmartStoreImage } from '../storefront/SmartStoreImage';
+import { variantPolicyFor, sanitizeCartSize } from '../../utils/variantPolicy';
 // All 39 Products from CTRL YZ
 export const CTRL_YZ_ALL_PRODUCTS: CustomProduct[] = Array.from({ length: 39 }).map((_, idx) => {
   const num = 39 - idx;
@@ -93,25 +95,26 @@ export const CtrlYzStorefront: React.FC<CtrlYzStorefrontProps> = ({
   const handleProductClick = (product: CustomProduct) => {
     playClick();
     setSelectedProduct(product);
-    setSelectedSize(product.sizes?.[0] || 'L');
+    setSelectedSize(variantPolicyFor(product).defaultOption);
   };
 
   const handleAddFromModal = () => {
     if (!selectedProduct) return;
     playCashSound();
     if (onAddToCart) {
-      onAddToCart(selectedProduct, selectedSize);
+      onAddToCart(selectedProduct, sanitizeCartSize(selectedProduct, selectedSize));
     } else {
       setLocalCart((prev) => {
-        const existing = prev.find((item) => item.id === selectedProduct.id && item.selectedSize === selectedSize);
+        const cleanSize = sanitizeCartSize(selectedProduct, selectedSize);
+        const existing = prev.find((item) => item.id === selectedProduct.id && item.selectedSize === cleanSize);
         if (existing) {
           return prev.map((item) =>
-            item.id === selectedProduct.id && item.selectedSize === selectedSize
+            item.id === selectedProduct.id && item.selectedSize === cleanSize
               ? { ...item, quantity: item.quantity + 1 }
               : item
           );
         }
-        return [...prev, { ...selectedProduct, quantity: 1, selectedSize }];
+        return [...prev, { ...selectedProduct, quantity: 1, selectedSize: cleanSize }];
       });
     }
 
@@ -249,7 +252,7 @@ export const CtrlYzStorefront: React.FC<CtrlYzStorefrontProps> = ({
       <section className={`relative overflow-hidden ${isMockup ? 'py-10 px-4' : 'py-16 sm:py-24 px-4 sm:px-6'} bg-gradient-to-b from-[#0B0E14] via-[#0D121D] to-[#0B0E14] border-b border-white/5`}>
         {/* Subtle Watermark Apparel Texture */}
         <div className="absolute inset-0 opacity-15 pointer-events-none flex items-center justify-center">
-          <img
+          <SmartStoreImage
             src="/assets/products/ctrl-yz/product-2.webp"
             alt=""
             className="w-full h-full object-cover scale-125 filter grayscale blur-xs"
@@ -352,7 +355,7 @@ export const CtrlYzStorefront: React.FC<CtrlYzStorefrontProps> = ({
               >
                 {/* Large Product Image (Exact match to Screenshot 3) */}
                 <div className={`relative ${isMockup ? 'h-72 sm:h-80 rounded-2xl mb-3' : 'h-64 sm:h-72 rounded-2xl mb-4'} w-full overflow-hidden bg-black/50`}>
-                  <img
+                  <SmartStoreImage
                     src={product.imageUrl}
                     alt={product.name}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -479,7 +482,7 @@ export const CtrlYzStorefront: React.FC<CtrlYzStorefrontProps> = ({
 
             {/* Left Image Section */}
             <div className="w-full md:w-1/2 h-64 sm:h-80 md:h-auto relative overflow-hidden bg-black/50 shrink-0">
-              <img
+              <SmartStoreImage
                 src={selectedProduct.imageUrl}
                 alt={selectedProduct.name}
                 className="w-full h-full object-cover"
@@ -503,13 +506,14 @@ export const CtrlYzStorefront: React.FC<CtrlYzStorefrontProps> = ({
                   </div>
                 </div>
 
-                {/* Size Selector */}
+                {/* Size Selector — VariantPolicy-gated */}
+                {variantPolicyFor(selectedProduct).showSelector && (
                 <div>
                   <label className="text-xs font-bold text-slate-400 block mb-2 uppercase tracking-wider">
                     اختر المقاس (SELECT SIZE):
                   </label>
                   <div className="flex flex-wrap gap-2">
-                    {['M', 'L', 'XL', 'XXL', 'XXXL'].map((sz) => (
+                    {variantPolicyFor(selectedProduct).options.map((sz) => (
                       <button
                         key={sz}
                         onClick={() => {
@@ -527,6 +531,7 @@ export const CtrlYzStorefront: React.FC<CtrlYzStorefrontProps> = ({
                     ))}
                   </div>
                 </div>
+                )}
 
                 {/* Features Quality Checklist */}
                 <div className="space-y-2 border-t border-white/10 pt-3 text-xs font-bold text-slate-200">
@@ -552,7 +557,7 @@ export const CtrlYzStorefront: React.FC<CtrlYzStorefrontProps> = ({
                   className="w-full py-3.5 rounded-2xl bg-[#38BDF8] hover:bg-[#0EA5E9] text-black font-black text-xs sm:text-sm transition-all shadow-lg shadow-[#38BDF8]/20 flex items-center justify-center gap-2 active:scale-95"
                 >
                   <ShoppingCart className="w-4 h-4" />
-                  <span>إضافة إلى حقيبة التسوق ({selectedSize})</span>
+                  <span>إضافة إلى حقيبة التسوق{sanitizeCartSize(selectedProduct, selectedSize) ? ` (${sanitizeCartSize(selectedProduct, selectedSize)})` : ''}</span>
                 </button>
               </div>
             </div>
@@ -674,7 +679,7 @@ export const CtrlYzStorefront: React.FC<CtrlYzStorefrontProps> = ({
                   key={`${item.id}-${idx}`}
                   className={`${isMockup ? 'w-8 h-8' : 'w-11 h-11'} rounded-full border-2 border-slate-900 overflow-hidden relative shrink-0 shadow-md`}
                 >
-                  <img
+                  <SmartStoreImage
                     src={item.imageUrl}
                     alt={item.name}
                     className="w-full h-full object-cover"

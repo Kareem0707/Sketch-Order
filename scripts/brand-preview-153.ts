@@ -33,7 +33,7 @@
 //   npm run verify:brand-preview
 // Exit 0 + stats JSON on pass; exit 1 with every failure listed.
 
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import {
   STUDIO_TEMPLATES,
   DEFAULT_PRODUCTS_MAP,
@@ -180,7 +180,17 @@ if (!isBrandPreviewActiveLite(snapshot({ ...emptyPreview, niche: 'fashion', subS
 }
 
 // --- Niche mode -------------------------------------------------------------
-const engine = await ensureNicheEngineLoaded();
+const engine = await ensureNicheEngineLoaded('fashion');
+// Node has no import.meta.glob copy-bank loader: register the
+// fashion bank from disk, mirroring the browser lazy load (the
+// 40-row bank is what carries the adapted tail to 24 products;
+// the 18-row engine fallback alone now drops exhausted tail
+// rows instead of leaking native names).
+const { registerNicheCopyBank } = await import('../src/lib/nicheCopyBank');
+registerNicheCopyBank(
+  'fashion',
+  JSON.parse(readFileSync('src/data/niche-copy/fashion.json', 'utf8')),
+);
 if (!engine) fail('niche engine failed to load');
 let nicheResolved = 0;
 const nicheHeroes = new Set<string>();
@@ -195,7 +205,9 @@ if (engine) {
   };
   for (const meta of STUDIO_TEMPLATES) {
     const urls = nicheUrlsForTemplateLite(meta.id, nichePreview, emptyUrls);
-    if (urls.hero && urls.secondary && urls.products.length === 20 && new Set(urls.products).size === 20) {
+    // Integration G: niche slice carries 40 product spares
+    // (product cap) with exact-bucket rows leading; all distinct.
+    if (urls.hero && urls.secondary && urls.products.length >= 20 && new Set(urls.products).size === urls.products.length) {
       nicheResolved++;
       nicheHeroes.add(urls.hero);
     } else {

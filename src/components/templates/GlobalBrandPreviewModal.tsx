@@ -54,13 +54,28 @@ import {
   type GlobalBrandPreviewData,
   type PreviewProductItem,
 } from '../../context/GlobalBrandPreviewContext';
+// Blueprints/planner types: this modal is React.lazy(), so the
+// blueprint data loads only when the sheet opens — never in the
+// entry/storefront bundles (see data/template-blueprints.ts).
+import {
+  defaultVariantDecision,
+  type BrandPreviewPlan,
+} from '../../data/template-blueprints';
+import {
+  customMediaCacheKey,
+  normalizeCustomMediaImages,
+  normalizeCustomMediaMeta,
+  type CustomMediaImage,
+  type CustomMediaMeta,
+} from '../../lib/brandPreviewPlan';
 
 export interface GlobalBrandPreviewModalProps {
   /** Live catalogue size (dynamic — never hardcode). */
   templateCount: number;
   onClose: () => void;
-  /** Fired after a successful apply (TriggerBar shows the toast). */
-  onApplied?: () => void;
+  /** Fired after a successful apply (TriggerBar shows the toast;
+   *  message carries media feedback when there is any). */
+  onApplied?: (message?: string) => void;
 }
 
 const MAX_CATEGORIES = 4;
@@ -213,7 +228,67 @@ interface NicheAnalysis {
   description?: string;
   products?: PreviewProductItem[];
   source: 'ai' | 'local';
+  /** Gemini planner plan (10 specials, 24+ variants, 16-20
+   *  products, variant/media/custom-niche decisions). Null only on
+   *  the endpoint-down inline fallback. */
+  plan?: BrandPreviewPlan | null;
 }
+
+/** Defensive plan extraction: shape-check the counts the summary
+ *  pill and apply patch rely on; anything else is dropped, never
+ *  trusted blindly from the wire. */
+function extractPlan(raw: unknown): BrandPreviewPlan | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const root = raw as Record<string, unknown>;
+  const obj =
+    root.data && typeof root.data === 'object'
+      ? (root.data as Record<string, unknown>)
+      : root;
+  const candidate =
+    obj.plan && typeof obj.plan === 'object'
+      ? (obj.plan as Record<string, unknown>)
+      : obj;
+  const specials = candidate.specialTemplatePlans;
+  const variants = candidate.archetypeCopyVariants;
+  const products = candidate.products;
+  if (
+    !Array.isArray(specials) || specials.length !== 10 ||
+    !Array.isArray(variants) || variants.length < 24 ||
+    !Array.isArray(products) || products.length < 16 ||
+    !candidate.variantDecision || typeof candidate.variantDecision !== 'object' ||
+    !candidate.customNiche || typeof candidate.customNiche !== 'object' ||
+    !candidate.mediaDirective || typeof candidate.mediaDirective !== 'object'
+  ) {
+    return null;
+  }
+  return candidate as unknown as BrandPreviewPlan;
+}
+
+const ANALYZE_STEPS_AR = [
+  'قراءة وصف نشاطك (هو الأساس، قبل اختيار المجال)',
+  'تحديد مجالك المخصص وتسميته',
+  'تجهيز نصوص القوالب الخاصة العشرة',
+  'تجهيز نسخ عائلات القوالب والمنتجات',
+  'تجهيز كلمات بحث الصور المناسبة لمجالك',
+] as const;
+
+const APPLY_STEPS_AR = [
+  'حفظ بيانات متجرك',
+  'تطبيقها على كل القوالب',
+  'تجهيز القوالب الخاصة وعائلات القوالب',
+  'تجهيز صور مجالك المخصص',
+] as const;
+
+const CUSTOM_MEDIA_TIMEOUT_MS = 20000;
+
+/** Session cache for custom-niche-media results, keyed by the
+ *  plan cache key — re-analyze/apply with the same queries never
+ *  re-burns a Turnstile token or provider quota. The persisted
+ *  profile (customMediaImages) is the cross-session cache. */
+const customMediaSessionCache = new Map<
+  string,
+  { images: CustomMediaImage[]; meta: CustomMediaMeta }
+>();
 
 /** Deterministic local fallback when the analyze endpoint is down. */
 function analyzeNicheLocallyInline(storeName: string, description: string): NicheAnalysis {
@@ -351,7 +426,8 @@ function parseNicheAnalysis(
   const obj =
     root.data && typeof root.data === 'object' ? root.data : root;
   const sanitized = engine.sanitizeNicheAnalysis(obj);
-  return sanitized ? mapEngineAnalysis(sanitized, source) : null;
+  if (!sanitized) return null;
+  return { ...mapEngineAnalysis(sanitized, source), plan: extractPlan(raw) };
 }
 
 type TabId = 'identity' | 'images' | 'products' | 'contact';
@@ -391,6 +467,16 @@ interface Draft {
   nicheMatchImages: boolean;
   smartComplete: boolean;
   showStoreNameWithLogo: boolean;
+  /** Explicit variants toggle; null = auto policy (apparel/footwear
+   *  on, everything else off). */
+  variantsOverride: boolean | null;
+  /** Last planner plan; carried into apply as optional fields for
+   *  context/merge/media workers. */
+  plan: BrandPreviewPlan | null;
+  /** Custom-niche-media results for the plan queries (cached in
+   *  the profile at apply; bank backfills whatever they miss). */
+  customMediaImages?: CustomMediaImage[];
+  customMediaMeta?: CustomMediaMeta;
   /** Exact analysis-suggestion values filled into empty fields;
    *  purged on smartComplete off, merchant edits preserved. */
   suggestedFields?: BrandPreviewSuggestedFields;
@@ -420,6 +506,8 @@ const EMPTY_DRAFT: Draft = {
   nicheMatchImages: true,
   smartComplete: true,
   showStoreNameWithLogo: true,
+  variantsOverride: null,
+  plan: null,
 };
 
 /**
@@ -491,6 +579,11 @@ function draftFromData(data: GlobalBrandPreviewData | null | undefined): Draft {
     nicheMatchImages: typeof raw.nicheMatchImages === 'boolean' ? raw.nicheMatchImages : true,
     smartComplete: typeof raw.smartComplete === 'boolean' ? raw.smartComplete : true,
     showStoreNameWithLogo: raw.showStoreNameWithLogo !== false,
+    variantsOverride:
+      typeof raw.variantsOverride === 'boolean' ? raw.variantsOverride : null,
+    plan: extractPlan(raw.brandPreviewPlan ?? raw.plan ?? raw),
+    customMediaImages: normalizeCustomMediaImages(raw.customMediaImages),
+    customMediaMeta: normalizeCustomMediaMeta(raw.customMediaMeta),
     suggestedFields:
       raw.suggestedFields && typeof raw.suggestedFields === 'object'
         ? (raw.suggestedFields as BrandPreviewSuggestedFields)
@@ -509,12 +602,9 @@ function purgeSuggestedFromDraft(draft: Draft): Draft {
   if (tag.announcementBar && next.announcement === tag.announcementBar) {
     next.announcement = '';
   }
-  if (
-    tag.categories &&
-    next.categories.length === tag.categories.length &&
-    next.categories.every((c, i) => c === tag.categories?.[i])
-  ) {
-    next.categories = [];
+  if (tag.categories) {
+    const tagged = new Set(tag.categories);
+    next.categories = next.categories.filter((c) => !tagged.has(c));
   }
   if (tag.products) {
     next.products = next.products.filter(
@@ -525,6 +615,56 @@ function purgeSuggestedFromDraft(draft: Draft): Draft {
     );
   }
   return next;
+}
+
+/** Chip switch pre-apply (integration G): switching niche/subStyle
+ *  in the draft purges the previous analysis's ai draft — tagged
+ *  fields still equal to their suggestion, the planner plan and
+ *  its custom-media results — while merchant-typed/edited values
+ *  survive. The context switch purge is the committed-state twin;
+ *  this keeps the unapplied draft honest too. */
+function purgeAiDraftForSwitch(
+  draft: Draft,
+  niche: string,
+  subStyle: string,
+): Draft {
+  const tag = draft.suggestedFields;
+  const tagStale =
+    tag !== undefined &&
+    ((tag.niche !== undefined && tag.niche !== niche) ||
+      (tag.niche === niche &&
+        tag.subStyle !== undefined &&
+        tag.subStyle !== subStyle));
+  const planStale =
+    draft.plan !== null &&
+    draft.plan.customNiche.baseNiche !== '' &&
+    draft.plan.customNiche.baseNiche !== niche &&
+    !draft.plan.customNiche.briefOverrodeSelection;
+  // No stamp (legacy draft): a plan/tag from another niche is
+  // still stale when the chip actually changes niche.
+  const nicheChanged = draft.niche !== niche;
+  const subStyleChanged = draft.subStyle !== subStyle;
+  if (
+    !tagStale &&
+    !planStale &&
+    !((nicheChanged || subStyleChanged) && (tag || draft.plan))
+  ) {
+    return { ...draft, niche, subStyle };
+  }
+  const purged = purgeSuggestedFromDraft({
+    ...draft,
+    smartComplete: draft.smartComplete,
+  });
+  return {
+    ...purged,
+    smartComplete: draft.smartComplete,
+    niche,
+    subStyle,
+    plan: null,
+    customMediaImages: undefined,
+    customMediaMeta: undefined,
+    suggestedFields: undefined,
+  };
 }
 
 function newProductId(): string {
@@ -553,7 +693,15 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
   const [confirmClear, setConfirmClear] = useState(false);
   const [pasteSlot, setPasteSlot] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
+  const [analyzeStep, setAnalyzeStep] = useState(0);
+  const [applyStep, setApplyStep] = useState<number | null>(null);
   const [nicheStatus, setNicheStatus] = useState<string | null>(null);
+  const [mediaStatus, setMediaStatus] = useState<string | null>(null);
+  const mediaSeqRef = useRef(0);
+  const mediaResultRef = useRef<{
+    images: CustomMediaImage[];
+    meta: CustomMediaMeta;
+  } | null>(null);
   const [suggestedAccent, setSuggestedAccent] = useState<string | null>(null);
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const categoryInputRef = useRef<HTMLInputElement>(null);
@@ -573,6 +721,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
   latestPausedRef.current = paused;
   const cancelPendingAnalysis = () => {
     analyzeSeqRef.current += 1;
+    mediaSeqRef.current += 1;
     analyzeAbortRef.current?.abort();
     analyzeAbortRef.current = null;
     setAnalyzing(false);
@@ -608,12 +757,24 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
     setCategoryInput('');
     setConfirmClear(false);
     setNicheStatus(null);
+    setMediaStatus(null);
+    mediaResultRef.current = null;
     setSuggestedAccent(null);
     setErrors({
       form: 'البيانات اتغيّرت أو اتبدّل الحساب — راجع البيانات قبل التطبيق.',
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [generation]);
+
+  useEffect(() => {
+    if (!analyzing) return;
+    setAnalyzeStep(0);
+    const timer = window.setInterval(
+      () => setAnalyzeStep((step) => Math.min(step + 1, ANALYZE_STEPS_AR.length - 2)),
+      1600,
+    );
+    return () => window.clearInterval(timer);
+  }, [analyzing]);
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((prev) => ({ ...prev, [key]: value }));
@@ -715,10 +876,200 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
   };
 
 
+
+  /** Wait for a FRESH Turnstile token (tokens are single-use: the
+   *  analyze call consumed the previous one). Resets the widget
+   *  and polls; in monitor mode (no local block) a tokenless
+   *  request may proceed after a short grace period. Returns
+   *  undefined when proceeding tokenless, null when blocked. */
+  const waitFreshTurnstileToken = async (
+    usedToken: string | null,
+    timeoutMs = 10000,
+  ): Promise<string | undefined | null> => {
+    turnstileResetRef.current?.();
+    const deadline = Date.now() + timeoutMs;
+    const graceDeadline = Date.now() + 2500;
+    while (Date.now() < deadline) {
+      const token = turnstileTokenRef.current;
+      if (token && token !== usedToken) return token;
+      if (
+        Date.now() > graceDeadline &&
+        !turnstileLocalBlock(BRAND_PREVIEW_AI_LOCAL_ACTION, token)
+      ) {
+        return token && token !== usedToken ? token : undefined;
+      }
+      // eslint-disable-next-line no-await-in-loop
+      await new Promise((resolve) => window.setTimeout(resolve, 200));
+    }
+    return turnstileLocalBlock(
+      BRAND_PREVIEW_AI_LOCAL_ACTION,
+      turnstileTokenRef.current,
+    )
+      ? null
+      : undefined;
+  };
+
+  /**
+   * Custom-niche-media call (integration G): planner
+   * mediaDirective/imageSearchQueries -> POST
+   * /api/brand-preview/custom-niche-media with a fresh Turnstile
+   * token. Results cache in-session + in the draft/profile;
+   * the verified niche bank backfills at render whatever the
+   * providers could not cover. Failure never blocks analyze or
+   * apply — feedback says the bank is carrying the images.
+   * Returns the feedback line (also set as mediaStatus).
+   */
+  const fetchCustomMedia = async (input: {
+    plan: BrandPreviewPlan;
+    niche: string;
+    subStyle: string;
+    usedToken: string | null;
+    isCurrent: () => boolean;
+  }): Promise<string | null> => {
+    const queries =
+      input.plan.imageSearchQueries.length > 0
+        ? input.plan.imageSearchQueries
+        : input.plan.mediaDirective.queries.map((q) => q.query);
+    if (queries.length === 0) return null;
+    const brief = (draft.nicheBrief.trim() || draft.description.trim()).slice(0, 300);
+    const cacheKey = customMediaCacheKey({
+      niche: input.niche,
+      subStyle: input.subStyle,
+      brief,
+      queries,
+    });
+    const applyResult = (
+      images: CustomMediaImage[],
+      meta: CustomMediaMeta,
+      feedback: string,
+    ): string => {
+      mediaResultRef.current = { images, meta };
+      if (input.isCurrent()) {
+        setDraft((prev) => ({
+          ...prev,
+          customMediaImages: images,
+          customMediaMeta: meta,
+        }));
+        setMediaStatus(feedback);
+      }
+      return feedback;
+    };
+    const cached = customMediaSessionCache.get(cacheKey);
+    if (cached) {
+      return applyResult(
+        cached.images,
+        cached.meta,
+        `صور مجالك جاهزة من الكاش: ${cached.images.length} صورة هتتوزع على كل القوالب.`,
+      );
+    }
+    if (
+      draft.customMediaMeta?.cacheKey === cacheKey &&
+      draft.customMediaImages?.length
+    ) {
+      return applyResult(
+        draft.customMediaImages,
+        draft.customMediaMeta,
+        `صور مجالك محفوظة: ${draft.customMediaImages.length} صورة هتتوزع على كل القوالب.`,
+      );
+    }
+    const seq = ++mediaSeqRef.current;
+    setMediaStatus('جارٍ تجهيز صور مجالك المخصص…');
+    try {
+      const token = await waitFreshTurnstileToken(input.usedToken);
+      if (!input.isCurrent() || seq !== mediaSeqRef.current) return null;
+      if (token === null) {
+        const feedback =
+          'التحقق الأمني لسه بيجهّز، فصور المجال هتيجي من بنك الصور الموثّق دلوقتي — تقدر تعيد التحليل بعد لحظة.';
+        setMediaStatus(feedback);
+        return feedback;
+      }
+      const controller = new AbortController();
+      const timer = window.setTimeout(
+        () => controller.abort(),
+        CUSTOM_MEDIA_TIMEOUT_MS,
+      );
+      try {
+        const res = await fetch('/api/brand-preview/custom-niche-media', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { 'x-turnstile-token': token } : {}),
+          },
+          body: JSON.stringify({
+            storeName: draft.storeName.trim().slice(0, 80),
+            brief,
+            description: brief,
+            niche: input.niche,
+            subStyle: input.subStyle || undefined,
+            queries: queries.slice(0, 6),
+            categories: draft.categories,
+            products: draft.products
+              .map((prod) => prod.title.trim())
+              .filter(Boolean)
+              .slice(0, 12),
+            targetCount: 48,
+            orientation:
+              input.plan.mediaDirective.orientation === 'mixed'
+                ? 'any'
+                : input.plan.mediaDirective.orientation,
+            turnstileToken: token,
+            lang: 'ar',
+          }),
+          signal: controller.signal,
+        });
+        if (!res.ok) throw new Error(`custom-niche-media ${res.status}`);
+        const payload = (await res.json().catch(() => null)) as
+          | Record<string, unknown>
+          | null;
+        const images = normalizeCustomMediaImages(payload?.images) ?? [];
+        if (!input.isCurrent() || seq !== mediaSeqRef.current) return null;
+        if (images.length === 0) throw new Error('custom-niche-media: no images');
+        const meta: CustomMediaMeta = {
+          cacheKey,
+          source:
+            typeof payload?.source === 'string' ? payload.source : 'providers',
+          cached: payload?.cached === true,
+          backfilled:
+            typeof payload?.backfilled === 'number' ? payload.backfilled : 0,
+          count: images.length,
+          fetchedAt: Date.now(),
+        };
+        customMediaSessionCache.set(cacheKey, { images, meta });
+        const feedback =
+          meta.source === 'niche-bank'
+            ? `جهّزنا ${images.length} صورة من بنك صور مجالك الموثّق، هتتوزع على كل القوالب.`
+            : `جهّزنا ${images.length} صورة لمجالك المخصص${meta.backfilled > 0 ? ` (منها ${meta.backfilled} من بنك الصور الموثّق)` : ''}، هتتوزع على كل القوالب.`;
+        return applyResult(images, meta, feedback);
+      } finally {
+        window.clearTimeout(timer);
+        // Single-use token spent: mint the next one.
+        turnstileResetRef.current?.();
+      }
+    } catch {
+      if (!input.isCurrent() || seq !== mediaSeqRef.current) return null;
+      const feedback =
+        'معرفناش نجيب صور مخصصة دلوقتي، فصور مجالك هتيجي من بنك الصور الموثّق — القوالب هتتكيّف عادي.';
+      setMediaStatus(feedback);
+      return feedback;
+    }
+  };
+
   const applyNicheAnalysis = (result: NicheAnalysis) => {
     setDraft((prev) => {
+      // Analysis landed on a different niche than the draft's ai
+      // tag: purge the old niche's unedited suggestions first so
+      // they never leak into (or get baked under) the new niche.
+      const base =
+        prev.suggestedFields &&
+        prev.suggestedFields.niche !== undefined &&
+        prev.suggestedFields.niche !== result.niche
+          ? {
+              ...purgeSuggestedFromDraft(prev),
+              smartComplete: prev.smartComplete,
+            }
+          : prev;
       const next: Draft = {
-        ...prev,
+        ...base,
         niche: result.niche,
         subStyle:
           result.subStyle &&
@@ -730,7 +1081,18 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
         // Fill only what is still empty — never overwrite the merchant.
         // Tag exactly what analysis filled: suggestions are not baked
         // permanently; smartComplete off purges unedited tagged values.
-        const tag: BrandPreviewSuggestedFields = { ...prev.suggestedFields };
+        // The tag is stamped with the niche/subStyle it ran for, so
+        // a later chip switch (draft or committed) purges it as
+        // stale instead of leaking into the new niche.
+        const tag: BrandPreviewSuggestedFields = {
+          // Same-niche re-analysis keeps still-matching tags so a
+          // later smartComplete-off still purges them.
+          ...(base.suggestedFields?.niche === result.niche
+            ? base.suggestedFields
+            : {}),
+          niche: result.niche,
+          ...(next.subStyle ? { subStyle: next.subStyle } : {}),
+        };
         if (!next.heroTitle.trim() && result.heroTitle) {
           next.heroTitle = result.heroTitle;
           tag.heroTitle = result.heroTitle;
@@ -753,16 +1115,31 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
         }
         next.suggestedFields = tag;
       }
-      return next;
+      return {
+        ...next,
+        // A fresh plan replaces the old one; a local (plan-less)
+        // analysis for a different niche drops the stale plan.
+        plan:
+          result.plan ??
+          (prev.niche === result.niche ? prev.plan : null),
+        ...(result.plan && result.plan !== prev.plan
+          ? { customMediaImages: undefined, customMediaMeta: undefined }
+          : {}),
+      };
     });
+    setAnalyzeStep(ANALYZE_STEPS_AR.length - 1);
     setSuggestedAccent(
       result.accentColor && result.accentColor !== draft.accentColor ? result.accentColor : null,
     );
     const sub = result.subStyle ? ` — ${subStyleLabel(result.niche, result.subStyle)}` : '';
+    const custom = result.plan?.customNiche;
+    const customNote = custom
+      ? ` مجالك المخصص: «${custom.labelAr}»${custom.briefOverrodeSelection ? ' — وصفك تقدّم على اختيار المجال اليدوي.' : '.'}`
+      : '';
     setNicheStatus(
       result.source === 'ai'
-        ? `تم تحليل نشاطك: ${nicheLabel(result.niche)}${sub}. راجع البيانات واضغط تطبيق.`
-        : `التحليل الذكي مش متاح دلوقتي، فاستخدمنا تحليلًا محليًا سريعًا: ${nicheLabel(result.niche)}${sub}. تقدر تغيّر المجال يدويًا.`,
+        ? `تم تحليل نشاطك: ${nicheLabel(result.niche)}${sub}.${customNote} راجع البيانات واضغط تطبيق.`
+        : `التحليل الذكي مش متاح دلوقتي، فاستخدمنا تحليلًا محليًا سريعًا: ${nicheLabel(result.niche)}${sub}.${customNote} تقدر تغيّر المجال يدويًا.`,
     );
   };
 
@@ -839,10 +1216,18 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
           },
           body: JSON.stringify({
             storeName,
+            // Brief is PRIMARY; selected niche is only a hint.
+            brief,
             description: brief,
+            selectedNiche: draft.niche || undefined,
+            selectedSubStyle: draft.subStyle || undefined,
+            categories: draft.categories,
+            productTitles: draft.products
+              .map((prod) => prod.title.trim())
+              .filter(Boolean)
+              .slice(0, 12),
+            variantsOverride: draft.variantsOverride,
             turnstileToken: token,
-            // Gemini customizes copy/products for this merchant;
-            // Arabic-first surface (no English hero leak).
             lang: 'ar',
             customize: true,
           }),
@@ -859,7 +1244,21 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
         if (!parsed) throw new Error('analyze-niche: unusable payload');
         // Late response after clear/pause/switch: discard, the
         // cleared draft must stay cleared.
-        if (isCurrent()) applyNicheAnalysis(parsed);
+        if (isCurrent()) {
+          applyNicheAnalysis(parsed);
+          // Planner queries -> custom-niche-media with a FRESH
+          // Turnstile token (the analyze token is spent). Bank
+          // backfills at render; failure only changes feedback.
+          if (parsed.plan && draft.nicheMatchImages) {
+            await fetchCustomMedia({
+              plan: parsed.plan,
+              niche: parsed.niche,
+              subStyle: parsed.subStyle,
+              usedToken: token ?? null,
+              isCurrent,
+            });
+          }
+        }
       } catch {
         // Cancelled by clear/pause/unmount: stay silent — falling
         // back to local here would resurrect the cleared draft.
@@ -952,7 +1351,8 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
     void Promise.resolve(setProductImage(id, null)).catch(() => undefined);
   };
 
-  const apply = () => {
+  const apply = async () => {
+    if (applyStep !== null) return;
     // Social links must belong to their own network (@handle is
     // expanded to that network's domain); a wrong-domain link is a
     // visible error here, never silently dropped at apply time.
@@ -981,6 +1381,41 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
     // Applying commits the current draft; a late analysis result
     // must not mutate it afterwards.
     cancelPendingAnalysis();
+    // Custom-niche-media at apply (integration G): a plan whose
+    // images were not fetched at analyze time (stored draft,
+    // token wait, earlier failure) fetches now with a fresh
+    // Turnstile token; cache hits skip the call entirely. The
+    // bank backfills at render on any failure.
+    let mediaFeedback: string | null = mediaStatus;
+    let customMediaImages = draft.customMediaImages;
+    let customMediaMeta = draft.customMediaMeta;
+    if (draft.plan && draft.nicheMatchImages && draft.niche) {
+      const queries =
+        draft.plan.imageSearchQueries.length > 0
+          ? draft.plan.imageSearchQueries
+          : draft.plan.mediaDirective.queries.map((q) => q.query);
+      const cacheKey = customMediaCacheKey({
+        niche: draft.niche,
+        subStyle: draft.subStyle,
+        brief: (draft.nicheBrief.trim() || draft.description.trim()).slice(0, 300),
+        queries,
+      });
+      if (customMediaMeta?.cacheKey !== cacheKey || !customMediaImages?.length) {
+        setApplyStep(APPLY_STEPS_AR.length - 1);
+        const applyGeneration = generationRef.current;
+        mediaFeedback = await fetchCustomMedia({
+          plan: draft.plan,
+          niche: draft.niche,
+          subStyle: draft.subStyle,
+          usedToken: null,
+          isCurrent: () => generationRef.current === applyGeneration,
+        });
+        if (mediaResultRef.current?.meta.cacheKey === cacheKey) {
+          customMediaImages = mediaResultRef.current.images;
+          customMediaMeta = mediaResultRef.current.meta;
+        }
+      }
+    }
     const patch = {
       storeName: draft.storeName.trim(),
       heroTitle: effective.heroTitle.trim(),
@@ -1019,12 +1454,34 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       smartComplete: draft.smartComplete,
       showStoreNameWithLogo: draft.showStoreNameWithLogo,
       suggestedFields: draft.smartComplete ? draft.suggestedFields : undefined,
+      // Planner plan (optional fields — context/merge/media workers
+      // consume what they support; unknown fields are inert).
+      variantsOverride: draft.variantsOverride,
+      variantsEnabled: effectiveVariants.enabled,
+      variantDecision: draft.plan?.variantDecision ?? effectiveVariants,
+      customNiche: draft.plan?.customNiche,
+      customNicheLabel: draft.plan?.customNiche.labelAr,
+      mediaDirective: draft.plan?.mediaDirective,
+      imageSearchQueries: draft.plan?.imageSearchQueries,
+      specialTemplatePlans: draft.plan?.specialTemplatePlans,
+      archetypeCopyVariants: draft.plan?.archetypeCopyVariants,
+      brandPreviewPlan: draft.plan ?? undefined,
+      customMediaImages: draft.plan ? customMediaImages : undefined,
+      customMediaMeta: draft.plan ? customMediaMeta : undefined,
     };
+    // Apply-to-all feedback: staged Arabic steps while the profile
+    // commits and the catalogue behind the sheet re-renders.
+    for (let step = 0; step < APPLY_STEPS_AR.length; step += 1) {
+      setApplyStep(step);
+      // eslint-disable-next-line no-await-in-loop
+      await new Promise((resolve) => window.setTimeout(resolve, 240));
+    }
     const applied = update(
       patch as Partial<GlobalBrandPreviewData>,
       generationRef.current,
     );
     if (!applied) {
+      setApplyStep(null);
       setErrors((prev) => ({
         ...prev,
         form: 'البيانات اتغيّرت أو اتبدّل الحساب — راجع البيانات قبل التطبيق.',
@@ -1034,10 +1491,23 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
     // Paused rule: «تطبيق» unpauses — applying means "show this on
     // the templates", never an applied-but-invisible profile.
     if (paused) setPaused(false);
-    onApplied?.();
+    onApplied?.(
+      mediaFeedback
+        ? `تم تطبيق بيانات متجرك على الـ${templateCount} قالب. ${mediaFeedback}`
+        : undefined,
+    );
     onClose();
   };
 
+  const effectiveVariants =
+    draft.variantsOverride === null && draft.plan
+      ? draft.plan.variantDecision
+      : defaultVariantDecision({
+          niche: draft.niche || null,
+          subStyle: draft.subStyle || null,
+          brief: draft.nicheBrief || draft.description,
+          override: draft.variantsOverride,
+        });
   const committedClearCounts = brandPreviewClearCounts({ data });
   const clearCounts = {
     products: Math.max(
@@ -1057,7 +1527,10 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
     generationRef.current = generation + 1;
     clearAll();
     setDraft(EMPTY_DRAFT);
+    setApplyStep(null);
+    setAnalyzeStep(0);
     setNicheStatus(null);
+    setMediaStatus(null);
     setSuggestedAccent(null);
     setCategoryInput('');
     setErrors({});
@@ -1225,14 +1698,22 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                       type="button"
                       aria-pressed={selected}
                       onClick={() => {
-                        setDraft((prev) => ({
-                          ...prev,
-                          niche: selected ? '' : niche.id,
-                          subStyle: selected ? '' : prev.niche === niche.id ? prev.subStyle : '',
-                          // Preserve the merchant's niche-image toggle:
-                          // selecting a niche never re-enables it.
-                          nicheMatchImages: prev.nicheMatchImages,
-                        }));
+                        // Chip switch pre-apply purges the old
+                        // niche's ai draft (tagged suggestions,
+                        // plan, custom media); merchant values stay.
+                        setDraft((prev) =>
+                          purgeAiDraftForSwitch(
+                            prev,
+                            selected ? '' : niche.id,
+                            selected
+                              ? ''
+                              : prev.niche === niche.id
+                                ? prev.subStyle
+                                : '',
+                          ),
+                        );
+                        setMediaStatus(null);
+                        setSuggestedAccent(null);
                         setNicheStatus(
                           selected
                             ? null
@@ -1263,7 +1744,16 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                           key={sub.id}
                           type="button"
                           aria-pressed={selected}
-                          onClick={() => set('subStyle', selected ? '' : sub.id)}
+                          onClick={() => {
+                            setDraft((prev) =>
+                              purgeAiDraftForSwitch(
+                                prev,
+                                prev.niche,
+                                selected ? '' : sub.id,
+                              ),
+                            );
+                            setMediaStatus(null);
+                          }}
                           className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-bold transition ${
                             selected
                               ? 'border-[#EA580C] bg-[#EA580C]/10 text-[#C2410C] dark:text-[#FDBA74]'
@@ -1289,6 +1779,9 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                   onChange={(e) => set('nicheBrief', e.target.value)}
                   placeholder="مثال: ببيع ملابس شبابي ستريت وير أونلاين"
                 />
+                <p className={hintClass}>
+                  وصفك هو الأساس في التحليل — لو كتبت وصف مختلف عن المجال اللي اخترته، هنمشي ورا وصفك ونسمّي مجالك المخصص منه.
+                </p>
               </div>
               <TurnstileWidget
                 action={BRAND_PREVIEW_AI_ACTION}
@@ -1313,6 +1806,92 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                 )}
                 {analyzing ? 'جارٍ تحليل نشاطك…' : 'تحليل نشاطي بالذكاء الاصطناعي وتكملة القوالب'}
               </button>
+              {analyzing && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  aria-label="خطوات تحليل النشاط"
+                  className="mt-3 rounded-2xl bg-black/[0.03] px-4 py-3 dark:bg-white/5"
+                >
+                  <div
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={ANALYZE_STEPS_AR.length}
+                    aria-valuenow={analyzeStep + 1}
+                    className="mb-2.5 h-2 overflow-hidden rounded-full bg-black/10 dark:bg-white/15"
+                  >
+                    <div
+                      className="h-full rounded-full bg-[#F97316] transition-all duration-500"
+                      style={{ width: `${((analyzeStep + 1) / ANALYZE_STEPS_AR.length) * 100}%` }}
+                    />
+                  </div>
+                  <ol className="space-y-1.5">
+                    {ANALYZE_STEPS_AR.map((step, i) => (
+                      <li
+                        key={step}
+                        className={`flex items-center gap-2 text-sm font-semibold leading-6 ${
+                          i < analyzeStep
+                            ? 'text-[#15803D] dark:text-[#4ADE80]'
+                            : i === analyzeStep
+                              ? 'text-[#141517] dark:text-white'
+                              : 'text-[#5A5E68]/70 dark:text-white/40'
+                        }`}
+                      >
+                        {i < analyzeStep ? (
+                          <Check size={16} aria-hidden />
+                        ) : i === analyzeStep ? (
+                          <Loader2 size={16} className="animate-spin" aria-hidden />
+                        ) : (
+                          <span className="inline-block h-4 w-4 rounded-full border border-current opacity-50" aria-hidden />
+                        )}
+                        {step}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+              {!analyzing && draft.plan && (
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className="mt-3 flex flex-wrap items-center gap-1.5 text-sm font-bold leading-6"
+                >
+                  <span className="rounded-full bg-[#C2410C] px-3 py-1 text-white">
+                    {draft.plan.customNiche.pillAr}
+                  </span>
+                  <span className="rounded-full bg-[#F97316]/15 px-3 py-1 text-[#9A3412] dark:text-[#FDBA74]">
+                    هيتطبق على {templateCount} قالب
+                  </span>
+                  <span className="rounded-full bg-black/[0.05] px-3 py-1 dark:bg-white/10">
+                    {draft.plan.specialTemplatePlans.length} قوالب خاصة
+                  </span>
+                  <span className="rounded-full bg-black/[0.05] px-3 py-1 dark:bg-white/10">
+                    {draft.plan.archetypeCopyVariants.length} نسخة عائلات
+                  </span>
+                  <span className="rounded-full bg-black/[0.05] px-3 py-1 dark:bg-white/10">
+                    {draft.plan.products.length} منتج
+                  </span>
+                  <span className="rounded-full bg-black/[0.05] px-3 py-1 dark:bg-white/10">
+                    {draft.plan.imageSearchQueries.length} بحث صور لمجالك
+                  </span>
+                  <span className="rounded-full bg-black/[0.05] px-3 py-1 dark:bg-white/10">
+                    المقاسات والألوان {effectiveVariants.enabled ? 'شغالة' : 'متوقفة'}
+                    {draft.variantsOverride === null ? ' (تلقائي)' : ' (يدوي)'}
+                  </span>
+                </p>
+              )}
+              {mediaStatus && (
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className="mt-3 rounded-2xl bg-black/[0.03] px-4 py-3 text-sm font-semibold leading-6 dark:bg-white/5"
+                >
+                  {mediaStatus}
+                  {draft.customMediaImages?.length
+                    ? ` (${draft.customMediaImages.length} صورة جاهزة للتوزيع على القوالب)`
+                    : ''}
+                </p>
+              )}
               {nicheStatus && (
                 <p
                   role="status"
@@ -1378,6 +1957,21 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                     draft.smartComplete
                       ? setDraft((prev) => purgeSuggestedFromDraft(prev))
                       : set('smartComplete', true),
+                )}
+                {renderToggle(
+                  'المقاسات والألوان (المتغيرات)',
+                  `${effectiveVariants.reasonAr}${draft.variantsOverride === null ? ' الوضع الحالي: تلقائي.' : ' الوضع الحالي: يدوي.'}`,
+                  effectiveVariants.enabled,
+                  () => set('variantsOverride', !effectiveVariants.enabled),
+                )}
+                {draft.variantsOverride !== null && (
+                  <button
+                    type="button"
+                    onClick={() => set('variantsOverride', null)}
+                    className="inline-flex min-h-11 items-center rounded-full border border-black/15 px-4 text-sm font-bold transition hover:border-[#F97316] dark:border-white/20"
+                  >
+                    رجوع للوضع التلقائي للمقاسات والألوان
+                  </button>
                 )}
               </div>
             </fieldset>
@@ -2065,13 +2659,44 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
             </button>
           )}
         </div>
+        {applyStep !== null && (
+          <div role="status" aria-live="polite" className="mb-2.5">
+            <div
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={APPLY_STEPS_AR.length}
+              aria-valuenow={applyStep + 1}
+              aria-label="خطوات التطبيق على القوالب"
+              className="mb-1.5 h-2 overflow-hidden rounded-full bg-black/10 dark:bg-white/15"
+            >
+              <div
+                className="h-full rounded-full bg-[#F97316] transition-all duration-300"
+                style={{ width: `${((applyStep + 1) / APPLY_STEPS_AR.length) * 100}%` }}
+              />
+            </div>
+            <p className="text-sm font-bold leading-6">
+              {APPLY_STEPS_AR[applyStep]}
+              {applyStep === 1 ? ` (${templateCount} قالب)` : ''}…
+              {draft.plan
+                ? ` ${draft.plan.customNiche.pillAr} • ${draft.plan.specialTemplatePlans.length} قوالب خاصة • ${draft.plan.archetypeCopyVariants.length} نسخة عائلات`
+                : ''}
+            </p>
+          </div>
+        )}
         <button
           type="button"
-          onClick={apply}
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#C2410C] px-5 text-base font-bold text-white shadow-lg shadow-[#C2410C]/25 transition hover:bg-[#9A3412] active:scale-[0.99]"
+          disabled={applyStep !== null}
+          onClick={() => void apply()}
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#C2410C] px-5 text-base font-bold text-white shadow-lg shadow-[#C2410C]/25 transition hover:bg-[#9A3412] active:scale-[0.99] disabled:opacity-60"
         >
-          <Check size={20} aria-hidden />
-          تطبيق على الـ{templateCount} قالب الآن
+          {applyStep !== null ? (
+            <Loader2 size={20} className="animate-spin" aria-hidden />
+          ) : (
+            <Check size={20} aria-hidden />
+          )}
+          {applyStep !== null
+            ? `${APPLY_STEPS_AR[applyStep]}…`
+            : `تطبيق على الـ${templateCount} قالب الآن`}
         </button>
       </div>
     </AccessibleModal>

@@ -54,6 +54,7 @@ import type {
 import { CountUp } from './CountUp';
 import { useShippingSettings } from './shippingSettingsContext';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export interface SafoCanvasProps {
   products: CustomProduct[];
   currency: string;
@@ -1011,7 +1012,7 @@ export const SafoCanvas: React.FC<SafoCanvasProps> = ({
             <div className="safo-cart-list">
               {cart.map((item, i) => (
                 <div key={`${item.id}-${i}`} className="safo-cart-row">
-                  <img src={item.imageUrl} alt={item.name} className="safo-cart-thumb" />
+                  <SmartStoreImage src={item.imageUrl} alt={item.name} className="safo-cart-thumb" />
                   <div className="safo-cart-info">
                     <p className="safo-cart-name">{item.name}</p>
                     <p className="safo-cart-price">{fmt(item.price * item.quantity)}</p>
@@ -1047,7 +1048,7 @@ export const SafoCanvas: React.FC<SafoCanvasProps> = ({
 
           {!towelInCart && (
             <button type="button" className="safo-upsell" onClick={() => onAddToCart(SAFO_CONFIG.towelUpsell)}>
-              <img src={SAFO_CONFIG.towelUpsell.imageUrl} alt={SAFO_CONFIG.towelUpsell.name} />
+              <SmartStoreImage src={SAFO_CONFIG.towelUpsell.imageUrl} alt={SAFO_CONFIG.towelUpsell.name} />
               <span className="safo-upsell-text">
                 <b>أضف بضغطة واحدة: {SAFO_CONFIG.towelUpsell.name}</b>
                 <span>{fmt(SAFO_CONFIG.towelUpsell.price)} — رفيق روتينك اليومي</span>
@@ -1111,7 +1112,7 @@ export const SafoCanvas: React.FC<SafoCanvasProps> = ({
     return (
       <div className="safo-panel-scroll">
         <div className="safo-detail-head">
-          <img src={active.imageUrl} alt={active.name} className="safo-detail-thumb" />
+          <SmartStoreImage src={active.imageUrl} alt={active.name} className="safo-detail-thumb" />
           <div>
             <h3 className="safo-detail-title">{active.name}</h3>
             <p className="safo-detail-rating">
@@ -1471,7 +1472,7 @@ export const SafoCanvas: React.FC<SafoCanvasProps> = ({
                 aria-label={`${p.name} — ${fmt(p.price)}`}
               >
                 <span className="safo-node-ring" aria-hidden="true" />
-                <img
+                <SmartStoreImage
                   src={p.imageUrl}
                   alt={p.name}
                   className="safo-node-img"
@@ -1596,7 +1597,7 @@ export const SafoCanvas: React.FC<SafoCanvasProps> = ({
           <div className="safo-list-grid">
             {listProducts.map((p) => (
               <button key={p.id} type="button" className="safo-list-card" onClick={() => focusProduct(p, true)}>
-                <img src={p.imageUrl} alt={p.name} loading="lazy" />
+                <SmartStoreImage src={p.imageUrl} alt={p.name} loading="lazy" />
                 <span className="safo-list-card-body" style={{ display: 'block' }}>
                   <span className="safo-list-card-name" style={{ display: 'block' }}>{p.name}</span>
                   <span className="safo-list-card-price" style={{ display: 'block' }}>{fmt(p.price)}</span>
@@ -1852,7 +1853,7 @@ export const SafoCanvas: React.FC<SafoCanvasProps> = ({
               <p className="safo-spot-sec">المنتجات</p>
               {spotResults.products.map((p) => (
                 <button key={p.id} type="button" className="safo-spot-item" onClick={() => runSpotProduct(p)}>
-                  <img src={p.imageUrl} alt="" />
+                  <SmartStoreImage src={p.imageUrl} alt="" />
                   <span>
                     {p.name} — {fmt(p.price)}
                   </span>

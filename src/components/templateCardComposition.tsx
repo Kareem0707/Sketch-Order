@@ -47,7 +47,7 @@
 // scaling, no new libraries; hover motion is transform-only and disabled
 // under prefers-reduced-motion.
 
-import React, { Suspense, createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ensureGoogleFontsLoaded, storeThemeVars } from '../utils/dynamic-fonts';
 import {
   ArrowLeft,
@@ -113,7 +113,8 @@ import { CopyOverrideBoundary } from './storefront/CopyOverrideBoundary';
 import { motion, useAnimationControls, useReducedMotion, type Variants } from 'motion/react';
 import { demoCategoryMatches, scrollDemoTo, useDemoStore } from './storefront/DemoStoreContext';
 import { Realistic3DIPhoneFrame } from './hardware/Realistic3DIPhoneFrame';
-import { SmartStoreImage, type SmartStoreImageProps } from './storefront/SmartStoreImage';
+import { CoverImageSlotContext, SmartStoreImage, type SmartStoreImageProps } from './storefront/SmartStoreImage';
+import { AutoFitStaticContext } from './storefront/AutoFitText';
 import { CrossfadeStoreImage, ProductCardBadge, VariantSwatchRow, useVariantSelection } from './storefront/ProductVariantBits';
 import { isSoldOut } from './storefront/productVariants';
 import { SmartHeroBanner, type SmartHeroAlign, type SmartHeroScrim } from './storefront/SmartHeroBanner';
@@ -166,6 +167,9 @@ import {
   isBrandPreviewActiveLite as isBrandPreviewActive,
   mergePreviewProductsLite as mergePreviewProducts,
   adaptationOverridesLite,
+  getBrandPreviewCacheEpoch,
+  heroLinesForCopy,
+  isStaleAiTag,
   nicheSuggestionCopyLite,
   nicheUrlsForTemplateLite,
   subscribeBrandPreviewLite,
@@ -177,6 +181,8 @@ import {
 } from '../lib/brandPreviewNicheMatch';
 import { ImageOverrideBoundary } from './storefront/ImageOverrideBoundary';
 import { deriveActiveCategories } from '../lib/activeCategories';
+import { variantPolicyFor, sanitizeCartSize } from '../utils/variantPolicy';
+import { archetypeFamilyForTemplate, widgetCopyOverrides } from '../lib/brandPreviewPlan';
 
 // ---------------------------------------------------------------------------
 // Cover-mini image context (Module 2 blur fix, 2026-12-15).
@@ -193,12 +199,13 @@ import { deriveActiveCategories } from '../lib/activeCategories';
 // collage) the context is false and each call site keeps its own slot
 // byte-identically.
 // ---------------------------------------------------------------------------
-const CoverMiniContext = createContext(false);
-
-const CoverSmartImage: React.FC<SmartStoreImageProps> = (props) => {
-  const coverMini = useContext(CoverMiniContext);
-  return <SmartStoreImage {...props} slot={coverMini ? 'cover-mini' : props.slot} />;
-};
+// Cover slot forcing now lives in SmartStoreImage itself
+// (CoverImageSlotContext) so paradigm/Special heroes rendered
+// directly inside a cover are forced too, not just CoverSmartImage
+// call sites. This alias keeps existing call sites unchanged.
+const CoverSmartImage: React.FC<SmartStoreImageProps> = (props) => (
+  <SmartStoreImage {...props} />
+);
 
 // ---------------------------------------------------------------------------
 // Colour helpers — moved to src/utils/theme-contrast.ts (Module 3,
@@ -273,6 +280,10 @@ export interface TemplateCardTheme {
   /** Off-niche Brand Preview adaptation is running on this card
    *  («مُكيّف لمجالك» badge). Absent/false = native or same-niche. */
   brandAdapted?: boolean;
+  /** Merchant niche when adapted — variant policy must judge
+   *  products by THIS niche, not the template's native one
+   *  (food portions on a fashion template, never M/L/XL). */
+  brandNiche?: string;
   whatsappNumber?: string;
   announcementText?: string;
   locationText?: string;
@@ -284,9 +295,21 @@ export interface TemplateCardTheme {
   /** Adapted hero fields: coverHeroProps must never fall back to
    *  native eo.heroLine/categoryBadge/description when adapted. */
   brandHeadline?: string;
+  /** Dedicated Special hero lines (preview heroLine1/2 or copy
+   *  variant) — hero display lines read these, never categories. */
+  brandHeroLine1?: string;
+  brandHeroLine2?: string;
+  /** Niche-identity cache epoch at theme build (switch invalidation). */
+  brandCacheEpoch?: number;
   brandEyebrow?: string;
   brandSubtitle?: string;
   brandCta?: string;
+  /** Planner announcement (Special plan / archetype variant). */
+  brandAnnouncement?: string;
+  /** Planner widget copy keyed by widget id (Special plans). */
+  brandWidgetCopy?: Record<string, string>;
+  /** Custom niche pill («ملابس شبابي ستريت وير») for card footer. */
+  brandCustomNichePill?: string;
 }
 
 /**
@@ -371,17 +394,42 @@ export function templateCardTheme(
       template.category,
     );
     const adapted = isBrandPreviewAdapted(relation, d.nicheMatchImages);
-    const suggestionCopy = nicheSuggestionCopyLite(d, relation, template.id);
-    // Merchant-typed hero title beats suggested description.
+    const archetypeFamily = archetypeFamilyForTemplate({
+      templateId: template.id,
+      layoutFamily: family,
+      heroAxis: axes.hero,
+      productsAxis: axes.products,
+      niche: d.niche,
+    });
+    const suggestionCopy = nicheSuggestionCopyLite(
+      d, relation, template.id, archetypeFamily,
+    );
+    // Planner plan copy is merchant-specific and renders even
+    // same-niche; bank/adaptation copy stays adapted-only.
+    const copyActive = adapted || Boolean(suggestionCopy?.planSource);
+    // Stale ai_auto copy (tag stamped for another niche) never
+    // renders; merchant-typed hero title beats suggested copy.
+    const staleAi = isStaleAiTag(d);
+    const freshField = (
+      field: 'heroTitle' | 'description' | 'heroLine1' | 'heroLine2',
+    ): string | undefined => {
+      const value = clean(d[field]);
+      if (!value) return undefined;
+      if (staleAi && d.fieldSources?.[field] === 'ai_auto') return undefined;
+      return value;
+    };
     const merchantHero =
-      clean(d.heroTitle) && clean(d.heroTitle) !== clean(d.suggestedFields?.heroTitle)
+      freshField('heroTitle') &&
+      (d.fieldSources?.heroTitle === 'user' ||
+        (d.fieldSources?.heroTitle === undefined &&
+          clean(d.heroTitle) !== clean(d.suggestedFields?.heroTitle)))
         ? clean(d.heroTitle)
         : undefined;
     bpTagline =
       merchantHero ||
-      clean(d.description) ||
-      clean(d.heroTitle) ||
-      (adapted ? suggestionCopy?.description : undefined);
+      freshField('description') ||
+      freshField('heroTitle') ||
+      (copyActive ? suggestionCopy?.description : undefined);
     // Per-template niche slice (seeded on template.id): covers/home/
     // demo must not all show the brand-seeded derived hero/secondary.
     const nicheUrls = nicheUrlsForTemplateLite(template.id, d, bp.urls, relation);
@@ -389,9 +437,13 @@ export function templateCardTheme(
     const secondaryUrl = nicheUrls.secondary;
     bpPreviewImage = heroUrl;
     const headline =
-      clean(d.heroTitle) ||
-      clean(d.description) ||
-      (adapted ? suggestionCopy?.heroTitle : undefined);
+      freshField('heroTitle') ||
+      freshField('description') ||
+      (copyActive ? suggestionCopy?.heroTitle : undefined);
+    const heroLines = heroLinesForCopy(headline, {
+      heroLine1: freshField('heroLine1') ?? suggestionCopy?.heroLine1,
+      heroLine2: freshField('heroLine2') ?? suggestionCopy?.heroLine2,
+    });
     // Locked Special templates keep their own typography: the
     // merchant font never applies to a Special preview (accent and
     // copy/images still carry — those are the editable slots).
@@ -402,8 +454,14 @@ export function templateCardTheme(
     // read (categoryBadge/tag/eo heroLine+CTA+marquee) carries the
     // merchant niche, so no off-niche/admin text survives in any
     // eyebrow, chip, announcement or CTA slot.
-    const adaptedEyebrow = adapted
+    // Category badge legitimately carries a category; the tag /
+    // eyebrow slots carry the copy variant's eyebrow — categories
+    // must not splice into hero/eyebrow lines.
+    const adaptedCategoryBadge = adapted
       ? d.categories?.find((c) => c.trim()) || suggestionCopy?.categories[0]
+      : undefined;
+    const adaptedEyebrow = adapted
+      ? d.customNiche?.pillAr || suggestionCopy?.eyebrow || headline
       : undefined;
     const mergedTemplate: StudioTemplateMeta = {
       ...template,
@@ -411,19 +469,28 @@ export function templateCardTheme(
       ...(heroUrl ? { previewImage: heroUrl } : {}),
       ...(clean(d.accentColor) ? { accentColor: clean(d.accentColor)! } : {}),
       ...(merchantFont ? { fontFamily: merchantFont } : {}),
-      ...(clean(d.announcementBar)
-        ? { tag: clean(d.announcementBar)! }
+      ...(clean(d.announcementBar) || suggestionCopy?.announcement
+        ? { tag: clean(d.announcementBar) || suggestionCopy!.announcement! }
         : adaptedEyebrow
           ? { tag: adaptedEyebrow }
           : {}),
-      ...(adaptedEyebrow ? { categoryBadge: adaptedEyebrow } : {}),
+      ...(adaptedCategoryBadge
+        ? { categoryBadge: adaptedCategoryBadge }
+        : {}),
       ...(adapted && template.eo
         ? {
             eo: {
               ...template.eo,
               heroLine: headline,
-              buyCtaLabel: 'تسوق دلوقتي',
-              marqueeText: clean(d.announcementBar) || headline,
+              buyCtaLabel:
+                suggestionCopy?.widgetCopy?.['hero-cta'] ||
+                suggestionCopy?.cta ||
+                'تسوق دلوقتي',
+              marqueeText:
+                clean(d.announcementBar) ||
+                suggestionCopy?.widgetCopy?.['ticker-marquee'] ||
+                suggestionCopy?.announcement ||
+                headline,
             },
           }
         : {}),
@@ -438,6 +505,7 @@ export function templateCardTheme(
     // product ended up showing — otherwise the secondary override
     // clobbers the merchant's own first product photo.
     const templateProductsPreMerge = products;
+    const nativeCategoriesPreMerge = [...rawCats];
     products = mergePreviewProducts(products, d, bp.urls.products, heroUrl || template.previewImage, template.id, relation);
     if (d.categories && d.categories.length > 0) {
       const mine = d.categories.slice(0, 4);
@@ -504,12 +572,16 @@ export function templateCardTheme(
       ? adaptationOverridesLite(template.id, d, relation, {
           forceAll: HARDCODED_COPY_TEMPLATE_IDS.has(template.id),
           categories: rawCats.filter((c) => c !== 'الكل'),
+          nativeCategories: nativeCategoriesPreMerge,
+          heroLine1: heroLines.heroLine1,
+          heroLine2: heroLines.heroLine2,
           imageTargets: [heroUrl],
           // Card/demo surfaces are Arabic-first and merchant niche
           // copy is Arabic: English native hero/subtitle maps to
           // Arabic niche copy (no English leak, Task A). Studio/Buy
           // merge passes config.storeLanguage instead.
           lang: 'ar',
+          familyId: archetypeFamily,
         })
       : null;
     if (adaptation) {
@@ -521,15 +593,38 @@ export function templateCardTheme(
       logoUrl: bp.urls.logo,
       showStoreNameWithLogo: d.showStoreNameWithLogo,
       brandAdapted: Boolean(adaptation),
-      brandCopyOverrides: adaptation?.copy,
-      brandHeadline: adapted ? headline : undefined,
-      brandEyebrow: adapted
-        ? rawCats.find((c) => c !== 'الكل') || suggestionCopy?.categories[0]
+      brandNiche: adapted ? d.niche : undefined,
+      brandCopyOverrides: copyActive
+        ? {
+            ...(adaptation?.copy ?? {}),
+            ...widgetCopyOverrides(suggestionCopy?.widgetCopy),
+          }
+        : adaptation?.copy,
+      brandHeadline: copyActive ? headline : undefined,
+      brandHeroLine1: copyActive ? heroLines.heroLine1 : undefined,
+      brandHeroLine2: copyActive ? heroLines.heroLine2 : undefined,
+      brandCacheEpoch: getBrandPreviewCacheEpoch(),
+      brandEyebrow: copyActive
+        ? d.customNiche?.pillAr || suggestionCopy?.eyebrow || headline
         : undefined,
-      brandSubtitle: adapted ? bpTagline : undefined,
-      brandCta: adapted ? 'تسوق دلوقتي' : undefined,
+      brandSubtitle: copyActive ? bpTagline : undefined,
+      brandCta: copyActive
+        ? suggestionCopy?.widgetCopy?.['hero-cta'] ||
+          suggestionCopy?.cta ||
+          'تسوق دلوقتي'
+        : undefined,
+      brandAnnouncement: copyActive
+        ? clean(d.announcementBar) ||
+          suggestionCopy?.announcement ||
+          suggestionCopy?.widgetCopy?.['announcement-bar'] ||
+          suggestionCopy?.widgetCopy?.['ticker-marquee']
+        : undefined,
+      brandWidgetCopy: copyActive ? suggestionCopy?.widgetCopy : undefined,
+      brandCustomNichePill: d.customNiche?.pillAr || undefined,
       whatsappNumber: clean(d.whatsappPhone),
-      announcementText: clean(d.announcementBar),
+      announcementText:
+        clean(d.announcementBar) ||
+        (copyActive ? suggestionCopy?.announcement : undefined),
       locationText: clean(d.locationText),
       workingHours: clean(d.workingHours),
       socialLinks: {
@@ -1303,7 +1398,7 @@ const QuickAddButton: React.FC<{ theme: TemplateCardTheme; product: CustomProduc
       onClick={(e) => {
         e.stopPropagation();
         if (soldOut) return;
-        demo.addItem(product, { size: product.sizes?.[0] ?? 'قياسي' });
+        demo.addItem(product, { size: sanitizeCartSize(product, product.sizes?.[0], { niche: theme.brandNiche ?? theme.niche ?? theme.template.category }) });
         markAdded();
       }}
       className={`flex shrink-0 items-center justify-center rounded-full font-black transition-colors ${
@@ -1383,7 +1478,7 @@ const InteractiveProductCard: React.FC<{
           onClick={(e) => {
             e.stopPropagation();
             if (soldOut) return;
-            demo?.addItem(product, { size: product.sizes?.[0] ?? 'قياسي', color: variantSel.selected?.nameAr ?? null });
+            demo?.addItem(product, { size: sanitizeCartSize(product, product.sizes?.[0], { niche: theme.brandNiche ?? theme.niche ?? theme.template.category }), color: variantSel.selected?.nameAr ?? null });
             markAdded();
           }}
           className="absolute inset-x-3 bottom-3 hidden h-10 items-center justify-center rounded-full text-[13px] font-black opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100 @[64rem]:flex disabled:cursor-not-allowed"
@@ -1985,7 +2080,7 @@ const InteractiveFeatureCard: React.FC<{
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            demo?.addItem(p0, { size: p0.sizes?.[0] ?? 'قياسي' });
+            demo?.addItem(p0, { size: sanitizeCartSize(p0, p0.sizes?.[0], { niche: theme.brandNiche ?? theme.niche ?? theme.template.category }) });
             markAdded();
           }}
           className="mt-0.5 inline-flex w-fit items-center gap-1 rounded-full px-2 py-1 text-[7px] font-black whitespace-nowrap @[40rem]:text-[8px] @[64rem]:h-12 @[64rem]:px-7 @[64rem]:py-0 @[64rem]:text-[15px]"
@@ -2086,7 +2181,7 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive, onStoreL
           live ? demo.subtotal : theme.products[0].price + theme.products[1 % theme.products.length].price
         }
         currency="ج.م"
-        announcement={headerAxis === 'announcement' || headerAxis === 'announcement-ticker-glass' ? theme.template.tag : null}
+        announcement={theme.brandAnnouncement || (headerAxis === 'announcement' || headerAxis === 'announcement-ticker-glass' ? theme.template.tag : null)}
         logoUrl={theme.logoUrl}
         showStoreName={theme.showStoreNameWithLogo}
         accent={theme.accent}
@@ -4128,7 +4223,7 @@ const BentoSpecSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
 const FilmstripConfiguratorSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
   const { st } = useStoreLanguage();
   const [p0, p1, p2] = [0, 1, 2].map((i) => theme.products[i % theme.products.length]);
-  const sizes = (p0.sizes ?? ['S', 'M', 'L']).slice(0, 3);
+  const sizes = variantPolicyFor(p0, { niche: theme.brandNiche ?? theme.niche ?? theme.template.category }).options.slice(0, 3);
   return (
     <SheetShell theme={theme}>
       <div className={SHEET_BODY}>
@@ -4161,6 +4256,7 @@ const FilmstripConfiguratorSheet: React.FC<{ theme: TemplateCardTheme }> = ({ th
             />
           ))}
         </div>
+        {sizes.length > 0 && (
         <div className="shrink-0">
           <div className="flex gap-0.5">
             {sizes.map((s, i) => (
@@ -4178,6 +4274,7 @@ const FilmstripConfiguratorSheet: React.FC<{ theme: TemplateCardTheme }> = ({ th
             ))}
           </div>
         </div>
+        )}
         <div
           className="min-w-0 shrink-0 rounded-xl border px-1.5 py-0.5"
           style={{ backgroundColor: theme.cardBg, borderColor: theme.border }}
@@ -4690,6 +4787,8 @@ function coverHeroProps(theme: TemplateCardTheme, override?: TemplateOverride) {
     heroImage: theme.previewImage,
     accent: theme.accent,
     headline,
+    heroLine1: theme.brandAdapted ? theme.brandHeroLine1 : undefined,
+    heroLine2: theme.brandAdapted ? theme.brandHeroLine2 : undefined,
     tagline: theme.brandAdapted
       ? theme.brandEyebrow ?? theme.template.categoryBadge
       : theme.template.categoryBadge,
@@ -4725,9 +4824,10 @@ function coverHeroProps(theme: TemplateCardTheme, override?: TemplateOverride) {
     cartCount: 2,
     cartTotal: theme.products[0].price + theme.products[1 % theme.products.length].price,
     announcement:
-      theme.axes.header === 'announcement' || theme.axes.header === 'announcement-ticker-glass'
+      theme.brandAnnouncement ||
+      (theme.axes.header === 'announcement' || theme.axes.header === 'announcement-ticker-glass'
         ? theme.template.tag
-        : null,
+        : null),
   };
 }
 
@@ -5094,7 +5194,7 @@ export const TemplateDesktopStage: React.FC<{ template: StudioTemplateMeta; over
  * CRISP RENDER (Module 2 blur fix, 2026-12-15): the mini screens are
  * native DOM at the phone's own width (cqw + compact integer
  * typography + 1px borders + antialiased text + w=600 cover-mini
- * images via CoverMiniContext) — no 390px box, no fractional
+ * images via CoverImageSlotContext) — no 390px box, no fractional
  * transform:scale() downscale, no persistent will-change. The
  * entrance spring is rounded to integer translateY every frame
  * (transformTemplate) and settles exactly at -14/+14;
@@ -5182,7 +5282,7 @@ export const TemplateMobileStage: React.FC<{
         onHoverEnd={clearStageWillChange}
         onAnimationComplete={clearStageWillChange}
       >
-        <CoverMiniContext.Provider value={true}>
+        <CoverImageSlotContext.Provider value="cover-mini">
         <motion.div
           ref={homePhoneRef}
           data-cover-phone="home"
@@ -5239,7 +5339,7 @@ export const TemplateMobileStage: React.FC<{
             <span aria-hidden="true" className="mk-phone3d-sheen" />
           </div>
         </motion.div>
-        </CoverMiniContext.Provider>
+        </CoverImageSlotContext.Provider>
       </motion.div>
       {/* Bottom 26px edge-blend: stage tint -> transparent, so the
           cropped phone bottoms fade into the stage instead of slicing. */}
@@ -5690,22 +5790,29 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
       // is what keeps gallery scroll at the pre-scaler frame rate
       // (measured: median frame 100ms → 16.7ms with this + no
       // backdrop-blur inside the canvas). contain-intrinsic-size auto
-      // remembers each card's real height after first render; 320px is
-      // the initial estimate (desktop card ≈300px, phone ≈327px).
-      className={`site-reveal fx-tilt-card group relative flex flex-col rounded-[20px] border border-[var(--mk-hairline)] bg-[var(--mk-card)] p-3.5 shadow-[0_8px_20px_-12px_rgba(20,21,23,0.14)] transition-all duration-300 [content-visibility:auto] [contain-intrinsic-size:auto_320px] hover:-translate-y-1 hover:border-[#F97316] hover:shadow-[0_18px_36px_-16px_rgba(20,21,23,0.28)] motion-reduce:transform-none`}
+      // remembers each card's real height after first render; 350px is
+      // the initial estimate (~350px rows: desktop card ≈340px, phone ≈360px).
+      className={`site-reveal fx-tilt-card group relative flex flex-col rounded-[20px] border border-[var(--mk-hairline)] bg-[var(--mk-card)] p-3.5 shadow-[0_8px_20px_-12px_rgba(20,21,23,0.14)] transition-all duration-300 [content-visibility:auto] [contain-intrinsic-size:auto_350px] hover:-translate-y-1 hover:border-[#F97316] hover:shadow-[0_18px_36px_-16px_rgba(20,21,23,0.28)] motion-reduce:transform-none`}
       style={animationDelayMs !== undefined ? { animationDelay: `${animationDelayMs}ms` } : undefined}
     >
+      {/* Worker E: covers are fixed-width canvases — AutoFit inside
+          measures once, no ResizeObserver per cover. */}
+      <AutoFitStaticContext.Provider value={true}>
       {/* Locked 16:10 preview stage. */}
       <div className="relative aspect-[16/10] overflow-hidden rounded-[14px]">
-        {previewMode === 'desktop' ? (
-          <TemplateDesktopStage template={template} override={override} cardData={cardData} />
-        ) : (
-          <TemplateMobileStage template={template} override={override} coverIndex={coverIndex} cardData={cardData} />
-        )}
+        <CoverImageSlotContext.Provider
+          value={previewMode === 'mobile' ? 'cover-mini' : 'cover-desktop'}
+        >
+          {previewMode === 'desktop' ? (
+            <TemplateDesktopStage template={template} override={override} cardData={cardData} />
+          ) : (
+            <TemplateMobileStage template={template} override={override} coverIndex={coverIndex} cardData={cardData} />
+          )}
+        </CoverImageSlotContext.Provider>
         {theme.brandAdapted && (
           <span
             data-brand-adapted-badge
-            className="absolute start-2.5 top-2.5 z-20 rounded-full bg-[#111111]/85 px-2.5 py-1 text-[10px] font-black text-white shadow-lg backdrop-blur-sm"
+            className="absolute start-2.5 top-2.5 z-20 rounded-full bg-[#111111]/90 px-2.5 py-1 text-[10px] font-black text-white shadow-lg"
           >
             مُكيّف لمجالك
           </span>
@@ -5759,7 +5866,7 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
             className="min-w-0 text-[11px] leading-snug font-bold line-clamp-2"
             style={{ color: isDarkMode ? '#E4E4E7' : '#3F3F46' }}
           >
-            {effectiveOverride?.customNicheAr ?? t(`categories.${niche}`)} • {t(`layoutChooser.family.${theme.family}`)}
+            {theme.brandCustomNichePill ?? effectiveOverride?.customNicheAr ?? t(`categories.${niche}`)} • {t(`layoutChooser.family.${theme.family}`)}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5 pt-0.5">
@@ -5806,6 +5913,7 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
             <ArrowLeft className="h-4 w-4 ltr:rotate-180" />
           </button>
         </div>
+      </AutoFitStaticContext.Provider>
     </article>
   );
 });

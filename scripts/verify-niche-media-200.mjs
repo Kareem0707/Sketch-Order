@@ -11,9 +11,14 @@
 //     real width/height) / focal in [0,1] / source metadata;
 //   - every URL HEAD-verifies 200 + image/* (concurrent; skip
 //     with --no-http for an offline structural pass);
-//   - allocator over the loaded bank: heroes unique across all
-//     153 templates for every niche/subStyle, hero != secondary,
-//     20 products with no duplicates and no hero/secondary repeat;
+//   - allocator over the loaded bank: distinct heroes across the
+//     153 templates = min(coherent directive pool, 153) per
+//     niche/subStyle (explicit EXPECTED_HEROES table below — a
+//     subject-coherent pool smaller than the catalogue repeats
+//     heroes by design; uniqueness is never faked by widening
+//     into off-subject photos), hero != secondary, 20 products
+//     with no duplicates and no hero/secondary repeat, and
+//     hero+secondary slots disjoint in every 24-window;
 //   - onError fallback chain: next verified image is never the
 //     failed/excluded URL and the chain never repeats.
 //
@@ -31,6 +36,52 @@ const NICHES = [
   'watches', 'plants_home', 'beauty', 'books', 'kids', 'pets',
   'fitness', 'handmade', 'digital', 'car_care', 'general',
 ];
+
+
+/**
+ * Coherent directive pool + expected distinct heroes
+ * (= min(pool, 153)) per niche/subStyle, measured from the
+ * loaded banks. A pool below 153 is subject coherence winning
+ * over catalogue-wide hero uniqueness (e.g. classic_atelier's
+ * 53 suit/atelier photos must not widen into streetwear).
+ * Update this table only when bank contents change, and keep
+ * heroes = min(pool, 153) — never assert 153 for a small pool.
+ */
+/** @type {Record<string, { pool: number, heroes: number }>} */
+const EXPECTED_HEROES = {
+  'fashion/streetwear_oversized': { pool: 169, heroes: 153 },
+  'fashion/classic_atelier': { pool: 53, heroes: 53 },
+  'fashion/modest_editorial': { pool: 52, heroes: 52 },
+  'fashion/sportswear': { pool: 143, heroes: 143 },
+  'food/culinary_dark': { pool: 91, heroes: 91 },
+  'food/specialty_coffee': { pool: 67, heroes: 67 },
+  'perfume/oriental_oud': { pool: 55, heroes: 55 },
+  'perfume/fresh_luxury': { pool: 153, heroes: 153 },
+  'electronics/gaming_setup': { pool: 139, heroes: 139 },
+  'electronics/minimal_tech': { pool: 202, heroes: 153 },
+  'footwear/sneaker_street': { pool: 118, heroes: 118 },
+  'footwear/classic_leather': { pool: 118, heroes: 118 },
+  'jewelry/gold_luxury': { pool: 92, heroes: 92 },
+  'jewelry/minimal_silver': { pool: 123, heroes: 123 },
+  'watches/classic_watch': { pool: 191, heroes: 153 },
+  'watches/smart_watch': { pool: 49, heroes: 49 },
+  'plants_home/botanical_calm': { pool: 55, heroes: 55 },
+  'plants_home/home_decor': { pool: 177, heroes: 153 },
+  'beauty/skincare_clean': { pool: 154, heroes: 153 },
+  'beauty/glam_beauty': { pool: 60, heroes: 60 },
+  'books/literary_classic': { pool: 136, heroes: 136 },
+  'books/educational': { pool: 104, heroes: 104 },
+  'kids/playful_kids': { pool: 179, heroes: 153 },
+  'kids/kids_fashion': { pool: 201, heroes: 153 },
+  'pets/pet_care': { pool: 240, heroes: 153 },
+  'fitness/gym_performance': { pool: 89, heroes: 89 },
+  'fitness/sportswear': { pool: 115, heroes: 115 },
+  'handmade/artisan_craft': { pool: 240, heroes: 153 },
+  'digital/saas_digital': { pool: 108, heroes: 108 },
+  'digital/courses': { pool: 120, heroes: 120 },
+  'car_care/car_detailing': { pool: 240, heroes: 153 },
+  'general/general_store': { pool: 240, heroes: 153 },
+};
 
 /** @type {string[]} */
 const failures = [];
@@ -125,7 +176,19 @@ if (!NO_HTTP) {
         });
         const ctype = res.headers.get('content-type') ?? '';
         if (res.status === 200 && ctype.startsWith('image/')) return null;
-        if ([403, 404, 410].includes(res.status)) return `HEAD ${res.status}`;
+        if (res.status === 403) {
+          // Pexels intermittently 403s HEAD under concurrency while
+          // the image itself serves fine — confirm with a ranged
+          // GET before failing (404/410 stay hard failures).
+          const get = await fetch(url, {
+            headers: { 'User-Agent': 'Mozilla/5.0 (SketchOrder niche-media verifier)', Range: 'bytes=0-1023' },
+            signal: AbortSignal.timeout(20000),
+          });
+          const gtype = get.headers.get('content-type') ?? '';
+          if ((get.status === 200 || get.status === 206) && gtype.startsWith('image/')) return null;
+          return `HEAD 403 GET ${get.status} ${gtype}`;
+        }
+        if ([404, 410].includes(res.status)) return `HEAD ${res.status}`;
         if (attempt === 1) return `HEAD ${res.status} ${ctype}`;
       } catch (err) {
         if (attempt === 1) return `HEAD error ${err instanceof Error ? err.name : 'unknown'}`;
@@ -171,9 +234,21 @@ try {
           niche, subStyle: sub, templateSlug: slug, productCount: 20,
         }));
       const heroes = selections.map((/** @type {any} */ s) => s?.hero ?? '');
-      check(`${niche}/${sub} heroes unique across 153`,
-        new Set(heroes).size === 153,
-        `${new Set(heroes).size} distinct`);
+      const poolSize = engine.nicheMediaPool(niche, sub).length;
+      const expected = EXPECTED_HEROES[`${niche}/${sub}`];
+      check(`${niche}/${sub} expected table entry`, Boolean(expected));
+      if (expected) {
+        check(`${niche}/${sub} coherent pool`,
+          poolSize === expected.pool,
+          `pool=${poolSize} expected=${expected.pool}`);
+        check(`${niche}/${sub} heroes = min(pool,153)`,
+          new Set(heroes).size === Math.min(poolSize, 153) &&
+            new Set(heroes).size === expected.heroes,
+          `${new Set(heroes).size} distinct, pool=${poolSize}`);
+        console.log(
+          `heroes ${niche}/${sub} pool=${poolSize} distinct=${new Set(heroes).size}/153`,
+        );
+      }
       for (const [i, sel] of selections.entries()) {
         if (!sel) {
           check(`${niche}/${sub} selection`, false, `null at ${order[i]}`);
@@ -213,7 +288,7 @@ try {
       engine.nextVerifiedNicheImage({ niche, failedUrl: first }) === chain[0] ||
       engine.nextVerifiedNicheImage({ niche, failedUrl: first }) !== first);
   }
-  console.log('allocator: 153 heroes unique + 20 products, every niche/subStyle');
+  console.log('allocator: heroes = min(coherent pool,153) per table + 20 products, every niche/subStyle');
 } finally {
   await server.close();
 }

@@ -46,6 +46,7 @@ import type {
   CodSubmitResult,
 } from './CodQuickOrder';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export interface VoltLabStackProps {
   products: CustomProduct[];
   currency: string;
@@ -751,7 +752,7 @@ export const VoltLabStack: React.FC<VoltLabStackProps> = ({
                 </div>
 
                 {p?.imageUrl && (
-                  <img decoding="async"
+                  <SmartStoreImage decoding="async"
                     src={p.imageUrl}
                     alt={p.name}
                     loading="lazy"

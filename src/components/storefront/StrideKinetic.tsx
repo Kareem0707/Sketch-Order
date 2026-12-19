@@ -20,7 +20,9 @@ import { VelocityMarquee } from '../special/primitives/scroll-art';
 import { usePrefersReducedMotion } from '../special/primitives/hooks';
 import { useSpecialCommerce, type SpecialCommerceProps } from '../special/SpecialCommerce';
 import { AutoFitText } from './AutoFitText';
+import { variantPolicyFor } from '../../utils/variantPolicy';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export type StrideKineticProps = SpecialCommerceProps;
 
 // Hero: verified 2026-12-17 (HEAD 200 + viewed, no women).
@@ -115,7 +117,7 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
     <article key={p.id} className="st-card" data-st-product={p.id}>
       <ClipFrame variant="slice" surface={CARD} glow>
         <div className="relative overflow-hidden" style={{ aspectRatio: '4/3.4' }}>
-          <img src={p.imageUrl} alt={p.name} loading="lazy"
+          <SmartStoreImage src={p.imageUrl} alt={p.name} loading="lazy"
             className="st-img h-full w-full object-cover" />
           {p.badge ? (
             <span className="absolute start-3 top-5 z-[3] -rotate-3 px-3 py-1 text-[11px] font-black"
@@ -123,7 +125,7 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
           ) : null}
           {/* Hover size matrix — 1-click add (desktop); tap card button on mobile */}
           <div className="st-matrix absolute inset-x-3 bottom-3 z-[3] flex flex-wrap gap-1.5">
-            {(p.sizes ?? []).slice(0, 7).map((s) => (
+            {variantPolicyFor(p).options.slice(0, 7).map((s) => (
               <button key={s} type="button"
                 onClick={() => commerce.addDirect(p, s)}
                 aria-label={`${t.addToCart} ${p.name} ${s}`}
@@ -217,7 +219,7 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
                     outline: colorway === i ? `3px solid ${tokens.accentStrong}` : 'none',
                     outlineOffset: 2,
                   }}>
-                  <img src={p.imageUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
+                  <SmartStoreImage src={p.imageUrl} alt="" className="h-full w-full object-cover" loading="lazy" />
                 </button>
               ))}
             </div>
@@ -225,7 +227,7 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
           <div className="relative col-span-6">
             <TiltPedestal maxDeg={8}>
               <ClipFrame variant="slice" surface={CARD} glow>
-                <img src={featured?.imageUrl ?? HERO_IMG} alt={featured?.name ?? storeName}
+                <SmartStoreImage src={featured?.imageUrl ?? HERO_IMG} alt={featured?.name ?? storeName}
                   className="h-full w-full object-cover" style={{ aspectRatio: '4/3.2' }} />
               </ClipFrame>
             </TiltPedestal>
@@ -270,7 +272,7 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
               {visible.slice(0, 6).map((p, i) => (
                 <div key={p.id}>
                   <ClipFrame variant="slice" surface={CARD} glow>
-                    <img src={p.imageUrl} alt={p.name} loading={i ? 'lazy' : 'eager'}
+                    <SmartStoreImage src={p.imageUrl} alt={p.name} loading={i ? 'lazy' : 'eager'}
                       className="w-full object-cover" style={{ aspectRatio: '4/3.4' }} />
                   </ClipFrame>
                   <div className="mt-3 flex items-center justify-between px-1">

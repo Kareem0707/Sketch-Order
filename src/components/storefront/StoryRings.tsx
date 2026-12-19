@@ -5,6 +5,7 @@
 
 import React from 'react';
 
+import { SmartStoreImage } from './SmartStoreImage';
 interface StoryRingsProps {
   rings: { label: string; imageUrl: string }[];
   selected: string;
@@ -36,7 +37,7 @@ export const StoryRings: React.FC<StoryRingsProps> = ({ rings, selected, onSelec
                 }}
               >
                 <span className="block w-full h-full rounded-full overflow-hidden border-2 border-white bg-slate-100">
-                  <img loading="lazy" decoding="async" src={r.imageUrl} alt="" className="w-full h-full object-cover" />
+                  <SmartStoreImage loading="lazy" decoding="async" src={r.imageUrl} alt="" className="w-full h-full object-cover" />
                 </span>
               </span>
               <span className={`text-[11px] font-black max-w-16 truncate ${isActive ? '' : 'opacity-70'}`}>

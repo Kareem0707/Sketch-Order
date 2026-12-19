@@ -19,6 +19,7 @@ import {
   trioRootStyle, trioScrollTo, type TrioCopy,
 } from '../special/StreetwearTrioShared';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export type VoidRawProps = SpecialCommerceProps;
 
 // Hero: verified 2026-12-18 (HEAD 200 + viewed, man, no brands).
@@ -182,7 +183,7 @@ export const VoidRaw: React.FC<VoidRawProps> = (props) => {
         <div className="vd-rise relative">
           <div className="relative overflow-hidden"
             style={{ aspectRatio: desktop ? '4 / 4.4' : '4 / 3.4', border: `2px solid ${tokens.hairlineStrong}`, boxShadow: `14px 14px 0 ${tokens.hairline}` }}>
-            <img src={HERO_IMG} alt={storeName} className="h-full w-full object-cover" />
+            <SmartStoreImage src={HERO_IMG} alt={storeName} className="h-full w-full object-cover" />
             <span className="absolute start-3 top-3 px-3 py-1 text-[11px] font-black tracking-widest"
               style={{ background: BG, color: tokens.accentText, border: `1px solid ${tokens.hairlineStrong}` }}>
               VOID-01
@@ -226,7 +227,7 @@ export const VoidRaw: React.FC<VoidRawProps> = (props) => {
         {current ? (
           <>
             <div className="mt-3 overflow-hidden" style={{ aspectRatio: '4 / 3' }}>
-              <img src={current.imageUrl} alt={current.name} loading="lazy" className="h-full w-full object-cover" />
+              <SmartStoreImage src={current.imageUrl} alt={current.name} loading="lazy" className="h-full w-full object-cover" />
             </div>
             <p className="mt-3 line-clamp-1 text-sm font-black">{current.name}</p>
             {commerce.price(current)}

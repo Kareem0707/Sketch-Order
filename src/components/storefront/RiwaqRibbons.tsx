@@ -68,6 +68,7 @@ import {
 } from './CodQuickOrder';
 import { CountUp } from './CountUp';
 
+import { SmartStoreImage } from './SmartStoreImage';
 export interface RiwaqRibbonsProps {
   products: CustomProduct[];
   currency: string;
@@ -317,7 +318,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
         className="w-[208px] shrink-0 rounded-3xl p-2.5 @[40rem]:w-[236px]"
         style={{ backgroundColor: CARD, border: `1px solid rgba(34,28,21,0.10)`, boxShadow: '0 8px 24px rgba(34,28,21,0.08)' }}
       >
-        <img decoding="async"
+        <SmartStoreImage decoding="async"
           src={p.imageUrl}
           alt={hidden ? '' : p.name}
           className="h-40 w-full rounded-2xl object-cover"
@@ -463,7 +464,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
             frame on a desktop browser must not split). */}
         <section className={isMobile ? 'grid grid-cols-1 gap-4' : 'grid gap-4 @[48rem]:grid-cols-2 @[48rem]:items-start'}>
           <div className="overflow-hidden rounded-3xl" style={{ border: `1.5px solid rgba(166,124,55,0.5)`, boxShadow: '0 0 0 3px rgba(166,124,55,0.18), 0 16px 40px rgba(34,28,21,0.14)' }}>
-            <img src={hero.imageUrl} alt={hero.name} className={`aspect-[4/3] w-full object-cover ${isMobile ? '' : '@[40rem]:aspect-auto @[40rem]:h-96'}`} />
+            <SmartStoreImage src={hero.imageUrl} alt={hero.name} className={`aspect-[4/3] w-full object-cover ${isMobile ? '' : '@[40rem]:aspect-auto @[40rem]:h-96'}`} />
             <div className="flex items-center justify-between px-4 py-3" style={{ backgroundColor: CARD }}>
               <p className="text-xs font-black" style={{ color: MUTED }}>قطعة الافتتاح · شريط 01 — الإضاءة</p>
               <span className="flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-black text-white" style={{ backgroundColor: BRONZE }}>
@@ -731,7 +732,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
                     className="rounded-3xl p-3"
                     style={{ backgroundColor: CARD, border: '1px solid rgba(34,28,21,0.10)', boxShadow: '0 8px 24px rgba(34,28,21,0.08)' }}
                   >
-                    <img decoding="async" src={p.imageUrl} alt={p.name} className="h-44 w-full rounded-2xl object-cover" loading="lazy" />
+                    <SmartStoreImage decoding="async" src={p.imageUrl} alt={p.name} className="h-44 w-full rounded-2xl object-cover" loading="lazy" />
                     <h3 className="mt-2 text-sm font-black leading-snug">{p.name}</h3>
                     <p className="mt-0.5 text-[11px] font-bold" style={{ color: MUTED }}>
                       {p.category}
@@ -883,7 +884,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
                 <div className="mt-3 space-y-2">
                   {cart.map((c, i) => (
                     <div key={`${c.id}-${i}`} className="flex items-center gap-3 rounded-2xl bg-white/85 p-2.5">
-                      <img loading="lazy" decoding="async" src={c.imageUrl} alt={c.name} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
+                      <SmartStoreImage slot="thumbnail" loading="lazy" decoding="async" src={c.imageUrl} alt={c.name} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-xs font-black">{c.name}</p>
                         <p className="text-[11px] font-bold" style={{ color: MUTED }}>

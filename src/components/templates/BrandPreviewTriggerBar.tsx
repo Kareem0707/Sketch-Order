@@ -9,6 +9,7 @@
 // import) so the catalogue bundle pays nothing for visitors who
 // never open it.
 import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { SmartStoreImage } from '../storefront/SmartStoreImage';
 import { Check, ImageOff, Pause, Pencil, Play, RefreshCw, SlidersHorizontal, Store, Trash } from 'lucide-react';
 import {
   brandPreviewClearCounts,
@@ -169,7 +170,7 @@ export const BrandPreviewTriggerBar: React.FC<BrandPreviewTriggerBarProps> = ({
           {/* Identity chip */}
           <span className="inline-flex min-w-0 items-center gap-2.5">
             {urls?.logo ? (
-              <img
+              <SmartStoreImage slot="thumbnail"
                 src={urls.logo}
                 alt=""
                 className="h-9 w-9 shrink-0 rounded-full border border-black/10 object-cover dark:border-white/15"
@@ -190,8 +191,9 @@ export const BrandPreviewTriggerBar: React.FC<BrandPreviewTriggerBarProps> = ({
               </span>
               {niche && (
                 <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#F97316]/15 px-2.5 py-0.5 text-xs font-black leading-5 text-[#C2410C] dark:text-[#FDBA74]">
-                  {NICHE_LABELS[niche] ?? niche}
-                  {subStyle ? ` — ${SUBSTYLE_LABELS[subStyle] ?? subStyle}` : ''}
+                  {/* Custom niche pill wins over the taxonomy label. */}
+                  {data.customNiche?.pillAr ??
+                    `${NICHE_LABELS[niche] ?? niche}${subStyle ? ` — ${SUBSTYLE_LABELS[subStyle] ?? subStyle}` : ''}`}
                   {!nicheMatchImages ? ' (توحيد الصور متوقف)' : ''}
                 </span>
               )}
@@ -279,8 +281,11 @@ export const BrandPreviewTriggerBar: React.FC<BrandPreviewTriggerBarProps> = ({
           <GlobalBrandPreviewModal
             templateCount={templateCount}
             onClose={() => setModalOpen(false)}
-            onApplied={() =>
-              showToast(`تم تطبيق بيانات متجرك على الـ${templateCount} قالب.`)
+            onApplied={(message) =>
+              showToast(
+                message ??
+                  `تم تطبيق بيانات متجرك على الـ${templateCount} قالب.`,
+              )
             }
           />
         </Suspense>

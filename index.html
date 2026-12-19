@@ -73,6 +73,12 @@
          demand via src/utils/dynamic-fonts.ts (batched CSS2 request)
          when a card nears the viewport / preview / Studio / store
          mounts — do not re-add the 25-family combined link here. -->
+    <!-- Image CDNs (Worker E): covers/heroes are Pexels/Unsplash WebP —
+         preconnect so the first cover paint skips DNS+TLS. -->
+    <link rel="preconnect" href="https://images.pexels.com" crossorigin>
+    <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
+    <link rel="dns-prefetch" href="https://thumb.wikimedia.org">
+    <link rel="dns-prefetch" href="https://res.cloudinary.com">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">

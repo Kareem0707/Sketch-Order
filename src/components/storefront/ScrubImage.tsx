@@ -6,6 +6,7 @@
 // the caller never shows a toggle it cannot honour.
 
 import React, { useState } from 'react';
+import { SmartStoreImage } from './SmartStoreImage';
 
 interface ScrubImageProps {
   front: string;
@@ -28,19 +29,19 @@ export const ScrubImage: React.FC<ScrubImageProps> = ({
   if (!back) {
     return (
       <div className={className}>
-        <img src={front} alt={alt} className={imgClassName} />
+        <SmartStoreImage src={front} alt={alt} className={imgClassName} />
       </div>
     );
   }
   return (
     <div className={`group relative ${className ?? ''}`}>
-      <img
+      <SmartStoreImage
         src={showBack ? back : front}
         alt={alt}
         className={imgClassName}
       />
       {/* Desktop hover scrub: the back photo fades in over the front. */}
-      <img
+      <SmartStoreImage loading="lazy"
         src={back}
         alt=""
         aria-hidden="true"

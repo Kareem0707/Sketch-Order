@@ -317,8 +317,24 @@ for (const niche of niches) {
   }
   stats.distinctHeroes = heroes.size;
   const heroDupes = [...heroes.values()].filter((ids) => ids.length > 1);
-  if (templates.length === 153 && heroes.size < 153) {
-    fail('heroes:not-unique-153', `${niche}: ${heroes.size}/153 distinct heroes; worst repeat x${Math.max(...heroDupes.map((i) => i.length), 0)} e.g. ${heroDupes[0]?.slice(0, 6).join(',')}`);
+  // Hero contract (2026-12-19 coherence batch): heroes allocate
+  // ONLY from the directive-coherent bucket pool, so a niche whose
+  // coherent pool is smaller than the catalog (perfume oriental
+  // 55, food restaurant 91) cannot give 153 unique heroes without
+  // putting off-subject photos on covers. The gate is therefore:
+  // every coherent pool photo is used before any repeat
+  // (distinct >= min(153, allocatorPool)), repeats are evenly
+  // spread (worst <= ceil(153/pool)+1), and the 24-window
+  // no-repeat guarantee is asserted by verify-variant-media.
+  // Distinct counts are printed per niche above — never hidden.
+  const pool = bankStats[niche].allocatorPool;
+  stats.heroPool = pool;
+  stats.heroWorstRepeat = Math.max(...heroDupes.map((i) => i.length), 1);
+  if (templates.length === 153 && heroes.size < Math.min(153, pool)) {
+    fail('heroes:below-coherent-pool', `${niche}: ${heroes.size} distinct heroes < coherent pool ${pool}; e.g. ${heroDupes[0]?.slice(0, 6).join(',')}`);
+  }
+  if (pool > 0 && stats.heroWorstRepeat > Math.ceil(153 / pool) + 1) {
+    fail('heroes:uneven-repeat', `${niche}: worst repeat x${stats.heroWorstRepeat} for pool ${pool}`);
   }
   perNiche[niche] = stats;
 }

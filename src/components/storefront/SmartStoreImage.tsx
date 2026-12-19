@@ -22,9 +22,24 @@
 // Preview is active (card/preview surfaces), the image walks the
 // verified niche bank via nextVerifiedNicheImage (registry lite),
 // excluding every URL already tried — never the merchant logo/upload.
-import { useState, type ImgHTMLAttributes, type Ref, type SyntheticEvent } from 'react';
-import { getOptimizedImageAttrs, type ImageSlot } from '../../utils/smart-image';
-import { nextNicheImageFallbackLite } from '../../lib/brandPreviewRegistry';
+import { createContext, memo, useContext, useState, type CSSProperties, type ImgHTMLAttributes, type Ref, type SyntheticEvent } from 'react';
+import { getOptimizedImageAttrs, type ImageFocal, type ImageSlot } from '../../utils/smart-image';
+import { nextNicheImageFallbackLite } from '../../lib/brandPreviewLite';
+
+/**
+ * Cover scope (Worker E): inside a gallery cover stage every image —
+ * including paradigm/Special heroes that ask for hero-desktop +
+ * eager/high — is forced onto the cover slot for that stage
+ * ('cover-mini' dual-phone, 'cover-desktop' 16:10 scaled canvas)
+ * and lazy loading. A 400px stage must never download a 2048w hero
+ * or compete with the page LCP; lazy images in the viewport still
+ * load immediately. Thumbnail/logo slots are already smaller and
+ * keep their slot. Outside covers (preview/live/Studio) the
+ * context is null and call-site slots apply byte-identically.
+ */
+export const CoverImageSlotContext = createContext<
+  'cover-mini' | 'cover-desktop' | null
+>(null);
 
 export interface SmartStoreImageProps
   extends Omit<ImgHTMLAttributes<HTMLImageElement>, 'src' | 'srcSet'> {
@@ -32,6 +47,10 @@ export interface SmartStoreImageProps
   src: string;
   /** Render slot that drives sizing/loading. Defaults to 'product-card'. */
   slot?: ImageSlot;
+  /** Focal point (0..1): CDN focal crop + object-position. */
+  focal?: ImageFocal;
+  /** Above-the-fold shortcut: eager + fetchPriority high + sync decode. */
+  priority?: boolean;
   alt: string;
   // loading / fetchPriority / decoding / sizes are inherited from
   // ImgHTMLAttributes and act as per-call-site overrides of the slot
@@ -39,14 +58,17 @@ export interface SmartStoreImageProps
   ref?: Ref<HTMLImageElement>;
 }
 
-export function SmartStoreImage({
+export const SmartStoreImage = memo(function SmartStoreImage({
   src,
   slot = 'product-card',
+  focal,
+  priority,
   alt,
   loading,
   fetchPriority,
   decoding,
   sizes,
+  style,
   onError,
   ref,
   ...rest
@@ -65,7 +87,10 @@ export function SmartStoreImage({
   const activeNicheFallback =
     nicheFallback && nicheFallback.forSrc === src ? nicheFallback : null;
 
-  const attrs = getOptimizedImageAttrs(src, slot);
+  const coverSlot = useContext(CoverImageSlotContext);
+  const effectiveSlot =
+    coverSlot && slot !== 'thumbnail' && slot !== 'logo' ? coverSlot : slot;
+  const attrs = getOptimizedImageAttrs(src, effectiveSlot, focal);
   const usingFallback = failedSrc === src && attrs.src !== src;
 
   const handleError = (event: SyntheticEvent<HTMLImageElement>) => {
@@ -104,14 +129,22 @@ export function SmartStoreImage({
       }
       sizes={sizes ?? attrs.sizes}
       alt={alt}
-      decoding={decoding ?? attrs.decoding}
-      loading={loading ?? attrs.loading}
+      decoding={decoding ?? (priority && !coverSlot ? 'sync' : attrs.decoding)}
+      loading={coverSlot ? 'lazy' : (loading ?? (priority ? 'eager' : attrs.loading))}
       // React 19 (this repo: react ^19.3.1) supports the camelCase
       // fetchPriority prop natively — no lowercase attribute hack needed.
-      fetchPriority={fetchPriority ?? attrs.fetchPriority}
+      fetchPriority={coverSlot ? 'auto' : (fetchPriority ?? (priority ? 'high' : attrs.fetchPriority))}
+      style={
+        focal
+          ? ({
+              objectPosition: `${Math.round(focal.x * 100)}% ${Math.round(focal.y * 100)}%`,
+              ...style,
+            } satisfies CSSProperties)
+          : style
+      }
       onError={handleError}
     />
   );
-}
+});
 
 export default SmartStoreImage;
