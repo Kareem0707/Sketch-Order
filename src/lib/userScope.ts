@@ -29,7 +29,7 @@
 // plans (platform content), and the Supabase auth token itself
 // (sb-*-auth-token, owned by supabase-js signOut).
 
-import { queueBrandPreviewMediaWipe } from './brandPreviewRegistry';
+import { queueBrandPreviewMediaWipe } from './brandPreviewLite';
 
 /** This device's tenant-store record (Record<subdomain, store>). */
 export const LOCAL_TENANT_STORES_KEY = 'sketch_tenant_stores';

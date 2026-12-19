@@ -21,8 +21,11 @@ import { generateStoreSlug } from './auto-slugify';
 import { safeUrl } from './safe-url';
 import {
   dedupeNicheProductImages,
+  despliceCategoryHeroOverrides,
   floorSuggestionsFor,
   getLoadedNicheEngine,
+  heroLinesForCopy,
+  isStaleAiTag,
   nicheSuggestionCopyFor,
   nicheSuggestionProductsFor,
   type NicheSuggestionRow,
@@ -39,10 +42,21 @@ import {
   type BrandPreviewNicheRelation,
 } from '../lib/brandPreviewNicheMatch';
 import type { NicheMediaSelection } from './nicheMediaEngine';
+import {
+  archetypeFamilyForTemplate,
+  customMediaForTemplate,
+  planCopyForTemplate,
+  planVariantSizes,
+  widgetCopyOverrides,
+} from '../lib/brandPreviewPlan';
+import {
+  layoutFamilyForPreset,
+  layoutPresetById,
+  storeLayoutForLite,
+} from '../components/storeLayoutLite';
 
 const MAX_CATEGORIES = 4;
 const MAX_PRODUCTS = 12;
-const PREVIEW_SIZES = ['M', 'L', 'XL'];
 
 const clean = (value: string | undefined): string => (value ?? '').trim();
 
@@ -53,9 +67,28 @@ const finiteNonNeg = (value: number | undefined): number =>
 function titledProducts(
   preview: GlobalBrandPreviewData | null | undefined,
 ): PreviewProductItem[] {
+  const staleAi = preview ? isStaleAiTag(preview) : false;
   return (preview?.products ?? [])
-    .filter((product) => clean(product.title) !== '')
+    .filter(
+      (product) =>
+        clean(product.title) !== '' &&
+        !(staleAi && product.source === 'ai_auto'),
+    )
     .slice(0, MAX_PRODUCTS);
+}
+
+/** Scalar preview field unless it is stale ai_auto copy stamped
+ *  for another niche (provenance defense-in-depth). */
+function freshPreviewField(
+  preview: GlobalBrandPreviewData,
+  field: 'heroTitle' | 'description' | 'announcementBar' | 'heroLine1' | 'heroLine2',
+): string {
+  const value = clean(preview[field]);
+  if (!value) return '';
+  if (isStaleAiTag(preview) && preview.fieldSources?.[field] === 'ai_auto') {
+    return '';
+  }
+  return value;
 }
 
 function previewCategories(
@@ -63,7 +96,11 @@ function previewCategories(
 ): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
+  const staleAi = preview ? isStaleAiTag(preview) : false;
   for (const category of preview?.categories ?? []) {
+    if (staleAi && preview?.categorySources?.[category] === 'ai_auto') {
+      continue;
+    }
     const name = clean(category);
     if (!name || seen.has(name.toLowerCase())) continue;
     seen.add(name.toLowerCase());
@@ -84,6 +121,7 @@ function nicheSelectionFor(
   templateSlug: string | undefined,
   productCount: number,
   relation: BrandPreviewNicheRelation = 'off',
+  products?: readonly { category?: string | null; title?: string | null }[],
 ): NicheMediaSelection | null {
   const engine = getLoadedNicheEngine();
   // Same-niche preservation (module 1): native photos stay; only
@@ -101,6 +139,8 @@ function nicheSelectionFor(
     subStyle: preview.subStyle,
     templateSlug: templateSlug || preview.storeName?.trim() || preview.niche,
     productCount,
+    // Exact per-product bucket allocation (integration G).
+    products,
   });
 }
 
@@ -120,7 +160,8 @@ function nicheSelectionFor(
  *   editable niche suggestions (brand-preview-smart-* ids).
  * - Ids are namespaced `brand-preview-<id>` so they can never
  *   collide with template product ids in cart/merge logic.
- * - Sizes default to M/L/XL; compareAtPrice becomes originalPrice
+ * - Sizes come from the variant decision (never M/L/XL injected
+ *   onto non-apparel); compareAtPrice becomes originalPrice
  *   only when it is actually above the price.
  */
 export function mergePreviewProducts(
@@ -159,12 +200,63 @@ export function mergePreviewProducts(
         : floorSuggestionsFromProducts(templateProducts),
       fallbackImage,
       defaultCategory: previewCategories(preview)[0],
+      sizesForRow: (row, suggestion) =>
+        planVariantSizes({
+          fields: preview ?? undefined,
+          niche: preview?.niche,
+          existingSizes: row.sizes?.length ? row.sizes : suggestion?.sizes,
+        }),
     });
   }
 
   // One allocator slice for head + tail + floor spares (<=32 rows):
   // unique images per row, no cycling a 12-image slice.
-  const selection = nicheSelectionFor(preview, templateSlug, 40, relation);
+  const selection = nicheSelectionFor(preview, templateSlug, 40, relation, [
+    ...mine.map((prod) => ({ category: prod.category, title: prod.title })),
+    ...smart.map((prod) => ({ category: prod.category, title: prod.title })),
+  ]);
+  const customProducts = adapted
+    ? customMediaForTemplate({
+        images: preview?.customMediaImages,
+        templateSlug: templateSlug || preview?.storeName?.trim() || preview?.niche || '',
+        productCount: 40,
+        backfill: selection
+          ? {
+              hero: selection.hero,
+              secondary: selection.secondary,
+              products: selection.products,
+            }
+          : undefined,
+      }).products
+    : [];
+  const usedImages = new Set<string>();
+  const exactImage = (
+    category: string | undefined,
+    title: string | undefined,
+    slot: number,
+  ): string | undefined => {
+    if (!adaptedNiche || !engine) return undefined;
+    const url = engine.nicheProductImageUrl({
+      niche: adaptedNiche,
+      subStyle: preview?.subStyle,
+      category,
+      title,
+      templateSlug: templateSlug || adaptedNiche,
+      slot,
+      exclude: [...usedImages],
+    });
+    return url && !usedImages.has(url) ? url : undefined;
+  };
+  const claimImage = (url: string): string => {
+    if (url) usedImages.add(url);
+    return url;
+  };
+  const sizesFor = (existing?: readonly string[] | null): string[] =>
+    planVariantSizes({
+      fields: preview ?? undefined,
+      niche: preview?.niche,
+      existingSizes: existing,
+    });
   const categories = previewCategories(preview);
   const preserveImageIds = new Set<string>();
   const converted: CustomProduct[] = mine.map((product, index) => {
@@ -178,19 +270,15 @@ export function mergePreviewProducts(
           ? product.imageObjectUrl
           : '')
       : '';
-    const imageUrl =
+    const imageUrl = claimImage(
       ownUpload ||
-      (adaptedNiche === 'fashion' && engine
-        ? engine.fashionGarmentImageUrl(
-            product.category || product.title,
-            templateSlug || adaptedNiche,
-            index,
-          ) ?? undefined
-        : undefined) ||
-      selection?.products[index] ||
-      (adapted ? productUrls[product.id] : undefined) ||
-      inherited?.imageUrl ||
-      fallbackImage;
+        exactImage(product.category, product.title, index) ||
+        customProducts[index] ||
+        selection?.products[index] ||
+        (adapted ? productUrls[product.id] : undefined) ||
+        inherited?.imageUrl ||
+        fallbackImage,
+    );
     if (ownUpload) preserveImageIds.add(`brand-preview-${product.id}`);
     const price = finiteNonNeg(product.price);
     const compareAt = finiteNonNeg(product.compareAtPrice ?? product.compareAt);
@@ -203,7 +291,7 @@ export function mergePreviewProducts(
         (adaptedNiche ? categories[0] : inherited?.category) ||
         'عام',
       imageUrl,
-      sizes: [...PREVIEW_SIZES],
+      sizes: sizesFor(),
       visible: true,
     };
     if (compareAt > price) convertedProduct.originalPrice = compareAt;
@@ -219,24 +307,20 @@ export function mergePreviewProducts(
       templateProducts.length > 0
         ? templateProducts[slot % templateProducts.length]
         : undefined;
-    const imageUrl =
-      (adaptedNiche === 'fashion' && engine
-        ? engine.fashionGarmentImageUrl(
-            product.category || product.title,
-            templateSlug || adaptedNiche,
-            slot,
-          ) ?? undefined
-        : undefined) ||
-      selection?.products[slot] ||
-      inherited?.imageUrl ||
-      fallbackImage;
+    const imageUrl = claimImage(
+      exactImage(product.category, product.title, slot) ||
+        customProducts[slot] ||
+        selection?.products[slot] ||
+        inherited?.imageUrl ||
+        fallbackImage,
+    );
     const convertedProduct: CustomProduct = {
       id: `brand-preview-smart-${index + 1}`,
       name: product.title,
       price: product.price,
       category: product.category || categories[0] || 'عام',
       imageUrl,
-      sizes: product.sizes?.length ? [...product.sizes] : [...PREVIEW_SIZES],
+      sizes: sizesFor(product.sizes),
       visible: true,
     };
     if (product.compareAtPrice && product.compareAtPrice > product.price) {
@@ -257,15 +341,16 @@ export function mergePreviewProducts(
         ? floorSuggestionsFor(preview?.niche, templateSlug)
         : floorSuggestionsFromProducts(templateProducts),
       fallbackImage,
-      imageForSlot: (slot) => selection?.products[slot],
+      imageForSlot: (slot) => customProducts[slot] || selection?.products[slot],
       defaultCategory: categories[0],
-      defaultSizes: [...PREVIEW_SIZES],
+      sizesForRow: (row, suggestion) =>
+        sizesFor(row.sizes?.length ? row.sizes : suggestion?.sizes),
     });
     return adaptedNiche
       ? dedupeNicheProductImages(floored, {
           niche: adaptedNiche,
           subStyle: preview?.subStyle,
-          spareImages: selection?.products ?? [],
+          spareImages: [...customProducts, ...(selection?.products ?? [])],
           excludeImages: [fallbackImage],
           preserveIds: preserveImageIds,
         })
@@ -301,20 +386,21 @@ export function mergePreviewProducts(
     }
     return undefined;
   };
-  const tail = templateProducts.map((product, i) => {
+  // Adapted tail: when the suggestion bank is exhausted (engine
+  // fallback bank has 18 rows before the lazy 40-row copy bank
+  // lands), DROP the row — never leak the native product name /
+  // category into an off-niche preview.
+  const tail = templateProducts.flatMap((product, i) => {
     const slot = head.length + i;
     const suggestion = nextSuggestion();
-    const imageUrl =
-      (adaptedNiche === 'fashion' && engine
-        ? engine.fashionGarmentImageUrl(
-            suggestion?.category || suggestion?.title,
-            templateSlug || adaptedNiche,
-            slot,
-          ) ?? undefined
-        : undefined) ||
-      selection?.products[slot] ||
-      product.imageUrl;
-    return {
+    if (!suggestion) return [];
+    const imageUrl = claimImage(
+      exactImage(suggestion?.category, suggestion?.title, slot) ||
+        customProducts[slot] ||
+        selection?.products[slot] ||
+        product.imageUrl,
+    );
+    return [{
       ...product,
       name: suggestion?.title || product.name,
       price: suggestion?.price ?? product.price,
@@ -322,7 +408,7 @@ export function mergePreviewProducts(
       suggestion.compareAtPrice > suggestion.price
         ? { originalPrice: suggestion.compareAtPrice }
         : {}),
-      ...(suggestion?.sizes?.length ? { sizes: [...suggestion.sizes] } : {}),
+      sizes: sizesFor(suggestion?.sizes ?? product.sizes),
       ...(suggestion?.colors?.length
         ? { colors: suggestion.colors.map((c) => ({ ...c })) }
         : {}),
@@ -331,7 +417,7 @@ export function mergePreviewProducts(
       description: suggestion?.description || '',
       imageUrl,
       gallery: imageUrl ? [imageUrl] : product.gallery,
-    };
+    }];
   });
   return floor([...head, ...tail]);
 }
@@ -343,6 +429,7 @@ function hasAnyPreviewField(
   return Boolean(
     clean(preview.storeName) ||
       clean(preview.heroTitle) ||
+      clean(preview.heroLine1) ||
       clean(preview.description) ||
       clean(preview.announcementBar) ||
       clean(preview.accentColor) ||
@@ -428,8 +515,33 @@ export function applyBrandPreviewToConfig(
   // Lazy copy bank (30 Arabic variants + bank categories) wins when
   // loaded; the engine bank is the pre-load fallback.
   const copyBankCopy = engineSuggestions
-    ? nicheSuggestionCopyFor(nicheValid, config.templateId)
+    ? nicheSuggestionCopyFor(
+        nicheValid,
+        config.templateId,
+        preview.variantPreference,
+      )
     : null;
+  // Planner plan copy (integration G): Special plan / archetype
+  // family variant for THIS template's structure. Family derives
+  // from the config's layout preset (same preset the card used).
+  const presetId =
+    config.layoutPreset ??
+    storeLayoutForLite(config.templateId, config.niche === 'food' ? 'food' : undefined);
+  const preset = layoutPresetById(presetId);
+  const planCopy =
+    adapted || preview.smartComplete === true
+      ? planCopyForTemplate(
+          preview,
+          config.templateId,
+          archetypeFamilyForTemplate({
+            templateId: config.templateId,
+            layoutFamily: layoutFamilyForPreset(presetId),
+            heroAxis: preset?.axes.hero,
+            productsAxis: preset?.axes.products,
+            niche: preview.niche,
+          }),
+        )
+      : null;
   const suggestions = engineSuggestions
     ? {
         ...engineSuggestions,
@@ -440,18 +552,35 @@ export function applyBrandPreviewToConfig(
               categories: copyBankCopy.categories,
             }
           : {}),
+        ...(planCopy?.heroTitle ? { heroTitle: planCopy.heroTitle } : {}),
+        ...(planCopy?.subtitle ? { description: planCopy.subtitle } : {}),
       }
-    : null;
+    : planCopy
+      ? {
+          heroTitle: planCopy.heroTitle,
+          description: planCopy.subtitle,
+          categories: previewCategories(preview),
+          accentColor: '',
+          products: [],
+          tone: '',
+        }
+      : null;
 
   const description =
-    clean(preview.description) || (suggestions?.description ?? '');
-  const heroTitle = clean(preview.heroTitle) || (suggestions?.heroTitle ?? '');
-  // Merchant-typed hero title (not an analysis suggestion still
-  // equal to its tag) is honored over every suggestion: it becomes
-  // the tagline/headline even when a suggested description exists.
+    freshPreviewField(preview, 'description') ||
+    (suggestions?.description ?? '');
+  const heroTitle =
+    freshPreviewField(preview, 'heroTitle') || (suggestions?.heroTitle ?? '');
+  // Merchant-typed hero title (provenance user; legacy fallback:
+  // not equal to its suggestion tag) is honored over every
+  // suggestion: it becomes the tagline/headline even when a
+  // suggested description exists.
   const merchantHero =
-    clean(preview.heroTitle) &&
-    clean(preview.heroTitle) !== clean(preview.suggestedFields?.heroTitle)
+    freshPreviewField(preview, 'heroTitle') &&
+    (preview.fieldSources?.heroTitle === 'user' ||
+      (preview.fieldSources?.heroTitle === undefined &&
+        clean(preview.heroTitle) !==
+          clean(preview.suggestedFields?.heroTitle)))
       ? clean(preview.heroTitle)
       : '';
   const tagline = merchantHero || description || heroTitle;
@@ -465,14 +594,34 @@ export function applyBrandPreviewToConfig(
     config.templateId,
     Math.max(6, preview.products?.length ?? 0),
     relation,
+    (preview.products ?? []).map((prod) => ({
+      category: prod.category,
+      title: prod.title,
+    })),
   );
+  const customAlloc = adapted
+    ? customMediaForTemplate({
+        images: preview.customMediaImages,
+        templateSlug: config.templateId,
+        productCount: Math.max(6, preview.products?.length ?? 0),
+        backfill: selection
+          ? {
+              hero: selection.hero,
+              secondary: selection.secondary,
+              products: selection.products,
+            }
+          : undefined,
+      })
+    : null;
   const derivedAllowed = adapted;
   const heroImage =
     (preview.heroImageId ? urls.hero : undefined) ||
+    customAlloc?.hero ||
     selection?.hero ||
     (derivedAllowed ? urls.hero : undefined);
   const bannerImage =
     (preview.secondaryImageId ? urls.secondary : undefined) ||
+    customAlloc?.secondary ||
     selection?.secondary ||
     (derivedAllowed ? urls.secondary : undefined);
   if (urls.logo || heroImage || bannerImage) {
@@ -497,6 +646,27 @@ export function applyBrandPreviewToConfig(
     next.niche = engine.CONFIG_NICHE_BY_PREVIEW_NICHE[
       nicheValid
     ] as CustomStoreConfig['niche'];
+  }
+  // Planner-plan carry-over (integration G): decision/custom
+  // niche/media travel into Studio/Buy/live config so variant
+  // policy + pill + images survive the purchase. Whitelisted
+  // already by context normalize; copied verbatim.
+  if (preview.variantsOverride !== undefined) {
+    next.variantsOverride = preview.variantsOverride;
+  }
+  if (preview.variantsEnabled !== undefined) {
+    next.variantsEnabled = preview.variantsEnabled;
+  }
+  if (preview.variantDecision) next.variantDecision = preview.variantDecision;
+  if (preview.customNiche) next.customNiche = preview.customNiche;
+  if (preview.customNicheLabel) {
+    next.customNicheLabel = preview.customNicheLabel;
+  }
+  if (preview.brandPreviewPlan) {
+    next.brandPreviewPlan = preview.brandPreviewPlan;
+  }
+  if (preview.customMediaImages?.length) {
+    next.customMediaImages = preview.customMediaImages;
   }
 
   const fallbackImage =
@@ -564,7 +734,12 @@ export function applyBrandPreviewToConfig(
   const fontFamily = clean(preview.fontFamily).replace(/[<>{};]/g, '').trim();
   if (fontFamily) next.fontFamily = fontFamily;
 
-  const announcementText = clean(preview.announcementBar);
+  const announcementText =
+    freshPreviewField(preview, 'announcementBar') ||
+    planCopy?.announcement ||
+    planCopy?.widgetCopy['announcement-bar'] ||
+    planCopy?.widgetCopy['ticker-marquee'] ||
+    '';
   if (announcementText) next.announcementText = announcementText;
   const locationText = clean(preview.locationText);
   if (locationText) next.locationText = locationText;
@@ -622,7 +797,31 @@ export function applyBrandPreviewToConfig(
       // storeLanguage 'en' leaked Streetwear/Essentials copy).
       lang: 'ar',
     });
-    for (const [from, to] of Object.entries(adaptation.copy)) {
+    // Hero lines come from the dedicated heroLine1/2 (preview /
+    // copy variant), never from categories spliced into short
+    // native hero fragments. Native category chips keep theirs.
+    const heroLines = heroLinesForCopy(heroTitle, {
+      heroLine1:
+        freshPreviewField(preview, 'heroLine1') ||
+        planCopy?.heroLine1 ||
+        copyBankCopy?.heroLine1,
+      heroLine2:
+        freshPreviewField(preview, 'heroLine2') ||
+        planCopy?.heroLine2 ||
+        copyBankCopy?.heroLine2,
+    });
+    const desplicedCopy = despliceCategoryHeroOverrides(adaptation.copy, {
+      categories: [
+        ...(next.categories ?? []),
+        ...previewCategories(preview),
+        ...(suggestions?.categories ?? []),
+      ],
+      ...heroLines,
+      eyebrow: copyBankCopy?.eyebrow,
+      heroTitle,
+      nativeCategories: config.categories,
+    });
+    for (const [from, to] of Object.entries(desplicedCopy)) {
       const existing = overrides[from.trim()];
       if (
         existing !== undefined &&
@@ -650,6 +849,13 @@ export function applyBrandPreviewToConfig(
       }
     }
     if (imagesChanged) next.imageOverrides = imageOverrides;
+  }
+  // Planner widget copy replaces known native widget strings
+  // (existing merchant overrides still win via mapExact).
+  for (const [from, to] of Object.entries(
+    widgetCopyOverrides(planCopy?.widgetCopy),
+  )) {
+    mapExact(from, to);
   }
   if (overridesChanged) next.copyOverrides = overrides;
 

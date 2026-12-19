@@ -59,6 +59,11 @@
 // once in the output (verified by the probe in
 // research/unified-renderer-2026-12-11/phase2-c4/probe-interleave.ts).
 
+// Tier membership is single-sourced in config/template-tiers (the
+// same set the order/approval locks read); this util only owns the
+// ORDER Specials lead in (SPECIAL_FIRST_TEMPLATE_IDS below).
+import { isSpecialTemplate } from '../../config/template-tiers';
+
 export type StageTheme = 'dark' | 'light';
 
 /** Minimum shape the interleaver needs per template. Extra fields ride along untouched. */
@@ -563,10 +568,14 @@ export function interleaveTemplatesForDiversity<T extends InterleavableTemplate>
 // Restoring Maskan needs no code change here — the id already sits
 // after Inferno. Volt is the electronics template 'volt' (not Volta
 // 'volt-sport', not VoltLab).
-// Category-filtered views, search, favorites and "الأكثر استخداماً"
-// do NOT use these pins — they keep raw catalog order (see
-// TEMPLATE_CATALOG_INDEX in studioData.ts), so Darb is not forced last
-// inside its own category.
+// Category-filtered views, search, favorites and "الأقسام الأكبر"
+// do NOT use the flagship/Darb pins — the flexible rest keeps its
+// view order (catalog order, or largest-niche-first for الأقسام
+// الأكبر), so Darb is not forced last inside its own category.
+// Specials are the one exception in EVERY view: partitionSpecialFirst
+// below lifts them ahead of the rest (Worker D, 2026-12-19) — raw
+// catalog order alone buried them at catalogIndex 110-119, i.e.
+// near the END of their own category/search results.
 // ---------------------------------------------------------------------------
 
 /** Special Templates first (Kareem 2026-12-18 «خلي السبيشيال هو
@@ -589,6 +598,51 @@ export const SPECIAL_FIRST_TEMPLATE_IDS: readonly string[] = [
   'kutla-studio',
   'noise-street',
 ];
+
+export interface SpecialFirstPartition<T> {
+  /** Special templates present in the input, in settled
+   *  SPECIAL_FIRST_TEMPLATE_IDS order (Inferno first). */
+  special: T[];
+  /** Every non-Special input item, in its original input order. */
+  rest: T[];
+  /** special ++ rest — the order a result list renders in. */
+  ordered: T[];
+}
+
+/**
+ * Special-first partition for EVERY template result list (gallery
+ * «الكل», category pills, search, favorites, «الأقسام الأكبر»):
+ * Specials lead in the settled canonical order, the rest keeps
+ * exactly the order the caller already computed for that view
+ * (interleave / catalog / largest-niche), and the caller renders
+ * `special`, a divider with both counts, then `rest`.
+ *
+ * Pure and permutation-preserving: items are returned by reference
+ * (no field — title, tagline, likes — is read beyond `id` or
+ * rewritten), duplicates in the input stay duplicated, and a
+ * Special id missing from SPECIAL_FIRST_TEMPLATE_IDS (tier added
+ * in config/template-tiers before its order slot is settled)
+ * still leads, after the canonical ten, in input order.
+ */
+export function partitionSpecialFirst<T extends { id: string }>(
+  items: readonly T[],
+): SpecialFirstPartition<T> {
+  const rank = new Map(SPECIAL_FIRST_TEMPLATE_IDS.map((id, i) => [id, i] as const));
+  const special: { item: T; index: number }[] = [];
+  const rest: T[] = [];
+  items.forEach((item, index) => {
+    if (isSpecialTemplate(item.id)) special.push({ item, index });
+    else rest.push(item);
+  });
+  special.sort((a, b) => {
+    const diff =
+      (rank.get(a.item.id) ?? SPECIAL_FIRST_TEMPLATE_IDS.length) -
+      (rank.get(b.item.id) ?? SPECIAL_FIRST_TEMPLATE_IDS.length);
+    return diff !== 0 ? diff : a.index - b.index;
+  });
+  const specialItems = special.map(({ item }) => item);
+  return { special: specialItems, rest, ordered: [...specialItems, ...rest] };
+}
 
 export const FLAGSHIP_TOP_TEMPLATE_IDS: readonly string[] = [
   ...SPECIAL_FIRST_TEMPLATE_IDS,

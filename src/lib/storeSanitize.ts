@@ -48,6 +48,7 @@ import type {
   TenantStoreAccount,
   TemplateId,
 } from '../types';
+import { normalizeBrandPreviewPlanFields } from './brandPreviewPlan';
 import type { TemplateSanitizeEntry } from './templateSanitizeIndex';
 import { stripSpecialLockedOverrides } from '../../config/template-tiers';
 import { sanitizeCopyOverrides } from '../../config/copy-overrides';
@@ -518,6 +519,23 @@ export function sanitizeStoreConfig(
     copyOverrides: sanitizeCopyOverrides(config.copyOverrides),
     imageOverrides: sanitizeImageOverrides(config.imageOverrides),
   };
+  // Planner-plan fields (integration G): whitelist on every
+  // load/save/merge — a stored config can never carry plan keys
+  // beyond the named set, and variantsEnabled stays derived.
+  const planFields = normalizeBrandPreviewPlanFields(
+    config as unknown as Record<string, unknown>,
+  );
+  for (const key of [
+    'variantsOverride', 'variantsEnabled', 'variantDecision',
+    'customNiche', 'customNicheLabel', 'brandPreviewPlan',
+    'customMediaImages',
+  ] as const) {
+    if (planFields[key] !== undefined) {
+      (result as unknown as Record<string, unknown>)[key] = planFields[key];
+    } else {
+      delete (result as unknown as Record<string, unknown>)[key];
+    }
+  }
   // Dual-tier (Phase 1): a special template's locked design
   // overrides never survive load/save/merge — stripped here so
   // every sanitize path (owner, public lookup, hydration)

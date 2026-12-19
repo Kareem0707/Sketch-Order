@@ -38,6 +38,14 @@ export interface ProductFloorOptions {
   defaultCategory?: string;
   /** Variant sizes when a row carries none. */
   defaultSizes?: string[];
+  /** Source-of-truth sizes per row (integration G): when given,
+   *  its result is stamped verbatim — an explicit [] (manual-off /
+   *  non-apparel) is never refilled with suggestion/default sizes,
+   *  so M/L/XL cannot re-enter through the floor. */
+  sizesForRow?: (
+    product: CustomProduct,
+    suggestion: FloorSuggestion | undefined,
+  ) => string[];
 }
 
 const clean = (value: string | undefined): string => (value ?? '').trim();
@@ -82,12 +90,13 @@ function completeRow(
     clean(suggestion?.imageUrl) ||
     clean(options.fallbackImage) ||
     '';
-  const sizes =
-    product.sizes && product.sizes.length > 0
+  const sizes = options.sizesForRow
+    ? options.sizesForRow(product, suggestion)
+    : product.sizes && product.sizes.length > 0
       ? product.sizes
       : suggestion?.sizes && suggestion.sizes.length > 0
         ? [...suggestion.sizes]
-        : [...(options.defaultSizes ?? ['قياسي'])];
+        : [...(options.defaultSizes ?? [])];
   const colors =
     product.colors && product.colors.length > 0
       ? product.colors

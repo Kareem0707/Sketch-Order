@@ -4,9 +4,11 @@
 // ImageConversionError with a clear Arabic message when the browser
 // cannot decode the pick (e.g. HEIC on desktop Chrome) — the raw
 // bytes are never uploaded. A PDF stays a PDF.
-import { convertImageToWebP } from '../utils/high-res-uploader';
 
 export async function compressReceiptImage(file: File, maxBytes = 180 * 1024): Promise<File> {
   if (file.type.toLowerCase() === 'application/pdf') return file;
+  // Lazy (bundle diet): the converter only runs when a shopper
+  // actually attaches a receipt, never on store first paint.
+  const { convertImageToWebP } = await import('../utils/high-res-uploader');
   return convertImageToWebP(file, 'receipt', { maxBytes });
 }
