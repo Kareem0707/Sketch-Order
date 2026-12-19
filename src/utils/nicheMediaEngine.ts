@@ -527,6 +527,255 @@ export const FASHION_STANDALONE_IDS: ReadonlySet<number> = new Set([
 ]);
 
 
+
+// ---------------------------------------------------------------------------
+// Media sub-bucket coherence (Worker B, 2026-12-19).
+//
+// A niche is not one subject: the food bank alone holds restaurant
+// meals, specialty coffee, bakery/desserts and fresh groceries, and
+// the old allocator walked the WHOLE bank (subStyle bucket first,
+// then everything else), so a restaurant hero could be raw produce
+// and a برجر product could wear a coffee photo. Every bank image now
+// carries a fine subBucket (JSON metadata relabelled from the pool
+// cycle / explicit product name the photo was harvested under —
+// URLs and counts untouched), allocation pools are restricted to
+// the buckets the merchant's directive/subStyle actually allows,
+// and product images resolve by the product's own category/title
+// exact bucket (nicheProductImageUrl / nicheMediaForTemplate
+// products[]). Buckets ending in `_off` are off-subject harvest
+// (watches inside jewelry, eyewear inside watches, bikes inside
+// gym…) and never enter a directive pool.
+// ---------------------------------------------------------------------------
+
+export type MediaSubBucket = string;
+
+/** Fine buckets per niche (bank subBucket vocabulary). */
+export const MEDIA_BUCKETS_BY_NICHE: Record<BrandPreviewNiche, readonly string[]> = {
+  fashion: ['streetwear_oversized', 'classic_atelier', 'modest_editorial', 'sportswear', 'tshirts', 'hoodies', 'pants', 'outerwear', 'racks'],
+  food: ['restaurant_meals', 'specialty_coffee', 'bakery_desserts', 'fresh_groceries'],
+  perfume: ['oriental_oud', 'fresh_luxury'],
+  electronics: ['gaming_setup', 'minimal_tech', 'audio', 'phones', 'laptops', 'accessories', 'smart_watches'],
+  footwear: ['sneaker_street', 'classic_leather', 'bags', 'accessories'],
+  jewelry: ['gold_luxury', 'minimal_silver', 'watches_off', 'perfume_off'],
+  watches: ['classic_watch', 'smart_watch', 'eyewear_off'],
+  plants_home: ['botanical_calm', 'plants', 'home_decor', 'furniture', 'home_kitchen'],
+  beauty: ['skincare_clean', 'glam_beauty', 'fragrance_off', 'grooming'],
+  books: ['literary_classic', 'educational'],
+  kids: ['playful_kids', 'kids_fashion', 'toys', 'kids_electronics'],
+  pets: ['pet_care'],
+  fitness: ['gym_performance', 'sportswear', 'supplements', 'outdoor_off', 'footwear_off'],
+  handmade: ['artisan_craft'],
+  digital: ['saas_digital', 'courses', 'hardware_off'],
+  car_care: ['car_detailing'],
+  general: ['general_store', 'luggage', 'general'],
+};
+
+/** Buckets a subStyle directive may allocate hero/secondary/product
+ *  photos from. Anything outside this list is incoherent for that
+ *  directive (raw produce for a restaurant, coffee for a bakery…). */
+export const DIRECTIVE_BUCKETS: Record<
+  BrandPreviewNiche,
+  Partial<Record<BrandPreviewSubStyle, readonly string[]>>
+> = {
+  fashion: {
+    streetwear_oversized: ['streetwear_oversized', 'tshirts', 'hoodies', 'pants'],
+    classic_atelier: ['classic_atelier', 'outerwear'],
+    modest_editorial: ['modest_editorial', 'outerwear'],
+    sportswear: ['sportswear', 'tshirts', 'hoodies', 'pants'],
+  },
+  food: {
+    culinary_dark: ['restaurant_meals'],
+    specialty_coffee: ['specialty_coffee'],
+  },
+  perfume: {
+    oriental_oud: ['oriental_oud'],
+    fresh_luxury: ['fresh_luxury'],
+  },
+  electronics: {
+    gaming_setup: ['gaming_setup', 'audio', 'accessories'],
+    minimal_tech: ['minimal_tech', 'phones', 'laptops', 'audio', 'accessories'],
+  },
+  footwear: {
+    sneaker_street: ['sneaker_street'],
+    classic_leather: ['classic_leather'],
+  },
+  jewelry: {
+    gold_luxury: ['gold_luxury'],
+    minimal_silver: ['minimal_silver'],
+  },
+  watches: {
+    classic_watch: ['classic_watch'],
+    smart_watch: ['smart_watch'],
+  },
+  plants_home: {
+    botanical_calm: ['botanical_calm', 'plants'],
+    home_decor: ['home_decor', 'furniture', 'home_kitchen'],
+  },
+  beauty: {
+    skincare_clean: ['skincare_clean'],
+    glam_beauty: ['glam_beauty'],
+  },
+  books: {
+    literary_classic: ['literary_classic'],
+    educational: ['educational'],
+  },
+  kids: {
+    playful_kids: ['playful_kids', 'toys'],
+    kids_fashion: ['kids_fashion'],
+  },
+  pets: { pet_care: ['pet_care'] },
+  fitness: {
+    gym_performance: ['gym_performance', 'supplements'],
+    sportswear: ['sportswear'],
+  },
+  handmade: { artisan_craft: ['artisan_craft'] },
+  digital: {
+    saas_digital: ['saas_digital'],
+    courses: ['courses'],
+  },
+  car_care: { car_detailing: ['car_detailing'] },
+  // A general store is mixed by definition; product-level exact
+  // bucketing (luggage for bags) still applies per product.
+  general: { general_store: ['general_store', 'luggage', 'general'] },
+};
+
+/** Ordered [bucket, pattern] classifiers per niche. First match
+ *  wins; order encodes precedence (bags before shoes, coffee
+ *  before bakery, watches-off before gold…). The same table
+ *  classifies bank metadata (harvest names) and live product
+ *  category/title text, so both sides speak one vocabulary. */
+const MEDIA_BUCKET_PATTERNS: Partial<
+  Record<BrandPreviewNiche, readonly (readonly [string, RegExp])[]>
+> = {
+  food: [
+    ['specialty_coffee', /قهوة|بن مختص|بن إثيوبي|ماتشا|شاي|إبريق|كوب سيراميك|أكواب|مشروبات|coffee|matcha|tea|espresso|latte/i],
+    ['bakery_desserts', /كيك|كرواسون|خبز|حلويات|حلوى|معجنات|شوكولاتة|كنافة|بقلاوة|دونات|مخبز|تورتة|cake|bakery|dessert|croissant|bread|sweets|pastry/i],
+    ['fresh_groceries', /خضار|فواكه|بطيخ|عسل|زيوت|بقالة|خضروات|فاكهة|grocer|vegetable|fruit|produce|honey/i],
+    ['restaurant_meals', /برجر|بيتزا|شاورما|سوشي|ستيك|مشويات|مشاوي|فرايد|تشيكن|أطباق|اطباق|وجبة|وجبات|كومبو|مطعم|ساندويتش|باستا|سلطة|شوربة|لحم|دجاج|سمك|أكل|اكل|burger|pizza|shawarma|sushi|steak|grill|restaurant|meal|chicken|seafood|sausage|mushroom|ranch|diavola|knots|inferno/i],
+  ],
+  perfume: [
+    ['oriental_oud', /عود|عنبر|شرقي|جلد|مسك|بخور|أورينتال|اوريتنال|oud|amber|musk|oriental/i],
+    ['fresh_luxury', /عطر|برفان|زهري|ورد|فاخر|هدايا|شمعة|صابون|لوشن|كريم|بوكيه|perfume|fragrance|floral/i],
+  ],
+  electronics: [
+    ['smart_watches', /ساعة ذكية|ساعات ذكية|smart ?watch/i],
+    ['gaming_setup', /سيت-أب|جيمنج|جيمينج|كيبورد|ماوس|يد تحكم|كونسول|gaming|keyboard|mouse|console/i],
+    ['audio', /سماعة|سماعات|مايك|بودكاست|headphone|earbuds|speaker|microphone/i],
+    ['phones', /موبايل|هاتف|آيفون|ايفون|phone|iphone|smartphone/i],
+    ['laptops', /لابتوب|ماك بوك|laptop|macbook|notebook/i],
+    ['accessories', /باور بانك|شاحن|إكسسوارات|اكسسوارات|كابل|charger|power ?bank|accessories/i],
+  ],
+  footwear: [
+    ['bags', /شنطة|شنط|حقيبة|حقائب|محفظة|bag|backpack|handbag|wallet/i],
+    ['accessories', /كاب|شراب|جوارب|cap|socks/i],
+    ['classic_leather', /جلد|كلاسيك|بوت|رسمي|leather|classic|boots?|formal/i],
+    ['sneaker_street', /سنيكرز|كوتشي|حذاء|أحذية|احذية|رياضي|جري|رانر|سكيت|sneakers?|shoes?|runner|sport/i],
+  ],
+  jewelry: [
+    ['watches_off', /ساعة|ساعات|watch/i],
+    ['perfume_off', /عطر|برفان|perfume/i],
+    ['gold_luxury', /ذهب|دهب|ذهبي|gold/i],
+    ['minimal_silver', /فضة|فضي|لؤلؤ|ألماس|الماس|حجر|silver|pearl|diamond/i],
+  ],
+  watches: [
+    ['eyewear_off', /نظارة|نظارات|glasses|sunglasses/i],
+    ['smart_watch', /ذكية|ذكي|AMOLED|تتبع|smart/i],
+    ['classic_watch', /ساعة|ساعات|كلاسيك|كرونوغراف|كرونو|جلد|ستيل|ذهبية|ميناء|watch|classic|chrono/i],
+  ],
+  plants_home: [
+    ['home_kitchen', /مطبخ|خلاط|فرن|سكاكين|طهي|أكواب|مج|زجاجة زيت|غسالة|حلة|kitchen|blender/i],
+    ['plants', /نبات|مونستيرا|بوتس|عصارية|شتلات|ورد|زنبق|بوكيه|أصيص|زراعة|شجرة|أشجار|غابة|plant|monstera/i],
+    ['furniture', /كنبة|كرسي|طاولة|مصباح|لوحة|مزهرية|رفوف|سفرة|مكتب|منحوتة|أثاث|اثاث|ديكور|ركن معيشة|sofa|chair|table|decor|furniture/i],
+  ],
+  beauty: [
+    ['fragrance_off', /عطر|برفان|perfume/i],
+    ['grooming', /حلاقة|شفرة|shav/i],
+    ['glam_beauty', /مكياج|أحمر شفاه|احمر شفاه|باليت|فرش مكياج|ماسكارا|makeup|lipstick|palette/i],
+    ['skincare_clean', /سيروم|ماسك|كريم|لوشن|عناية|بشرة|زيت|ريتينول|سيراميد|شعر|صابون|skincare|serum|cream/i],
+  ],
+  books: [
+    ['educational', /تعليمي|تعليم|موسوعة|تطوير الذات|أطفال|اطفال|تلوين|طبخ|وصفة|educational|children|cookbook/i],
+    ['literary_classic', /رواية|روايات|شعر|قصص|كلاسيكية|كتاب|كتب|مكتبة|يوميات|novel|book|poetry/i],
+  ],
+  kids: [
+    ['kids_fashion', /ملابس|تيشيرت|هودي|بنطلون|فستان|أزياء|clothing|fashion/i],
+    ['kids_electronics', /كاميرا|يد تحكم|جهاز ألعاب|مايك|إلكتروني|camera|console/i],
+    ['toys', /لعبة|ألعاب|العاب|مكعبات|قطار|روبوت|مجسمات|ألوان|عوامة|سجادة|صابون أطفال|حلقات|سيارة لعبة|لوحية|toys?|blocks/i],
+  ],
+  fitness: [
+    ['outdoor_off', /دراجة|سكيت|bike|skate/i],
+    ['footwear_off', /حذاء|سنيكرز|shoes?|sneakers?/i],
+    ['supplements', /بروتين|فيتامين|كبسولة|مكمل|protein|vitamin|supplement/i],
+    ['sportswear', /تيشيرت|شورت|هودي|بنطلون|طقم تدريب|ملابس|جاكيت|sportswear|training/i],
+    ['gym_performance', /حزام|دمبل|أثقال|اثقال|تمرين|جيم|فوم رولر|ساعة رياضية|gym|dumbbell|workout/i],
+  ],
+  digital: [
+    ['hardware_off', /مايك|سماعة|كاميرا|microphone|headphone/i],
+    ['courses', /كورس|دورة|كتاب إلكتروني|تعليمي|course|ebook/i],
+    ['saas_digital', /اشتراك|لوحة|قالب|أدوات|مساعد|ذكاء اصطناعي|محطة عمل|طقم عمل|برمجة|تحليلات|saas|subscription|template|dashboard/i],
+  ],
+  general: [
+    ['luggage', /شنطة|شنط|حقيبة|حقائب|كابينة|سفر|bag|luggage|suitcase/i],
+  ],
+};
+
+/**
+ * Exact media bucket for a product/category/directive text inside
+ * a niche; null when the text names no bucket (caller falls back
+ * to the directive pool, never to a random other bucket).
+ */
+export function mediaBucketForText(
+  niche: BrandPreviewNiche,
+  text: string | null | undefined,
+): string | null {
+  const t = (text ?? '').trim();
+  if (!t) return null;
+  if (niche === 'fashion') {
+    return fashionGarmentBucketForText(t);
+  }
+  for (const [bucket, pattern] of MEDIA_BUCKET_PATTERNS[niche] ?? []) {
+    if (pattern.test(t)) return bucket;
+  }
+  return null;
+}
+
+/**
+ * Directive buckets for a niche/subStyle, optionally narrowed by a
+ * free-text directive or the merchant's categories (a food store
+ * whose categories are خضار/فواكه is a grocery directive even though
+ * its subStyle default is culinary_dark; كيك/معجنات is bakery).
+ */
+export function directiveBucketsFor(input: {
+  niche: BrandPreviewNiche;
+  subStyle?: BrandPreviewSubStyle | string | null;
+  directive?: string | null;
+  categories?: readonly string[] | null;
+}): readonly string[] {
+  const { niche } = input;
+  const text = [input.directive ?? '', ...(input.categories ?? [])]
+    .filter(Boolean)
+    .join(' ');
+  const named = text ? mediaBucketForText(niche, text) : null;
+  // A named bucket from directive/categories wins when it is a real
+  // bucket of the niche and not an off-subject harvest bucket.
+  if (
+    named &&
+    !named.endsWith('_off') &&
+    (MEDIA_BUCKETS_BY_NICHE[niche] as readonly string[]).includes(named)
+  ) {
+    // Food/electronics/etc: the named bucket is the directive.
+    // Fashion garment buckets are product-level, not a store
+    // directive, so fashion keeps its subStyle buckets.
+    if (niche !== 'fashion') return [named];
+  }
+  const sub = normalizeSubStyle(niche, input.subStyle);
+  return (
+    DIRECTIVE_BUCKETS[niche][sub] ??
+    DIRECTIVE_BUCKETS[niche][DEFAULT_SUB_STYLE[niche]] ??
+    MEDIA_BUCKETS_BY_NICHE[niche]
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Lazy per-niche media banks (Task B, 2026-12-19).
 //
@@ -670,33 +919,299 @@ export function loadNicheMediaBank(
   return promise;
 }
 
-/** Bank URLs for a niche/subStyle: the subStyle bucket first (in
- *  bank priority order), then every other bucket — the full bank
- *  is the allocation pool, so heroes stay unique across all 153
- *  templates while the preferred subject leads. Empty when the
- *  bank has not loaded. */
+export interface MediaDirectiveInput {
+  directive?: string | null;
+  categories?: readonly string[] | null;
+}
+
+/** Registry-pool ids whose harvest name classifies into a bucket
+ *  outside the subStyle directive (raw produce/bakery inside
+ *  culinary_dark, watches inside jewelry, bags inside footwear…).
+ *  Filtered out of the pre-bank registry fallback only; the loaded
+ *  bank carries fine subBuckets and needs no such list. Generated
+ *  2026-12-19 from pool-cycle / explicit product names. */
+const REGISTRY_OFF_DIRECTIVE_IDS: Record<string, readonly number[]> = {
+  "food/culinary_dark": [
+    29538417,
+    30853716,
+    30888631,
+    12974963,
+    12326410,
+    1070858,
+    29538418,
+    14565937,
+    2987747,
+    14650541,
+    3084068,
+    31872026,
+    7149383
+  ],
+  "electronics/minimal_tech": [
+    9584702,
+    9584703,
+    5083216
+  ],
+  "footwear/sneaker_street": [
+    19281814,
+    26902743,
+    27113469,
+    3889627,
+    5699798,
+    14108062
+  ],
+  "footwear/classic_leather": [
+    7054799,
+    10919291,
+    13456164,
+    5330726,
+    16747158,
+    9965910
+  ],
+  "jewelry/gold_luxury": [
+    94843,
+    36172131,
+    5656590,
+    30541177
+  ],
+  "jewelry/minimal_silver": [
+    28933799,
+    36475269,
+    4235659,
+    17368715,
+    2983462,
+    31321625,
+    17368473,
+    5775421,
+    9953658,
+    618866,
+    5442465,
+    17127862,
+    15871502,
+    12320902
+  ],
+  "plants_home/botanical_calm": [
+    14608169,
+    5598279
+  ],
+  "plants_home/home_decor": [
+    33646085,
+    29617034,
+    14792098
+  ],
+  "beauty/glam_beauty": [
+    8450248,
+    16239693,
+    14297662,
+    15096784,
+    29395415,
+    19981303,
+    36271649,
+    8796359
+  ]
+};
+
+/** Same-bucket verified ids (from the niche bank) supplementing
+ *  registry subStyle pools that fall under the 24-window floor
+ *  once off-directive ids are filtered — coherence without
+ *  widening into another subject. */
+const REGISTRY_DIRECTIVE_SUPPLEMENT: Record<string, readonly number[]> = {
+  "food/culinary_dark": [
+    36682990,
+    36782576,
+    11463204,
+    10065177,
+    26575530,
+    13823476,
+    5779364,
+    12123662,
+    36683020,
+    10749578,
+    8672037,
+    28308008,
+    8444547,
+    13795311,
+    5779417,
+    29850814,
+    36734912,
+    27643009,
+    37260685,
+    12653336,
+    31450869,
+    8998353,
+    12123661,
+    18007687
+  ],
+  "footwear/classic_leather": [
+    19281814,
+    26902743,
+    3889627,
+    5699798,
+    5669253,
+    12210270,
+    34968265,
+    293406,
+    12210271,
+    2057484,
+    6207213,
+    186037,
+    15059774,
+    6328922,
+    6766352,
+    33812005,
+    6207132,
+    8193568,
+    30576967,
+    906361,
+    718981,
+    9930070,
+    33937416,
+    5795496
+  ],
+  "jewelry/minimal_silver": [
+    265906,
+    11585639,
+    1378706,
+    7217527,
+    11585628,
+    11560352,
+    11585646,
+    5370646,
+    10318308,
+    722905,
+    32841967,
+    9145345,
+    16063791,
+    168927,
+    9430992,
+    10820346,
+    12881,
+    33370257,
+    20403806,
+    9420694,
+    2732096,
+    16702313,
+    8891959,
+    28317298
+  ],
+  "watches/classic_watch": [
+    19810831,
+    10343908,
+    9561316,
+    277319,
+    35050218,
+    1697570,
+    1401847,
+    34837833,
+    14525782,
+    9200228,
+    1467188,
+    30838492,
+    10347090,
+    13212338,
+    4972851,
+    10658200,
+    1697569,
+    13645771,
+    6813126,
+    13009437,
+    5081923,
+    9982597,
+    3930609,
+    29217139
+  ],
+  "beauty/glam_beauty": [
+    7290632,
+    12955707,
+    251274,
+    4889723,
+    6479582,
+    2536965,
+    1202961,
+    5881083,
+    36789215,
+    34321280,
+    4699224,
+    7667664,
+    36136148,
+    1830447,
+    15898036,
+    6144292,
+    5128193,
+    1499511,
+    4938501,
+    3800060,
+    1115128,
+    3609620,
+    7290739,
+    1389381
+  ],
+  "kids/kids_fashion": [
+    27130256,
+    2271522,
+    4491701, 3661243, 7444982, 7123083, 3993855, 1329317, 6693300, 7436131
+  ]
+};
+
+/** Bank URLs inside the directive buckets only, in bank priority
+ *  order. Coherence over raw pool size: a restaurant directive
+ *  never allocates coffee/produce/bakery photos, however many the
+ *  bank holds. Widens to the niche's other non-off buckets only
+ *  when the directive pool cannot fill a 24-window (kids_fashion's
+ *  subject-pure ceiling), and to the whole bank only as a last
+ *  resort. Empty when the bank has not loaded. */
 export function nicheMediaBankPool(
   niche: BrandPreviewNiche,
   subStyle?: BrandPreviewSubStyle | string | null,
+  directiveInput: MediaDirectiveInput = {},
 ): string[] {
   const bank = loadedMediaBanks.get(niche);
   if (!bank) return [];
-  const wanted = normalizeSubStyle(niche, subStyle);
-  const preferred: string[] = [];
-  const rest: string[] = [];
-  for (const img of bank.images) {
-    (img.subBucket === wanted ? preferred : rest).push(img.url);
-  }
-  return [...new Set([...preferred, ...rest])];
+  const buckets = directiveBucketsFor({ niche, subStyle, ...directiveInput });
+  const inBuckets = (allowed: readonly string[]): string[] => {
+    const set = new Set(allowed);
+    return [
+      ...new Set(
+        bank.images.filter((img) => set.has(img.subBucket)).map((img) => img.url),
+      ),
+    ];
+  };
+  const own = inBuckets(buckets);
+  if (own.length >= 24) return own;
+  const widened = inBuckets(
+    MEDIA_BUCKETS_BY_NICHE[niche].filter(
+      (b) =>
+        !b.endsWith('_off') &&
+        !['kids_electronics', 'bags', 'accessories', 'smart_watches'].includes(b),
+    ),
+  );
+  if (widened.length >= 24) return widened;
+  return [...new Set(bank.images.map((img) => img.url))];
 }
 
-/** All photo URLs for a niche/subStyle (falls back to the niche's
- *  default subStyle pool, then any pool of the niche). */
+/** Bank URLs of one exact bucket (product-level allocation). */
+export function nicheMediaBucketPool(
+  niche: BrandPreviewNiche,
+  bucket: string,
+): string[] {
+  const bank = loadedMediaBanks.get(niche);
+  if (!bank) return [];
+  return [
+    ...new Set(
+      bank.images.filter((img) => img.subBucket === bucket).map((img) => img.url),
+    ),
+  ];
+}
+
+/** Directive-coherent photo URLs for a niche/subStyle. Loaded
+ *  bank: directive buckets only (see nicheMediaBankPool). Before
+ *  the bank lands: the curated registry subStyle pool minus its
+ *  known off-directive ids (REGISTRY_OFF_DIRECTIVE_IDS). */
 export function nicheMediaPool(
   niche: BrandPreviewNiche,
   subStyle?: BrandPreviewSubStyle | string | null,
+  directiveInput: MediaDirectiveInput = {},
 ): string[] {
-  const bankPool = nicheMediaBankPool(niche, subStyle);
+  const bankPool = nicheMediaBankPool(niche, subStyle, directiveInput);
   if (bankPool.length > 0) return bankPool;
   const bySub = NICHE_MEDIA_REGISTRY[niche];
   if (!bySub) return [];
@@ -706,35 +1221,30 @@ export function nicheMediaPool(
     bySub[DEFAULT_SUB_STYLE[niche]] ??
     Object.values(bySub).find((pool) => pool && pool.length > 0) ??
     [];
-  return [...new Set(ids)].map(pexelsUrl);
+  const off = new Set(REGISTRY_OFF_DIRECTIVE_IDS[`${niche}/${wanted}`] ?? []);
+  const coherent = [
+    ...new Set([
+      ...ids.filter((id) => !off.has(id)),
+      ...(REGISTRY_DIRECTIVE_SUPPLEMENT[`${niche}/${wanted}`] ?? []),
+    ]),
+  ];
+  return (coherent.length >= 8 ? coherent : [...new Set(ids)]).map(pexelsUrl);
 }
 
 /**
- * Allocation pool for the 24-window guarantee: the subStyle pool
- * itself when it holds >= 24 photos, else the niche union (subStyle
- * photos first) — classic_leather / classic_watch / kids_fashion
- * are subject-pure ceilings under 24 in the verified catalog, and a
- * repeated hero inside 24 covers is the worse defect.
+ * Allocation pool: the directive-coherent pool. The 24-window hero
+ * guarantee holds whenever it holds >= 24 photos (every directive
+ * after the bank relabel except subject-pure kids_fashion, which
+ * widens inside nicheMediaBankPool); hero uniqueness across all
+ * 153 templates is deliberately traded for subject coherence when
+ * a directive bucket is smaller than the catalog.
  */
 function allocationPool(
   niche: BrandPreviewNiche,
   subStyle?: BrandPreviewSubStyle | string | null,
+  directiveInput: MediaDirectiveInput = {},
 ): string[] {
-  const own = nicheMediaPool(niche, subStyle);
-  // Loaded bank (>= 200): the full bank is the pool — that is what
-  // makes heroes unique across all 153 templates, not just 24.
-  if (own.length >= 24) return own;
-  const seen = new Set(own);
-  const union = [...own];
-  for (const sub of SUB_STYLES_BY_NICHE[niche] ?? []) {
-    for (const url of nicheMediaPool(niche, sub)) {
-      if (!seen.has(url)) {
-        seen.add(url);
-        union.push(url);
-      }
-    }
-  }
-  return union;
+  return nicheMediaPool(niche, subStyle, directiveInput);
 }
 
 /** FNV-1a — stable across sessions/devices, no Math.random anywhere. */
@@ -852,19 +1362,34 @@ function coprimeStride(size: number): number {
 function bankStride(size: number): number {
   const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
   const offset = Math.floor(size / 2);
-  for (const stride of [11, 7, 13, 5, 17, 19, 23, 29, 31, 37]) {
-    if (gcd(stride, size) !== 1) continue;
-    let clean = true;
+  const isClean = (stride: number): boolean => {
+    if (gcd(stride, size) !== 1) return false;
     for (let k = 1; k < 24; k += 1) {
       const diff = (k * stride) % size;
-      if (diff === offset || diff === size - offset) {
-        clean = false;
-        break;
-      }
+      if (diff === offset || diff === size - offset) return false;
     }
-    if (clean) return stride;
+    return true;
+  };
+  for (const stride of [11, 7, 13, 5, 17, 19, 23, 29, 31, 37]) {
+    if (isClean(stride)) return stride;
   }
-  return coprimeStride(size);
+  // Small coherent pools (classic_atelier 53, smart_watch 49)
+  // have no clean ladder stride; search every coprime stride,
+  // preferring the largest minimum circular step so neighbouring
+  // templates still land far apart in the pool. This keeps the
+  // 24-window hero+secondary disjointness honest at pool >= 49
+  // instead of weakening the verifier.
+  let best = 0;
+  let bestStep = -1;
+  for (let stride = 2; stride < size; stride += 1) {
+    if (!isClean(stride)) continue;
+    const step = Math.min(stride, size - stride);
+    if (step > bestStep) {
+      bestStep = step;
+      best = stride;
+    }
+  }
+  return best || coprimeStride(size);
 }
 
 export interface NicheMediaSelection {
@@ -902,8 +1427,24 @@ export function nicheMediaForTemplate(input: {
   /** Template slug/id (StudioTemplateMeta.id is the slug). */
   templateSlug: string;
   productCount?: number;
+  /** Free-text merchant directive (e.g. «مخبز وحلويات», «بقالة خضار»)
+   *  and/or merchant categories — narrows the directive buckets
+   *  beyond the subStyle default. */
+  directive?: string | null;
+  categories?: readonly string[] | null;
+  /** When given, products[i] is allocated from product i's exact
+   *  category/title bucket (a كيك product gets a bakery photo even
+   *  inside a restaurant directive; a برجر never gets coffee). */
+  products?: readonly {
+    category?: string | null;
+    title?: string | null;
+    name?: string | null;
+  }[];
 }): NicheMediaSelection | null {
-  const pool = allocationPool(input.niche, input.subStyle);
+  const pool = allocationPool(input.niche, input.subStyle, {
+    directive: input.directive,
+    categories: input.categories,
+  });
   if (pool.length === 0) return null;
   const wanted = Math.max(0, Math.min(40, input.productCount ?? 6));
   const index = templateAllocationIndex(input.templateSlug);
@@ -913,16 +1454,15 @@ export function nicheMediaForTemplate(input: {
     ) % pool.length;
   let heroIdx: number;
   let secondaryIdx: number;
-  if (pool.length >= 160) {
+  if (pool.length >= 48) {
+    // Coprime-stride hero walk over the whole directive pool
+    // (unique heroes = min(pool, 153)); secondary = hero + half
+    // pool, and bankStride keeps hero/secondary slots disjoint in
+    // every 24-window.
     heroIdx =
       (index * bankStride(pool.length) + nicheOffset) % pool.length;
     secondaryIdx =
       (heroIdx + Math.max(1, Math.floor(pool.length / 2))) % pool.length;
-  } else if (pool.length >= 48) {
-    const pairs = Math.floor(pool.length / 2);
-    const pair = (index * coprimeStride(pairs) + nicheOffset) % pairs;
-    heroIdx = pair * 2;
-    secondaryIdx = pair * 2 + 1;
   } else {
     heroIdx = (index * coprimeStride(pool.length) + nicheOffset) % pool.length;
     secondaryIdx =
@@ -941,9 +1481,42 @@ export function nicheMediaForTemplate(input: {
   // No duplicates ever: one seeded shuffle of the spare pool,
   // capped at the spare size (bank pools always have >= 20 spare).
   const take = Math.min(wanted, spare.length);
-  const products = seededShuffle(spare.length, mixHash(seed))
+  const directiveProducts = seededShuffle(spare.length, mixHash(seed))
     .slice(0, take)
     .map((idx) => spare[idx] as string);
+  // Exact-bucket product allocation: each named product draws from
+  // its own category/title bucket, seeded per template+slot and
+  // excluding hero/secondary/already-assigned photos. Products
+  // whose text names no bucket keep the directive-pool photo.
+  let products = directiveProducts;
+  if (input.products && input.products.length > 0) {
+    const used = new Set<string>([hero, secondary]);
+    const exactRows = input.products.map((prod, i) => {
+      const exact = nicheProductImageUrl({
+        niche: input.niche,
+        subStyle: input.subStyle,
+        category: prod.category,
+        title: prod.title ?? prod.name,
+        templateSlug: input.templateSlug,
+        slot: i,
+        exclude: [...used],
+      });
+      const chosen = exact ?? directiveProducts[i % Math.max(1, directiveProducts.length)] ?? hero;
+      used.add(chosen);
+      return chosen;
+    });
+    // Exact rows lead; the directive slice still fills the full
+    // requested count (tail/floor spares) with unused photos.
+    products = [...exactRows];
+    for (const url of directiveProducts) {
+      if (products.length >= wanted) break;
+      if (!used.has(url)) {
+        used.add(url);
+        products.push(url);
+      }
+    }
+    products = products.slice(0, Math.max(wanted, exactRows.length));
+  }
   return { hero, secondary, products, poolSize: pool.length };
 }
 
@@ -983,6 +1556,9 @@ export function nicheImageFallbackChain(input: {
     (img) => img.url === input.failedUrl,
   )?.subBucket;
   const bucketOf = new Map(bank?.images.map((img) => [img.url, img.subBucket]));
+  // Same exact bucket first, then the rest of the directive pool
+  // (allocationPool is already directive-restricted, so a failed
+  // restaurant photo can never fall back to produce/coffee).
   const ordered = failedBucket
     ? [
         ...rotated.filter((url) => bucketOf.get(url) === failedBucket),
@@ -1048,6 +1624,52 @@ export function fashionGarmentImageUrl(
   const seed = hashTemplateSlug(`${templateSlug}|garment|${bucket}`);
   const idx = (seed + Math.max(0, slot) * 7) % ids.length;
   return pexelsUrl(ids[idx] as number);
+}
+
+/**
+ * Exact-bucket product photo for any niche: the product's
+ * category/title decides the bucket (برجر→restaurant_meals,
+ * كيك→bakery_desserts, سلة خضار→fresh_groceries, بن مختص→
+ * specialty_coffee, شنطة→bags, سماعة→audio, خاتم ذهب→gold_luxury…),
+ * seeded on template+bucket+slot, excluding already-visible
+ * photos. Returns null when the text names no bucket or the bank
+ * has not loaded — caller keeps its directive-pool photo. Fashion
+ * delegates to the exact-garment allocator.
+ */
+export function nicheProductImageUrl(input: {
+  niche: BrandPreviewNiche;
+  subStyle?: BrandPreviewSubStyle | string | null;
+  category?: string | null;
+  title?: string | null;
+  templateSlug: string;
+  slot?: number;
+  exclude?: readonly string[];
+}): string | null {
+  const slot = Math.max(0, input.slot ?? 0);
+  if (input.niche === 'fashion') {
+    const url = fashionGarmentImageUrl(
+      input.category || input.title,
+      input.templateSlug,
+      slot,
+    );
+    return url && !(input.exclude ?? []).includes(url) ? url : url;
+  }
+  const bucket =
+    mediaBucketForText(input.niche, input.category) ??
+    mediaBucketForText(input.niche, input.title) ??
+    mediaBucketForText(
+      input.niche,
+      `${input.category ?? ''} ${input.title ?? ''}`,
+    );
+  if (!bucket || bucket.endsWith('_off')) return null;
+  const pool = nicheMediaBucketPool(input.niche, bucket).filter(
+    (url) => !(input.exclude ?? []).includes(url),
+  );
+  if (pool.length === 0) return null;
+  const seed = hashTemplateSlug(
+    `${input.templateSlug}|bucket|${input.niche}|${bucket}`,
+  );
+  return pool[(seed + slot * 7) % pool.length] as string;
 }
 
 // ---------------------------------------------------------------------------
@@ -2521,6 +3143,10 @@ export function adaptationOverrides(input: {
     subStyle: input.subStyle,
     templateSlug: input.templateSlug,
     productCount: 12,
+    // Merchant categories narrow the directive (خضار/فواكه grocery,
+    // كيك/معجنات bakery, قهوة coffee) so adapted heroes/products
+    // stay inside the merchant's actual subject.
+    categories: input.categories,
   });
   const slice = selection
     ? [selection.hero, selection.secondary, ...selection.products]

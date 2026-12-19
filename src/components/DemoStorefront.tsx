@@ -58,6 +58,10 @@ import {
 import { useLanguage } from '../i18n';
 import { TemplateLikeButton } from './TemplateLikeButton';
 import { useFavorites } from '../lib/favorites';
+import {
+  getBrandPreviewSnapshotLite,
+  subscribeBrandPreviewLite,
+} from '../lib/brandPreviewRegistry';
 import { playClick } from '../utils/soundEffects';
 import { promoteFirstRowImages } from './storefront/zeroDelay';
 import type { TemplateId } from '../types';
@@ -95,6 +99,16 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
   onOwnTemplate, copyOverrides }) => {
   const { t, lang } = useLanguage();
   const { isFavorite, toggleFavorite } = useFavorites();
+  // Recompute the theme when the brand-preview snapshot publishes
+  // (engine/copy-bank load after mount): StoreCartProvider's
+  // visibleProducts derive from this theme, so a frozen mount-time
+  // theme kept native product names in the grid while the hero
+  // adapted (oversized-tees/meter/sitra stale-copy defect).
+  React.useSyncExternalStore(
+    subscribeBrandPreviewLite,
+    getBrandPreviewSnapshotLite,
+    getBrandPreviewSnapshotLite,
+  );
   const theme = templateCardTheme(template);
   const title = formatTemplateDisplayTitle(template.name, template.nameEn);
   const [chosenMode, setMode] = useState<PreviewMode>(initialPreviewMode);

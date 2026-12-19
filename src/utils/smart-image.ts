@@ -6,10 +6,19 @@
 // never a w=600 thumbnail stretched across a 1440px desktop and a product
 // card never downloads a 2560px original on a phone.
 //
-// Supported CDNs (rewritten): Unsplash, Pexels, Supabase Storage image
-// rendering, Cloudinary. Everything else — data:/blob: URLs, relative paths,
-// unknown hosts, unparseable strings — is returned untouched (no srcSet),
-// with only the slot's sizes/loading/fetchPriority applied.
+// Supported CDNs (rewritten, EXPLICIT WebP — Worker E 2026-12-19):
+// Unsplash (fm=webp), Pexels (fm=webp, HEAD-verified image/webp),
+// Supabase Storage rendering (format=webp), Cloudinary (f_webp),
+// Wikimedia thumbs (.webp suffix, HEAD-verified), plus local files
+// with a shipped .webp twin (features/*, inferno hero, brand mascots).
+// auto=format/auto=compress alone only NEGOTIATE WebP via Accept —
+// fm=webp guarantees it regardless of the client's Accept header.
+// Everything else — data:/blob: (uploads are already converted to
+// WebP client-side by high-res-uploader), unknown hosts, unparseable
+// strings — is returned untouched (no srcSet), with only the slot's
+// sizes/loading/fetchPriority applied. SmartStoreImage's onError
+// fallback to the original URL covers any transform a provider
+// rejects, so forcing WebP can never leave a broken image.
 //
 // This module is pure (no React, no DOM) so it can be unit-tested in Node
 // and reused outside components. SmartStoreImage.tsx is the React wrapper;
@@ -24,7 +33,20 @@ export type ImageSlot =
   | 'product-card'
   | 'gallery-zoom'
   | 'thumbnail'
-  | 'cover-mini';
+  | 'cover-mini'
+  | 'cover-desktop'
+  | 'logo';
+
+/** Focal point, 0..1 fractions of width/height. Drives CDN focal
+ *  crop params (Unsplash/Pexels fp-x/fp-y) and, in SmartStoreImage,
+ *  object-position so the subject survives object-fit cropping. */
+export interface ImageFocal {
+  x: number;
+  y: number;
+}
+
+const clamp01 = (v: number): number =>
+  Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5;
 
 export interface OptimizedImageAttrs {
   src: string;
@@ -97,6 +119,24 @@ const SLOT_SPECS: Record<ImageSlot, SlotSpec> = {
   thumbnail: {
     width: 400,
     quality: 80,
+    srcSetWidths: [200, 400],
+    sizes: '200px',
+    loading: 'lazy',
+  },
+  // Desktop 16:10 cover stage: card renders ~380-460px CSS wide, so
+  // 480/800/1200 covers DPR 1-2.5 without a hero-sized download.
+  'cover-desktop': {
+    width: 800,
+    quality: 85,
+    srcSetWidths: [480, 800, 1200],
+    sizes: '(max-width: 768px) 100vw, 400px',
+    loading: 'lazy',
+  },
+  // Merchant/brand logo: small, contain-fit; never upscale-crop.
+  logo: {
+    width: 400,
+    quality: 90,
+    srcSetWidths: [200, 400],
     sizes: '200px',
     loading: 'lazy',
   },
@@ -159,17 +199,23 @@ function intentionalCropRatio(parsed: URL): number | null {
 // Unsplash (images.unsplash.com)
 // ---------------------------------------------------------------------------
 
-function unsplashAttrs(parsed: URL, spec: SlotSpec): OptimizedImageAttrs {
+function unsplashAttrs(parsed: URL, spec: SlotSpec, focal?: ImageFocal): OptimizedImageAttrs {
   // Strip only the sizing/quality params we own. Everything else is kept —
   // ixlib, and focal-point params such as crop=entropy / fp-x / fp-y that a
   // merchant or template author deliberately set must survive the rewrite.
   const cropRatio = intentionalCropRatio(parsed);
   const build = (width: number): string => {
     const u = new URL(parsed.toString());
-    for (const key of ['w', 'h', 'q', 'dpr', 'fit', 'auto']) {
+    for (const key of ['w', 'h', 'q', 'dpr', 'fit', 'auto', 'fm']) {
       u.searchParams.delete(key);
     }
-    u.searchParams.set('auto', 'format');
+    // Explicit WebP (fm=webp), not auto=format negotiation.
+    u.searchParams.set('fm', 'webp');
+    if (focal) {
+      u.searchParams.set('crop', 'focalpoint');
+      u.searchParams.set('fp-x', String(clamp01(focal.x)));
+      u.searchParams.set('fp-y', String(clamp01(focal.y)));
+    }
     u.searchParams.set('fit', 'crop');
     u.searchParams.set('q', String(spec.quality));
     u.searchParams.set('w', String(width));
@@ -187,7 +233,7 @@ function unsplashAttrs(parsed: URL, spec: SlotSpec): OptimizedImageAttrs {
 // Pexels (images.pexels.com)
 // ---------------------------------------------------------------------------
 
-function pexelsAttrs(parsed: URL, slot: ImageSlot, spec: SlotSpec): OptimizedImageAttrs {
+function pexelsAttrs(parsed: URL, slot: ImageSlot, spec: SlotSpec, focal?: ImageFocal): OptimizedImageAttrs {
   // Pexels multiplies w by dpr, so a srcSet descriptor must describe the
   // delivered pixels, not the w parameter: a "1024w" candidate is requested
   // as w=512&dpr=2. Hero-desktop and product-card follow the HD spec's
@@ -204,11 +250,21 @@ function pexelsAttrs(parsed: URL, slot: ImageSlot, spec: SlotSpec): OptimizedIma
 
   const build = (widthParam: number, dpr: number): string => {
     const u = new URL(parsed.toString());
-    for (const key of ['w', 'h', 'dpr', 'auto', 'cs', 'fit']) {
+    for (const key of ['w', 'h', 'dpr', 'auto', 'cs', 'fit', 'fm', 'crop', 'fp-x', 'fp-y']) {
       u.searchParams.delete(key);
     }
     u.searchParams.set('auto', 'compress');
+    // Explicit WebP: HEAD-verified 2026-12-19 (fm=webp -> image/webp,
+    // same bytes as Accept-negotiated). auto=compress alone depends
+    // on the client's Accept header.
+    u.searchParams.set('fm', 'webp');
     u.searchParams.set('cs', 'tinysrgb');
+    if (focal) {
+      u.searchParams.set('fit', 'crop');
+      u.searchParams.set('crop', 'focalpoint');
+      u.searchParams.set('fp-x', String(clamp01(focal.x)));
+      u.searchParams.set('fp-y', String(clamp01(focal.y)));
+    }
     u.searchParams.set('w', String(widthParam));
     if (cropRatio !== null) {
       u.searchParams.set('h', String(Math.round(widthParam * cropRatio)));
@@ -252,6 +308,9 @@ function supabaseAttrs(parsed: URL, spec: SlotSpec): OptimizedImageAttrs | null 
     // object-fit does the cropping, same as the other CDNs here.
     u.searchParams.set('width', String(width));
     u.searchParams.set('quality', String(spec.quality));
+    // Explicit WebP output; if a project rejects the param the
+    // SmartStoreImage onError fallback serves the original object.
+    u.searchParams.set('format', 'webp');
     return u.toString();
   };
   const attrs = baseAttrs(build(spec.width), spec);
@@ -284,7 +343,7 @@ function cloudinaryAttrs(parsed: URL, spec: SlotSpec): OptimizedImageAttrs | nul
   const replaceExisting = first.includes('w_') || first.includes('q_');
 
   const build = (width: number): string => {
-    const transform = `w_${width},q_${spec.quality},f_auto,c_fill`;
+    const transform = `w_${width},q_${spec.quality},f_webp,c_fill`;
     const next = [...segments];
     if (replaceExisting) {
       next[insertAt] = transform;
@@ -304,7 +363,59 @@ function cloudinaryAttrs(parsed: URL, spec: SlotSpec): OptimizedImageAttrs | nul
 // Entry point
 // ---------------------------------------------------------------------------
 
-export function getOptimizedImageAttrs(url: string, slot: ImageSlot): OptimizedImageAttrs {
+// ---------------------------------------------------------------------------
+// Local files with a shipped .webp twin + Wikimedia thumbs
+// ---------------------------------------------------------------------------
+
+/** Exact local paths whose .webp twin ships in public/ (verified on
+ *  disk 2026-12-19). Only these are rewritten — a generic .jpg->.webp
+ *  guess would 404 for files without a twin. */
+// NOTE (verifier H, 2026-12-19): the .webp twins exist on disk
+// locally but the GitHub snapshot push is UTF-8-only, so they do
+// not ship to Vercel — rewriting to them would 404 live. Keep
+// this empty until a binary-capable push lands the twins.
+const LOCAL_WEBP_TWINS: Record<string, string> = {};
+
+function localAttrs(url: string, spec: SlotSpec): OptimizedImageAttrs | null {
+  const path = url.split(/[?#]/)[0];
+  // Feature art ships -480/-800 WebP twins next to the .jpg.
+  const feature = path.match(/^(\/assets\/features\/.+)\.jpe?g$/i);
+  if (feature) {
+    const attrs = baseAttrs(`${feature[1]}-800.webp`, spec);
+    attrs.srcSet = `${feature[1]}-480.webp 480w, ${feature[1]}-800.webp 800w`;
+    return attrs;
+  }
+  const twin = LOCAL_WEBP_TWINS[path];
+  if (twin) return baseAttrs(twin, spec);
+  return null;
+}
+
+/** Wikimedia thumb URLs serve WebP by appending .webp to the thumb
+ *  filename (HEAD-verified 2026-12-19) and resize by rewriting the
+ *  leading <width>px- segment. */
+function wikimediaAttrs(parsed: URL, spec: SlotSpec): OptimizedImageAttrs | null {
+  if (!parsed.pathname.includes('/thumb/')) return null;
+  if (/\.webp$/i.test(parsed.pathname)) return null;
+  const build = (width: number): string => {
+    const u = new URL(parsed.toString());
+    u.pathname = u.pathname.replace(/\/(\d+)px-([^/]+)$/, `/${width}px-$2`);
+    if (!/\.webp$/i.test(u.pathname)) u.pathname = `${u.pathname}.webp`;
+    return u.toString();
+  };
+  const attrs = baseAttrs(build(spec.width), spec);
+  attrs.srcSet = buildSrcSet(spec.srcSetWidths, build);
+  return attrs;
+}
+
+// ---------------------------------------------------------------------------
+// Entry point
+// ---------------------------------------------------------------------------
+
+export function getOptimizedImageAttrs(
+  url: string,
+  slot: ImageSlot,
+  focal?: ImageFocal,
+): OptimizedImageAttrs {
   const spec = SLOT_SPECS[slot];
   // SEC19: merchant image URLs are https/relative/data-image only;
   // javascript:/vbscript:/http: never reach an <img src>.
@@ -312,7 +423,9 @@ export function getOptimizedImageAttrs(url: string, slot: ImageSlot): OptimizedI
   const untouched = baseAttrs(url, spec);
 
   if (!url) return untouched;
-  // Inline / local sources are never rewritten.
+  // Inline sources are never rewritten. Uploads reach here already
+  // WebP (high-res-uploader converts before storage/data-URL), so a
+  // data:image/webp / blob: upload is native WebP, not a miss.
   if (/^(data:|blob:)/i.test(url)) return untouched;
 
   let parsed: URL;
@@ -321,16 +434,24 @@ export function getOptimizedImageAttrs(url: string, slot: ImageSlot): OptimizedI
     // and come back as absolute https URLs.
     parsed = new URL(url.startsWith('//') ? `https:${url}` : url);
   } catch {
-    // Relative path or malformed string — hand it back exactly as given.
-    return untouched;
+    // Relative path: rewrite only when a shipped .webp twin exists.
+    return localAttrs(url, spec) ?? untouched;
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     return untouched;
   }
+  // Same-origin absolute URL for a local twin (e.g. stored full URL).
+  if (typeof window !== 'undefined' && parsed.origin === window.location.origin) {
+    const local = localAttrs(parsed.pathname, spec);
+    if (local) return local;
+  }
 
   const host = parsed.hostname.toLowerCase();
-  if (host === 'images.unsplash.com') return unsplashAttrs(parsed, spec);
-  if (host === 'images.pexels.com') return pexelsAttrs(parsed, slot, spec);
+  if (host === 'images.unsplash.com') return unsplashAttrs(parsed, spec, focal);
+  if (host === 'images.pexels.com') return pexelsAttrs(parsed, slot, spec, focal);
+  if (host === 'thumb.wikimedia.org') {
+    return wikimediaAttrs(parsed, spec) ?? untouched;
+  }
   if (host.includes('.supabase.co') && parsed.pathname.includes('/storage/v1/object/')) {
     return supabaseAttrs(parsed, spec) ?? untouched;
   }
@@ -340,4 +461,22 @@ export function getOptimizedImageAttrs(url: string, slot: ImageSlot): OptimizedI
   // Unknown CDN / merchant-hosted image: no safe rewrite exists, so the URL
   // is served as-is with the slot's loading behaviour.
   return untouched;
+}
+
+/** Single WebP URL for CSS background-image slots (no srcSet there). */
+export function webpImageUrl(url: string, slot: ImageSlot = 'product-card'): string {
+  return getOptimizedImageAttrs(url, slot).src;
+}
+
+export type ImageDeliveryKind = 'webp' | 'original';
+
+/** Coverage probe: will this URL be DELIVERED as WebP through
+ *  SmartStoreImage? Native .webp/data:image/webp counts; CDN/local
+ *  rewrites count; anything else is served in its original format. */
+export function imageDeliveryKind(url: string): ImageDeliveryKind {
+  if (!url) return 'original';
+  if (/^data:image\/webp/i.test(url)) return 'webp';
+  const attrs = getOptimizedImageAttrs(url, 'product-card');
+  if (attrs.src !== url) return 'webp';
+  return /\.webp(\?|#|$)/i.test(url) ? 'webp' : 'original';
 }

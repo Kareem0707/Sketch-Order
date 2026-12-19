@@ -37,9 +37,12 @@
 // next to the shared TemplateMarketplaceCard); Pro data stays intact
 // behind the flag and no Pro pill renders while it is off. Dual-tier
 // Phase 1 (2026-12-16): Inferno's جديد pill is replaced by the
-// 'Special' pill (config/template-tiers) and, in the default view
-// only, its card moves into the premium Special Templates section
-// above the grid — counts/order otherwise unchanged.
+// 'Special' pill (config/template-tiers) and its card moves into
+// the premium Special Templates section above the grid. Worker D
+// (2026-12-19): that section leads EVERY result — «الكل», each
+// category, search, favorites and «الأقسام الأكبر» — with a
+// counted divider before the rest; the rest keeps its view order
+// and every template still appears exactly once.
 //
 // "الأقسام الأكبر" (gallery.mostUsed) — no usage telemetry exists
 // anywhere in the codebase (no order counts per template are read
@@ -54,7 +57,7 @@
 
 import '../platform.css';
 import '../storefront.css';
-import React, { Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from 'react';
 import {
   ArrowRight,
   Heart,
@@ -87,8 +90,8 @@ const TemplateLivePreviewModal = React.lazy(() =>
 );
 import {
   FLAGSHIP_TOP_TEMPLATE_IDS,
-  SPECIAL_FIRST_TEMPLATE_IDS,
   interleaveWithFlagshipPins,
+  partitionSpecialFirst,
 } from '../utils/interleave-templates';
 
 // Phase 1.6: start the eager row's per-card data downloads as
@@ -104,9 +107,6 @@ import {
   photoSourceFor,
 } from '../config/structural-architectures';
 import { heroPolarityForTemplate } from '../lib/heroArchetypeLite';
-// Dual-tier templates (Phase 1): special templates get a premium
-// dedicated section above the grid in the default view (below).
-import { isSpecialTemplate } from '../../config/template-tiers';
 import { playClick, playPaperFlip } from '../utils/soundEffects';
 import { useFavorites } from '../lib/favorites';
 import { useDockOverlaySignal } from '../lib/dockOverlay';
@@ -159,7 +159,7 @@ const normalizeSearchText = (value: string): string =>
 // and observers alive for the whole page.
 //
 // - First 6 cards mount immediately (above the fold, no IO wait).
-// - Every slot is observed with rootMargin 250px (Wave6 DOM<1800 gate: 600px measured 2171 elements desktop): a card mounts before
+// - Every slot is observed with rootMargin 90px (Worker E DOM<1400 gate: 1640 @120px/9 cards, row3 top 1006 > 900+90, so 6 cards at load; ~350px rows): a card mounts before
 //   it scrolls into view and UNMOUNTS once it leaves the 600px window,
 //   so only the visible rows (+600px each side) exist as real cards.
 // - Unmounted slots render ONE height-locked skeleton node. Before a
@@ -172,7 +172,7 @@ const normalizeSearchText = (value: string): string =>
 // - The card itself is React.memo (templateCardComposition) and the
 //   page passes stable callbacks, so page re-renders do not re-render
 //   mounted cards. content-visibility:auto stays on the card article.
-// DOM target: <1800 nodes on the templates page (144 slots + ~1 node
+// DOM target: <1400 nodes on the templates page (144 slots + ~1 node
 // per unmounted skeleton + only the windowed cards' subtrees).
 // ---------------------------------------------------------------------------
 // PERF-01 (Pass B): height locks are keyed by template AND preview
@@ -201,7 +201,7 @@ const observeSlot = (el: Element, cb: SlotCallback): (() => void) => {
           slotCallbacks.get(entry.target)?.(entry.isIntersecting);
         }
       },
-      { rootMargin: '250px 0px', threshold: 0 },
+      { rootMargin: '90px 0px', threshold: 0 },
     );
   }
   slotCallbacks.set(el, cb);
@@ -285,6 +285,10 @@ const VirtualTemplateCard: React.FC<VirtualTemplateCardProps> = React.memo(
         return;
       }
       return observeSlot(slot, (isIntersecting) => {
+        // Pause CSS animations in mounted-but-offscreen covers
+        // (platform.css .tpl-card-slot[data-inview='0'] *) without a
+        // React re-render — dataset write only.
+        slot.dataset.inview = isIntersecting ? '1' : '0';
         if (isIntersecting) {
           everMountedRef.current = true;
           setMounted(true);
@@ -304,9 +308,13 @@ const VirtualTemplateCard: React.FC<VirtualTemplateCardProps> = React.memo(
       });
     }, [templateId, previewMode]);
 
-    // Keep the height lock current while mounted (PERF-01): initial
-    // measure before paint + ResizeObserver for later changes
-    // (webfont swap, footer re-wrap, rotation while mounted).
+    // Height lock (Worker E: NO ResizeObserver on covers — one RO per
+    // mounted card was pure overhead for a value only read at
+    // unmount). Measure before paint on mount, once more when
+    // webfonts land (footer re-wrap), and rely on the width check at
+    // unmount to drop a lock made stale by rotation/resize (the
+    // geometric skeleton then takes over). Card geometry is fixed
+    // (16:10 stage + fixed footer), so nothing else moves it.
     useLayoutEffect(() => {
       if (!mounted) return;
       const slot = slotRef.current;
@@ -321,10 +329,13 @@ const VirtualTemplateCard: React.FC<VirtualTemplateCardProps> = React.memo(
         }
       };
       measure();
-      if (typeof ResizeObserver === 'undefined') return;
-      const ro = new ResizeObserver(measure);
-      ro.observe(slot);
-      return () => ro.disconnect();
+      let cancelled = false;
+      document.fonts?.ready.then(() => {
+        if (!cancelled) measure();
+      }).catch(() => undefined);
+      return () => {
+        cancelled = true;
+      };
     }, [mounted, templateId, previewMode]);
 
     return (
@@ -390,6 +401,11 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   onFavoritesOnlyChange,
 }) => {
   const { t } = useLanguage();
+  // Worker E: category/mode switches re-window up to 153 cards —
+  // run them as transitions so the pill/header paint first and the
+  // grid update never blocks input (60fps filter feel). Search
+  // already rides useDeferredValue below.
+  const [, startFilterTransition] = useTransition();
 
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -412,7 +428,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   // one tall card per row — mounting 6 full storefront canvases up
   // front was pure waste; the shared IO windows the rest in.
   const [eagerCardCount] = useState<number>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 640 ? 2 : 6,
+    typeof window !== 'undefined' && window.innerWidth < 640 ? 2 : 3,
   );
   // Zone 4 — the template open in the live preview modal (null = closed).
   const [previewTemplate, setPreviewTemplate] = useState<StudioTemplateMeta | null>(null);
@@ -437,7 +453,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   const publicCount = visibleTemplateCount(GALLERY_INDEX, templateOverrides);
 
   const changeMode = useCallback((next: PreviewMode) => {
-    setPreviewMode(next);
+    startFilterTransition(() => setPreviewMode(next));
     // Haptic tick on the switch (mobile). No-op on desktop.
     try {
       navigator.vibrate?.(10);
@@ -579,8 +595,10 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   // the route check, the bottom nav tab and a reload all agree.
   const selectCategory = (catId: string) => {
     playPaperFlip();
-    if (favoritesOnly) onFavoritesOnlyChange?.(false);
-    setSelectedCategoryFilter(catId);
+    startFilterTransition(() => {
+      if (favoritesOnly) onFavoritesOnlyChange?.(false);
+      setSelectedCategoryFilter(catId);
+    });
   };
 
   const filteredTemplates = useMemo(() => {
@@ -666,9 +684,11 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
       ).map((entry) => entry.tmpl);
     }
     // Filtered views, search, favorites and "الأقسام الأكبر" keep the
-    // raw catalog order (STUDIO_TEMPLATES itself is flagship-pinned, so
-    // restore catalog position explicitly — Darb is not forced last
-    // inside its own category).
+    // raw catalog order for the flexible rest (STUDIO_TEMPLATES
+    // itself is flagship-pinned, so restore catalog position
+    // explicitly — Darb is not forced last inside its own category).
+    // Specials are lifted ahead of that rest by partitionSpecialFirst
+    // below, in every view.
     out.sort((a, b) => a.tmpl.catalogIndex - b.tmpl.catalogIndex);
     // Most-used sorts largest niche first (stable: catalog order inside
     // a niche is kept).
@@ -681,35 +701,23 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   const isFiltered =
     favoritesOnly || selectedCategoryFilter !== 'all' || deferredSearchQuery.trim() !== '';
 
-  // Dual-tier templates (Phase 1) — premium 'Special Templates'
-  // section, DEFAULT view only (الكل + no favorites + empty search;
-  // the deferred query keeps it in lockstep with filteredTemplates,
-  // so a special card can never appear twice while typing/clearing).
-  // Special templates are lifted OUT of the flexible grid below into
-  // the section; every filtered/search/category/favorites view is
-  // byte-identical to before (Inferno still appears there). Derived
-  // from filteredTemplates, so admin-hidden specials stay hidden and
-  // the header counter (filteredTemplates.length / publicCount) is
-  // untouched — the section + grid together still show every
-  // template exactly once, Darb still last in the flexible grid.
-  const isDefaultView = !isFiltered;
-  // Special-first order is explicit (Kareem 2026-12-18), never the
-  // interleave's incidental positions: Inferno, Monolith, Atelier,
-  // Stride, Nexus, Aether, Chrono. Admin-hidden specials are
-  // already absent from filteredTemplates.
-  const specialTemplates = isDefaultView
-    ? filteredTemplates
-        .filter((tmpl) => isSpecialTemplate(tmpl.id))
-        .sort(
-          (a, b) =>
-            SPECIAL_FIRST_TEMPLATE_IDS.indexOf(a.id) -
-            SPECIAL_FIRST_TEMPLATE_IDS.indexOf(b.id),
-        )
-    : [];
-  const gridTemplates =
-    specialTemplates.length > 0
-      ? filteredTemplates.filter((tmpl) => !isSpecialTemplate(tmpl.id))
-      : filteredTemplates;
+  // Dual-tier templates — premium 'Special Templates' section
+  // leading EVERY result (Worker D, 2026-12-19): «الكل», each
+  // category pill, search, favorites and «الأقسام الأكبر» alike.
+  // Before this, filtered views kept raw catalog order, which
+  // buried the Specials at catalogIndex 110-119 — near the end of
+  // their own category/search results. partitionSpecialFirst lifts
+  // them out in the settled canonical order (Inferno first, never
+  // the interleave's incidental positions); the rest keeps the
+  // exact order filteredTemplates computed for the view. Derived
+  // from filteredTemplates (deferred query included), so
+  // admin-hidden specials stay hidden, a special card can never
+  // appear twice while typing/clearing, and the header counter
+  // (filteredTemplates.length / publicCount) is untouched — the
+  // section + divider + grid together still show every result
+  // exactly once, Darb still last in the default flexible grid.
+  const { special: specialTemplates, rest: gridTemplates } =
+    partitionSpecialFirst(filteredTemplates);
   // Label-only half of the count badge; the numbers render in the
   // badge's orange numeric segment (shown/total when filtered).
   const counterLabel = isFiltered
@@ -779,8 +787,8 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
       {/* Zone 1 — STICKY MARKETPLACE HEADER (56px on mobile) */}
       {/* ======================================================== */}
       <header
-        className={`fx-glass sticky top-0 z-40 border-b backdrop-blur-md transition-colors ${
-          isDarkMode ? 'border-[#262626] bg-[#111111]/90' : 'border-[var(--mk-hairline)] bg-[#FAF9F6]/90'
+        className={`sticky top-0 z-40 border-b transition-colors ${
+          isDarkMode ? 'border-[#262626] bg-[#111111]/95' : 'border-[var(--mk-hairline)] bg-[#FAF9F6]/95'
         }`}
       >
         <div className="mx-auto flex h-[52px] max-w-7xl items-center gap-2 px-3 sm:gap-3 sm:px-6 lg:h-[68px]" data-templates-header-row>
@@ -950,8 +958,9 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
         {/* Zone 3 — TEMPLATE GRID (locked 16:10 stages) */}
         {/* ======================================================== */}
         <section className="pt-5 pb-8">
-          {/* Dual-tier (Phase 1) — premium Special Templates panel,
-              default view only (specialTemplates is [] otherwise).
+          {/* Dual-tier — premium Special Templates panel leading
+              every result (specialTemplates is [] only when the
+              current category/search/filter matches no Special).
               Static gradients only (no blur/animation), so it is
               GPU-cheap and reduced-motion safe; overflow-hidden +
               min-w-0 keep it inside 390px. The card inside is the
@@ -987,6 +996,14 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                   >
                     Special Templates
                   </h2>
+                  {/* Result count for THIS view (10 in «الكل», fewer
+                      when a category/search matches only some). */}
+                  <span
+                    data-special-templates-count={specialTemplates.length}
+                    className="shrink-0 rounded-full border border-[#F97316]/50 bg-[#F97316]/15 px-2.5 py-0.5 text-xs font-black text-[#FDBA74]"
+                  >
+                    {specialTemplates.length}
+                  </span>
                   <span
                     aria-hidden="true"
                     className="h-px min-w-6 flex-1 bg-[linear-gradient(90deg,rgba(249,115,22,0.45),transparent)]"
@@ -1008,7 +1025,12 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                     className="w-full min-w-0 max-w-[560px] rounded-[20px] shadow-[0_20px_40px_-18px_rgba(0,0,0,0.65)]"
                   >
                     <VirtualTemplateCard
-                      eager
+                      // Same above-the-fold eager budget as the grid
+                      // below — the panel now leads filtered views
+                      // too, so eager-mounting every Special plus the
+                      // grid's first row would double-mount canvases;
+                      // the shared IO windows the rest in at 250px.
+                      eager={idx < eagerCardCount}
                       entry={tmpl}
                       previewMode={previewMode}
                       isFavorite={isFavorite(tmpl.id)}
@@ -1070,11 +1092,54 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
               </div>
             )
           ) : (
+            <>
+              {/* Clear divider between the Special section and the
+                  rest, with both counts for THIS result — rendered
+                  only when the result actually has both halves
+                  (a Special-only search gets no empty divider/grid,
+                  a rest-only result gets no Special panel). */}
+              {specialTemplates.length > 0 && gridTemplates.length > 0 && (
+                <div
+                  data-special-rest-divider=""
+                  data-special-count={specialTemplates.length}
+                  data-rest-count={gridTemplates.length}
+                  className="mb-6 flex min-w-0 items-center gap-3"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`h-px min-w-6 flex-1 ${
+                      isDarkMode
+                        ? 'bg-[linear-gradient(90deg,transparent,rgba(249,115,22,0.55))]'
+                        : 'bg-[linear-gradient(90deg,transparent,rgba(217,114,43,0.55))]'
+                    }`}
+                  />
+                  <span
+                    className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-black whitespace-nowrap ${
+                      isDarkMode
+                        ? 'border-[#3A2A1E] bg-[#1C1C1C] text-slate-200'
+                        : 'border-[var(--mk-hairline)] bg-white text-[#141517]'
+                    }`}
+                  >
+                    <span dir="ltr">Special Templates ({specialTemplates.length})</span>
+                    <span aria-hidden="true" className="mx-1.5 text-[#F97316]">·</span>
+                    {t('gallery.titleShort')} ({gridTemplates.length})
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`h-px min-w-6 flex-1 ${
+                      isDarkMode
+                        ? 'bg-[linear-gradient(90deg,rgba(249,115,22,0.55),transparent)]'
+                        : 'bg-[linear-gradient(90deg,rgba(217,114,43,0.55),transparent)]'
+                    }`}
+                  />
+                </div>
+              )}
+              {gridTemplates.length > 0 && (
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
               {/* gridTemplates = filteredTemplates minus the specials
-                  lifted into the panel above (default view only);
-                  indices shift by the special count — mount
-                  choreography only (eager row / stagger / coverIndex). */}
+                  lifted into the panel above (every view); indices
+                  shift by the special count — mount choreography
+                  only (eager row / stagger / coverIndex). */}
               {gridTemplates.map((tmpl, idx) => (
                 <VirtualTemplateCard
                   key={tmpl.id}
@@ -1092,6 +1157,8 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                 />
               ))}
             </div>
+              )}
+            </>
           )}
         </section>
       </main>

@@ -30,6 +30,7 @@ import { DraftingSheetReveal } from './motion/DraftingSheetReveal';
 import { DraftingFrameCorners } from './motion/DraftingFrameCorners';
 import { Realistic3DIPhoneFrame } from './hardware/Realistic3DIPhoneFrame';
 import { motion, useReducedMotion, type Variants } from 'motion/react';
+import { SmartStoreImage } from './storefront/SmartStoreImage';
 // Dual-tier templates (Phase 1): tiny dependency-free helper, safe for
 // the lite home bundle (unlike templateCardComposition).
 import { isSpecialTemplate } from '../../config/template-tiers';
@@ -152,7 +153,7 @@ const LiteStage: React.FC<{ tpl: HomeFlagshipLite; mode: PreviewMode }> = ({
         </span>
       </div>
       <div className="relative min-h-0 flex-1">
-        <img
+        <SmartStoreImage
           src={tpl.hero}
           alt=""
           loading="lazy"
@@ -232,7 +233,7 @@ const LiteMobileStage: React.FC<{ tpl: HomeFlagshipLite; heroFold: React.ReactNo
       <div className="grid min-h-0 flex-1 grid-cols-2 content-start gap-1.5 overflow-hidden p-2.5">
         {tpl.products.map((prod) => (
           <div key={prod.n} className="flex flex-col gap-1 rounded-xl p-1.5" style={{ backgroundColor: tpl.card }}>
-            <img src={prod.img} alt="" loading="lazy" decoding="async" className="aspect-[4/5] w-full rounded-lg object-cover" />
+            <SmartStoreImage src={prod.img} alt="" loading="lazy" decoding="async" className="aspect-[4/5] w-full rounded-lg object-cover" />
             <p className="line-clamp-2 min-h-[2.2em] text-[9px] leading-tight font-black">{prod.n}</p>
             <span className="text-[10px] font-black tabular-nums" style={{ color: tpl.accent }}>
               {prod.p.toLocaleString('en-US')} {inferno ? 'EGP' : 'ج.م'}

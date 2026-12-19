@@ -30,6 +30,10 @@ import { ArrowLeft, ExternalLink, X } from 'lucide-react';
 import type { StudioTemplateMeta } from './studioData';
 import { templateDisplayName } from './studioDataLite';
 import { TemplateLiveStorefront, templateCardTheme, formatTemplateDisplayTitle } from './templateCardComposition';
+import {
+  getBrandPreviewSnapshotLite,
+  subscribeBrandPreviewLite,
+} from '../lib/brandPreviewRegistry';
 import './catalogCardData'; // Phase 1.6: register catalog card-data provider
 import { Realistic3DIPhoneFrame } from './hardware/Realistic3DIPhoneFrame';
 import { StoreCartProvider, useDemoStore, type SheetBounds } from './storefront/DemoStoreContext';
@@ -132,6 +136,13 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
   );
   const mode: PreviewMode = smallViewport ? 'mobile' : chosenMode;
   const closeRef = useRef<HTMLButtonElement>(null);
+  // Same frozen-theme guard as DemoStorefront: recompute when the
+  // brand-preview snapshot publishes after mount.
+  React.useSyncExternalStore(
+    subscribeBrandPreviewLite,
+    getBrandPreviewSnapshotLite,
+    getBrandPreviewSnapshotLite,
+  );
   const theme = templateCardTheme(template);
 
   // MOBILE PHONE FIT (Worker A, 2026-12-11 — live failure: the 390×844

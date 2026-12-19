@@ -35,6 +35,7 @@ import { Bdi, storeLangAttrs, useStoreLanguage } from './storefront/storeLanguag
 import { CrossfadeStoreImage, PromoBadge, StockBadge } from './storefront/ProductVariantBits';
 import { galleryForVariant, isSoldOut, variantsOf } from './storefront/productVariants';
 import { stockOf, clampQtyToStock, LOW_STOCK_THRESHOLD } from '../lib/merchantOs';
+import { variantPolicyFor, sanitizeCartSize, type VariantDecisionLike } from '../utils/variantPolicy';
 import { SizeCalculator } from './storefront/SizeCalculator';
 import { OutfitBuilder } from './storefront/OutfitBuilder';
 import {
@@ -45,6 +46,7 @@ import {
 } from './storefront/CodQuickOrder';
 import type { HotspotDef, ModelRef, QtyOption, SizeTable } from './templateFeatures';
 
+import { SmartStoreImage } from './storefront/SmartStoreImage';
 // A product has one photo, so the gallery thumbs are crops of that same
 // photo (top/center/bottom/left) — never other products' images.
 const GALLERY_POSITIONS = ['center', 'top', 'bottom', 'left'] as const;
@@ -105,6 +107,12 @@ export interface StoreProductPageProps {
   outfit?: { pieces: CustomProduct[]; hotspots?: HotspotDef[]; bundlePercent: number };
   onAddOutfit?: (items: { product: CustomProduct; size: string; color: string; qty: number }[]) => void;
   /** (k) 1-step COD quick-order form under the buy button. */
+  /** Planner variant decision from the store config (integration
+   *  G). null = explicitly none (live store: ignore any device
+   *  brand-preview snapshot); undefined = snapshot may apply. */
+  variantDecision?: VariantDecisionLike | null;
+  variantsOverride?: boolean | null;
+  variantNiche?: string | null;
   cod?: {
     enabled: boolean;
     qtyOptions?: QtyOption[];
@@ -150,6 +158,9 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
   specChips = false,
   outfit,
   onAddOutfit,
+  variantDecision,
+  variantsOverride,
+  variantNiche,
   cod,
 }) => {
   const { st, lang: storeLang } = useStoreLanguage();
@@ -157,7 +168,13 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
   const click = () => { if (onPlayClick) onPlayClick(); else playClick(); };
   const [qty, setQty] = useState(1);
   const [galleryIdx, setGalleryIdx] = useState(0);
-  const [size, setSize] = useState(product.sizes && product.sizes.length > 0 ? product.sizes[0] : '');
+  const variantCtx = {
+    niche: variantNiche,
+    decision: variantDecision,
+    variantsOverride,
+  };
+  const variantPolicy = variantPolicyFor(product, variantCtx);
+  const [size, setSize] = useState(variantPolicy.defaultOption);
   const [color, setColor] = useState(variantsOf(product)[0]?.nameAr ?? '');
   // Gallery shows the default photos until the customer taps a colour.
   const [colorTouched, setColorTouched] = useState(false);
@@ -206,15 +223,15 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
 
   const addToCart = () => {
     if (soldOut) return;
-    onAddToCart(product, size, color, qty);
+    onAddToCart(product, sanitizeCartSize(product, size, variantCtx), color, qty);
     setAddedFlash(true);
     window.setTimeout(() => setAddedFlash(false), 1600);
   };
   const buyNow = () => {
     if (soldOut) return;
-    if (onBuyNow) onBuyNow(product, size, color, qty);
+    if (onBuyNow) onBuyNow(product, sanitizeCartSize(product, size, variantCtx), color, qty);
     else {
-      onAddToCart(product, size, color, qty);
+      onAddToCart(product, sanitizeCartSize(product, size, variantCtx), color, qty);
       onOpenCart();
     }
   };
@@ -430,7 +447,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                     style={galleryIdx === i ? { boxShadow: `0 0 0 2px ${pageBg}, 0 0 0 4px var(--acc, ${accent})` } : undefined}
                     aria-label={`${st('صورة')} ${i + 1}`}
                   >
-                    <img loading="lazy" decoding="async" src={src} alt="" className="h-14 w-14 rounded-xl object-cover" />
+                    <SmartStoreImage slot="thumbnail" loading="lazy" decoding="async" src={src} alt="" className="h-14 w-14 rounded-xl object-cover" />
                   </button>
                 ))}
               </div>
@@ -445,7 +462,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                     style={galleryIdx === i ? { boxShadow: `0 0 0 2px ${pageBg}, 0 0 0 4px var(--acc, ${accent})` } : undefined}
                     aria-label={`${st('عرض')} ${i + 1}`}
                   >
-                    <img loading="lazy" decoding="async" src={product.imageUrl} alt="" className="h-14 w-14 rounded-xl object-cover" style={{ objectPosition: pos }} />
+                    <SmartStoreImage slot="thumbnail" loading="lazy" decoding="async" src={product.imageUrl} alt="" className="h-14 w-14 rounded-xl object-cover" style={{ objectPosition: pos }} />
                   </button>
                 ))}
               </div>
@@ -601,10 +618,10 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
               />
             ) : (
               <>
-            {product.sizes && product.sizes.length > 0 && (
+            {variantPolicy.showSelector && (
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold">{st('المقاس:')}</p>
+                  <p className="text-xs font-bold">{st(`${variantPolicy.labelAr}:`)}</p>
                   {sizeGuide && (
                     <button
                       type="button"
@@ -617,7 +634,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                   )}
                 </div>
                 <div className="flex gap-2 overflow-x-auto no-scrollbar py-0.5">
-                  {product.sizes.map((sz) => (
+                  {variantPolicy.options.map((sz) => (
                     <button
                       key={sz}
                       type="button"
@@ -750,7 +767,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                 modelRefs={sizeCalc.modelRefs}
                 accent={accent}
                 onAccText={onAccText}
-                availableSizes={product.sizes}
+                availableSizes={variantPolicy.options}
                 onApplySize={(s) => setSize(s)}
               />
             )}
@@ -806,7 +823,7 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
                 return (
                   <button key={p.id} type="button" onClick={() => { click(); onOpenProduct(p); }} className="min-w-0 text-right">
                     <span className="relative block">
-                      <img src={p.imageUrl} alt={p.name} className="aspect-square w-full rounded-2xl bg-slate-100 object-cover" />
+                      <SmartStoreImage src={p.imageUrl} alt={p.name} className="aspect-square w-full rounded-2xl bg-slate-100 object-cover" />
                       {d > 0 && (
                         <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-white text-[10px] font-black" style={{ backgroundColor: accent }}>
                           {st('خصم')} {d}%

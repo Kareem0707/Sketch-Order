@@ -731,6 +731,19 @@ export interface CustomStoreConfig {
   brandNiche?: string;
   brandSubStyle?: string;
   nicheBrief?: string;
+  /** Planner-plan carry-over (integration G, 2026-12-19): variant
+   *  decision/toggle, custom niche label/pill, full plan and
+   *  custom-niche-media images from «جرّب بيانات متجرك», stamped
+   *  by mergeBrandPreview (whitelisted in lib/brandPreviewPlan).
+   *  Travels Studio -> order -> approval -> live store inside
+   *  store_config; absent = no planner analysis was applied. */
+  variantsOverride?: boolean;
+  variantsEnabled?: boolean;
+  variantDecision?: import('../lib/brandPreviewPlan').VariantDecision;
+  customNiche?: import('../lib/brandPreviewPlan').CustomNiche;
+  customNicheLabel?: string;
+  brandPreviewPlan?: import('../lib/brandPreviewPlan').BrandPreviewPlan;
+  customMediaImages?: import('../lib/brandPreviewPlan').CustomMediaImage[];
   /** Logo + store-name pairing (forensic module 4, 2026-12-19):
    *  false = headers/footers show the merchant logo WITHOUT the
    *  store name beside it (logo-only branding). Absent/true =

@@ -403,6 +403,7 @@ import {
   deriveActiveCategories,
   filterByActiveCategory,
 } from '../lib/activeCategories';
+import { variantPolicyFor, sanitizeCartSize } from '../utils/variantPolicy';
 
 // Compatibility re-exports: other components import these names from this
 // file (TemplatesShowcasePage, HeroSection, OwnerAdminPage,
@@ -2726,9 +2727,9 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                               />
                             </div>
                           )}
-                          {features?.quickSize && p.sizes && p.sizes.length > 0 && (
+                          {features?.quickSize && variantPolicyFor({ ...p, sizes: features.quickSizes ?? p.sizes }, { niche: config.brandNiche ?? config.niche, decision: config.variantDecision, variantsOverride: config.variantsOverride }).showSelector && (
                             <div className="pb-2">
-                              <QuickSizeMatrix sizes={features.quickSizes ?? p.sizes} onQuickAdd={(size) => onAddToCart(p, size, p.colors?.[0]?.name ?? '')} accent={previewAccent} onAccText={previewOnAcc} />
+                              <QuickSizeMatrix sizes={variantPolicyFor({ ...p, sizes: features.quickSizes ?? p.sizes }, { niche: config.brandNiche ?? config.niche, decision: config.variantDecision, variantsOverride: config.variantsOverride }).options} onQuickAdd={(size) => onAddToCart(p, size, p.colors?.[0]?.name ?? '')} accent={previewAccent} onAccText={previewOnAcc} />
                             </div>
                           )}
                           {isEasyOrders && (eo.cardQuickAdd ?? 'bag') === 'bag' ? (
@@ -3012,6 +3013,9 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
             mediaToggles={{ frontBack: features?.frontBack, modelGarment: features?.modelGarment }}
             sizeCalc={features?.sizeCalculator}
             specChips={features?.specChips}
+            variantDecision={config.variantDecision}
+            variantsOverride={config.variantsOverride}
+            variantNiche={config.brandNiche ?? config.niche}
             outfit={previewOutfit}
             onAddOutfit={(items) => items.forEach((it) => { for (let i = 0; i < it.qty; i++) onAddToCart(it.product, it.size, it.color); })}
             cod={features?.codQuickOrder ? {
@@ -4180,7 +4184,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     playCashSound();
     playButtonPop();
     flyToCart();
-    const selSize = size ?? p.sizes?.[0] ?? '';
+    const selSize = sanitizeCartSize(p, size ?? p.sizes?.[0], { niche: storeConfig.brandNiche ?? storeConfig.niche, decision: storeConfig.variantDecision, variantsOverride: storeConfig.variantsOverride });
     const selColor = color ?? p.colors?.[0]?.name ?? '';
     setCart((prev) => {
       const found = prev.find((i) => i.id === p.id && i.selectedSize === selSize && i.selectedColor === selColor);

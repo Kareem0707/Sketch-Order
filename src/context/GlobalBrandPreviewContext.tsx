@@ -62,6 +62,24 @@ import type {
   BrandPreviewNiche,
   BrandPreviewSubStyle,
 } from '../utils/nicheMediaEngine';
+import {
+  customMediaForTemplate,
+  normalizeBrandPreviewPlanFields,
+  planFingerprint,
+  type BrandPreviewPlanFields,
+} from '../lib/brandPreviewPlan';
+
+export type {
+  ArchetypeCopyVariant,
+  BrandPreviewPlan,
+  BrandPreviewPlanFields,
+  CustomMediaImage,
+  CustomMediaMeta,
+  CustomNiche,
+  MediaDirective,
+  SpecialTemplatePlan,
+  VariantDecision,
+} from '../lib/brandPreviewPlan';
 
 export type { BrandPreviewNiche, BrandPreviewSubStyle };
 
@@ -70,10 +88,52 @@ export type { BrandPreviewNiche, BrandPreviewSubStyle };
 // the update stamp, which always have a value)
 // ---------------------------------------------------------------------------
 
+/**
+ * Field provenance (2026-12-19, Worker A): every copy/catalog field
+ * the analysis can fill carries who wrote it. `user` = merchant
+ * typed/edited it (never auto-purged; products/categories stash
+ * per niche). `ai_auto` = analysis/smartComplete filled it and the
+ * merchant has not edited it since (purged atomically on a niche /
+ * subStyle switch, replaced by the new niche's copy at merge time).
+ * Editing an ai_auto value flips it to `user` (see normalizeData's
+ * prev-aware resolution + the suggestedFields tag).
+ */
+export type BrandPreviewFieldSource = 'user' | 'ai_auto';
+
+export interface BrandPreviewFieldSources {
+  heroTitle?: BrandPreviewFieldSource;
+  description?: BrandPreviewFieldSource;
+  announcementBar?: BrandPreviewFieldSource;
+  heroLine1?: BrandPreviewFieldSource;
+  heroLine2?: BrandPreviewFieldSource;
+  categories?: BrandPreviewFieldSource;
+  products?: BrandPreviewFieldSource;
+  variantPreference?: BrandPreviewFieldSource;
+  accentColor?: BrandPreviewFieldSource;
+  /** Planner-plan provenance (integration G): plan fields are
+   *  ai_auto (purged on a niche/subStyle switch unless a fresh
+   *  plan lands in the same commit); variantsOverride is the
+   *  merchant's own toggle (user, survives switches). */
+  variantsOverride?: BrandPreviewFieldSource;
+  variantsEnabled?: BrandPreviewFieldSource;
+  variantDecision?: BrandPreviewFieldSource;
+  customNiche?: BrandPreviewFieldSource;
+  customNicheLabel?: BrandPreviewFieldSource;
+  mediaDirective?: BrandPreviewFieldSource;
+  imageSearchQueries?: BrandPreviewFieldSource;
+  specialTemplatePlans?: BrandPreviewFieldSource;
+  archetypeCopyVariants?: BrandPreviewFieldSource;
+  brandPreviewPlan?: BrandPreviewFieldSource;
+  customMediaImages?: BrandPreviewFieldSource;
+}
+
 export interface PreviewProductItem {
   id: string;
   title: string;
   price: number;
+  /** Per-row provenance; absent on legacy rows (inferred from the
+   *  suggestedFields tag at normalize time). */
+  source?: BrandPreviewFieldSource;
   compareAtPrice?: number;
   /** Alias of compareAtPrice (modal draft spelling); normalization
    *  keeps both in sync, compareAtPrice is canonical. */
@@ -86,11 +146,36 @@ export interface PreviewProductItem {
   imageObjectUrl?: string;
 }
 
-export interface GlobalBrandPreviewData {
+/** User products/categories parked under one niche key ('' = no
+ *  niche). Restored only when that exact niche is active again —
+ *  zero data loss across switches, no cross-niche leakage. */
+export interface BrandPreviewNicheStashEntry {
+  categories?: string[];
+  products?: PreviewProductItem[];
+}
+
+export interface GlobalBrandPreviewData extends BrandPreviewPlanFields {
   storeName?: string;
   heroTitle?: string;
   description?: string;
   announcementBar?: string;
+  /** Dedicated Special hero lines (copy variant / template plan /
+   *  analysis). Hero display lines read these — never categories. */
+  heroLine1?: string;
+  heroLine2?: string;
+  /** Preferred copy-bank variant id for the active niche (merchant
+   *  pick = user, analysis pick = ai_auto). Unknown ids fall back
+   *  to the seeded per-template variant at merge time. */
+  variantPreference?: string;
+  /** Provenance per field (see BrandPreviewFieldSource). */
+  fieldSources?: BrandPreviewFieldSources;
+  /** Per-category provenance (a merchant-added category beside
+   *  ai_auto ones must not make the ai ones permanent). */
+  categorySources?: Record<string, BrandPreviewFieldSource>;
+  /** Per-niche stash of USER products/categories (key = niche id,
+   *  '' = no niche). The active niche's entry mirrors the active
+   *  user rows; other entries wait for their niche to return. */
+  nicheStash?: Record<string, BrandPreviewNicheStashEntry>;
   logoImageId?: string;
   /** False = logo-only branding (hide store name beside the logo
    *  in every header/footer/cover). Absent/true = logo + name. */
@@ -138,8 +223,18 @@ export interface BrandPreviewSuggestedFields {
   heroTitle?: string;
   description?: string;
   announcementBar?: string;
+  heroLine1?: string;
+  heroLine2?: string;
+  variantPreference?: string;
+  accentColor?: string;
   categories?: string[];
   products?: Array<{ id: string; title: string; price: number }>;
+  /** Niche/subStyle the analysis ran for. A tag stamped for another
+   *  niche is stale: merge paths ignore its fields and a switch
+   *  purges them (legacy tags without a stamp are judged by value
+   *  equality against the previously committed profile). */
+  niche?: string;
+  subStyle?: string;
 }
 
 export interface BrandPreviewUrls {
@@ -325,6 +420,9 @@ function normalizeProducts(value: unknown): PreviewProductItem[] | undefined {
       title: typeof item.title === 'string' ? item.title.slice(0, 120) : '',
       price,
     };
+    if (item.source === 'user' || item.source === 'ai_auto') {
+      product.source = item.source;
+    }
     if (compareAt > price) {
       product.compareAtPrice = compareAt;
       product.compareAt = compareAt;
@@ -356,6 +454,22 @@ function normalizeSuggestedFields(
   if (description) out.description = description;
   const announcementBar = text(value.announcementBar, 160);
   if (announcementBar) out.announcementBar = announcementBar;
+  const heroLine1 = text(value.heroLine1, 80);
+  if (heroLine1) out.heroLine1 = heroLine1;
+  const heroLine2 = text(value.heroLine2, 80);
+  if (heroLine2) out.heroLine2 = heroLine2;
+  const variantPreference = trimmed(value.variantPreference, 80);
+  if (variantPreference && /^[A-Za-z0-9_-]+$/.test(variantPreference)) {
+    out.variantPreference = variantPreference;
+  }
+  const suggestedAccent = accentColor(value.accentColor);
+  if (suggestedAccent) out.accentColor = suggestedAccent;
+  const tagNiche = trimmed(value.niche, 40)?.toLowerCase();
+  if (tagNiche && /^[a-z][a-z0-9_]*$/.test(tagNiche)) out.niche = tagNiche;
+  const tagSubStyle = trimmed(value.subStyle, 40)?.toLowerCase();
+  if (tagSubStyle && /^[a-z][a-z0-9_]*$/.test(tagSubStyle)) {
+    out.subStyle = tagSubStyle;
+  }
   const categories = normalizeCategories(value.categories);
   if (categories) out.categories = categories;
   if (Array.isArray(value.products)) {
@@ -390,26 +504,38 @@ const sameStringArray = (
  * the current value (a merchant edit untags that field, so a later
  * toggle-off preserves it).
  */
+/** Scalar fields analysis can fill (provenance-tracked). */
+const AI_SCALAR_FIELDS = [
+  'heroTitle',
+  'description',
+  'announcementBar',
+  'heroLine1',
+  'heroLine2',
+  'variantPreference',
+  'accentColor',
+] as const;
+type AiScalarField = (typeof AI_SCALAR_FIELDS)[number];
+
+/** Banned label: never survives in ai_auto copy (merchant-typed
+ *  text is their own and is left alone — zero data loss). */
+const BANNED_AI_LABEL = /\u0645\u062d\u062a\u0634\u0645/;
+
 function applySuggestedFieldsTag(
   data: GlobalBrandPreviewData,
   suggested: BrandPreviewSuggestedFields | undefined,
 ): void {
   if (!suggested) return;
   if (data.smartComplete !== true) {
-    if (suggested.heroTitle && data.heroTitle === suggested.heroTitle) {
-      delete data.heroTitle;
+    for (const field of AI_SCALAR_FIELDS) {
+      if (suggested[field] && data[field] === suggested[field]) {
+        delete data[field];
+      }
     }
-    if (suggested.description && data.description === suggested.description) {
-      delete data.description;
-    }
-    if (
-      suggested.announcementBar &&
-      data.announcementBar === suggested.announcementBar
-    ) {
-      delete data.announcementBar;
-    }
-    if (sameStringArray(data.categories, suggested.categories)) {
-      delete data.categories;
+    if (suggested.categories && data.categories) {
+      const tagged = new Set(suggested.categories);
+      const kept = data.categories.filter((c) => !tagged.has(c));
+      if (kept.length > 0) data.categories = kept;
+      else delete data.categories;
     }
     if (suggested.products && data.products) {
       const kept = data.products.filter(
@@ -427,20 +553,17 @@ function applySuggestedFieldsTag(
     return;
   }
   const pruned: BrandPreviewSuggestedFields = {};
-  if (suggested.heroTitle && data.heroTitle === suggested.heroTitle) {
-    pruned.heroTitle = suggested.heroTitle;
+  for (const field of AI_SCALAR_FIELDS) {
+    if (suggested[field] && data[field] === suggested[field]) {
+      pruned[field] = suggested[field];
+    }
   }
-  if (suggested.description && data.description === suggested.description) {
-    pruned.description = suggested.description;
-  }
-  if (
-    suggested.announcementBar &&
-    data.announcementBar === suggested.announcementBar
-  ) {
-    pruned.announcementBar = suggested.announcementBar;
-  }
-  if (sameStringArray(data.categories, suggested.categories)) {
-    pruned.categories = suggested.categories;
+  if (suggested.categories && data.categories) {
+    // Keep the tag for ai categories still present even after the
+    // merchant added their own beside them (per-category source).
+    const present = new Set(data.categories);
+    const kept = suggested.categories.filter((c) => present.has(c));
+    if (kept.length > 0) pruned.categories = kept;
   }
   if (suggested.products && data.products) {
     const kept = suggested.products.filter((tag) =>
@@ -453,10 +576,259 @@ function applySuggestedFieldsTag(
     );
     if (kept.length > 0) pruned.products = kept;
   }
-  if (Object.keys(pruned).length > 0) data.suggestedFields = pruned;
+  if (Object.keys(pruned).length > 0) {
+    if (suggested.niche) pruned.niche = suggested.niche;
+    if (suggested.subStyle) pruned.subStyle = suggested.subStyle;
+    data.suggestedFields = pruned;
+  }
 }
 
-function normalizeData(raw: unknown): GlobalBrandPreviewData {
+function normalizeFieldSources(
+  value: unknown,
+): BrandPreviewFieldSources | undefined {
+  if (!isRecord(value)) return undefined;
+  const out: BrandPreviewFieldSources = {};
+  for (const field of [
+    ...AI_SCALAR_FIELDS,
+    'categories',
+    'products',
+    'variantsOverride',
+    'variantsEnabled',
+    'variantDecision',
+    'customNiche',
+    'customNicheLabel',
+    'mediaDirective',
+    'imageSearchQueries',
+    'specialTemplatePlans',
+    'archetypeCopyVariants',
+    'brandPreviewPlan',
+    'customMediaImages',
+  ] as const) {
+    const source = value[field];
+    if (source === 'user' || source === 'ai_auto') out[field] = source;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function normalizeCategorySources(
+  value: unknown,
+): Record<string, BrandPreviewFieldSource> | undefined {
+  if (!isRecord(value)) return undefined;
+  const out: Record<string, BrandPreviewFieldSource> = {};
+  for (const [category, source] of Object.entries(value)) {
+    const clean = trimmed(category, 40);
+    if (clean && (source === 'user' || source === 'ai_auto')) {
+      out[clean] = source;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+function normalizeNicheStash(
+  value: unknown,
+): Record<string, BrandPreviewNicheStashEntry> | undefined {
+  if (!isRecord(value)) return undefined;
+  const out: Record<string, BrandPreviewNicheStashEntry> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (Object.keys(out).length >= 20) break;
+    if (key !== '' && !/^[a-z][a-z0-9_]*$/.test(key)) continue;
+    if (!isRecord(entry)) continue;
+    const stashEntry: BrandPreviewNicheStashEntry = {};
+    const categories = normalizeCategories(entry.categories);
+    if (categories) stashEntry.categories = categories;
+    const products = normalizeProducts(entry.products);
+    if (products) stashEntry.products = products;
+    if (stashEntry.categories || stashEntry.products) out[key] = stashEntry;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/**
+ * Resolve provenance for normalized data. `prev` is the previously
+ * committed profile on the update path (raw = {...prev, ...patch}):
+ * an unchanged value keeps its source, a changed value that matches
+ * the new suggestedFields tag is fresh ai_auto, any other change is
+ * a merchant edit -> user (even when the draft row still carries
+ * the old ai_auto stamp). Without prev (boot / cross-tab / stored
+ * meta) explicit sources are trusted, tag-equal values are ai_auto,
+ * everything else present is user. Banned-label ai_auto copy is
+ * dropped here so it can never render or persist.
+ */
+function resolveProvenance(
+  data: GlobalBrandPreviewData,
+  raw: Record<string, unknown>,
+  prev: GlobalBrandPreviewData | undefined,
+): void {
+  const explicit = normalizeFieldSources(raw.fieldSources ?? raw.sources);
+  const tag = data.suggestedFields;
+  const sources: BrandPreviewFieldSources = {};
+
+  for (const field of AI_SCALAR_FIELDS) {
+    const value = data[field];
+    if (!value) continue;
+    let source: BrandPreviewFieldSource;
+    if (prev && value === prev[field] && prev.fieldSources?.[field]) {
+      source = prev.fieldSources[field] as BrandPreviewFieldSource;
+    } else if (tag?.[field] && value === tag[field]) {
+      source = 'ai_auto';
+    } else if (
+      explicit?.[field] &&
+      (!prev ||
+        explicit[field] !== prev.fieldSources?.[field] ||
+        value === prev[field])
+    ) {
+      source = explicit[field] as BrandPreviewFieldSource;
+    } else {
+      source = 'user';
+    }
+    if (
+      source === 'ai_auto' &&
+      (BANNED_AI_LABEL.test(value) || data.smartComplete !== true)
+    ) {
+      delete data[field];
+      if (tag) delete tag[field];
+      continue;
+    }
+    sources[field] = source;
+  }
+
+  if (data.categories) {
+    const explicitCats = normalizeCategorySources(raw.categorySources);
+    const tagged = new Set(tag?.categories ?? []);
+    const categorySources: Record<string, BrandPreviewFieldSource> = {};
+    const kept: string[] = [];
+    for (const category of data.categories) {
+      let source: BrandPreviewFieldSource;
+      if (
+        prev?.categories?.includes(category) &&
+        prev.categorySources?.[category]
+      ) {
+        source = prev.categorySources[category] as BrandPreviewFieldSource;
+      } else if (tagged.has(category)) {
+        source = 'ai_auto';
+      } else if (explicitCats?.[category] && !prev?.categories?.includes(category)) {
+        source = explicitCats[category] as BrandPreviewFieldSource;
+      } else if (explicitCats?.[category] && !prev) {
+        source = explicitCats[category] as BrandPreviewFieldSource;
+      } else {
+        source = 'user';
+      }
+      if (
+        source === 'ai_auto' &&
+        (BANNED_AI_LABEL.test(category) || data.smartComplete !== true)
+      ) {
+        continue;
+      }
+      categorySources[category] = source;
+      kept.push(category);
+    }
+    if (kept.length > 0) {
+      data.categories = kept;
+      data.categorySources = categorySources;
+      sources.categories = kept.every((c) => categorySources[c] === 'ai_auto')
+        ? 'ai_auto'
+        : 'user';
+    } else {
+      delete data.categories;
+      delete data.categorySources;
+    }
+  }
+
+  if (data.products) {
+    const prevById = new Map((prev?.products ?? []).map((prod) => [prod.id, prod]));
+    const kept: PreviewProductItem[] = [];
+    for (const product of data.products) {
+      const prevProduct = prevById.get(product.id);
+      const unchanged =
+        prevProduct !== undefined &&
+        prevProduct.title === product.title &&
+        prevProduct.price === product.price &&
+        (prevProduct.category ?? '') === (product.category ?? '') &&
+        (prevProduct.description ?? '') === (product.description ?? '') &&
+        (prevProduct.compareAtPrice ?? 0) === (product.compareAtPrice ?? 0);
+      const tagMatch = (tag?.products ?? []).some(
+        (entry) =>
+          entry.id === product.id &&
+          entry.title === product.title &&
+          entry.price === product.price,
+      );
+      let source: BrandPreviewFieldSource;
+      if (unchanged && prevProduct?.source) {
+        source = prevProduct.source;
+      } else if (tagMatch && !unchanged) {
+        source = 'ai_auto';
+      } else if (
+        product.source &&
+        (!prevProduct || product.source !== prevProduct.source || unchanged)
+      ) {
+        source = product.source;
+      } else if (tagMatch) {
+        source = 'ai_auto';
+      } else {
+        source = 'user';
+      }
+      if (
+        source === 'ai_auto' &&
+        (BANNED_AI_LABEL.test(product.title) ||
+          BANNED_AI_LABEL.test(product.description ?? '') ||
+          data.smartComplete !== true)
+      ) {
+        continue;
+      }
+      kept.push({ ...product, source });
+    }
+    if (kept.length > 0) {
+      data.products = kept;
+      sources.products = kept.every((prod) => prod.source === 'ai_auto')
+        ? 'ai_auto'
+        : 'user';
+    } else {
+      delete data.products;
+    }
+  }
+
+  // Planner-plan provenance: present plan fields are ai_auto
+  // (analysis output), variantsOverride is the merchant's toggle.
+  const planSourceFields = [
+    'variantDecision', 'customNiche', 'customNicheLabel',
+    'mediaDirective', 'imageSearchQueries', 'specialTemplatePlans',
+    'archetypeCopyVariants', 'brandPreviewPlan', 'customMediaImages',
+  ] as const;
+  for (const field of planSourceFields) {
+    if (data[field] !== undefined) sources[field] = 'ai_auto';
+  }
+  if (data.variantsOverride !== undefined) {
+    sources.variantsOverride = 'user';
+  }
+  if (data.variantsEnabled !== undefined) {
+    sources.variantsEnabled =
+      data.variantsOverride !== undefined ? 'user' : 'ai_auto';
+  }
+
+  if (Object.keys(sources).length > 0) data.fieldSources = sources;
+  else delete data.fieldSources;
+
+  if (tag) {
+    // Stamp an unstamped (legacy / fresh-analysis) tag with the
+    // niche it was committed under — never during a switch, where
+    // the switch transform decides stale vs fresh by value first.
+    const nicheUnchanged =
+      !prev || (prev.niche ?? '') === (data.niche ?? '');
+    if (!tag.niche && data.niche && nicheUnchanged) {
+      tag.niche = data.niche;
+      if (data.subStyle) tag.subStyle = data.subStyle;
+    }
+    const hasEntries = Object.keys(tag).some(
+      (key) => key !== 'niche' && key !== 'subStyle',
+    );
+    if (!hasEntries) delete data.suggestedFields;
+  }
+}
+
+function normalizeData(
+  raw: unknown,
+  prev?: GlobalBrandPreviewData,
+): GlobalBrandPreviewData {
   const src: Record<string, unknown> = isRecord(raw) ? raw : {};
   const data: GlobalBrandPreviewData = {
     productMergeMode: src.productMergeMode === 'only_mine' ? 'only_mine' : 'prepend',
@@ -478,6 +850,12 @@ function normalizeData(raw: unknown): GlobalBrandPreviewData {
   assign('heroTitle', text(src.heroTitle, 120));
   assign('description', text(src.description, 500));
   assign('announcementBar', text(pick('announcementBar', 'announcement'), 160));
+  assign('heroLine1', text(src.heroLine1, 80));
+  assign('heroLine2', text(src.heroLine2, 80));
+  const variantPreference = trimmed(src.variantPreference, 80);
+  if (variantPreference && /^[A-Za-z0-9_-]+$/.test(variantPreference)) {
+    data.variantPreference = variantPreference;
+  }
   assign('logoImageId', imageId(src.logoImageId));
   assign('accentColor', accentColor(pick('accentColor', 'accent')));
   assign('fontFamily', fontFamily(pick('fontFamily', 'font')));
@@ -517,7 +895,13 @@ function normalizeData(raw: unknown): GlobalBrandPreviewData {
   if (src.showStoreNameWithLogo === false) {
     data.showStoreNameWithLogo = false;
   }
+  assign('nicheStash', normalizeNicheStash(src.nicheStash));
+  // Planner plan whitelist (integration G): only the named fields
+  // persist, nested/flat mirror each other, variantsEnabled is
+  // derived. Unknown keys in the patch/meta are dropped here.
+  Object.assign(data, normalizeBrandPreviewPlanFields(src));
   applySuggestedFieldsTag(data, normalizeSuggestedFields(src.suggestedFields));
+  resolveProvenance(data, src, prev);
   // Stored only when false (absent = merge, the default). Alias
   // spellings from the modal draft are honored like the others.
   const mergeCategoriesRaw = pick('mergeCategories', 'categoryMergeMode');
@@ -527,13 +911,28 @@ function normalizeData(raw: unknown): GlobalBrandPreviewData {
 
 /** Meta form: imageObjectUrl stripped, so base64/blob never persists. */
 function persistableData(data: GlobalBrandPreviewData): GlobalBrandPreviewData {
-  if (!data.products) return data;
-  return {
-    ...data,
-    products: data.products.map((product) => {
+  const strip = (products: PreviewProductItem[]): PreviewProductItem[] =>
+    products.map((product) => {
       const { imageObjectUrl: _transient, ...rest } = product;
       return rest;
-    }),
+    });
+  if (!data.products && !data.nicheStash) return data;
+  return {
+    ...data,
+    ...(data.products ? { products: strip(data.products) } : {}),
+    ...(data.nicheStash
+      ? {
+          nicheStash: Object.fromEntries(
+            Object.entries(data.nicheStash).map(([key, entry]) => [
+              key,
+              {
+                ...entry,
+                ...(entry.products ? { products: strip(entry.products) } : {}),
+              },
+            ]),
+          ),
+        }
+      : {}),
   };
 }
 
@@ -559,6 +958,7 @@ export function filledFieldsCount(
   let count = 0;
   if (has(data.storeName)) count += 1;
   if (has(data.heroTitle)) count += 1;
+  if (has(data.heroLine1)) count += 1;
   if (has(data.description)) count += 1;
   if (has(data.announcementBar)) count += 1;
   if (has(data.logoImageId)) count += 1;
@@ -587,6 +987,42 @@ export function isBrandPreviewActive(snapshot?: BrandPreviewSnapshot | null): bo
   return !state.paused && filledFieldsCount(state.data) > 0;
 }
 
+/** Provenance of one field (undefined = field empty). Falls back
+ *  to the suggestedFields tag for legacy data without fieldSources. */
+export function brandPreviewFieldSource(
+  data: GlobalBrandPreviewData | null | undefined,
+  field: keyof BrandPreviewFieldSources,
+): BrandPreviewFieldSource | undefined {
+  if (!data) return undefined;
+  const explicit = data.fieldSources?.[field];
+  if (explicit) return explicit;
+  const tag = data.suggestedFields;
+  if (!tag) return undefined;
+  if (field === 'categories') {
+    return data.categories?.length &&
+      sameStringArray(data.categories, tag.categories)
+      ? 'ai_auto'
+      : undefined;
+  }
+  if (field === 'products') {
+    return data.products?.length &&
+      data.products.every((product) =>
+        (tag.products ?? []).some(
+          (entry) =>
+            entry.id === product.id &&
+            entry.title === product.title &&
+            entry.price === product.price,
+        ),
+      )
+      ? 'ai_auto'
+      : undefined;
+  }
+  const value = data[field as AiScalarField];
+  return value && tag[field as AiScalarField] === value
+    ? 'ai_auto'
+    : undefined;
+}
+
 /** Product/image counts for clear-all confirmations: filledFields
  *  counts products as ONE field, so a confirm keyed on it alone
  *  understates what is about to be deleted. */
@@ -597,14 +1033,24 @@ export function brandPreviewClearCounts(
   images: number;
 } {
   const state = snapshot ?? getBrandPreviewSnapshot();
-  const products = (state.data.products ?? []).filter(
-    (p) => p.title.trim() !== '' || p.imageId,
+  // Stashed user rows count too: clear-all deletes them as well,
+  // and the confirm must not understate that (zero data loss rule).
+  const stashed = Object.values(state.data.nicheStash ?? {}).flatMap(
+    (entry) => entry.products ?? [],
+  );
+  const activeIds = new Set((state.data.products ?? []).map((prod) => prod.id));
+  const allProducts = [
+    ...(state.data.products ?? []),
+    ...stashed.filter((prod) => !activeIds.has(prod.id)),
+  ];
+  const products = allProducts.filter(
+    (prod) => prod.title.trim() !== '' || prod.imageId,
   ).length;
   const images =
     (state.data.logoImageId ? 1 : 0) +
     (state.data.heroImageId ? 1 : 0) +
     (state.data.secondaryImageId ? 1 : 0) +
-    (state.data.products ?? []).filter((p) => p.imageId).length;
+    allProducts.filter((prod) => prod.imageId).length;
   return { products, images };
 }
 
@@ -647,7 +1093,12 @@ function persist(): void {
     state.data.productMergeMode === 'prepend' &&
     state.data.mergeCategories !== false &&
     state.data.nicheMatchImages === undefined &&
-    state.data.smartComplete === undefined;
+    state.data.smartComplete === undefined &&
+    !state.data.nicheStash &&
+    !state.data.variantPreference &&
+    !state.data.brandPreviewPlan &&
+    state.data.variantsOverride === undefined &&
+    !state.data.customMediaImages;
   if (pristine) {
     try {
       localStorage.removeItem(BRAND_PREVIEW_META_KEY);
@@ -675,6 +1126,13 @@ function allImageIds(data: GlobalBrandPreviewData): Set<string> {
   if (data.secondaryImageId) ids.add(data.secondaryImageId);
   for (const product of data.products ?? []) {
     if (product.imageId) ids.add(product.imageId);
+  }
+  // Stashed user product blobs are still referenced: a niche switch
+  // must never orphan-delete the parked niche's uploads.
+  for (const entry of Object.values(data.nicheStash ?? {})) {
+    for (const product of entry.products ?? []) {
+      if (product.imageId) ids.add(product.imageId);
+    }
   }
   return ids;
 }
@@ -709,21 +1167,44 @@ function deriveNicheUrls(
       next.products[product.id] = urls.products[product.id] as string;
     }
   }
+  if (!data.niche || data.nicheMatchImages === false) return next;
   const engine = getLoadedNicheEngine();
-  if (!engine || !data.niche || data.nicheMatchImages === false) return next;
-  if (!engine.isBrandPreviewNiche(data.niche)) return next;
-  const selection = engine.nicheMediaForTemplate({
-    niche: data.niche,
-    subStyle: data.subStyle,
+  const selection =
+    engine && engine.isBrandPreviewNiche(data.niche)
+      ? engine.nicheMediaForTemplate({
+          niche: data.niche,
+          subStyle: data.subStyle,
+          templateSlug: data.storeName?.trim() || data.niche,
+          productCount: Math.max(6, data.products?.length ?? 0),
+          // Exact per-product bucket allocation (integration G).
+          products: (data.products ?? []).map((product) => ({
+            category: product.category,
+            title: product.title,
+          })),
+        })
+      : null;
+  // Custom-niche-media results lead (merchant-specific photos);
+  // the verified niche bank backfills whatever they cannot cover.
+  const custom = customMediaForTemplate({
+    images: data.customMediaImages,
     templateSlug: data.storeName?.trim() || data.niche,
     productCount: Math.max(6, data.products?.length ?? 0),
+    backfill: selection
+      ? {
+          hero: selection.hero,
+          secondary: selection.secondary,
+          products: selection.products,
+        }
+      : undefined,
   });
-  if (!selection) return next;
-  if (!data.heroImageId) next.hero = selection.hero;
-  if (!data.secondaryImageId) next.secondary = selection.secondary;
+  if (!custom.hero && !selection) return next;
+  if (!data.heroImageId && custom.hero) next.hero = custom.hero;
+  if (!data.secondaryImageId && custom.secondary) {
+    next.secondary = custom.secondary;
+  }
   (data.products ?? []).forEach((product, index) => {
-    if (!product.imageId && selection.products[index]) {
-      next.products[product.id] = selection.products[index] as string;
+    if (!product.imageId && custom.products[index]) {
+      next.products[product.id] = custom.products[index] as string;
     }
   });
   return next;
@@ -755,8 +1236,16 @@ function ensureNicheEngineForState(): void {
     return;
   }
   if (data.nicheMatchImages === false && data.smartComplete !== true) return;
-  void ensureNicheEngineLoaded(data.niche).then((engine) => {
+  const requestedNiche = data.niche;
+  void ensureNicheEngineLoaded(requestedNiche).then((engine) => {
     if (!engine) return;
+    // Cache invalidation on switch: a bank load started for the old
+    // niche must not re-derive/republish over the new niche's state.
+    // The switch commit already triggered the new niche's load.
+    if (state.data.niche !== requestedNiche) {
+      ensureNicheEngineForState();
+      return;
+    }
     const urls = deriveNicheUrls(state.data, state.urls);
     if (urlsEqual(urls, state.urls)) {
       // Still bump once: lite merge / smartComplete read the engine
@@ -871,6 +1360,298 @@ function deleteOrphanBlobs(orphans: string[]): void {
 }
 
 /**
+ * Mirror the active niche's USER categories/products into its stash
+ * entry (every commit: edits, deletions and product-image changes
+ * stay in sync, so a later switch restores exactly what the
+ * merchant last had under that niche). Other niches' entries are
+ * untouched. ai_auto rows never stash — they regenerate per niche.
+ */
+function mirrorNicheStash(
+  data: GlobalBrandPreviewData,
+): GlobalBrandPreviewData {
+  const key = data.niche ?? '';
+  const userCategories = (data.categories ?? []).filter(
+    (category) => data.categorySources?.[category] !== 'ai_auto',
+  );
+  const userProducts = (data.products ?? []).filter(
+    (product) => product.source !== 'ai_auto',
+  );
+  const stash: Record<string, BrandPreviewNicheStashEntry> = {
+    ...(data.nicheStash ?? {}),
+  };
+  const entry: BrandPreviewNicheStashEntry = {};
+  if (userCategories.length > 0) entry.categories = userCategories;
+  if (userProducts.length > 0) entry.products = userProducts;
+  if (entry.categories || entry.products) stash[key] = entry;
+  else delete stash[key];
+  const next: GlobalBrandPreviewData = { ...data };
+  if (Object.keys(stash).length > 0) next.nicheStash = stash;
+  else delete next.nicheStash;
+  return next;
+}
+
+/**
+ * Atomic niche/subStyle switch (Worker A). Runs inside the single
+ * updateBrandPreview commit — subscribers see exactly one state
+ * where the old niche's ai_auto copy/products/categories are gone
+ * and the new niche's (fresh analysis values in the same patch, or
+ * merge-time bank suggestions) take their place. Rules:
+ *  - ai_auto scalar fields unchanged from prev are stale -> purged;
+ *    changed + tag-equal values are a fresh analysis for the NEW
+ *    niche -> kept and re-stamped. Merchant (user) copy, logo,
+ *    store name and identity fields always survive.
+ *  - USER products/categories that came from the old niche stash
+ *    under it; rows newly entered in this patch (new ids / new
+ *    category strings) belong to the new niche; the new niche's
+ *    stash restores. Restore happens ONLY for the same niche.
+ *  - subStyle-only switch: ai_auto purges, user rows stay active.
+ */
+function applyNicheSwitch(
+  prev: GlobalBrandPreviewData,
+  nextIn: GlobalBrandPreviewData,
+): GlobalBrandPreviewData {
+  const nicheChanged = (prev.niche ?? '') !== (nextIn.niche ?? '');
+  const subStyleChanged =
+    nicheChanged || (prev.subStyle ?? '') !== (nextIn.subStyle ?? '');
+  if (!subStyleChanged) return nextIn;
+
+  const next: GlobalBrandPreviewData = { ...nextIn };
+  const tag: BrandPreviewSuggestedFields = { ...(next.suggestedFields ?? {}) };
+
+  // Planner plan (ai_auto) purge: a niche/subStyle switch drops
+  // the old niche's plan + custom-media results unless a FRESH
+  // plan lands in this same commit (different fingerprint, and
+  // its custom niche anchors to the new niche — or the brief
+  // overrode the selection, in which case the plan IS the niche).
+  // The merchant's variantsOverride (user) always survives;
+  // variantsEnabled re-derives from it alone after a purge.
+  const planFresh =
+    next.brandPreviewPlan !== undefined &&
+    planFingerprint(next) !== planFingerprint(prev) &&
+    (!next.customNiche?.baseNiche ||
+      next.customNiche.baseNiche === (next.niche ?? '') ||
+      next.customNiche.briefOverrodeSelection);
+  if (!planFresh && (prev.brandPreviewPlan || prev.customMediaImages || prev.variantDecision || prev.customNiche)) {
+    delete next.variantDecision;
+    delete next.customNiche;
+    delete next.customNicheLabel;
+    delete next.mediaDirective;
+    delete next.imageSearchQueries;
+    delete next.specialTemplatePlans;
+    delete next.archetypeCopyVariants;
+    delete next.brandPreviewPlan;
+    delete next.customMediaImages;
+    delete next.customMediaMeta;
+    if (next.variantsOverride === undefined) {
+      delete next.variantsEnabled;
+    } else {
+      next.variantsEnabled = next.variantsOverride;
+    }
+    if (next.fieldSources) {
+      const sources = { ...next.fieldSources };
+      for (const field of [
+        'variantDecision', 'customNiche', 'customNicheLabel',
+        'mediaDirective', 'imageSearchQueries', 'specialTemplatePlans',
+        'archetypeCopyVariants', 'brandPreviewPlan', 'customMediaImages',
+      ] as const) {
+        delete sources[field];
+      }
+      if (next.variantsEnabled === undefined) {
+        delete sources.variantsEnabled;
+      }
+      next.fieldSources = sources;
+    }
+  }
+
+  for (const field of AI_SCALAR_FIELDS) {
+    if (next.fieldSources?.[field] !== 'ai_auto') continue;
+    const fresh =
+      next[field] !== undefined &&
+      next[field] !== prev[field] &&
+      tag[field] !== undefined &&
+      next[field] === tag[field];
+    if (!fresh) {
+      delete next[field];
+      delete tag[field];
+    }
+  }
+
+  const prevCategories = new Set(prev.categories ?? []);
+  const userCategories = (next.categories ?? []).filter(
+    (category) => next.categorySources?.[category] !== 'ai_auto',
+  );
+  const freshAiCategories = (next.categories ?? []).filter(
+    (category) =>
+      next.categorySources?.[category] === 'ai_auto' &&
+      !prevCategories.has(category),
+  );
+  const prevProductById = new Map(
+    (prev.products ?? []).map((product) => [product.id, product]),
+  );
+  const userProducts = (next.products ?? []).filter(
+    (product) => product.source !== 'ai_auto',
+  );
+  const freshAiProducts = (next.products ?? []).filter((product) => {
+    if (product.source !== 'ai_auto') return false;
+    const before = prevProductById.get(product.id);
+    return (
+      !before ||
+      before.title !== product.title ||
+      before.price !== product.price
+    );
+  });
+
+  let activeCategories: string[];
+  let activeProducts: PreviewProductItem[];
+  if (nicheChanged) {
+    const oldKey = prev.niche ?? '';
+    const newKey = next.niche ?? '';
+    const stash: Record<string, BrandPreviewNicheStashEntry> = {
+      ...(next.nicheStash ?? {}),
+    };
+    const oldUserCategories = userCategories.filter((category) =>
+      prevCategories.has(category),
+    );
+    const newUserCategories = userCategories.filter(
+      (category) => !prevCategories.has(category),
+    );
+    const oldUserProducts = userProducts.filter((product) =>
+      prevProductById.has(product.id),
+    );
+    const newUserProducts = userProducts.filter(
+      (product) => !prevProductById.has(product.id),
+    );
+    // Union with the previous stash for the old niche: a switch
+    // patch that replaces the active list wholesale (fresh analysis
+    // for the new niche) must not delete parked user rows it never
+    // mentioned (zero data loss). Explicit deletions are honored
+    // on same-niche commits via mirrorNicheStash.
+    const prevStash = prev.nicheStash?.[oldKey] ?? {};
+    const mergedOldCategories = [
+      ...new Set([...oldUserCategories, ...(prevStash.categories ?? [])]),
+    ].slice(0, BRAND_PREVIEW_MAX_CATEGORIES);
+    const oldProductIds = new Set(oldUserProducts.map((prod) => prod.id));
+    const mergedOldProducts = [
+      ...oldUserProducts,
+      ...(prevStash.products ?? []).filter(
+        (prod) => !oldProductIds.has(prod.id),
+      ),
+    ].slice(0, BRAND_PREVIEW_MAX_PRODUCTS);
+    const oldEntry: BrandPreviewNicheStashEntry = {};
+    if (mergedOldCategories.length > 0) {
+      oldEntry.categories = mergedOldCategories;
+    }
+    if (mergedOldProducts.length > 0) oldEntry.products = mergedOldProducts;
+    if (oldEntry.categories || oldEntry.products) stash[oldKey] = oldEntry;
+    else delete stash[oldKey];
+
+    const restored = stash[newKey] ?? {};
+    activeCategories = [
+      ...new Set([
+        ...newUserCategories,
+        ...(restored.categories ?? []),
+        ...freshAiCategories,
+      ]),
+    ].slice(0, BRAND_PREVIEW_MAX_CATEGORIES);
+    const seenIds = new Set<string>();
+    activeProducts = [
+      ...newUserProducts,
+      ...(restored.products ?? []),
+      ...freshAiProducts,
+    ]
+      .filter((product) => {
+        if (seenIds.has(product.id)) return false;
+        seenIds.add(product.id);
+        return true;
+      })
+      .slice(0, BRAND_PREVIEW_MAX_PRODUCTS);
+    next.nicheStash = stash;
+  } else {
+    activeCategories = [
+      ...new Set([...userCategories, ...freshAiCategories]),
+    ].slice(0, BRAND_PREVIEW_MAX_CATEGORIES);
+    activeProducts = [...userProducts, ...freshAiProducts].slice(
+      0,
+      BRAND_PREVIEW_MAX_PRODUCTS,
+    );
+  }
+
+  if (activeCategories.length > 0) {
+    next.categories = activeCategories;
+    const freshAi = new Set(freshAiCategories);
+    next.categorySources = Object.fromEntries(
+      activeCategories.map((category) => [
+        category,
+        freshAi.has(category) ? 'ai_auto' : 'user',
+      ]),
+    ) as Record<string, BrandPreviewFieldSource>;
+  } else {
+    delete next.categories;
+    delete next.categorySources;
+  }
+  if (activeProducts.length > 0) next.products = activeProducts;
+  else delete next.products;
+
+  // Rebuild the tag from what actually survived, stamped for the
+  // new niche/subStyle; stale entries never ride along.
+  const rebuiltTag: BrandPreviewSuggestedFields = {};
+  for (const field of AI_SCALAR_FIELDS) {
+    if (tag[field] && next[field] === tag[field]) {
+      rebuiltTag[field] = tag[field];
+    }
+  }
+  const survivingAiCategories = activeCategories.filter(
+    (category) => next.categorySources?.[category] === 'ai_auto',
+  );
+  if (survivingAiCategories.length > 0) {
+    rebuiltTag.categories = survivingAiCategories;
+  }
+  const survivingAiProducts = activeProducts
+    .filter((product) => product.source === 'ai_auto')
+    .map((product) => ({
+      id: product.id,
+      title: product.title,
+      price: product.price,
+    }));
+  if (survivingAiProducts.length > 0) rebuiltTag.products = survivingAiProducts;
+  if (Object.keys(rebuiltTag).length > 0) {
+    if (next.niche) rebuiltTag.niche = next.niche;
+    if (next.subStyle) rebuiltTag.subStyle = next.subStyle;
+    next.suggestedFields = rebuiltTag;
+  } else {
+    delete next.suggestedFields;
+  }
+
+  // Provenance for the surviving active rows.
+  const sources: BrandPreviewFieldSources = { ...(next.fieldSources ?? {}) };
+  for (const field of AI_SCALAR_FIELDS) {
+    if (!next[field]) delete sources[field];
+  }
+  if (activeCategories.length > 0) {
+    sources.categories = activeCategories.every(
+      (category) => next.categorySources?.[category] === 'ai_auto',
+    )
+      ? 'ai_auto'
+      : 'user';
+  } else {
+    delete sources.categories;
+  }
+  if (activeProducts.length > 0) {
+    sources.products = activeProducts.every(
+      (product) => product.source === 'ai_auto',
+    )
+      ? 'ai_auto'
+      : 'user';
+  } else {
+    delete sources.products;
+  }
+  if (Object.keys(sources).length > 0) next.fieldSources = sources;
+  else delete next.fieldSources;
+
+  return next;
+}
+
+/**
  * Single commit path for data changes: normalize already done by the
  * caller; here we diff (no-op patches neither persist nor bump
  * revision), prune/seed URLs, delete orphaned blobs, persist, emit.
@@ -878,9 +1659,10 @@ function deleteOrphanBlobs(orphans: string[]): void {
  * IDB re-read is needed for them.
  */
 function commitData(
-  next: GlobalBrandPreviewData,
+  nextIn: GlobalBrandPreviewData,
   knownUrls?: Partial<BrandPreviewUrls>,
 ): boolean {
+  const next = mirrorNicheStash(nextIn);
   const prev = state.data;
   if (dataFingerprint(prev) === dataFingerprint(next)) return false;
 
@@ -1144,7 +1926,14 @@ export function updateBrandPreview(
         'nicheBrief' in effectivePatch ? effectivePatch.nicheBrief : undefined,
     };
   }
-  commitData(normalizeData({ ...state.data, ...effectivePatch }));
+  const prev = state.data;
+  const normalized = normalizeData({ ...prev, ...effectivePatch }, prev);
+  // One commit: switch purge/stash/restore + new niche values land
+  // in the same state update (derived niche URLs are rebuilt from
+  // the new niche inside commitData; the lazy copy/media banks for
+  // the new niche load via ensureNicheEngineForState and bump the
+  // revision once when they land).
+  commitData(applyNicheSwitch(prev, normalized));
   return true;
 }
 
