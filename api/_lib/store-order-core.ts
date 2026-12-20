@@ -1172,7 +1172,19 @@ export type AtomicOrderOutcome =
   | { kind: 'display_collision' }
   | { kind: 'store_not_live' }
   | { kind: 'rpc_missing' }
-  | { kind: 'failed'; errorAr: string };
+  | {
+      kind: 'failed';
+      errorAr: string;
+      /** True when the RPC may have COMMITTED but the response was
+       *  lost (transport timeout/status 0, gateway 5xx, or an
+       *  unrecognized 200 outcome). The caller must NOT fall back
+       *  to the legacy saga then — it would double-deduct and, with
+       *  no idempotency key, remint the display_id and insert a
+       *  second order. False only for a deterministic DB error
+       *  (PostgREST 4xx carrying a PG/PostgREST code), which proves
+       *  the transaction rolled back and legacy fallback is safe. */
+      ambiguous: boolean;
+    };
 
 /**
  * DB-05: single-transaction checkout via
@@ -1216,10 +1228,16 @@ export async function createTenantOrderAtomic(
     ) {
       return { kind: 'rpc_missing' };
     }
+    const deterministic =
+      res.status >= 400 && res.status < 500 && code !== '';
     console.error(
-      `[store/checkout] atomic RPC failed code=${code} message=${message}`,
+      `[store/checkout] atomic RPC failed status=${res.status} code=${code} ambiguous=${!deterministic} message=${message}`,
     );
-    return { kind: 'failed', errorAr: 'تسجيل الطلب فشل — حاول تاني.' };
+    return {
+      kind: 'failed',
+      errorAr: 'تسجيل الطلب فشل — حاول تاني.',
+      ambiguous: !deterministic,
+    };
   }
   const payload = obj(res.data);
   const outcome = str(payload.outcome, 40);
@@ -1230,5 +1248,14 @@ export async function createTenantOrderAtomic(
   if (outcome === 'receipt_claimed') return { kind: 'receipt_claimed' };
   if (outcome === 'display_collision') return { kind: 'display_collision' };
   if (outcome === 'store_not_live') return { kind: 'store_not_live' };
-  return { kind: 'failed', errorAr: 'تسجيل الطلب فشل — حاول تاني.' };
+  // 200 with an outcome this build does not know: the RPC ran and
+  // may have committed — never treat as a safe legacy fallback.
+  console.error(
+    `[store/checkout] atomic RPC unknown outcome=${outcome || '(empty)'}`,
+  );
+  return {
+    kind: 'failed',
+    errorAr: 'تسجيل الطلب فشل — حاول تاني.',
+    ambiguous: true,
+  };
 }

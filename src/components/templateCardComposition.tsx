@@ -157,6 +157,10 @@ import type { ParadigmFlag } from './storefront/paradigmFlag';
 import { codShipping } from '../lib/codShipping';
 import { ScaledFirstFoldStage, StorefrontFirstFold } from './storefront/StorefrontFirstFold';
 import {
+  observeCoverIntersection,
+  observeCoverResize,
+} from './storefront/coverObservers';
+import {
   heroArchetypeForTemplate,
   heroPolarityForTemplate,
 } from '../lib/heroArchetypeLite';
@@ -169,7 +173,7 @@ import {
   adaptationOverridesLite,
   getBrandPreviewCacheEpoch,
   heroLinesForCopy,
-  isStaleAiTag,
+  merchantBrandCopyField,
   nicheSuggestionCopyLite,
   nicheUrlsForTemplateLite,
   subscribeBrandPreviewLite,
@@ -347,9 +351,9 @@ export function registerCatalogCardDataProvider(
  *  `override` argument lets the admin editor preview an unpublished
  *  draft; public callers omit it and read the registry. With no
  *  override the result is byte-identical to the pre-M6 theme. */
-export function templateCardTheme(
+function computeTemplateCardTheme(
   templateIn: StudioTemplateMeta,
-  override: TemplateOverride | undefined = getTemplateOverride(templateIn.id),
+  override: TemplateOverride | undefined,
   data?: TemplateCardData,
 ): TemplateCardTheme {
   const cfg = override?.layoutConfig;
@@ -407,28 +411,17 @@ export function templateCardTheme(
     // Planner plan copy is merchant-specific and renders even
     // same-niche; bank/adaptation copy stays adapted-only.
     const copyActive = adapted || Boolean(suggestionCopy?.planSource);
-    // Stale ai_auto copy (tag stamped for another niche) never
-    // renders; merchant-typed hero title beats suggested copy.
-    const staleAi = isStaleAiTag(d);
-    const freshField = (
-      field: 'heroTitle' | 'description' | 'heroLine1' | 'heroLine2',
-    ): string | undefined => {
-      const value = clean(d[field]);
-      if (!value) return undefined;
-      if (staleAi && d.fieldSources?.[field] === 'ai_auto') return undefined;
-      return value;
-    };
-    const merchantHero =
-      freshField('heroTitle') &&
-      (d.fieldSources?.heroTitle === 'user' ||
-        (d.fieldSources?.heroTitle === undefined &&
-          clean(d.heroTitle) !== clean(d.suggestedFields?.heroTitle)))
-        ? clean(d.heroTitle)
-        : undefined;
+    // Merchant-authored copy stamps every template (it IS the
+    // merchant's brand line); flat ai_auto copy must not — it is
+    // one global suggestion and repeating it erased each
+    // template's native headline (same-niche) / seeded variant
+    // (adapted). See merchantBrandCopyField.
+    const merchantHero = merchantBrandCopyField(d, 'heroTitle');
+    const merchantDescription = merchantBrandCopyField(d, 'description');
+    const merchantAnnouncement = merchantBrandCopyField(d, 'announcementBar');
     bpTagline =
       merchantHero ||
-      freshField('description') ||
-      freshField('heroTitle') ||
+      merchantDescription ||
       (copyActive ? suggestionCopy?.description : undefined);
     // Per-template niche slice (seeded on template.id): covers/home/
     // demo must not all show the brand-seeded derived hero/secondary.
@@ -437,12 +430,14 @@ export function templateCardTheme(
     const secondaryUrl = nicheUrls.secondary;
     bpPreviewImage = heroUrl;
     const headline =
-      freshField('heroTitle') ||
-      freshField('description') ||
+      merchantHero ||
+      merchantDescription ||
       (copyActive ? suggestionCopy?.heroTitle : undefined);
     const heroLines = heroLinesForCopy(headline, {
-      heroLine1: freshField('heroLine1') ?? suggestionCopy?.heroLine1,
-      heroLine2: freshField('heroLine2') ?? suggestionCopy?.heroLine2,
+      heroLine1:
+        merchantBrandCopyField(d, 'heroLine1') ?? suggestionCopy?.heroLine1,
+      heroLine2:
+        merchantBrandCopyField(d, 'heroLine2') ?? suggestionCopy?.heroLine2,
     });
     // Locked Special templates keep their own typography: the
     // merchant font never applies to a Special preview (accent and
@@ -469,8 +464,8 @@ export function templateCardTheme(
       ...(heroUrl ? { previewImage: heroUrl } : {}),
       ...(clean(d.accentColor) ? { accentColor: clean(d.accentColor)! } : {}),
       ...(merchantFont ? { fontFamily: merchantFont } : {}),
-      ...(clean(d.announcementBar) || suggestionCopy?.announcement
-        ? { tag: clean(d.announcementBar) || suggestionCopy!.announcement! }
+      ...(merchantAnnouncement || suggestionCopy?.announcement
+        ? { tag: merchantAnnouncement || suggestionCopy!.announcement! }
         : adaptedEyebrow
           ? { tag: adaptedEyebrow }
           : {}),
@@ -487,7 +482,7 @@ export function templateCardTheme(
                 suggestionCopy?.cta ||
                 'تسوق دلوقتي',
               marqueeText:
-                clean(d.announcementBar) ||
+                merchantAnnouncement ||
                 suggestionCopy?.widgetCopy?.['ticker-marquee'] ||
                 suggestionCopy?.announcement ||
                 headline,
@@ -614,7 +609,7 @@ export function templateCardTheme(
           'تسوق دلوقتي'
         : undefined,
       brandAnnouncement: copyActive
-        ? clean(d.announcementBar) ||
+        ? merchantAnnouncement ||
           suggestionCopy?.announcement ||
           suggestionCopy?.widgetCopy?.['announcement-bar'] ||
           suggestionCopy?.widgetCopy?.['ticker-marquee']
@@ -623,7 +618,7 @@ export function templateCardTheme(
       brandCustomNichePill: d.customNiche?.pillAr || undefined,
       whatsappNumber: clean(d.whatsappPhone),
       announcementText:
-        clean(d.announcementBar) ||
+        merchantAnnouncement ||
         (copyActive ? suggestionCopy?.announcement : undefined),
       locationText: clean(d.locationText),
       workingHours: clean(d.workingHours),
@@ -673,6 +668,67 @@ export function templateCardTheme(
     designWorld: template.designWorld ?? designWorldForTraits(template),
     ...bpExtras,
   };
+}
+
+// Memoised theme (child C perf): templateCardTheme is the
+// applyGlobalBrandPreview choke point and was recomputed by the
+// card AND its stage (and again on every page re-render) — niche
+// relation, suggestion copy, product merge, adaptation overrides
+// and palette derivation per call. Identity-keyed cache: template
+// object + override object (+ explicit-vs-registry mode, since an
+// explicit admin draft skips brand preview) + card-data object,
+// validated against the brand-preview snapshot object + cache
+// epoch (engine/bank loads republish a new snapshot, so adapted
+// copy/media can never go stale). Latest entry only per key, so
+// memory stays bounded by mounted/catalog templates (WeakMaps).
+const NO_OVERRIDE_KEY = {};
+const NO_DATA_KEY = {};
+interface ThemeCacheEntry {
+  snapshot: unknown;
+  epoch: number;
+  theme: TemplateCardTheme;
+}
+const themeCache = new WeakMap<
+  StudioTemplateMeta,
+  Map<string, WeakMap<object, WeakMap<object, ThemeCacheEntry>>>
+>();
+
+export function templateCardTheme(
+  templateIn: StudioTemplateMeta,
+  overrideArg?: TemplateOverride,
+  data?: TemplateCardData,
+): TemplateCardTheme {
+  const explicitOverride = overrideArg !== undefined;
+  const override = explicitOverride
+    ? overrideArg
+    : getTemplateOverride(templateIn.id);
+  const snapshot = explicitOverride ? null : getBrandPreviewSnapshot();
+  const epoch = explicitOverride ? -1 : getBrandPreviewCacheEpoch();
+  let byMode = themeCache.get(templateIn);
+  if (!byMode) {
+    byMode = new Map();
+    themeCache.set(templateIn, byMode);
+  }
+  const mode = explicitOverride ? 'explicit' : 'registry';
+  let byOverride = byMode.get(mode);
+  if (!byOverride) {
+    byOverride = new WeakMap();
+    byMode.set(mode, byOverride);
+  }
+  const overrideKey: object = override ?? NO_OVERRIDE_KEY;
+  let byData = byOverride.get(overrideKey);
+  if (!byData) {
+    byData = new WeakMap();
+    byOverride.set(overrideKey, byData);
+  }
+  const dataKey: object = data ?? NO_DATA_KEY;
+  const hit = byData.get(dataKey);
+  if (hit && hit.snapshot === snapshot && hit.epoch === epoch) {
+    return hit.theme;
+  }
+  const theme = computeTemplateCardTheme(templateIn, override, data);
+  byData.set(dataKey, { snapshot, epoch, theme });
+  return theme;
 }
 
 // Module 5 niche audit: hero CTA names the template's OWN niche —
@@ -4673,9 +4729,7 @@ export const ScaledDesktopPreview: React.FC<{ template: StudioTemplateMeta; over
       }
     };
     measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
+    return observeCoverResize(el, measure);
   }, []);
 
   // Natural (unclipped) content height at 1280px, so the canvas is
@@ -4708,9 +4762,7 @@ export const ScaledDesktopPreview: React.FC<{ template: StudioTemplateMeta; over
       }
     };
     measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(root);
-    return () => ro.disconnect();
+    return observeCoverResize(root, measure);
   }, [template.id]);
 
   const scale = stageSize.w / DESKTOP_CANVAS_W;
@@ -5795,6 +5847,19 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
   // the isNew prop stays in the interface for the existing call sites
   // but the tier function is the single source of truth.
   const tier = templateTierFor(template.id);
+  // cover-paused: mounted-but-offscreen covers (gallery prefetch
+  // window, home strip below the fold) freeze CSS animations via
+  // a class toggled directly on the article — shared IO, no React
+  // re-render. The gallery slot's data-inview rule stays as the
+  // slot-level backstop; this covers home/admin cards too.
+  const cardRef = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el) return;
+    return observeCoverIntersection(el, (isIntersecting) => {
+      el.classList.toggle('cover-paused', !isIntersecting);
+    });
+  }, []);
 
   // Cursor tilt on template cards (desktop only). The pointer position
   // over a card writes --rx / --ry (max ±2deg); the .fx-tilt-card rule
@@ -5818,6 +5883,8 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
 
   return (
     <article
+      ref={cardRef}
+      data-template-cover={template.id}
       onPointerMove={handleCardPointerMove}
       onPointerLeave={handleCardPointerLeave}
       // content-visibility: the gallery mounts 144 cards, each desktop
@@ -5827,7 +5894,7 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
       // backdrop-blur inside the canvas). contain-intrinsic-size auto
       // remembers each card's real height after first render; 350px is
       // the initial estimate (~350px rows: desktop card ≈340px, phone ≈360px).
-      className={`site-reveal fx-tilt-card group relative flex flex-col rounded-[20px] border border-[var(--mk-hairline)] bg-[var(--mk-card)] p-3.5 shadow-[0_8px_20px_-12px_rgba(20,21,23,0.14)] transition-all duration-300 [content-visibility:auto] [contain-intrinsic-size:auto_350px] hover:-translate-y-1 hover:border-[#F97316] hover:shadow-[0_18px_36px_-16px_rgba(20,21,23,0.28)] motion-reduce:transform-none`}
+      className={`tpl-cover-card site-reveal fx-tilt-card group relative flex flex-col rounded-[20px] border border-[var(--mk-hairline)] bg-[var(--mk-card)] p-3.5 shadow-[0_8px_20px_-12px_rgba(20,21,23,0.14)] transition-[transform,border-color,box-shadow] duration-300 [content-visibility:auto] [contain-intrinsic-size:auto_350px] hover:-translate-y-1 hover:border-[#F97316] hover:shadow-[0_18px_36px_-16px_rgba(20,21,23,0.28)] motion-reduce:transform-none`}
       style={animationDelayMs !== undefined ? { animationDelay: `${animationDelayMs}ms` } : undefined}
     >
       {/* Worker E: covers are fixed-width canvases — AutoFit inside

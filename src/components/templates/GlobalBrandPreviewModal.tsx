@@ -1241,7 +1241,12 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
         const parsed = parseNicheAnalysis(
           engine,
           payload,
-          payload?.source === 'gemini' ? 'ai' : 'local',
+          // 'gemini' (current), 'ai_gemini'/'ai'/'cache' spellings
+          // all mean the AI planner answered; anything else local.
+          ['gemini', 'ai_gemini', 'ai', 'cache'].includes(payload?.source) ||
+            payload?.sourceKind === 'ai_gemini'
+            ? 'ai'
+            : 'local',
         );
         if (!parsed) throw new Error('analyze-niche: unusable payload');
         // Late response after clear/pause/switch: discard, the

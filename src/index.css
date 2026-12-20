@@ -181,6 +181,50 @@ a,
   user-select: none;
 }
 
+/* Inline preview long-press (Studio, child C): the whole editable
+   preview must not raise the iOS callout/selection loupe or drag
+   images while the 450ms hold runs — that callout is what ate
+   long-presses on Kareem's iPhone. manipulation keeps pan/pinch
+   scrolling (pointercancel then cancels the hold) without the
+   double-tap-zoom delay. Editor UI inputs stay selectable. */
+.inline-preview-editor {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.inline-preview-editor img {
+  -webkit-user-drag: none;
+  user-drag: none;
+}
+.inline-preview-editor [data-inline-ui] input,
+.inline-preview-editor [data-inline-ui] textarea {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
+}
+/* Hold feedback ring: grows over the 450ms press so the gesture
+   reads as progress, not a dead screen (iOS has no vibrate). */
+.inline-longpress-ring {
+  position: fixed;
+  z-index: 85;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 999px;
+  border: 3px solid rgba(249, 115, 22, 0.95);
+  background: rgba(249, 115, 22, 0.14);
+  pointer-events: none;
+  animation: inline-longpress-grow 450ms ease-out forwards;
+}
+@keyframes inline-longpress-grow {
+  from { transform: scale(0.35); opacity: 0.35; }
+  to { transform: scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .inline-longpress-ring { animation: none; }
+}
+
 /* iOS Safari auto-zooms the page when a focused input's font-size is
    under 16px — and stays zoomed, leaving the page panned sideways.
    Force 16px on mobile/touch only (desktop keeps the designed sizes).

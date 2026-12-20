@@ -30,6 +30,13 @@ import { blobToDataUrl, processImageForSlot } from '../../utils/high-res-uploade
 // live store; those fields have dedicated editors.
 export const INLINE_HELP_EVENT = 'sketch-inline-help';
 
+// Long-press gesture contract (child C, 2026-12-20): 450ms hold,
+// cancelled by >8px movement (scroll/drag), a second touch, or
+// pointercancel; a ring grows under the finger as feedback so the
+// hold never feels dead on iOS, where there is no haptic/vibrate.
+export const INLINE_LONG_PRESS_MS = 450;
+export const INLINE_LONG_PRESS_CANCEL_PX = 8;
+
 const INLINE_TAGS = new Set([
   'SPAN', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'SMALL', 'MARK', 'A',
   'ABBR', 'CITE', 'CODE', 'DATA', 'DFN', 'KBD', 'Q', 'SAMP', 'SUB',
@@ -295,10 +302,16 @@ export const InlinePreviewEditor: React.FC<{
     width: number;
     height: number;
   } | null>(null);
+  const [pressFeedback, setPressFeedback] = useState<{
+    x: number;
+    y: number;
+  } | null>(null);
   const pressTimer = useRef<number | undefined>(undefined);
   const pressStart = useRef<{ x: number; y: number } | null>(null);
   const pressLast = useRef<{ x: number; y: number } | null>(null);
   const pressTarget = useRef<Element | null>(null);
+  const pressPointerId = useRef<number | null>(null);
+  const pressFiredAt = useRef(0);
   const suppressClickUntil = useRef(0);
   const fileRef = useRef<HTMLInputElement>(null);
   const textAnchor = useRef<Element | null>(null);
@@ -574,132 +587,236 @@ export const InlinePreviewEditor: React.FC<{
         openImage(original);
       }
     };
-    const onDown = (e: PointerEvent) => {
-      const target = e.target as Element;
+    // Open the editor for a press at (x, y): image sheet wins,
+    // else the whole-sentence text editor. Shared by the 450ms
+    // timer and the contextmenu fallback (desktop right-click /
+    // iOS long-press callout path when pointer events are eaten).
+    const openAt = (x: number, y: number, pressEl: Element): boolean => {
+      const hit = document.elementFromPoint(x, y);
+      const hitEl = hit && root.contains(hit) ? hit : pressEl;
+      const original = imageOriginalAt(hitEl, root, x, y, imageOverrides);
+      if (original) {
+        pauseTrack(trackOf(hitEl));
+        openImage(original);
+        return true;
+      }
+      if (hitEl.closest(INTERACTIVE_SELECTOR)) return false;
+      const resolved = resolveText(hitEl);
+      if (!resolved) return false;
+      suppressClickUntil.current = Date.now() + 700;
+      pauseTrack(trackOf(resolved.field));
+      textAnchor.current = resolved.field;
+      setError(null);
+      const { dir, lang } = storeDirOf(resolved.field);
+      setTextEdit({
+        original: resolved.original,
+        value: resolved.current,
+        x: Math.max(8, Math.min(x, window.innerWidth - 308)),
+        y: Math.max(8, Math.min(y, window.innerHeight - 228)),
+        dir,
+        lang,
+      });
+      return true;
+    };
+    const cancelPress = () => {
+      window.clearTimeout(pressTimer.current);
+      pressStart.current = null;
+      pressLast.current = null;
+      pressTarget.current = null;
+      pressPointerId.current = null;
+      setPressFeedback(null);
+      if (!textEditRef.current && !imgEditRef.current) resumeTracks();
+    };
+    const beginPress = (
+      x: number,
+      y: number,
+      target: Element,
+      pointerId: number | null,
+    ) => {
       if (target.closest('[data-inline-ui]')) return;
       if (target.closest('input,textarea,select')) return;
       if (isLockedTarget(target)) return;
-      // Freeze the marquee under the finger so the press target
-      // cannot slide away before the click/long-press fires.
-      pauseTrack(trackOf(target));
-      pressStart.current = { x: e.clientX, y: e.clientY };
-      pressLast.current = { x: e.clientX, y: e.clientY };
-      pressTarget.current = target;
-      window.clearTimeout(pressTimer.current);
-      pressTimer.current = window.setTimeout(() => {
-        // Recheck at fire time: what is under the finger NOW
-        // (marquee/carousel may have moved despite the pause).
-        const point = pressLast.current ?? pressStart.current;
-        const pressEl = pressTarget.current;
-        if (!point || !pressEl) return;
-        const hit = document.elementFromPoint(point.x, point.y);
-        const original = imageOriginalAt(
-          hit && root.contains(hit) ? hit : pressEl,
-          root,
-          point.x,
-          point.y,
-          imageOverrides,
-        );
-        if (original) {
-          openImage(original);
-          return;
-        }
-        // Press-and-hold on text opens the sentence editor (same
-        // gesture as images). Interactive controls keep their own
-        // behaviour; dynamic/empty text resolves to null.
-        const hitEl = hit && root.contains(hit) ? hit : pressEl;
-        if (hitEl.closest(INTERACTIVE_SELECTOR)) return;
-        const resolved = resolveText(hitEl);
-        if (!resolved) return;
-        suppressClickUntil.current = Date.now() + 700;
-        pauseTrack(trackOf(resolved.field));
-        textAnchor.current = resolved.field;
-        setError(null);
-        const { dir, lang } = storeDirOf(resolved.field);
-        setTextEdit({
-          original: resolved.original,
-          value: resolved.current,
-          x: Math.max(8, Math.min(point.x, window.innerWidth - 308)),
-          y: Math.max(8, Math.min(point.y, window.innerHeight - 228)),
-          dir,
-          lang,
-        });
-      }, 550);
-    };
-    const onMove = (e: PointerEvent) => {
-      if (!pressStart.current) return;
-      pressLast.current = { x: e.clientX, y: e.clientY };
-      // Only a real drag/scroll cancels — micro-jitter must not
-      // (the old any-move cancel killed most hero long-presses).
-      if (
-        Math.hypot(
-          e.clientX - pressStart.current.x,
-          e.clientY - pressStart.current.y,
-        ) > 12
-      ) {
-        window.clearTimeout(pressTimer.current);
-        pressStart.current = null;
-        pressTarget.current = null;
-        if (!textEditRef.current && !imgEditRef.current) resumeTracks();
-      }
-    };
-    const clear = (e?: PointerEvent) => {
-      if ((e?.target as Element | undefined)?.closest?.('[data-inline-ui]')) {
-        window.clearTimeout(pressTimer.current);
-        pressStart.current = null;
-        pressTarget.current = null;
+      // A second finger cancels the hold (pinch/scroll intent).
+      if (pressStart.current) {
+        cancelPress();
         return;
       }
-      // The release click after a long-press image sheet must
-      // not also open the text editor under it, however long
-      // the press was held before release.
-      if (imgEditRef.current) {
+      // Freeze the marquee under the finger so the press target
+      // cannot slide away before the long-press fires.
+      pauseTrack(trackOf(target));
+      pressStart.current = { x, y };
+      pressLast.current = { x, y };
+      pressTarget.current = target;
+      pressPointerId.current = pointerId;
+      setPressFeedback({ x, y });
+      window.clearTimeout(pressTimer.current);
+      pressTimer.current = window.setTimeout(() => {
+        const point = pressLast.current ?? pressStart.current;
+        const pressEl = pressTarget.current;
+        pressStart.current = null;
+        pressTarget.current = null;
+        pressPointerId.current = null;
+        setPressFeedback(null);
+        if (!point || !pressEl) return;
+        pressFiredAt.current = Date.now();
+        if (openAt(point.x, point.y, pressEl)) {
+          try {
+            navigator.vibrate?.(10);
+          } catch {
+            // iOS has no vibrate — the ring + modal are the feedback.
+          }
+        } else if (!textEditRef.current && !imgEditRef.current) {
+          resumeTracks();
+        }
+      }, INLINE_LONG_PRESS_MS);
+    };
+    const movePress = (x: number, y: number) => {
+      if (!pressStart.current) return;
+      pressLast.current = { x, y };
+      // >8px is a scroll/drag, not a hold. Micro-jitter under the
+      // threshold keeps the press alive (finger tremor on iPhone).
+      if (
+        Math.hypot(x - pressStart.current.x, y - pressStart.current.y) >
+        INLINE_LONG_PRESS_CANCEL_PX
+      ) {
+        cancelPress();
+      }
+    };
+    const endPress = (target?: Element) => {
+      if (target?.closest?.('[data-inline-ui]')) {
+        cancelPress();
+        return;
+      }
+      // The release click after a long-press sheet must not also
+      // open the editor under it, however long the press was held.
+      if (imgEditRef.current || textEditRef.current) {
         suppressClickUntil.current = Date.now() + 700;
       }
+      const wasPressing = pressStart.current !== null;
       window.clearTimeout(pressTimer.current);
       pressStart.current = null;
       pressTarget.current = null;
+      pressPointerId.current = null;
+      setPressFeedback(null);
       // Keep a marquee paused while its editor/sheet is open;
       // the close effect resumes it.
-      if (!textEditRef.current && !imgEditRef.current) {
+      if (wasPressing && !textEditRef.current && !imgEditRef.current) {
         window.setTimeout(() => {
           if (!textEditRef.current && !imgEditRef.current) resumeTracks();
         }, 60);
       }
     };
-    const onContext = (e: MouseEvent) => {
-      if (
-        imageOriginalAt(
-          e.target as Element,
-          root,
-          e.clientX,
-          e.clientY,
-          imageOverrides,
-        )
-      ) {
-        e.preventDefault();
+    const onDown = (e: PointerEvent) => {
+      // Mouse: left button only (right-click is the contextmenu
+      // fallback). Touch/pen: primary pointer only.
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (!e.isPrimary) {
+        cancelPress();
+        return;
       }
+      beginPress(e.clientX, e.clientY, e.target as Element, e.pointerId);
+    };
+    const onMove = (e: PointerEvent) => {
+      if (
+        pressPointerId.current !== null &&
+        e.pointerId !== pressPointerId.current
+      ) {
+        return;
+      }
+      movePress(e.clientX, e.clientY);
+    };
+    const clear = (e?: PointerEvent) => {
+      if (
+        e &&
+        pressPointerId.current !== null &&
+        e.pointerId !== pressPointerId.current
+      ) {
+        return;
+      }
+      endPress(e?.target as Element | undefined);
+    };
+    // Touch fallback for engines without Pointer Events (older
+    // iOS Safari): same 450ms/8px contract on touchstart/move/end.
+    // When Pointer Events exist they already handled the press, so
+    // the touch path only arms when no pointer press is active and
+    // the browser has no PointerEvent constructor.
+    const hasPointerEvents = typeof window.PointerEvent === 'function';
+    const onTouchStart = (e: TouchEvent) => {
+      if (hasPointerEvents) return;
+      if (e.touches.length !== 1) {
+        cancelPress();
+        return;
+      }
+      const touch = e.touches[0];
+      if (touch) {
+        beginPress(touch.clientX, touch.clientY, e.target as Element, null);
+      }
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      if (hasPointerEvents) return;
+      const touch = e.touches[0];
+      if (touch) movePress(touch.clientX, touch.clientY);
+    };
+    const onTouchEnd = (e: TouchEvent) => {
+      if (hasPointerEvents) return;
+      endPress(e.target as Element);
+    };
+    const onContext = (e: MouseEvent) => {
+      const target = e.target as Element;
+      if (target.closest('[data-inline-ui]')) return;
+      if (target.closest('input,textarea,select')) return;
+      // iOS callout / desktop menu never shows over the editable
+      // preview; right-click (or an iOS contextmenu the pointer
+      // timer missed) opens the same editor as a fallback. A
+      // contextmenu trailing our own fired long-press is ignored.
+      e.preventDefault();
+      if (Date.now() - pressFiredAt.current < 800) return;
+      if (textEditRef.current || imgEditRef.current) return;
+      cancelPress();
+      if (openAt(e.clientX, e.clientY, target)) {
+        pressFiredAt.current = Date.now();
+      }
+    };
+    const onSelectStart = (e: Event) => {
+      const target = e.target as Element;
+      if (target.closest('[data-inline-ui],input,textarea,select')) return;
+      e.preventDefault();
     };
     const onDragStart = (e: Event) => {
       if ((e.target as Element).closest?.('img')) e.preventDefault();
     };
+    const onWindowBlur = () => cancelPress();
     root.addEventListener('click', onClick, true);
     root.addEventListener('dblclick', onDbl, true);
     root.addEventListener('pointerdown', onDown, true);
     root.addEventListener('pointerup', clear, true);
     root.addEventListener('pointercancel', clear, true);
     root.addEventListener('pointermove', onMove, true);
+    root.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
+    root.addEventListener('touchmove', onTouchMove, { capture: true, passive: true });
+    root.addEventListener('touchend', onTouchEnd, true);
+    root.addEventListener('touchcancel', onTouchEnd, true);
     root.addEventListener('contextmenu', onContext, true);
+    root.addEventListener('selectstart', onSelectStart, true);
     root.addEventListener('dragstart', onDragStart, true);
+    window.addEventListener('blur', onWindowBlur);
     return () => {
+      window.clearTimeout(pressTimer.current);
+      setPressFeedback(null);
       root.removeEventListener('click', onClick, true);
       root.removeEventListener('dblclick', onDbl, true);
       root.removeEventListener('pointerdown', onDown, true);
       root.removeEventListener('pointerup', clear, true);
       root.removeEventListener('pointercancel', clear, true);
       root.removeEventListener('pointermove', onMove, true);
+      root.removeEventListener('touchstart', onTouchStart, true);
+      root.removeEventListener('touchmove', onTouchMove, true);
+      root.removeEventListener('touchend', onTouchEnd, true);
+      root.removeEventListener('touchcancel', onTouchEnd, true);
       root.removeEventListener('contextmenu', onContext, true);
+      root.removeEventListener('selectstart', onSelectStart, true);
       root.removeEventListener('dragstart', onDragStart, true);
+      window.removeEventListener('blur', onWindowBlur);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [copyOverrides, imageOverrides]);
@@ -791,8 +908,16 @@ export const InlinePreviewEditor: React.FC<{
   };
 
   return (
-    <div ref={rootRef} className="relative" data-inline-editor>
+    <div ref={rootRef} className="inline-preview-editor relative" data-inline-editor>
       {children}
+      {pressFeedback && (
+        <span
+          aria-hidden="true"
+          data-inline-longpress-feedback
+          className="inline-longpress-ring"
+          style={{ left: pressFeedback.x, top: pressFeedback.y }}
+        />
+      )}
       {visibleRect && (
         <button
           type="button"
@@ -818,14 +943,17 @@ export const InlinePreviewEditor: React.FC<{
             maxHeight: Math.max(0, visibleRect.height - 68),
           }}
         >
-          <p>✏️ دوسة مطولة على أي نص في المعاينة عشان تعدّل الجملة كلها مكانها على طول.</p>
-          <p className="mt-1">🖼️ دوسة مطولة على أي صورة — حتى صورة الهيرو الكبيرة — أو دوسة مزدوجة عشان تبدّلها بصورة من عندك.</p>
+          <p>✏️ دوسة مطولة (نص ثانية) على أي نص في المعاينة عشان تعدّل الجملة كلها مكانها على طول.</p>
+          <p className="mt-1">🖼️ دوسة مطولة على أي صورة — حتى صورة الهيرو الكبيرة — أو دوسة مزدوجة / كليك يمين عشان تبدّلها بصورة من عندك.</p>
           <button type="button" onClick={dismissHint} className="mt-2 min-h-11 rounded-xl bg-black px-4 font-black text-white">فهمت</button>
         </div>
       )}
       {textEdit && (
         <div
           data-inline-ui
+          data-inline-text-editor
+          role="dialog"
+          aria-label="تعديل النص"
           dir={textEdit.dir}
           lang={textEdit.lang}
           className="fixed z-[90] w-[300px] max-w-[calc(100vw-16px)] rounded-2xl border-2 border-black bg-white p-3 shadow-2xl"
@@ -860,7 +988,7 @@ export const InlinePreviewEditor: React.FC<{
         </div>
       )}
       {imgEdit && (
-        <div data-inline-ui dir="rtl" className="fixed inset-x-3 bottom-3 z-[90] mx-auto max-w-md rounded-2xl border-2 border-black bg-white p-3 shadow-2xl">
+        <div data-inline-ui data-inline-image-editor role="dialog" aria-label="تبديل الصورة" dir="rtl" className="fixed inset-x-3 bottom-3 z-[90] mx-auto max-w-md rounded-2xl border-2 border-black bg-white p-3 shadow-2xl">
           <p className="text-sm font-black text-black">تبديل الصورة دي</p>
           <input
             ref={fileRef}

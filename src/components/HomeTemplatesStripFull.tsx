@@ -7,7 +7,7 @@
 // overrides can change which 6 show and restyle them — the lite
 // dataset must never override the admin's published selection.
 
-import React, { Suspense, useEffect, useState } from 'react';
+import React, { Suspense, startTransition, useEffect, useState } from 'react';
 import { ArrowLeft, Grid } from 'lucide-react';
 import { NEW_TEMPLATE_IDS, TemplateMarketplaceCard } from './templateCardComposition';
 import './catalogCardData'; // Phase 1.6: register catalog card-data provider
@@ -63,7 +63,9 @@ export const HomeTemplatesStripFull: React.FC<HomeTemplatesStripFullProps> = ({
   // gallery uses. Default mobile (phone-first audience's view).
   const [previewMode, setPreviewMode] = useState<PreviewMode>('mobile');
   const changeMode = (next: PreviewMode) => {
-    setPreviewMode(next);
+    // Re-mounting 6 dual-phone/desktop covers is the expensive
+    // part — transition it so the switcher paints first.
+    startTransition(() => setPreviewMode(next));
     try {
       navigator.vibrate?.(10);
     } catch {

@@ -57,7 +57,7 @@
 
 import '../platform.css';
 import '../storefront.css';
-import React, { Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from 'react';
+import React, { Suspense, startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from 'react';
 import {
   ArrowRight,
   Heart,
@@ -187,11 +187,11 @@ const heightLockKey = (templateId: string, mode: PreviewMode) => `${templateId}:
 // PERF-01: ONE shared IntersectionObserver for all 144 slots instead
 // of one observer per card.
 type SlotCallback = (isIntersecting: boolean) => void;
-// Hysteresis window (2026-12-19 lag fix): mount 450px before the
-// card reaches the viewport so heavy Special covers never mount
-// synchronously at the scroll edge, unmount only beyond 1100px so
-// scrolling back/forth never thrashes mount/unmount. Two shared
-// observers total, callbacks keyed per observer.
+// Hysteresis window: mount 200px before the card reaches the
+// viewport so heavy Special covers never mount synchronously at
+// the scroll edge, unmount beyond 500px so scrolling back/forth
+// never thrashes mount/unmount while DOM stays windowed. Two
+// shared observers total, callbacks keyed per observer.
 const slotObservers = new Map<number, { observer: IntersectionObserver; callbacks: WeakMap<Element, SlotCallback> }>();
 const observeSlot = (el: Element, cb: SlotCallback, margin = 250): (() => void) => {
   if (typeof IntersectionObserver === 'undefined') {
@@ -219,11 +219,13 @@ const observeSlot = (el: Element, cb: SlotCallback, margin = 250): (() => void) 
 };
 
 // Stagger heavy cover mounts one per frame so a scroll fling never
-// mounts a whole row of real storefronts in one long task.
+// mounts a whole row of real storefronts in one long task. Each
+// mount renders as a transition: React can yield mid-cover instead
+// of blocking scroll input on one synchronous storefront render.
 let mountQueue: Promise<void> = Promise.resolve();
 const scheduleCardMount = (fn: () => void) => {
   mountQueue = mountQueue.then(() => new Promise<void>((resolve) => {
-    requestAnimationFrame(() => { fn(); resolve(); });
+    requestAnimationFrame(() => { startTransition(fn); resolve(); });
   }));
 };
 
@@ -305,7 +307,7 @@ const VirtualTemplateCard: React.FC<VirtualTemplateCardProps> = React.memo(
           everMountedRef.current = true;
           scheduleCardMount(() => setMounted(true));
         }
-      }, 250);
+      }, 200);
       const offFar = observeSlot(slot, (isIntersecting) => {
         if (!isIntersecting) {
           // Lock the exact measured height before unmounting so the
@@ -320,7 +322,7 @@ const VirtualTemplateCard: React.FC<VirtualTemplateCardProps> = React.memo(
           );
           setMounted(false);
         }
-      }, 650);
+      }, 500);
       return () => { offNear(); offFar(); };
     }, [templateId, previewMode]);
 
@@ -743,8 +745,12 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   const clearAllFilters = () => {
     playClick();
     setSearchQuery('');
-    if (favoritesOnly) onFavoritesOnlyChange?.(false);
-    setSelectedCategoryFilter('all');
+    // Grid re-window is the expensive part — transition it like
+    // category/mode switches so the tap paints first.
+    startFilterTransition(() => {
+      if (favoritesOnly) onFavoritesOnlyChange?.(false);
+      setSelectedCategoryFilter('all');
+    });
   };
 
   // Stable callbacks: VirtualTemplateCard / the memoised card rely on
@@ -926,7 +932,9 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
               type="button"
               onClick={() => {
                 playPaperFlip();
-                onFavoritesOnlyChange?.(!favoritesOnly);
+                startFilterTransition(() =>
+                  onFavoritesOnlyChange?.(!favoritesOnly),
+                );
               }}
               aria-pressed={favoritesOnly}
               className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-black whitespace-nowrap transition-all active:scale-95 ${

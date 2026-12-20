@@ -600,6 +600,36 @@ export function isStaleAiTag(preview: GlobalBrandPreviewData): boolean {
   );
 }
 
+/**
+ * Merchant-authored copy only (child C, 2026-12-20). A flat
+ * ai_auto hero/description/line is ONE global suggestion: stamping
+ * it on every cover is what repeated one generic headline
+ * across the whole gallery and erased each template's
+ * native/per-template variant copy. Callers use this for the
+ * global slot and fall back to the seeded per-template suggestion
+ * (adapted) or the template's own native copy (same niche).
+ * Legacy profiles without provenance count as merchant copy only
+ * when the value differs from its suggestion tag.
+ */
+export function merchantBrandCopyField(
+  preview: GlobalBrandPreviewData,
+  field:
+    | 'heroTitle'
+    | 'description'
+    | 'heroLine1'
+    | 'heroLine2'
+    | 'announcementBar',
+): string | undefined {
+  const value = preview[field]?.trim();
+  if (!value) return undefined;
+  const source = preview.fieldSources?.[field];
+  if (source === 'user') return value;
+  if (source === 'ai_auto') return undefined;
+  return value !== preview.suggestedFields?.[field]?.trim()
+    ? value
+    : undefined;
+}
+
 export function mergePreviewProductsLite(
   templateProducts: CustomProduct[],
   preview: GlobalBrandPreviewData,
@@ -908,7 +938,13 @@ export function nicheSuggestionCopyLite(
   const copyBankCopy = nicheSuggestionCopyFor(
     preview.niche,
     templateSlug,
-    preview.variantPreference,
+    // An ai_auto variant preference is one global pick — honoring
+    // it on every template repeats one headline everywhere. Only
+    // a merchant-picked variant (or a legacy untagged one) pins
+    // the variant; otherwise each template keeps its seeded one.
+    preview.fieldSources?.variantPreference === 'ai_auto'
+      ? undefined
+      : preview.variantPreference,
   );
   const base: NicheSuggestionCopy & { tone: string } = copyBankCopy
     ? { tone: bank.tone, ...copyBankCopy }
@@ -980,22 +1016,14 @@ export function adaptationOverridesLite(
   ) {
     return null;
   }
-  // Stale ai_auto copy (tag stamped for another niche) never feeds
-  // adaptation; the switch purge normally removes it, this is the
-  // defense-in-depth for legacy/cross-tab data.
-  const tagStale =
-    preview.suggestedFields?.niche !== undefined &&
-    preview.suggestedFields.niche !== preview.niche;
+  // Only merchant-authored copy feeds adaptation as the global
+  // headline/subtitle. Flat ai_auto copy (fresh or stale) is one
+  // suggestion for the whole catalogue — passing it here mapped
+  // every template's native headline to the same phrase. Without
+  // it the engine's seeded per-template bank copy carries.
   const freshField = (
     field: 'heroTitle' | 'description' | 'heroLine1' | 'heroLine2',
-  ): string | undefined => {
-    const value = preview[field]?.trim();
-    if (!value) return undefined;
-    if (tagStale && preview.fieldSources?.[field] === 'ai_auto') {
-      return undefined;
-    }
-    return value;
-  };
+  ): string | undefined => merchantBrandCopyField(preview, field);
   const result = engine.adaptationOverrides({
     templateSlug: templateId,
     niche: preview.niche,

@@ -1848,18 +1848,25 @@ html.dark .sketch-nav-ctrl {
    card (mobile dual-phone stage, action capsule, badges — the
    desktop canvas was already covered by .mk-desktop-pan *). Glass
    surfaces keep their translucent gradient backgrounds; blur over
-   scrolling covers is the dominant raster cost. */
-.tpl-card-slot * {
+   scrolling covers is the dominant raster cost. Child C: the rule
+   hangs on the card article itself (.tpl-cover-card) so home-strip
+   and admin cards — which have no .tpl-card-slot — get it too. */
+.tpl-card-slot *,
+.tpl-cover-card * {
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }
 /* Mounted-but-offscreen covers (inside the IO prefetch window, not
    yet visible): freeze CSS animations so marquee/hero motion in
    ~a row of hidden cards costs no frames. IO toggles data-inview
-   in TemplatesShowcasePage without a React re-render. */
+   in TemplatesShowcasePage and .cover-paused on the article
+   (templateCardComposition), both without a React re-render. */
 .tpl-card-slot[data-inview='0'] *,
 .tpl-card-slot[data-inview='0'] *::before,
-.tpl-card-slot[data-inview='0'] *::after {
+.tpl-card-slot[data-inview='0'] *::after,
+.tpl-cover-card.cover-paused *,
+.tpl-cover-card.cover-paused *::before,
+.tpl-cover-card.cover-paused *::after {
   animation-play-state: paused !important;
 }
 .tpl-card-skeleton {

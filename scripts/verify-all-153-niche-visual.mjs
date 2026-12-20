@@ -83,11 +83,20 @@ async function poll(fn, timeout = 15000, step = 250) {
 // Seed Brand Preview before boot: meta in localStorage, logo blob
 // in IndexedDB (sketch_brand_preview_media_v1/blobs).
 const seedScript = `(() => {
+  const aiHero = 'ستايلك يبدأ من عندنا';
   try {
     localStorage.setItem('sketch_brand_preview_meta_v1', JSON.stringify({
       paused: false,
       data: {
-        storeName: 'SOUQ360', heroTitle: 'ستايلك يبدأ من عندنا',
+        storeName: 'SOUQ360', heroTitle: aiHero,
+        // ai_auto provenance: this flat suggestion must NOT stamp
+        // every cover — native/seeded per-template copy carries.
+        fieldSources: { heroTitle: 'ai_auto', description: 'ai_auto' },
+        suggestedFields: {
+          niche: 'fashion', subStyle: 'streetwear_oversized',
+          heroTitle: aiHero,
+          description: 'هوديز وتيشيرتات أوفر سايز بخامات تقيلة وتوصيل سريع.',
+        },
         description: 'هوديز وتيشيرتات أوفر سايز بخامات تقيلة وتوصيل سريع.',
         categories: ['تيشيرتات', 'هوديز', 'بنطلونات', 'الأكثر مبيعاً'],
         products: [

@@ -3,7 +3,10 @@
 //   { storeName?, description?|brief?|nicheBrief?, selectedNiche?,
 //     selectedSubStyle?, categories?, productTitles?|products?,
 //     variantsOverride?: boolean|null, turnstileToken?, lang? }
-//   -> { ok, source: 'gemini'|'local', cached?, data, ...data }
+//   -> { ok, source: 'gemini'|'local', sourceKind: 'ai_gemini'|
+//        'local', cached?, latencyMs, model, data, ...data }
+//        (source stays 'gemini' for existing clients; sourceKind
+//        is the ai_gemini spelling newer clients may key on.)
 //   data = NicheAnalysis (products expanded to 16-20, categories 4)
 //          + BrandPreviewPlan fields (variantDecision, mediaDirective,
 //            customNiche, imageSearchQueries, specialTemplatePlans[10],
@@ -14,11 +17,14 @@
 //     loses whenever the brief classifies elsewhere
 //     (customNiche.briefOverrodeSelection reports it). With no brief,
 //     the selection anchors the deterministic bank instead.
-//   - ONE structured Gemini call (responseSchema, compact blueprint
-//     digest), timeout 9000ms, server key only (never VITE_*,
-//     never logged/returned). A schema rejection (400) is remembered
-//     per instance and the NEXT call goes schema-less — never a
-//     second call inside one request.
+//   - ONE structured Gemini call via gemini-core (lightest model
+//     gemini-flash-lite-latest unless env names another; least
+//     thinking the model accepts — thinkingBudget:0 on 2.x lite,
+//     thinkingLevel:'minimal' on 3.x lite / the latest alias which
+//     400s on budget; compact SPECIAL-only blueprint digest;
+//     responseSchema), 7000ms ceiling, server key only (never
+//     VITE_*, never logged/returned). Identical parallel requests
+//     share one in-flight call; semantic cache 30min.
 //   - Deterministic fallback mirrors the exact plan schema
 //     (api/_lib/brand-preview-planner buildFallbackPlan): no key,
 //     timeout, provider error or invalid JSON all answer local.
@@ -33,8 +39,6 @@
 //     for guests (verified identities skip), circuit breaker on
 //     Gemini 429/503, bidi/URL/contrast hardening of core copy.
 import {
-  env,
-  fetchWithTimeout,
   header,
   isSameOrigin,
   parseBody,
@@ -43,6 +47,7 @@ import {
   type ApiRequest,
   type ApiResponse,
 } from '../server.ts';
+import { callGemini } from '../gemini-core.ts';
 import { checkDurableRateLimit, safeApiError } from '../rate-limit.ts';
 import { matchTemplatesTop5 } from '../ai-agent.ts';
 import { enforceTurnstile } from '../turnstile.ts';
@@ -69,7 +74,6 @@ import {
 const RATE_LIMIT = 12;
 const RATE_WINDOW_SEC = 600;
 const GEMINI_TIMEOUT_MS = 7000;
-const DEFAULT_GEMINI_MODEL = 'gemini-flash-lite-latest';
 
 const CAPS = {
   nicheBrief: 120,
@@ -82,9 +86,6 @@ const CAPS = {
 } as const;
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const CACHE_MAX_ENTRIES = 200;
-const BREAKER_DEFAULT_MS = 60 * 1000;
-const BREAKER_MIN_MS = 30 * 1000;
-const BREAKER_MAX_MS = 5 * 60 * 1000;
 const URL_LIKE_RE =
   /(?:https?:\/\/|www\.)|\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|co|eg|me|info|shop|store|link|xyz|online|site)\b/i;
 
@@ -155,8 +156,9 @@ function toPayload(result: PlannerResult): Record<string, unknown> {
 // Semantic result cache (Gemini only) + circuit breaker. Per warm
 // instance, best-effort quota saving; correctness never depends on it.
 const resultCache = new Map<string, { expiresAt: number; result: PlannerResult }>();
-let geminiCooldownUntil = 0;
-let geminiSchemaUnsupported = false;
+/** Parallel identical analyses (double-click, two tabs) share one
+ *  Gemini call instead of racing two. */
+const inFlight = new Map<string, Promise<PlannerOutcome | null>>();
 
 function rateIdentityIp(req: ApiRequest): string {
   const valid = (value: string): string => {
@@ -193,13 +195,6 @@ function cacheSet(key: string, result: PlannerResult): void {
     expiresAt: now + CACHE_TTL_MS,
     result: JSON.parse(JSON.stringify(result)) as PlannerResult,
   });
-}
-
-function geminiModel(): string {
-  const configured = (env().GEMINI_MODEL || '').trim();
-  return /^[a-z0-9][a-z0-9.-]{2,60}$/i.test(configured)
-    ? configured
-    : DEFAULT_GEMINI_MODEL;
 }
 
 /**
@@ -281,115 +276,68 @@ function classifyLocally(input: MerchantPlannerInput): {
   };
 }
 
+interface PlannerOutcome {
+  result: PlannerResult;
+  model: string;
+  latencyMs: number;
+}
+
 async function planWithGemini(
   local: NicheAnalysis,
   input: MerchantPlannerInput,
-): Promise<PlannerResult | null> {
-  const apiKey = (env().GEMINI_API_KEY || '').trim();
-  if (!apiKey) return null;
-  if (Date.now() < geminiCooldownUntil) {
-    console.warn('[brand-preview/analyze-niche] gemini circuit-open, local fallback');
+): Promise<PlannerOutcome | null> {
+  // ONE structured call through gemini-core: lightest model,
+  // least-thinking encoding for that model, circuit breaker,
+  // schema-rejection memory and in-flight dedupe all live there.
+  // cacheTtlMs:0 — the semantic PlannerResult cache above is the
+  // cache for this surface (raw-JSON caching would double-store).
+  const gemini = await callGemini({
+    prompt: plannerPrompt(local, input),
+    responseSchema: plannerResponseSchema(local, input),
+    temperature: 0.3,
+    maxOutputTokens: 3200,
+    timeoutMs: GEMINI_TIMEOUT_MS,
+    timeoutCeilingMs: GEMINI_TIMEOUT_MS,
+    cacheTtlMs: 0,
+    scope: 'brand-preview/analyze-niche',
+  });
+  if (!gemini.ok || !gemini.json) return null;
+  const parsed: unknown = gemini.json;
+  const core = sanitizeNicheAnalysis(parsed);
+  if (!core) {
+    console.warn(`[brand-preview/analyze-niche] gemini ${gemini.model} invalid analysis`);
     return null;
   }
-  const model = geminiModel();
-  try {
-    // ONE structured call per request, 9s ceiling.
-    const res = await fetchWithTimeout(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        body: JSON.stringify({
-          contents: [
-            { role: 'user', parts: [{ text: plannerPrompt(local, input) }] },
-          ],
-          generationConfig: {
-            temperature: 0.3,
-            thinkingConfig: { thinkingLevel: 'minimal' },
-            maxOutputTokens: 4096,
-            responseMimeType: 'application/json',
-            ...(geminiSchemaUnsupported
-              ? {}
-              : { responseSchema: plannerResponseSchema() }),
-          },
-        }),
-      },
-      GEMINI_TIMEOUT_MS,
-    );
-    if (!res.ok) {
-      console.warn(`[brand-preview/analyze-niche] gemini ${model} http_${res.status}`);
-      if (res.status === 400 && !geminiSchemaUnsupported) {
-        // Schema rejected: remember for this instance; the NEXT
-        // request goes schema-less. This request answers local —
-        // no second call inside one request.
-        geminiSchemaUnsupported = true;
-      }
-      if (res.status === 429 || res.status === 503) {
-        const retryAfterSec = Number(res.headers.get('retry-after'));
-        const cooldownMs =
-          Number.isFinite(retryAfterSec) && retryAfterSec > 0
-            ? Math.min(BREAKER_MAX_MS, Math.max(BREAKER_MIN_MS, retryAfterSec * 1000))
-            : BREAKER_DEFAULT_MS;
-        geminiCooldownUntil = Date.now() + cooldownMs;
-      }
-      return null;
-    }
-    geminiCooldownUntil = 0;
-    const payload = (await res.json().catch(() => null)) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: unknown }> } }>;
-    } | null;
-    const text = (payload?.candidates?.[0]?.content?.parts ?? [])
-      .map((part) => (typeof part?.text === 'string' ? part.text : ''))
-      .join('')
-      .trim()
-      .replace(/^```(?:json)?\s*/i, '')
-      .replace(/\s*```$/, '');
-    if (!text) return null;
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text) as unknown;
-    } catch {
-      console.warn(`[brand-preview/analyze-niche] gemini ${model} non-json`);
-      return null;
-    }
-    const core = sanitizeNicheAnalysis(parsed);
-    if (!core) {
-      console.warn(`[brand-preview/analyze-niche] gemini ${model} invalid analysis`);
-      return null;
-    }
-    const profile = customBriefProfile(input.brief);
-    const analysis = profile
-      ? hardenCore({
-          ...core,
-          niche: profile.baseNiche,
-          subStyle: profile.baseSubStyle as typeof core.subStyle,
-          nicheBrief: profile.labelAr,
-          heroTitle: profile.heroTitle,
-          description: profile.description,
-          accentColor: profile.accentColor,
-          categories: profile.categories,
-          products: profile.products,
-        })
-      : hardenCore(core);
-    // Brief-primary, final word: if the brief classified (locally or
-    // via Gemini) away from the manual selection, report the override.
-    const finalInput: MerchantPlannerInput = {
-      ...input,
-      briefOverrodeSelection: Boolean(
-        input.brief &&
-          input.selectedNiche &&
-          isBrandPreviewNiche(input.selectedNiche) &&
-          analysis.niche !== input.selectedNiche,
-      ),
-    };
-    return { analysis, plan: sanitizePlan(parsed, analysis, finalInput) };
-  } catch {
-    console.warn(`[brand-preview/analyze-niche] gemini ${model} unreachable`);
-    return null;
-  }
+  const profile = customBriefProfile(input.brief);
+  const analysis = profile
+    ? hardenCore({
+        ...core,
+        niche: profile.baseNiche,
+        subStyle: profile.baseSubStyle as typeof core.subStyle,
+        nicheBrief: profile.labelAr,
+        heroTitle: profile.heroTitle,
+        description: profile.description,
+        accentColor: profile.accentColor,
+        categories: profile.categories,
+        products: profile.products,
+      })
+    : hardenCore(core);
+  // Brief-primary, final word: if the brief classified (locally or
+  // via Gemini) away from the manual selection, report the override.
+  const finalInput: MerchantPlannerInput = {
+    ...input,
+    briefOverrodeSelection: Boolean(
+      input.brief &&
+        input.selectedNiche &&
+        isBrandPreviewNiche(input.selectedNiche) &&
+        analysis.niche !== input.selectedNiche,
+    ),
+  };
+  return {
+    result: { analysis, plan: sanitizePlan(parsed, analysis, finalInput) },
+    model: gemini.model,
+    latencyMs: gemini.latencyMs,
+  };
 }
 
 function sanitizeMerchantList(
@@ -420,6 +368,7 @@ export default async function handler(
   res: ApiResponse,
 ): Promise<void> {
   res.setHeader('Cache-Control', 'no-store, max-age=0');
+  const startedAt = Date.now();
   try {
     if (req.method !== 'POST') {
       res.status(405).json({
@@ -485,15 +434,23 @@ export default async function handler(
     // quota, no rate-limit or Turnstile burn.
     if (!input.storeName && !input.brief) {
       const data = toPayload(localResult);
-      res.status(200).json({ ok: true, source: 'local', data, ...data });
+      res.status(200).json({
+        ok: true, source: 'local', sourceKind: 'local',
+        latencyMs: Date.now() - startedAt, model: null, data, ...data,
+      });
       return;
     }
 
-    const rate = await checkDurableRateLimit(
-      `brand-preview-analyze:ip:${rateIdentityIp(req)}`,
-      RATE_LIMIT,
-      RATE_WINDOW_SEC,
-    );
+    // Rate limit + identity in parallel (independent checks; the
+    // Turnstile gate below still depends on the identity result).
+    const [rate, verified] = await Promise.all([
+      checkDurableRateLimit(
+        `brand-preview-analyze:ip:${rateIdentityIp(req)}`,
+        RATE_LIMIT,
+        RATE_WINDOW_SEC,
+      ),
+      verifyUser(req, body).catch(() => null),
+    ]);
     res.setHeader('X-RateLimit-Limit', String(RATE_LIMIT));
     if (rate.remaining >= 0) {
       res.setHeader('X-RateLimit-Remaining', String(rate.remaining));
@@ -509,7 +466,6 @@ export default async function handler(
       return;
     }
 
-    const verified = await verifyUser(req, body).catch(() => null);
     if (!verified && !(await enforceTurnstile(req, res, body, 'brand_preview_ai'))) {
       return;
     }
@@ -520,17 +476,31 @@ export default async function handler(
     const cached = cacheGet(key);
     if (cached) {
       const data = toPayload(cached);
-      res.status(200).json({ ok: true, source: 'gemini', cached: true, data, ...data });
+      res.status(200).json({
+        ok: true, source: 'gemini', sourceKind: 'ai_gemini', cached: true,
+        latencyMs: Date.now() - startedAt, model: null, data, ...data,
+      });
       return;
     }
 
-    const gemini = await planWithGemini(local.analysis, input);
-    if (gemini) cacheSet(key, gemini);
-    const result = gemini ?? localResult;
+    // Parallel identical requests share one Gemini call.
+    let pending = inFlight.get(key);
+    if (!pending) {
+      pending = planWithGemini(local.analysis, input).finally(() => {
+        if (inFlight.get(key) === pending) inFlight.delete(key);
+      });
+      inFlight.set(key, pending);
+    }
+    const gemini = await pending;
+    if (gemini) cacheSet(key, gemini.result);
+    const result = gemini?.result ?? localResult;
     const data = toPayload(result);
     res.status(200).json({
       ok: true,
       source: gemini ? 'gemini' : 'local',
+      sourceKind: gemini ? 'ai_gemini' : 'local',
+      latencyMs: Date.now() - startedAt,
+      model: gemini?.model ?? null,
       data,
       ...data,
     });

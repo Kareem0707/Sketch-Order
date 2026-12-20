@@ -47,6 +47,7 @@ import {
   createTenantOrderAtomic,
   enabledMethods,
   fetchStoreRow,
+  fetchTenantOrder,
   fetchTenantOrderByIdempotency,
   fetchTenantOrderByReceipt,
   freshConfigStamp,
@@ -405,12 +406,45 @@ export default async function handler(
       } else if (atomic.kind === 'store_not_live') {
         fail(res, 409, 'store_not_live', 'المتجر ده مش شغال دلوقتي — جرّب تاني بعد شوية أو كلّم صاحب المتجر.');
         return;
+      } else if (atomic.kind === 'failed' && atomic.ambiguous) {
+        // Response lost (timeout/5xx/unknown outcome): the RPC may
+        // have COMMITTED. Legacy fallback here double-deducts and,
+        // without an idempotency key, remints display_id into a
+        // second order. Probe for the committed row instead; if
+        // none is visible yet, fail 502 — the client's retry with
+        // the same idempotency key resolves as a duplicate.
+        const committed =
+          (idempotencyKeyHash
+            ? await fetchTenantOrderByIdempotency(
+                cfg,
+                subdomain,
+                idempotencyKeyHash,
+              )
+            : null) ??
+          (await fetchTenantOrder(cfg, subdomain, { displayId: orderId }));
+        if (committed) {
+          duplicateResponse(res, committed);
+          return;
+        }
+        if (paymentReceiptUrl) {
+          const claimed = await fetchTenantOrderByReceipt(
+            cfg,
+            paymentReceiptUrl,
+          );
+          if (claimed) {
+            fail(res, 409, 'receipt_already_used', 'صورة الإيصال دي مستخدمة في طلب تاني — ارفع إيصال التحويل بتاع طلبك.');
+            return;
+          }
+        }
+        fail(res, 502, 'order_insert_failed', atomic.errorAr);
+        return;
       } else if (atomic.kind === 'failed') {
-        // Atomic RPC raised (rolled back fully — no stock/counter
-        // change). Fall through to the legacy CAS saga instead of
-        // failing the customer's order: it strips unknown columns
-        // and compensates on failure. (nbt 2026-12-19: every COD
-        // checkout 502'd here while the legacy path was healthy.)
+        // Deterministic DB error: transaction rolled back fully —
+        // no stock/counter change. Fall through to the legacy CAS
+        // saga instead of failing the customer's order: it strips
+        // unknown columns and compensates on failure. (nbt
+        // 2026-12-19: every COD checkout 502'd here while the
+        // legacy path was healthy.)
         console.error('[store/checkout] atomic failed, legacy fallback');
       }
 
@@ -461,7 +495,21 @@ export default async function handler(
                 return;
               }
             }
-            // Display-id collision only: remint and retry the loop.
+            // Display-id collision: if the existing row is THIS
+            // customer's order (same phone — e.g. an earlier
+            // attempt committed but its response was lost), it is
+            // a duplicate, never a remint into a second order.
+            const sameDisplay = await fetchTenantOrder(cfg, subdomain, {
+              displayId: orderId,
+            });
+            if (
+              sameDisplay &&
+              str(sameDisplay.customer_phone, 60) === customerPhone
+            ) {
+              duplicateResponse(res, sameDisplay);
+              return;
+            }
+            // Unrelated collision only: remint and retry the loop.
             orderId = generateOrderId();
             continue;
           }

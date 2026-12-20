@@ -3,9 +3,19 @@
 // ONE server-side Gemini caller for every AI surface. Rules:
 //
 //   - FASTEST FIRST: the default model is gemini-flash-lite-latest
-//     with minimal thinking. Total wall-clock budget per callGemini
-//     (including any fallback attempt) is <= 6000ms — callers pass a
-//     smaller timeoutMs, never a larger effective one.
+//     (the lightest lane) with the least thinking the model accepts:
+//     thinkingBudget:0 on Gemini 2.x flash/flash-lite (thinking off),
+//     thinkingLevel:'minimal' on 3.x flash-lite and the
+//     flash-lite-latest alias (which now resolves to a 3.x lite that
+//     REJECTS thinkingBudget with HTTP 400). A 400 that names the
+//     thinking config is remembered per model and retried ONCE with
+//     the alternate encoding inside the same budget. Total
+//     wall-clock budget per callGemini (including any fallback
+//     attempt) is <= 6000ms unless a caller explicitly raises its
+//     ceiling (brand-preview planner: 7000ms).
+//   - PARALLEL-SAFE: identical in-flight calls (same cache key)
+//     share ONE network request; followers get the leader's result
+//     marked source:'cache' and never burn extra quota.
 //   - Env override, in precedence order:
 //       GEMINI_FLASH_MODEL  (the fast lane; wins when set)
 //       GEMINI_MODEL        (legacy name the analyze-niche handler
@@ -101,6 +111,54 @@ export function geminiConfigured(): boolean {
   return Boolean((env().GEMINI_API_KEY || '').trim());
 }
 
+/**
+ * Least-thinking config the model accepts (latency lane):
+ *  - Gemini 2.x flash / flash-lite: thinkingBudget 0 = thinking OFF.
+ *  - Gemini 2.x pro: budget floor is 128 (0 is a 400 there).
+ *  - 3.x flash-lite + the flash-lite-latest alias: thinkingLevel
+ *    'minimal' (budget is a 400 on 3.x lite; minimal is its floor
+ *    and its default).
+ *  - 3.x flash: 'minimal' up to 3.6, 'low' from 3.7 (minimal is a
+ *    400 there). Pro / unknown: 'low' / 'minimal' respectively.
+ * Sending the wrong field is an HTTP 400, so the encoding is chosen
+ * from the model id, never guessed per request.
+ */
+export function thinkingConfigForModel(
+  model: string,
+): Record<string, unknown> {
+  const id = model.toLowerCase();
+  const isPro = /pro/.test(id);
+  const version = /^gemini-(\d+)(?:\.(\d+))?/.exec(id);
+  const major = version ? Number(version[1]) : null;
+  const minor = version?.[2] ? Number(version[2]) : 0;
+  if (major !== null && major <= 2) {
+    return { thinkingBudget: isPro ? 128 : 0 };
+  }
+  if (isPro) return { thinkingLevel: 'low' };
+  if (/flash-lite/.test(id)) return { thinkingLevel: 'minimal' };
+  if (/flash/.test(id)) {
+    return {
+      thinkingLevel:
+        major !== null && (major > 3 || minor >= 7) ? 'low' : 'minimal',
+    };
+  }
+  return { thinkingLevel: 'minimal' };
+}
+
+/** Alternate encoding when Google 400s the first choice (alias moved
+ *  generations under us). null = omit thinkingConfig entirely. */
+function alternateThinkingConfig(
+  model: string,
+  sent: Record<string, unknown> | null,
+): Record<string, unknown> | null {
+  if (!sent) return null;
+  if ('thinkingBudget' in sent) {
+    return { thinkingLevel: /pro/i.test(model) ? 'low' : 'minimal' };
+  }
+  if (sent.thinkingLevel === 'minimal') return { thinkingLevel: 'low' };
+  return null;
+}
+
 export interface GeminiFunctionCall {
   name: string;
   args: Record<string, unknown>;
@@ -156,8 +214,11 @@ export interface GeminiCallOptions {
   functionDeclarations?: readonly Record<string, unknown>[];
   temperature?: number;
   maxOutputTokens?: number;
-  /** Clamped to <= GEMINI_MAX_TIMEOUT_MS total, fallback included. */
+  /** Clamped to the ceiling total, fallback included. */
   timeoutMs?: number;
+  /** Raise the 6s ceiling for a caller whose structured output is
+   *  legitimately large (planner). Hard-capped at 9000ms. */
+  timeoutCeilingMs?: number;
   /** Stable cache identity; hashed before storage. Omit = hash of
    *  the full request. Pass cacheTtlMs: 0 to disable caching. */
   cacheKey?: string;
@@ -186,6 +247,14 @@ let cacheHits = 0;
 let cacheMisses = 0;
 let cooldownUntil = 0;
 const schemaUnsupportedModels = new Set<string>();
+/** Model -> thinking encoding Google accepted after a 400 (null =
+ *  omit). Learned per warm instance; the alias can move generations. */
+const thinkingOverrideByModel = new Map<
+  string,
+  Record<string, unknown> | null
+>();
+/** Identical parallel calls share one network request. */
+const inFlight = new Map<string, Promise<GeminiResult>>();
 
 function cacheKeyOf(opts: GeminiCallOptions, model: string): string {
   if (opts.cacheKey) return sha256Hex(`ai:${model}:${opts.cacheKey}`);
@@ -259,6 +328,8 @@ export function clearGeminiCache(): void {
   cacheMisses = 0;
   cooldownUntil = 0;
   schemaUnsupportedModels.clear();
+  thinkingOverrideByModel.clear();
+  inFlight.clear();
 }
 
 // ---------------------------------------------------------------------------
@@ -270,6 +341,11 @@ interface AttemptOutcome {
   /** HTTP status when Google answered, else null. */
   httpStatus: number | null;
   retryAfterMs: number | null;
+  /** 400 whose body names the thinking config: alternate encoding
+   *  is worth exactly one retry (a schema 400 is NOT this). */
+  thinkingRejected?: boolean;
+  /** Thinking config actually sent (null = omitted). */
+  thinkingSent?: Record<string, unknown> | null;
 }
 
 function failure(
@@ -310,9 +386,9 @@ async function attempt(
   model: string,
   opts: GeminiCallOptions,
   budgetMs: number,
+  thinkingOverride?: Record<string, unknown> | null,
 ): Promise<AttemptOutcome> {
   const started = Date.now();
-  const isPro = /pro/i.test(model);
   const wantsJson = Boolean(opts.responseSchema) || opts.jsonMode === true;
   const parts: Record<string, unknown>[] = [{ text: opts.prompt }];
   if (opts.image) {
@@ -320,11 +396,18 @@ async function attempt(
       inlineData: { mimeType: opts.image.mime, data: opts.image.base64 },
     });
   }
+  const thinkingSent =
+    thinkingOverride !== undefined
+      ? thinkingOverride
+      : thinkingOverrideByModel.has(model)
+        ? (thinkingOverrideByModel.get(model) ?? null)
+        : thinkingConfigForModel(model);
   const generationConfig: Record<string, unknown> = {
     temperature: opts.temperature ?? 0.3,
-    // Minimal thinking on the fast lane; explicit Pro models do not
-    // accept 'minimal', so they get the lowest level they support.
-    thinkingConfig: { thinkingLevel: isPro ? 'low' : 'minimal' },
+    // Least thinking the model accepts (budget 0 on 2.x lite,
+    // minimal on 3.x lite / flash-lite-latest) — see
+    // thinkingConfigForModel.
+    ...(thinkingSent ? { thinkingConfig: thinkingSent } : {}),
     maxOutputTokens: Math.min(
       8192,
       Math.max(64, Math.floor(opts.maxOutputTokens ?? 2048)),
@@ -379,11 +462,16 @@ async function attempt(
 
   const latencyMs = Date.now() - started;
   if (!res.ok) {
-    if (res.status === 400 && opts.responseSchema) {
-      // Schema rejected for this model: remember, next call to the
-      // same model goes schema-less. This call answers local (or
-      // the lite fallback when an explicit model was attempted).
-      schemaUnsupportedModels.add(model);
+    let thinkingRejected = false;
+    if (res.status === 400) {
+      // Read the (capped) error body ONLY to tell a thinking-config
+      // rejection (retryable with the alternate encoding) apart
+      // from a schema rejection (remembered, never blind-retried).
+      const detail = await res.text().catch(() => '');
+      thinkingRejected = /thinking/i.test(detail.slice(0, 2000));
+      if (!thinkingRejected && opts.responseSchema) {
+        schemaUnsupportedModels.add(model);
+      }
     }
     const retryAfterSec = Number(res.headers.get('retry-after'));
     return {
@@ -393,6 +481,8 @@ async function attempt(
         Number.isFinite(retryAfterSec) && retryAfterSec > 0
           ? Math.min(BREAKER_MAX_MS, Math.max(BREAKER_MIN_MS, retryAfterSec * 1000))
           : null,
+      thinkingRejected,
+      thinkingSent,
     };
   }
 
@@ -476,12 +566,42 @@ export async function callGemini(
 ): Promise<GeminiResult> {
   const started = Date.now();
   const resolution = resolveGeminiModel();
+  const key = cacheKeyOf(opts, resolution.model);
+  // Parallel identical calls share the leader's single network
+  // request (double-click / two tabs / analyze+retry races).
+  const pending = inFlight.get(key);
+  if (pending) {
+    const shared = await pending;
+    return {
+      ...JSON.parse(JSON.stringify(shared)) as GeminiResult,
+      source: shared.ok ? 'cache' : shared.source,
+      latencyMs: Date.now() - started,
+    };
+  }
+  const run = executeCall(opts, resolution, key, started);
+  inFlight.set(key, run);
+  try {
+    return await run;
+  } finally {
+    if (inFlight.get(key) === run) inFlight.delete(key);
+  }
+}
+
+async function executeCall(
+  opts: GeminiCallOptions,
+  resolution: GeminiModelResolution,
+  key: string,
+  started: number,
+): Promise<GeminiResult> {
+  const ceilingMs = Math.min(
+    9000,
+    Math.max(GEMINI_MAX_TIMEOUT_MS, Math.floor(opts.timeoutCeilingMs ?? GEMINI_MAX_TIMEOUT_MS)),
+  );
   const budgetMs = Math.min(
-    GEMINI_MAX_TIMEOUT_MS,
-    Math.max(500, Math.floor(opts.timeoutMs ?? GEMINI_MAX_TIMEOUT_MS)),
+    ceilingMs,
+    Math.max(500, Math.floor(opts.timeoutMs ?? ceilingMs)),
   );
   const ttlMs = opts.cacheTtlMs ?? CACHE_DEFAULT_TTL_MS;
-  const key = cacheKeyOf(opts, resolution.model);
 
   if (ttlMs > 0) {
     const cached = cacheGet(key);
@@ -516,11 +636,40 @@ export async function callGemini(
     resolution.model !== DEFAULT_GEMINI_MODEL
       ? Math.min(budgetMs, PRO_ATTEMPT_CAP_MS)
       : budgetMs;
-  const first = await attempt(apiKey, resolution.model, opts, firstBudget);
+  let first = await attempt(apiKey, resolution.model, opts, firstBudget);
   if (first.result.ok) {
     cooldownUntil = 0;
     cacheSet(key, first.result, ttlMs);
     return first.result;
+  }
+
+  // Thinking-config 400 (alias moved generations): remember the
+  // alternate encoding for this model and retry ONCE with it inside
+  // the remaining budget. A 400 burns no generation quota.
+  if (first.thinkingRejected) {
+    const alternate = alternateThinkingConfig(
+      resolution.model,
+      first.thinkingSent ?? null,
+    );
+    thinkingOverrideByModel.set(resolution.model, alternate);
+    const retryMs = budgetMs - (Date.now() - started);
+    if (retryMs >= FALLBACK_MIN_MS) {
+      console.warn(
+        `[${scope}] gemini ${resolution.model} thinking config rejected -> alternate encoding`,
+      );
+      first = await attempt(
+        apiKey,
+        resolution.model,
+        opts,
+        retryMs,
+        alternate,
+      );
+      if (first.result.ok) {
+        cooldownUntil = 0;
+        cacheSet(key, first.result, ttlMs);
+        return first.result;
+      }
+    }
   }
 
   // Explicit non-default model failed: ONE retry on flash-lite
@@ -546,6 +695,12 @@ export async function callGemini(
       const result = { ...second.result, fellBackToLite: true };
       cacheSet(key, result, ttlMs);
       return result;
+    }
+    if (second.thinkingRejected) {
+      thinkingOverrideByModel.set(
+        DEFAULT_GEMINI_MODEL,
+        alternateThinkingConfig(DEFAULT_GEMINI_MODEL, second.thinkingSent ?? null),
+      );
     }
     if (second.httpStatus === 429 || second.httpStatus === 503) {
       cooldownUntil = Date.now() + (second.retryAfterMs ?? BREAKER_DEFAULT_MS);

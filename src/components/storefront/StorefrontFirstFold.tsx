@@ -25,6 +25,10 @@ import {
   type StorefrontHeaderPreset,
 } from './StorefrontHeader';
 import { ensureGoogleFontsLoaded } from '../../utils/dynamic-fonts';
+import {
+  observeCoverIntersection,
+  observeCoverResize,
+} from './coverObservers';
 
 export interface StorefrontFirstFoldProps extends Omit<
   FullBleedHeroSystemProps,
@@ -80,13 +84,10 @@ export const StorefrontFirstFold: React.FC<StorefrontFirstFoldProps> = (props) =
   useEffect(() => {
     if (layout !== 'responsive') return;
     const el = foldRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver((entries) => {
-      const w = entries[0]?.contentRect.width ?? el.clientWidth;
-      if (w > 0) setContainerMobile(w < 768);
+    if (!el) return;
+    return observeCoverResize(el, (width) => {
+      if (width > 0) setContainerMobile(width < 768);
     });
-    ro.observe(el);
-    return () => ro.disconnect();
   }, [layout]);
   const effectiveMobile = layout === 'mobile' || (layout === 'responsive' && containerMobile);
   const isCover = !!heroProps.isCover;
@@ -226,29 +227,27 @@ export const ScaledFirstFoldStage: React.FC<ScaledFirstFoldStageProps> = ({
       if (w > 0) setContainerW((prev) => (prev !== w ? w : prev));
     };
     measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    let io: IntersectionObserver | undefined;
-    if (typeof IntersectionObserver !== 'undefined') {
-      io = new IntersectionObserver(
-        (entries) => {
-          if (entries.some((e) => e.isIntersecting)) {
-            // Display fonts arrive with the canvas, not at page load.
-            if (fontStacksKey) ensureGoogleFontsLoaded(...fontStacksKey.split('|'));
-            setMounted(true);
-            io?.disconnect();
-          }
-        },
-        { rootMargin: '400px' },
-      );
-      io.observe(el);
-    } else {
-      if (fontStacksKey) ensureGoogleFontsLoaded(...fontStacksKey.split('|'));
-      setMounted(true);
-    }
+    // Shared page-wide observers (coverObservers): one RO + one IO
+    // per rootMargin total, not one pair per cover stage.
+    const offResize = observeCoverResize(el, (width) => {
+      const w = Math.round(width);
+      if (w > 0) setContainerW((prev) => (prev !== w ? w : prev));
+    });
+    let offIntersect: (() => void) | undefined;
+    offIntersect = observeCoverIntersection(
+      el,
+      (isIntersecting) => {
+        if (!isIntersecting) return;
+        // Display fonts arrive with the canvas, not at page load.
+        if (fontStacksKey) ensureGoogleFontsLoaded(...fontStacksKey.split('|'));
+        setMounted(true);
+        offIntersect?.();
+      },
+      '250px',
+    );
     return () => {
-      ro.disconnect();
-      io?.disconnect();
+      offResize();
+      offIntersect?.();
     };
     // fontStacksKey is stable per template; re-running would only
     // re-observe an already-mounted stage.

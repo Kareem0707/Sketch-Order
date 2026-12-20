@@ -19,6 +19,7 @@ import { getOptimizedImageAttrs, type ImageSlot } from '../../utils/smart-image'
 import { BrandLogoMark } from './BrandLogoMark';
 import { StyledRichHeadline } from './StyledRichHeadline';
 import { AutoFitText } from './AutoFitText';
+import { observeCoverResize } from './coverObservers';
 
 export type FullBleedHeroSurface = 'live' | 'desktop-cover' | 'mobile-cover';
 export type HeroLayoutMode = 'desktop' | 'mobile' | 'responsive';
@@ -754,13 +755,10 @@ export const FullBleedHeroSystem: React.FC<FullBleedHeroSystemProps> = (props) =
   useEffect(() => {
     if (layout !== 'responsive') return;
     const el = sectionRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver((entries) => {
-      const w = entries[0]?.contentRect.width ?? el.clientWidth;
-      if (w > 0) setContainerMobile(w < 768);
+    if (!el) return;
+    return observeCoverResize(el, (width) => {
+      if (width > 0) setContainerMobile(width < 768);
     });
-    ro.observe(el);
-    return () => ro.disconnect();
   }, [layout]);
   const mode: 'mobile' | 'desktop' =
     layout === 'mobile' ? 'mobile' : layout === 'desktop' ? 'desktop' : containerMobile ? 'mobile' : 'desktop';
