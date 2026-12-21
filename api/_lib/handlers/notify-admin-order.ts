@@ -21,7 +21,7 @@
 //
 // Sender path (Kareem 23:03): EmailJS PRIMARY from
 // sketchorder.eg@gmail.com; Resend SECONDARY copy to
-// karimo07zsc@gmail.com only until a domain is verified
+// the OWNER_COPY_EMAIL recipient only until a domain is verified
 // (service/template/public-key from
 // EMAILJS_* env, falling back to the existing VITE_EMAILJS_* env vars
 // Vercel also exposes to functions, and to the known service/template
@@ -44,6 +44,7 @@ import {
 import { adminOrderUrl, isSameOrigin, markEmailNotified } from '../server.ts';
 import { verifyAdminRequest } from '../auth-verify.ts';
 import { enforceRateLimit } from '../rate-limit.ts';
+import { getAdminGateUrl, getStoreUrl, siteUrl } from '../siteUrl.ts';
 
 interface ApiRequest {
   method?: string;
@@ -60,15 +61,14 @@ interface ApiResponse {
 const env = (): Record<string, string | undefined> =>
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
 
-const ADMIN_PANEL_URL = 'https://sketchorder.vercel.app/#secret-admin';
-const SITE_URL = 'https://sketchorder.vercel.app';
+const ADMIN_PANEL_URL = getAdminGateUrl();
+const SITE_URL = siteUrl();
 const DEFAULT_NOTIFICATION_EMAIL = 'sketchorder.eg@gmail.com';
 // Existing EmailJS account (see src/lib/emailNotifications.ts): the
 // new-order template's params are mapped onto the admin order below.
-// M3 single-admin lock (config/admin-auth.ts): test-mode auth is
-// kelshafie8743@gmail.com ONLY. (The Resend owner copy to
-// karimo07zsc@gmail.com elsewhere is email delivery, not access.)
-const ADMIN_EMAILS = ['kelshafie8743@gmail.com'];
+// Stage 1 M5: test-mode auth is the HttpOnly admin-session cookie
+// ONLY (auth-verify verifyAdminRequest; owner = ADMIN_OWNER_EMAIL
+// env). No Supabase JWT, no hardcoded address, no shared secret.
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ORDER_CODE_RE = /^SK-[A-Z0-9]{4,12}$/i;
 
@@ -105,10 +105,6 @@ const str = (v: unknown, max = 300): string =>
 const esc = (v: string): string =>
   v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-function header(req: ApiRequest, name: string): string {
-  const v = req.headers[name] ?? req.headers[name.toLowerCase()];
-  return Array.isArray(v) ? (v[0] ?? '') : (v ?? '');
-}
 
 
 async function fetchWithTimeout(url: string, init: RequestInit, ms = 8000): Promise<Response> {
@@ -174,7 +170,7 @@ function normalizeOrder(input: Record<string, unknown>): AdminOrderPayload | nul
   const storeUrl = rawStoreUrl.startsWith('https://')
     ? rawStoreUrl
     : storeSlug
-      ? `${SITE_URL}/#/store/${storeSlug}`
+      ? getStoreUrl(storeSlug)
       : SITE_URL;
   const rawReceipt = str(input.receiptUrl ?? input.receiptImageUrl ?? input.receipt_url, 1000);
   const rawReceiptData = str(input.receiptDataUrl ?? input.receipt_data_url, 3_000_001);
@@ -289,30 +285,18 @@ async function fetchWebsiteOrder(orderCode: string): Promise<AdminOrderPayload |
 
 
 /**
- * Test mode guard: when the caller sends a Supabase session token and
- * the project URL is known, the token must belong to a platform admin.
- * No token = same-origin only (Stage A residual, documented).
+ * Test mode guard (Stage 1 M5): test mode can email an arbitrary
+ * `to`, so it requires a live platform-admin session — the
+ * HttpOnly sketch_admin_session cookie verified by auth-verify
+ * (HMAC + expiry + live session_version, owner from the
+ * ADMIN_OWNER_EMAIL env). Fail closed: no cookie / bad cookie /
+ * owner env unset = refused. A Supabase JWT is a merchant-portal
+ * proof and never authorizes this; there is no shared-secret or
+ * same-origin fallback.
  */
 async function testModeAuthorized(req: ApiRequest): Promise<boolean> {
-  // QA Stage2: test mode can email an arbitrary `to` — platform
-  // admin proof required, same-origin alone never suffices.
-  if ((await verifyAdminRequest(req as never)).ok) return true;
-  const auth = header(req, 'authorization');
-  if (!auth.toLowerCase().startsWith('bearer ')) return false;
-  const e = env();
-  const url = (e.SUPABASE_URL || e.VITE_SUPABASE_URL || '').replace(/\/$/, '');
-  const anon = e.SUPABASE_ANON_KEY || e.VITE_SUPABASE_ANON_KEY || e.SUPABASE_SERVICE_ROLE_KEY || '';
-  if (!url || !anon) return true;
-  try {
-    const res = await fetchWithTimeout(`${url}/auth/v1/user`, {
-      headers: { apikey: anon, Authorization: auth },
-    }, 5000);
-    if (!res.ok) return false;
-    const user = (await res.json()) as { email?: string };
-    return Boolean(user.email && ADMIN_EMAILS.includes(user.email.toLowerCase()));
-  } catch {
-    return false;
-  }
+  const result = await verifyAdminRequest(req as never).catch(() => null);
+  return result?.ok === true;
 }
 
 
@@ -516,7 +500,7 @@ interface SendResult {
 /**
  * Delegates to the shared email layer (api/_lib/email.ts): EmailJS
  * primary from sketchorder.eg@gmail.com to the admin email +
- * Resend secondary copy to karimo07zsc@gmail.com only until a
+ * Resend secondary copy to the OWNER_COPY_EMAIL recipient only until a
  * domain is verified. Test mode: no owner copy.
  */
 async function sendEmail(

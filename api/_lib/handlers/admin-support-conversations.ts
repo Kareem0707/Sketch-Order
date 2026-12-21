@@ -7,10 +7,9 @@
 // POST /api/admin/support/conversations
 //        { action:'status', id, status } | { action:'markRead', id }
 //
-// AUTH: kelshafie8743@gmail.com ONLY, via auth-verify
-// verifyAdminRequest (+ Google gate credential proof of the same
-// email) — see verifySupportAdmin in api/_lib/support.ts. The
-// other platform admin email is refused here by spec.
+// AUTH: the ADMIN_OWNER_EMAIL owner ONLY, via auth-verify
+// verifyAdminRequest — HttpOnly session cookie only (Stage 1
+// M5) — see verifySupportAdmin in api/_lib/support.ts.
 import {
   dbError,
   dbErrorBody,
@@ -34,6 +33,7 @@ import {
   verifySupportAdmin,
   type Row,
 } from '../support.ts';
+import { getStoreUrl } from '../siteUrl.ts';
 
 const LIST_SELECT =
   'id,visitor_id,customer_name,customer_email,customer_phone,customer_avatar_url,google_sub,identity_source,status,unread_for_admin,unread_for_customer,last_message_at,last_message_preview,last_sender_type,page_url,created_at,updated_at';
@@ -198,7 +198,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       identitySource: identityVerified ? 'google' : 'guest',
       identityVerified,
       orders:rows(ordersRes).map((o)=>({code:o.display_id,brandName:o.brand_name,slug:o.subdomain,templateName:o.template_name,plan:o.plan_name||o.selected_plan,status:o.status,amount:o.amount,createdAt:o.created_at})),
-      stores:rows(storesRes).map((t)=>({slug:t.subdomain,brandName:t.brand_name,plan:t.plan_tier,status:t.status,templateId:t.template_id,createdAt:t.created_at,ordersCount:t.orders_count,url:`https://sketchorder.vercel.app/#/store/${t.subdomain}`})),
+      stores:rows(storesRes).map((t)=>({slug:t.subdomain,brandName:t.brand_name,plan:t.plan_tier,status:t.status,templateId:t.template_id,createdAt:t.created_at,ordersCount:t.orders_count,url:getStoreUrl(String(t.subdomain ?? ''))})),
       purchasedTemplates:Array.isArray(prof?.purchased_templates)?prof.purchased_templates:[],
       supportConversations:rows(supportRes).length,
     }});

@@ -26,7 +26,14 @@ import {
   SERVICE_ROLE_KEY_WRONG_ROLE_WARNING_AR,
   detectSupabaseKeyRole,
 } from './supabase-admin.ts';
-import { PLATFORM_ADMIN_EMAIL, isPlatformAdminEmail } from '../../config/admin-auth.ts';
+import { createPublicKey, verify as cryptoVerify, type KeyObject } from 'node:crypto';
+import { isAdminOwnerEmail } from './admin-owner.ts';
+import {
+  adminOrderUrl as buildAdminOrderUrl,
+  getAdminGateUrl,
+  siteUrl,
+  transitionSiteHosts,
+} from './siteUrl.ts';
 import {
   appendPurchasedTemplate,
   type PurchasedTemplate,
@@ -42,24 +49,29 @@ export interface ApiRequest {
 export interface ApiResponse {
   status: (code: number) => ApiResponse;
   json: (body: unknown) => void;
-  setHeader: (name: string, value: string) => void;
+  /** Array form is for Set-Cookie (one string per cookie). */
+  setHeader: (name: string, value: string | string[]) => void;
 }
 
 export const env = (): Record<string, string | undefined> =>
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
 
-// M3 single-admin lock: exactly one platform admin
-// (config/admin-auth.ts). karimo07zsc@gmail.com is NOT an admin.
-export const ADMIN_EMAILS = [PLATFORM_ADMIN_EMAIL];
-export { PLATFORM_ADMIN_EMAIL, isPlatformAdminEmail };
+// Stage 1 single-admin lock: exactly one platform admin, named
+// ONLY by the server env ADMIN_OWNER_EMAIL (api/_lib/admin-owner.ts;
+// fail closed when unset). No admin email is hardcoded anywhere.
+export { isAdminOwnerEmail };
+/** @deprecated alias kept for merchant/ai-agent imports; env-based. */
+export const isPlatformAdminEmail = isAdminOwnerEmail;
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const ORDER_CODE_RE = /^SK-[A-Z0-9]{4,12}$/i;
-export const SITE_URL = 'https://sketchorder.vercel.app';
-export const ADMIN_PANEL_URL = 'https://sketchorder.vercel.app/#secret-admin';
+// Stage 3 M3: origin + clean-path links come from siteUrl.ts (the
+// only host literal in api/); these re-exports keep old import sites
+// working while they migrate to the builders directly.
+export const SITE_URL: string = siteUrl();
+export const ADMIN_PANEL_URL: string = getAdminGateUrl();
 
 /** Deep link into the admin orders tab, focused on one order. */
-export const adminOrderUrl = (orderCode: string): string =>
-  `https://sketchorder.vercel.app/#/secret-admin?tab=orders&order=${encodeURIComponent(orderCode)}`;
+export const adminOrderUrl = buildAdminOrderUrl;
 
 export const str = (v: unknown, max = 300): string =>
   typeof v === 'string' ? v.trim().slice(0, max) : v == null ? '' : String(v).trim().slice(0, max);
@@ -75,10 +87,7 @@ export function header(req: ApiRequest, name: string): string {
 /** F4: the production apex/www pair. A page served from either host
  * may call the API on the other (the router's CORS allowlist already
  * named both, but isSameOrigin 403'd the www->apex call live). */
-export const SITE_HOSTS = new Set([
-  'sketchorder.vercel.app',
-  'www.sketchorder.vercel.app',
-]);
+export const SITE_HOSTS = new Set(transitionSiteHosts());
 
 /**
  * Same-origin guard: reject when Origin/Referer host != Host,
@@ -745,32 +754,14 @@ export async function supabaseStorageDownloadBase64(
 }
 
 /**
- * Verify the caller's Supabase session token belongs to THE
- * platform admin (kelshafie8743@gmail.com only — M3 lock; every
- * other email, karimo07zsc@gmail.com included, is not admin).
- * Returns the admin email, or null (no/invalid token, non-admin, or
- * the auth endpoint unreachable — fail closed). The HMAC login
- * token is verified by auth-verify.ts verifyAdminRequest().
+ * @deprecated Stage 1 (2026-12-21): admin auth is cookie-only via
+ * auth-verify.ts verifyAdminRequest(). The old Supabase-JWT admin
+ * proof is REMOVED — a merchant-portal session must never double
+ * as platform-admin access — so this always answers null (fail
+ * closed) for any legacy caller that still imports it.
  */
-export async function verifyAdmin(req: ApiRequest): Promise<string | null> {
-  const auth = header(req, 'authorization');
-  if (!auth.toLowerCase().startsWith('bearer ') || auth.length < 20) return null;
-  const url = supabaseUrlFromEnv();
-  const apikey = supabaseAnonKeyFromEnv() || supabaseServiceKeyFromEnv();
-  if (!url || !apikey) return null;
-  try {
-    const res = await fetchWithTimeout(
-      `${url}/auth/v1/user`,
-      { headers: { apikey, Authorization: auth } },
-      5000,
-    );
-    if (!res.ok) return null;
-    const user = (await res.json()) as { email?: string };
-    const email = (user.email ?? '').toLowerCase();
-    return isPlatformAdminEmail(email) ? PLATFORM_ADMIN_EMAIL : null;
-  } catch {
-    return null;
-  }
+export async function verifyAdmin(_req: ApiRequest): Promise<string | null> {
+  return null;
 }
 
 /**
@@ -962,9 +953,11 @@ export async function syncCustomerRecords(
 //      -> verified against /auth/v1/user.
 //   2. Google Identity Services ID token (navbar sign-in), sent as
 //      body.credential or the x-google-credential header
-//      -> verified against Google's tokeninfo endpoint; audience is
-//      checked against the configured client id when one is set,
-//      issuer + email_verified + expiry are always checked.
+//      -> verified LOCALLY as RS256 against Google's JWKS
+//      (Stage 1 I1): signature by kid from the cached certs,
+//      iss, aud == GOOGLE_CLIENT_ID (fail closed when unset),
+//      exp/iat, email_verified. Never decode-and-trust, and no
+//      tokeninfo round-trip per request.
 // A bare email in the body is NEVER trusted. Anything unverifiable
 // returns null and the caller answers 401 — fail closed.
 // ---------------------------------------------------------------------------
@@ -1019,42 +1012,135 @@ async function verifySupabaseBearer(auth: string): Promise<VerifiedUser | null> 
   }
 }
 
-async function verifyGoogleCredential(credential: string): Promise<VerifiedUser | null> {
-  const token = credential.trim();
-  // ID tokens are JWTs; anything else is not worth a network call.
-  if (token.split('.').length !== 3 || token.length < 40) return null;
+// --- Google ID-token verification: RS256 + JWKS (Stage 1 I1) ---
+// Certs: https://www.googleapis.com/oauth2/v3/certs, cached in
+// process by kid until the response Cache-Control max-age runs
+// out (clamped 60s..24h). An unknown kid triggers ONE refetch
+// (key rotation), throttled to once a minute so forged kids
+// cannot turn this into a fetch amplifier.
+const GOOGLE_JWKS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
+let googleJwksCache: { keys: Map<string, KeyObject>; expiresAt: number } | null = null;
+let googleJwksLastFetchAt = 0;
+
+async function fetchGoogleJwks(): Promise<Map<string, KeyObject> | null> {
+  googleJwksLastFetchAt = Date.now();
   try {
-    const res = await fetchWithTimeout(
-      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(token)}`,
-      {},
-      5000,
-    );
+    const res = await fetchWithTimeout(GOOGLE_JWKS_URL, {}, 5000);
     if (!res.ok) return null;
-    const info = (await res.json()) as Record<string, unknown>;
-    const iss = str(info.iss, 100);
-    if (iss !== 'accounts.google.com' && iss !== 'https://accounts.google.com') return null;
-    // SEC-6 (Wave 2) FAIL CLOSED: without a configured client id the
-    // audience cannot be checked, so NO Google credential verifies
-    // (previously any Google-issued token for any app passed).
-    const clientId = googleClientIdFromEnv();
-    if (!clientId || str(info.aud, 200) !== clientId) return null;
-    if (String(info.email_verified) !== 'true') return null;
-    const exp = Number(info.exp);
-    if (!Number.isFinite(exp) || exp * 1000 <= Date.now()) return null;
-    const iat = Number(info.iat);
-    if (Number.isFinite(iat) && iat * 1000 > Date.now() + 5 * 60 * 1000) return null;
-    const email = str(info.email, 200).toLowerCase();
-    if (!EMAIL_RE.test(email)) return null;
-    return {
-      email,
-      source: 'google',
-      sub: str(info.sub, 80) || undefined,
-      name: str(info.name, 120) || undefined,
-      picture: str(info.picture, 500) || undefined,
-    };
+    const data = (await res.json().catch(() => null)) as {
+      keys?: Record<string, unknown>[];
+    } | null;
+    if (!data || !Array.isArray(data.keys)) return null;
+    const keys = new Map<string, KeyObject>();
+    for (const jwk of data.keys) {
+      const kid = typeof jwk.kid === 'string' ? jwk.kid : '';
+      if (!kid || jwk.kty !== 'RSA') continue;
+      try {
+        keys.set(
+          kid,
+          createPublicKey({ key: jwk as never, format: 'jwk' }),
+        );
+      } catch {
+        // Skip an unusable key; others may still verify.
+      }
+    }
+    if (!keys.size) return null;
+    const cacheControl = res.headers.get('cache-control') ?? '';
+    const maxAgeMatch = /max-age=(\d+)/.exec(cacheControl);
+    const maxAgeSec = maxAgeMatch
+      ? Math.min(24 * 60 * 60, Math.max(60, Number(maxAgeMatch[1])))
+      : 3600;
+    googleJwksCache = { keys, expiresAt: Date.now() + maxAgeSec * 1000 };
+    return keys;
   } catch {
     return null;
   }
+}
+
+async function googleSigningKey(kid: string): Promise<KeyObject | null> {
+  const cached =
+    googleJwksCache && googleJwksCache.expiresAt > Date.now()
+      ? googleJwksCache.keys
+      : null;
+  if (cached?.has(kid)) return cached.get(kid) ?? null;
+  // Cache miss / expired / unknown kid: refetch, but at most once
+  // a minute; a still-warm cache with an unknown kid inside that
+  // minute simply fails verification (fail closed).
+  if (cached && Date.now() - googleJwksLastFetchAt < 60_000) return null;
+  const fresh = await fetchGoogleJwks();
+  return fresh?.get(kid) ?? null;
+}
+
+const b64urlToBuffer = (segment: string): Buffer =>
+  Buffer.from(segment.replace(/-/g, '+').replace(/_/g, '/'), 'base64');
+
+/**
+ * Verify a Google ID token on its own (RS256/JWKS above). Admin
+ * login uses this directly so a Supabase Bearer riding along can
+ * never shadow the Google proof (verifyUser tries Bearer first).
+ */
+export async function verifyGoogleIdToken(
+  credential: string,
+): Promise<VerifiedUser | null> {
+  return verifyGoogleCredential(credential);
+}
+
+async function verifyGoogleCredential(credential: string): Promise<VerifiedUser | null> {
+  const token = credential.trim();
+  const parts = token.split('.');
+  if (parts.length !== 3 || token.length < 40) return null;
+  const [headerPart = '', payloadPart = '', signaturePart = ''] = parts;
+  let headerJson: Record<string, unknown>;
+  let claims: Record<string, unknown>;
+  try {
+    headerJson = JSON.parse(b64urlToBuffer(headerPart).toString('utf8')) as Record<string, unknown>;
+    claims = JSON.parse(b64urlToBuffer(payloadPart).toString('utf8')) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  // RS256 only — alg confusion (none/HS256 with the public key)
+  // dies here, before any key lookup.
+  if (headerJson.alg !== 'RS256') return null;
+  const kid = typeof headerJson.kid === 'string' ? headerJson.kid : '';
+  if (!kid) return null;
+  const key = await googleSigningKey(kid);
+  if (!key) return null;
+  let signatureOk = false;
+  try {
+    signatureOk = cryptoVerify(
+      'sha256',
+      Buffer.from(`${headerPart}.${payloadPart}`, 'utf8'),
+      key,
+      b64urlToBuffer(signaturePart),
+    );
+  } catch {
+    return null;
+  }
+  if (!signatureOk) return null;
+  // Claims, checked only after the signature proves them Google's.
+  const iss = str(claims.iss, 100);
+  if (iss !== 'accounts.google.com' && iss !== 'https://accounts.google.com') return null;
+  // FAIL CLOSED: without a configured client id the audience
+  // cannot be checked, so NO Google credential verifies.
+  const clientId = googleClientIdFromEnv();
+  if (!clientId || str(claims.aud, 200) !== clientId) return null;
+  if (claims.email_verified !== true && String(claims.email_verified) !== 'true') return null;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const exp = Number(claims.exp);
+  if (!Number.isFinite(exp) || exp <= nowSec) return null;
+  const iat = Number(claims.iat);
+  if (!Number.isFinite(iat) || iat > nowSec + 5 * 60) return null;
+  const email = str(claims.email, 200).toLowerCase();
+  if (!EMAIL_RE.test(email)) return null;
+  const sub = str(claims.sub, 80);
+  if (!sub) return null;
+  return {
+    email,
+    source: 'google',
+    sub,
+    name: str(claims.name, 120) || undefined,
+    picture: str(claims.picture, 500) || undefined,
+  };
 }
 
 /**

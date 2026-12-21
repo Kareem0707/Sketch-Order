@@ -8,12 +8,13 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=3" />
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="theme-color" content="#FAF9F6" />
-    <!-- Native mobile lock (Module 4, Kareem's explicit spec): no pinch /
-         double-tap zoom, page fits the device width exactly, and
-         viewport-fit=cover lets env(safe-area-inset-*) pad the fixed
-         dock / cart bars around the notch + home indicator.
-         Accessibility tradeoff (zoom disabled) is intentional per spec. -->
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <!-- L5 (Stage 2, supersedes the Module 4 native-mobile lock):
+         pinch zoom restored — no viewport zoom ban.
+         Page fits the device width exactly, and viewport-fit=cover
+         lets env(safe-area-inset-*) pad the fixed dock / cart bars
+         around the notch + home indicator. Double-tap zoom is
+         suppressed via touch-action: manipulation in index.css. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -22,34 +23,33 @@
     <meta name="description" content="تقسيمة عصرية بتجمع بين روح الرسم اليدوي وفيديو تفاعلي حي. ودّع زحمة رسائل الواتس واستلم متجرك المستقل باللينك الخاص في أقل من 15 دقيقة!" />
     <meta name="keywords" content="إنشاء متجر إلكتروني في مصر, بديل شوبيفاي, متجر بدون اشتراك شهري, فودافون كاش للتجار, إنستاباي للمتاجر, تصميم متجر كوتشيات, براند ملابس ستريت وير, سكتش أوردر" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
-    <!-- SEO-1/3 (Pass B): canonical + hreflang. Hash routes are not
-         crawlable URLs; real paths (/templates, /studio, /privacy,
-         /store/<slug>) are, and App keeps canonical/og:url in sync
-         per route. Language variants share via ?lang=. -->
-    <link rel="canonical" href="https://sketchorder.vercel.app/" />
-    <link rel="alternate" hreflang="ar" href="https://sketchorder.vercel.app/" />
-    <link rel="alternate" hreflang="en" href="https://sketchorder.vercel.app/?lang=en" />
-    <link rel="alternate" hreflang="fr" href="https://sketchorder.vercel.app/?lang=fr" />
-    <link rel="alternate" hreflang="de" href="https://sketchorder.vercel.app/?lang=de" />
-    <link rel="alternate" hreflang="es" href="https://sketchorder.vercel.app/?lang=es" />
-    <link rel="alternate" hreflang="x-default" href="https://sketchorder.vercel.app/" />
+    <!-- Stage 3 M3/L1: canonical + hreflang (public ar/en only).
+         __SITE_URL__ is replaced at build time by the Vite
+         transform in vite.config.ts (VITE_SITE_URL, defaulting to
+         the live Vercel origin — no placeholder survives to dist).
+         Clean paths are the crawlable URLs; App keeps
+         canonical/og:url in sync per route. -->
+    <link rel="canonical" href="__SITE_URL__/" />
+    <link rel="alternate" hreflang="ar" href="__SITE_URL__/" />
+    <link rel="alternate" hreflang="en" href="__SITE_URL__/?lang=en" />
+    <link rel="alternate" hreflang="x-default" href="__SITE_URL__/" />
     <meta name="author" content="Sketch Order Egypt" />
     
     <!-- Open Graph / Meta Tags -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Sketch Order" />
     <meta property="og:locale" content="ar_EG" />
-    <meta property="og:url" content="https://sketchorder.vercel.app/" />
+    <meta property="og:url" content="__SITE_URL__/" />
     <meta property="og:title" content="سكتش أوردر • متجرك مرسوم بقلمك" />
     <meta property="og:description" content="تقسيمة عصرية بتجمع بين روح الرسم اليدوي وفيديو تفاعلي حي. ودّع زحمة رسائل الواتس واستلم متجرك المستقل باللينك الخاص في أقل من 15 دقيقة!" />
-    <meta property="og:image" content="https://sketchorder.vercel.app/og-image.png" />
+    <meta property="og:image" content="__SITE_URL__/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Sketch Order — سكتش أوردر" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="سكتش أوردر • متجرك مرسوم بقلمك" />
     <meta name="twitter:description" content="تقسيمة عصرية بتجمع بين روح الرسم اليدوي وفيديو تفاعلي حي. ودّع زحمة رسائل الواتس واستلم متجرك المستقل باللينك الخاص في أقل من 15 دقيقة!" />
-    <meta name="twitter:image" content="https://sketchorder.vercel.app/og-image.png" />
+    <meta name="twitter:image" content="__SITE_URL__/og-image.png" />
 
     <!-- Schema.org JSON-LD for Google Search & SEO -->
     <script type="application/ld+json">
@@ -57,7 +57,7 @@
         "@context": "https://schema.org",
         "@type": "WebSite",
         "name": "سكتش أوردر - Sketch Order",
-        "url": "https://sketchorder.vercel.app",
+        "url": "__SITE_URL__",
         "description": "منصة إنشاء وتملك المتاجر الإلكترونية المستقلة في مصر بدفع لمرة واحدة ومدى الحياة بدون اشتراكات.",
         "inLanguage": "ar"
       }

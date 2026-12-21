@@ -9,7 +9,7 @@
 // (from_name 'Sketch Order') to the customer; Resend SECONDARY —
 // for customer mail that means fallback to the customer only after
 // a Resend domain is verified (sandbox onboarding@resend.dev
-// cannot reach customers, and no copy goes to karimo07zsc for
+// cannot reach customers, and no copy goes to the owner-copy address for
 // customer mail). reply_to = sketchorder.eg@gmail.com so the
 // customer replies to the shop inbox. Arabic RTL branded HTML for
 // the Resend path; EmailJS template variables carry every link.
@@ -25,7 +25,13 @@ import {
   senderPath,
   type EmailResult,
 } from './email.ts';
-import { EMAIL_RE, SITE_URL, esc, str } from './server.ts';
+import { EMAIL_RE, esc, str } from './server.ts';
+import {
+  getPortalUrl,
+  getStoreUrl,
+  getTrackUrl,
+  siteUrl,
+} from './siteUrl.ts';
 
 export interface CustomerDecisionInput {
   decision: 'approved' | 'rejected';
@@ -68,9 +74,9 @@ export function buildCustomerDecisionEmail(
   const clientName = str(input.clientName, 120) || 'عميلنا العزيز';
   const brandName = str(input.brandName, 120) || 'متجرك';
   const slug = cleanSlug(input.storeSlug);
-  const storeUrl = slug ? `${SITE_URL}/#/store/${slug}` : SITE_URL;
-  const dashboardUrl = slug ? `${SITE_URL}/#/portal/${slug}` : `${SITE_URL}/#/portal`;
-  const trackUrl = `${SITE_URL}/#/track?q=${encodeURIComponent(orderCode)}`;
+  const storeUrl = slug ? getStoreUrl(slug) : siteUrl();
+  const dashboardUrl = getPortalUrl(slug || undefined);
+  const trackUrl = getTrackUrl(orderCode);
   const planName = str(input.planName, 120);
   const reason =
     str(input.rejectionReason, 500) ||

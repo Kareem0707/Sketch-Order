@@ -30,10 +30,10 @@
 //           tenant_orders untouched, nothing hard-deleted.
 //           confirmCode must equal the normalized orderCode.
 //
-// AUTH: HMAC login token (POST /api/admin/login) or Supabase
-// session Bearer whose email is THE platform admin
-// (kelshafie8743@gmail.com ONLY — M3 lock; karimo07zsc@gmail.com
-// and every other email get 403). Missing
+// AUTH: the HttpOnly sketch_admin_session cookie ONLY
+// (POST /api/admin/login; Stage 1 M5) — the ADMIN_OWNER_EMAIL
+// owner is THE platform admin; everyone else gets the uniform
+// 401 admin_session_required. Missing
 // SUPABASE_SERVICE_ROLE_KEY -> 503 missing_service_role (honest,
 // never fake data).
 //
@@ -59,6 +59,7 @@ import {
   type SupabaseConfig,
 } from '../server.ts';
 import { verifyAdminRequest } from '../auth-verify.ts';
+import { adminAuthFailure } from '../admin-guard.ts';
 import { canonicalizeEmail } from '../../../config/referral.ts';
 import { stripSpecialLockedOverrides } from '../../../config/template-tiers.ts';
 import { sanitizeConfigCopyOverrides } from '../../../config/copy-overrides.ts';
@@ -1010,13 +1011,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     return;
   }
 
-  const adminAuth = await verifyAdminRequest(req);
-  if (!adminAuth.ok) {
-    res.status(403).json({
-      ok: false,
-      errorCode: 'admin_required',
-      messageAr: 'الواجهة دي للأدمن بس — سجّل دخول بحساب الأدمن وحاول تاني.',
-    });
+  const adminAuth = await verifyAdminRequest(req).catch(() => null);
+  if (!adminAuth?.ok) {
+    // Uniform Stage 1 admin-auth failure (admin-guard shape):
+    // 401 admin_session_required, owner address never named.
+    const failure = adminAuthFailure(req);
+    res.status(failure.status).json(failure.body);
     return;
   }
 

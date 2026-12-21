@@ -27,6 +27,7 @@ import {
 import { enforceRateLimit, isHoneypotTripped } from '../rate-limit.ts';
 import { enforceTurnstile } from '../turnstile.ts';
 import { normalizeEmail, normalizePhoneEg, normalizeSlug } from '../normalize.ts';
+import { getStoreUrl } from '../siteUrl.ts';
 
 export const ABUSE_CATEGORIES = [
   'fraud',
@@ -168,7 +169,7 @@ export default async function handler(
         reporter_email: reporterEmail || null,
         reporter_phone: reporterPhone || null,
         // Server-constructed canonical store URL — never client junk.
-        page_url: `https://sketchorder.vercel.app/#/store/${subdomain}`,
+        page_url: getStoreUrl(subdomain),
         status: 'new',
       }),
     },

@@ -52,7 +52,7 @@ export function normalizeEmail(raw: unknown): string {
 /**
  * Canonical store slug from anything a client might paste: bare slug,
  * 'My Shop', 'my_shop', a full store URL (hash route or subdomain),
- * or 'slug.sketchorder.vercel.app'. Returns '' when nothing slug-like
+ * or 'slug.<site-host>'. Returns '' when nothing slug-like
  * survives. Never invents characters: spaces/underscores become '-',
  * other punctuation is dropped, runs of '-' collapse.
  */
@@ -60,9 +60,9 @@ export function normalizeSlug(raw: unknown): string {
   if (typeof raw !== 'string') return '';
   let s = raw.trim().toLowerCase();
   if (!s) return '';
-  // Hash-route store link anywhere inside a pasted URL/text.
-  const hashStore = s.match(/#\/store\/(.+)$/);
-  if (hashStore) s = (hashStore[1] ?? '').split(/[?#]/)[0] ?? '';
+  // Clean or legacy hash store link anywhere inside a pasted URL/text.
+  const inPath = s.match(/(?:#)?\/store\/(.+)$/);
+  if (inPath) s = (inPath[1] ?? '').split(/[?#]/)[0] ?? '';
   else {
     s = s.replace(/^https?:\/\//, '');
     // subdomain form: <slug>.sketchorder.* / <slug>.store

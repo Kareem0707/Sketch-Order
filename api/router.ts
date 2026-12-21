@@ -7,6 +7,8 @@ import type { ApiRequest, ApiResponse } from './_lib/server.ts';
 import adminChangePassword from './_lib/handlers/admin-change-password.ts';
 import adminLogin from './_lib/handlers/admin-login.ts';
 import adminLogout from './_lib/handlers/admin-logout.ts';
+import adminSession from './_lib/handlers/admin-session.ts';
+import adminData from './_lib/handlers/admin-data.ts';
 import adminOrders from './_lib/handlers/admin-orders.ts';
 import adminPlanUpgrades from './_lib/handlers/admin-plan-upgrades.ts';
 import adminSettings from './_lib/handlers/admin-settings.ts';
@@ -28,6 +30,8 @@ import ordersSubmit from './_lib/handlers/orders-submit.ts';
 import ordersTrack from './_lib/handlers/orders-track.ts';
 import ordersUploadReceipt from './_lib/handlers/orders-upload-receipt.ts';
 import planUpgradeSubmit from './_lib/handlers/plan-upgrade-submit.ts';
+import portalStores from './_lib/handlers/portal-stores.ts';
+import platformPaymentSettings from './_lib/handlers/platform-payment-settings.ts';
 import referral from './_lib/handlers/referral.ts';
 import sanitizeLookup from './_lib/handlers/sanitize-lookup.ts';
 import storeCheckout from './_lib/handlers/store-checkout.ts';
@@ -36,10 +40,13 @@ import supportSend from './_lib/handlers/support-send.ts';
 import storeReportAbuse from './_lib/handlers/store-report-abuse.ts';
 import supportUpload from './_lib/handlers/support-upload.ts';
 import telemetry from './_lib/handlers/telemetry.ts';
+import sitemap from './_lib/handlers/sitemap.ts';
+import robots from './_lib/handlers/robots.ts';
 import templateLike from './_lib/handlers/template-like.ts';
 import userSaveState from './_lib/handlers/user-save-state.ts';
 import userSync from './_lib/handlers/user-sync-route.ts';
 import { AI_AGENT_ROUTES } from './_lib/ai-agent.ts';
+import { transitionSiteOrigins } from './_lib/siteUrl.ts';
 
 type Handler = (req: ApiRequest, res: ApiResponse) => Promise<void>;
 
@@ -47,6 +54,8 @@ export const ROUTES: Record<string, Handler> = {
   'admin/change-password': adminChangePassword,
   'admin/login': adminLogin,
   'admin/logout': adminLogout,
+  'admin/session': adminSession,
+  'admin/data': adminData,
   'admin/orders': adminOrders,
   'admin/plan-upgrades': adminPlanUpgrades,
   'admin/settings': adminSettings,
@@ -61,6 +70,10 @@ export const ROUTES: Record<string, Handler> = {
   'cron/maintenance': cronMaintenance,
   'custom-quote-inquiry': customQuoteInquiry,
   health,
+  // Stage 3 M3: /sitemap.xml + /robots.txt rewrite here with
+  // __route=sitemap|robots (also reachable as /api/sitemap).
+  sitemap,
+  robots,
   'merchant/order-status': merchantOrderStatus,
   'notify-admin-order': notifyAdminOrder,
   'orders/resend': ordersResend,
@@ -68,6 +81,8 @@ export const ROUTES: Record<string, Handler> = {
   'orders/track': ordersTrack,
   'orders/upload-receipt': ordersUploadReceipt,
   'plan-upgrade/submit': planUpgradeSubmit,
+  'portal/stores': portalStores,
+  'platform/payment-settings': platformPaymentSettings,
   referral,
   'sanitize-lookup': sanitizeLookup,
   'store/checkout': storeCheckout,
@@ -83,12 +98,20 @@ export const ROUTES: Record<string, Handler> = {
 };
 
 export function routePathOf(req: ApiRequest & { url?: string }): string {
+  // Stage 3 M3: /sitemap.xml + /robots.txt arrive as __route=…;
+  // every /api/* route arrives as __path=… (vercel.json rewrites).
+  const fromRoute = req.query?.__route;
+  const routeRaw = Array.isArray(fromRoute) ? fromRoute[0] ?? '' : fromRoute ?? '';
+  if (routeRaw) return routeRaw.replace(/^\/+|\/+$/g, '').toLowerCase();
   const fromQuery = req.query?.__path;
   let raw = Array.isArray(fromQuery) ? fromQuery[0] ?? '' : fromQuery ?? '';
   if (!raw && req.url) {
     try {
       const u = new URL(req.url, 'http://localhost');
-      raw = u.searchParams.get('__path') ?? u.pathname.replace(/^\/api\//, '');
+      raw =
+        u.searchParams.get('__route') ??
+        u.searchParams.get('__path') ??
+        u.pathname.replace(/^\/api\//, '');
       // Backfill query for handlers (track/messages/conversations)
       // when the platform only populated req.url.
       if (!req.query || Object.keys(req.query).length === 0) {
@@ -103,10 +126,9 @@ export function routePathOf(req: ApiRequest & { url?: string }): string {
 // only; localhost (any port) is honoured outside production so
 // local dev keeps working. Same-origin requests need no CORS
 // headers at all; these exist for the www/apex pair and dev.
-const CORS_ORIGINS = new Set([
-  'https://sketchorder.vercel.app',
-  'https://www.sketchorder.vercel.app',
-]);
+// Configured origin pair + pre-cutover default pair (siteUrl.ts),
+// so the domain flip never breaks the apex/www credentialed pair.
+const CORS_ORIGINS = new Set(transitionSiteOrigins());
 
 function corsOrigin(req: ApiRequest): string | null {
   const raw = req.headers.origin;
@@ -136,10 +158,18 @@ export default async function handler(
   const origin = corsOrigin(req);
   if (origin) {
     res.setHeader('Access-Control-Allow-Origin', origin);
+    // Stage 1 M5: admin auth rides the HttpOnly cookie, so the
+    // apex/www pair needs credentialed CORS (exact origin above,
+    // never '*'). x-admin-session is gone with the header proof.
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader(
       'Access-Control-Allow-Headers',
-      'Content-Type, Authorization, x-admin-session, x-google-credential, x-turnstile-token',
+      'Content-Type, Authorization, x-google-credential, x-turnstile-token',
+    );
+    res.setHeader(
+      'Access-Control-Expose-Headers',
+      'X-RateLimit-Limit, X-RateLimit-Remaining, X-RateLimit-Reset, Retry-After',
     );
     res.setHeader('Access-Control-Max-Age', '600');
   }
@@ -159,7 +189,10 @@ export default async function handler(
     });
     return;
   }
-  if (req.query) delete req.query.__path;
+  if (req.query) {
+    delete req.query.__path;
+    delete req.query.__route;
+  }
   try {
     await target(req, res);
   } catch (err) {

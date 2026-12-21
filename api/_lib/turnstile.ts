@@ -1,34 +1,41 @@
-// Sketch Order — Module 1 Cloudflare Turnstile server verification.
+// Sketch Order — Cloudflare Turnstile server verification (Stage 1,
+// 2026-12-21: fail-closed, no rollout knob).
 //
 // Contract:
-//   - No TURNSTILE_SECRET_KEY  -> not configured, every check passes
-//     (honeypot + durable rate limits carry the anti-bot load, as
-//     before). The client widget likewise renders nothing without
-//     VITE_TURNSTILE_SITE_KEY; configure the pair together.
-//   - Secret set               -> FAIL CLOSED for enforced actions:
-//     missing / invalid / expired / wrong-action / wrong-hostname
-//     tokens and siteverify outages all reject. There is no
-//     "Cloudflare down, let everyone in" path.
-//   - TURNSTILE_ENFORCE rollout knob (only read when secret is set):
-//       unset | '1' | 'on' | 'all' | 'enforce' -> enforce every action
-//       '0' | 'off' | 'monitor'                 -> verify + log only,
-//                                                  never block (rollout
-//                                                  observation mode)
-//       'admin_login,order_submit,…'            -> enforce ONLY the
-//                                                  listed actions,
-//                                                  monitor the rest
-//     Unknown values fail closed to enforce-all (a typo must never
-//     silently disable the captcha).
+//   - Every protected action is ALWAYS enforced. TURNSTILE_ENFORCE
+//     is no longer read: no env value ('0', 'monitor', an action
+//     list, …) can downgrade or disable verification.
+//   - TURNSTILE_SECRET_KEY missing -> REJECT in production
+//     (VERCEL_ENV=production or NODE_ENV=production) and also when
+//     the environment is unknown/ambiguous (fail closed). The ONLY
+//     pass-without-secret path is an explicitly non-production
+//     environment (VERCEL_ENV or NODE_ENV = development/test/
+//     preview, with neither signalling production) so local dev
+//     without keys still works. Note Vercel preview functions run
+//     NODE_ENV=production, so previews fail closed without a secret.
+//   - Secret set -> missing / invalid / expired / wrong-action /
+//     wrong-hostname tokens and siteverify outages all reject.
+//     There is no "Cloudflare down, let everyone in" path.
 //
 // Verification checks beyond siteverify success:
-//   - action must equal the expected action (a token minted for the
-//     support form cannot be replayed against admin login)
-//   - hostname must be a Sketch Order host (apex/www, localhost
-//     outside production, plus TURNSTILE_ALLOWED_HOSTNAMES extras
-//     for a future custom domain)
-//   - challenge_ts freshness: solved within the last 5 minutes and
-//     not from the future (token replay window)
-//   - siteverify call capped at 4500ms; timeout = reject
+//   - action must equal the expected action exactly (a token minted
+//     for the support form cannot be replayed against admin login)
+//   - hostname must be exactly one of the known site hosts
+//     (configured + pre-cutover default + future apex, each with its
+//     www twin — api/_lib/siteUrl.ts knownSiteHosts; plus
+//     localhost/127.0.0.1 only in an
+//     explicitly non-production environment). There is NO env
+//     hostname extension: TURNSTILE_ALLOWED_HOSTNAMES is not read,
+//     so nothing can widen the production allowlist.
+//   - challenge_ts freshness: solved within the last 300 seconds,
+//     at most 60s of future clock skew tolerated
+//   - siteverify call capped at 4500ms via fetchWithTimeout
+//     (AbortController); timeout = reject
+//
+// Failure body (exact, every protected endpoint):
+//   403 { ok:false, code:'turnstile_failed', messageAr:'…' }
+//   `errorCode:'turnstile_failed'` is included alongside `code`
+//   with the same value for existing clients that read errorCode.
 import { randomUUID } from 'node:crypto';
 import {
   env,
@@ -37,6 +44,7 @@ import {
   type ApiRequest,
   type ApiResponse,
 } from './server.ts';
+import { knownSiteHosts } from './siteUrl.ts';
 
 export type TurnstileAction =
   | 'admin_login'
@@ -47,7 +55,10 @@ export type TurnstileAction =
   | 'order_track'
   | 'store_checkout'
   | 'abuse_report'
-  | 'brand_preview_ai';
+  | 'brand_preview_ai'
+  | 'receipt_upload'
+  | 'support_upload'
+  | 'brand_preview_upload';
 
 export const TURNSTILE_ACTIONS: readonly TurnstileAction[] = [
   'admin_login',
@@ -59,10 +70,13 @@ export const TURNSTILE_ACTIONS: readonly TurnstileAction[] = [
   'store_checkout',
   'abuse_report',
   'brand_preview_ai',
+  'receipt_upload',
+  'support_upload',
+  'brand_preview_upload',
 ];
 
 export const TURNSTILE_FAILED_AR =
-  'التحقق الأمني فشل — حدّث الصفحة وكمّل خانة التحقق وحاول تاني.';
+  'يرجى إتمام التحقق الأمني أولاً ثم المحاولة مرة أخرى.';
 
 const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const SITEVERIFY_TIMEOUT_MS = 4500;
@@ -78,59 +92,66 @@ export interface TurnstileStatus {
    *  every project env var for functions too) — presence only. */
   siteKeyConfigured: boolean;
   mode: TurnstileEnforceMode;
-  /** Actions currently blocking on failure (empty in monitor/off). */
+  /** Actions currently blocking on failure: every action, except
+   *  in the explicit-non-production/no-secret dev pass ('off'). */
   enforcedActions: TurnstileAction[];
   allowedHostnames: string[];
 }
 
 const secret = (): string => (env().TURNSTILE_SECRET_KEY || '').trim();
 
-function allowedHostnames(): string[] {
-  const hosts = new Set(['sketchorder.vercel.app', 'www.sketchorder.vercel.app']);
-  const extra = (env().TURNSTILE_ALLOWED_HOSTNAMES || '')
-    .split(',')
-    .map((h) => h.trim().toLowerCase())
-    .filter(Boolean);
-  for (const h of extra) hosts.add(h);
+/** Production if either signal says so. */
+function isProduction(): boolean {
   const e = env();
-  const isProd = e.VERCEL_ENV === 'production' || e.NODE_ENV === 'production';
-  if (!isProd) {
-    hosts.add('localhost');
-    hosts.add('127.0.0.1');
-  }
-  return [...hosts];
+  return e.VERCEL_ENV === 'production' || e.NODE_ENV === 'production';
 }
 
-/** Resolve the rollout knob for one action. */
-export function turnstileEnforcedFor(action: TurnstileAction): boolean {
-  if (!secret()) return false;
-  const raw = (env().TURNSTILE_ENFORCE || '').trim().toLowerCase();
-  if (!raw || raw === '1' || raw === 'on' || raw === 'all' || raw === 'enforce' || raw === 'true') {
-    return true;
+/**
+ * Explicitly non-production: a positive dev/test/preview signal AND
+ * no production signal. Unknown/ambiguous env is NOT non-prod, so
+ * a missing secret there fails closed.
+ */
+function isExplicitlyNonProduction(): boolean {
+  if (isProduction()) return false;
+  const e = env();
+  const nonProd = new Set(['development', 'test', 'preview']);
+  return nonProd.has(e.VERCEL_ENV ?? '') || nonProd.has(e.NODE_ENV ?? '');
+}
+
+/** The only pass-without-verification path: local dev, no secret. */
+function devPassWithoutSecret(): boolean {
+  return !secret() && isExplicitlyNonProduction();
+}
+
+function allowedHostnames(): string[] {
+  const hosts = knownSiteHosts();
+  if (isExplicitlyNonProduction()) {
+    hosts.push('localhost', '127.0.0.1');
   }
-  if (raw === '0' || raw === 'off' || raw === 'monitor' || raw === 'false') {
-    return false;
-  }
-  const listed = raw.split(',').map((s) => s.trim()).filter(Boolean);
-  const known = listed.filter((s) =>
-    (TURNSTILE_ACTIONS as readonly string[]).includes(s),
-  );
-  // A list with no recognizable action is a typo -> fail closed.
-  if (!known.length) return true;
-  return known.includes(action);
+  return hosts;
+}
+
+/**
+ * Every protected action always blocks on failure, regardless of
+ * TURNSTILE_ENFORCE (no longer read). The sole exception is the
+ * explicit-non-production dev pass when no secret is configured.
+ */
+export function turnstileEnforcedFor(_action: TurnstileAction): boolean {
+  return !devPassWithoutSecret();
 }
 
 /** Admin security-card status (booleans/names only, never values). */
 export function turnstileStatus(): TurnstileStatus {
-  const configured = Boolean(secret());
-  const enforcedActions = configured
-    ? TURNSTILE_ACTIONS.filter((a) => turnstileEnforcedFor(a))
-    : [];
+  const devPass = devPassWithoutSecret();
   return {
-    secretConfigured: configured,
+    secretConfigured: Boolean(secret()),
     siteKeyConfigured: Boolean((env().VITE_TURNSTILE_SITE_KEY || '').trim()),
-    mode: !configured ? 'off' : enforcedActions.length ? 'enforce' : 'monitor',
-    enforcedActions,
+    // Truthful: 'enforce' whenever failures block — including a
+    // missing secret in production/unknown env. 'off' only for the
+    // explicit-non-production dev pass. 'monitor' no longer exists
+    // as a runtime state (kept in the type for shape compat).
+    mode: devPass ? 'off' : 'enforce',
+    enforcedActions: devPass ? [] : [...TURNSTILE_ACTIONS],
     allowedHostnames: allowedHostnames(),
   };
 }
@@ -170,9 +191,10 @@ function extractToken(
  * turnstileToken / cf-turnstile-response, or x-turnstile-token
  * header for GET routes like order_track).
  *
- * Returns ok:true when unconfigured, when the action is in monitor
- * mode (failure logged), or when verification fully passes.
- * Enforced + any failure -> ok:false (fail closed).
+ * Returns ok:true only when verification fully passes, or in the
+ * explicit-non-production dev pass (no secret configured). Any
+ * failure — including a missing secret in production or an
+ * unknown environment — returns ok:false (fail closed).
  */
 export async function verifyTurnstileToken(
   req: ApiRequest,
@@ -180,17 +202,23 @@ export async function verifyTurnstileToken(
   action: TurnstileAction,
 ): Promise<TurnstileVerdict> {
   const key = secret();
-  if (!key) return { ok: true, enforced: false, reason: 'not_configured' };
-  const enforced = turnstileEnforcedFor(action);
+  if (!key) {
+    if (isExplicitlyNonProduction()) {
+      return { ok: true, enforced: false, reason: 'dev_no_secret' };
+    }
+    console.warn(
+      `[turnstile] action=${action} result=fail reason=secret_missing enforced=true`,
+    );
+    return { ok: false, enforced: true, reason: 'secret_missing' };
+  }
+  const enforced = true;
   const verdict = (ok: boolean, reason: string): TurnstileVerdict => {
     if (!ok) {
-      // Monitor mode still verifies so rollout problems surface in
-      // logs before enforcement is switched on for the action.
       console.warn(
         `[turnstile] action=${action} result=fail reason=${reason} enforced=${enforced}`,
       );
     }
-    return { ok: ok || !enforced, enforced, reason };
+    return { ok, enforced, reason };
   };
 
   const token = extractToken(req, body);
@@ -247,10 +275,13 @@ export async function verifyTurnstileToken(
 }
 
 /**
- * Handler guard: verify and, on enforced failure, answer the
- * standard 403 captcha shape. Returns true when the handler may
- * proceed. `extra` merges route-specific fields (stage/code/…)
- * into the error body.
+ * Handler guard: verify and, on failure, answer the exact 403
+ * shape { ok:false, code:'turnstile_failed', messageAr } (plus
+ * errorCode with the same value for client compat). Returns true
+ * when the handler may proceed. `extra` merges route-specific
+ * fields (e.g. orders:[]) into the error body but can never
+ * override ok/code/errorCode/messageAr — legacy callers passing
+ * code:'captcha_failed' therefore still emit the exact shape.
  */
 export async function enforceTurnstile(
   req: ApiRequest,
@@ -262,10 +293,11 @@ export async function enforceTurnstile(
   const verdict = await verifyTurnstileToken(req, body, action);
   if (verdict.ok) return true;
   res.status(403).json({
-    ok: false,
-    errorCode: 'captcha_failed',
-    messageAr: TURNSTILE_FAILED_AR,
     ...extra,
+    ok: false,
+    code: 'turnstile_failed',
+    errorCode: 'turnstile_failed',
+    messageAr: TURNSTILE_FAILED_AR,
   });
   return false;
 }

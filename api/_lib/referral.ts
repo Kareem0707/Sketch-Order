@@ -43,7 +43,7 @@ import {
   referralMilestonesEarned,
   type ReferralRewardType,
 } from '../../config/referral.ts';
-import { isPlatformAdminEmail } from '../../config/admin-auth.ts';
+import { isAdminOwnerEmail } from './admin-owner.ts';
 import {
   fetchRowsByEmail,
   str,
@@ -641,7 +641,7 @@ export async function referralStatusForOwner(
 ): Promise<ReferralStatus> {
   const email = normalizeEmail(rawEmail);
   const canonical = canonicalizeEmail(rawEmail);
-  const isAdmin = isPlatformAdminEmail(email);
+  const isAdmin = isAdminOwnerEmail(email);
   // SEC-9: a Gmail-alias sign-in still finds the owner's stores —
   // fetch by the raw normalized email AND its canonical form, and
   // (post-Wave-2 SQL) by the generated owner_canonical_email column.

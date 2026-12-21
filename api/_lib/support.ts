@@ -21,32 +21,28 @@
 //     (existence, size, content-type) before a message may
 //     reference them — a client cannot attach someone else's file
 //     or lie about size/mime.
-//   * Admin side is kelshafie8743@gmail.com ONLY (the authorized
-//     owner email from the secret gate), verified through
-//     auth-verify.ts verifyAdminRequest (Supabase JWT or the
-//     x-admin-session secret naming that email), with the Google
-//     credential from the gate session as a second proof of the
-//     same email. The other platform admin email does NOT pass.
+//   * Admin side is the ADMIN_OWNER_EMAIL owner ONLY, verified
+//     through auth-verify.ts verifyAdminRequest — the HttpOnly
+//     sketch_admin_session cookie and nothing else (Stage 1 M5).
+//     No Supabase JWT, no Google credential, no header token:
+//     those are login/merchant proofs, never admin access.
 import { randomUUID } from 'node:crypto';
 import {
   EMAIL_RE,
-  SITE_URL,
   dbError,
   esc,
   fetchWithTimeout,
-  header,
   str,
   supabaseRest,
-  verifyUser,
   withTimeoutAbortable,
   type ApiRequest,
   type SupabaseConfig,
 } from './server.ts';
 import { verifyAdminRequest } from './auth-verify.ts';
 import { sendNotificationEmail } from './email.ts';
+import { getAdminGateUrl } from './siteUrl.ts';
 
 export const SUPPORT_BUCKET = 'support-attachments';
-export const SUPPORT_ADMIN_EMAIL = 'kelshafie8743@gmail.com';
 export const MAX_ATTACHMENTS = 4;
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024; // 10MB, matches bucket limit
 export const MAX_BODY_CHARS = 4000;
@@ -159,10 +155,12 @@ export function normalizeStatus(v: unknown): SupportStatus | null {
 
 /** Deep link into the admin support inbox, focused on one thread. */
 export const adminSupportUrl = (conversationId: string): string =>
-  `${SITE_URL}/#/secret-admin?tab=support&conv=${encodeURIComponent(conversationId)}`;
+  getAdminGateUrl({ tab: 'support', conv: conversationId });
 
 // ---------------------------------------------------------------------------
-// Admin gate: kelshafie8743@gmail.com ONLY.
+// Admin gate: cookie ONLY via auth-verify verifyAdminRequest
+// (Stage 1 M5). The owner is whoever ADMIN_OWNER_EMAIL names
+// server-side; no address is hardcoded or returned to clients.
 // ---------------------------------------------------------------------------
 export type SupportAdminResult =
   | { ok: true; email: string; via: string }
@@ -170,61 +168,22 @@ export type SupportAdminResult =
 
 export async function verifySupportAdmin(
   req: ApiRequest,
-  body?: Record<string, unknown> | null,
+  _body?: Record<string, unknown> | null,
 ): Promise<SupportAdminResult> {
-  // 1) Canonical path: auth-verify verifyAdminRequest (Supabase JWT
-  //    for a platform admin, or x-admin-session naming the admin).
-  //    Support narrows it to the ONE authorized owner email.
-  try {
-    const result = await verifyAdminRequest(req);
-    if (result.ok && result.email === SUPPORT_ADMIN_EMAIL) {
-      return { ok: true, email: result.email, via: result.via };
-    }
-    if (result.ok && result.email && result.email !== SUPPORT_ADMIN_EMAIL) {
-      // A real platform admin, but not the support owner. Still try
-      // the Google proof below — Kareem may hold the Supabase
-      // session under one email and the gate Google session under
-      // kelshafie8743 — before refusing.
-    }
-  } catch {
-    // Fall through to the Google proof; never fail open.
+  // `_body` is accepted for call-site compatibility only: a Google
+  // credential / email in the body is NOT an admin proof any more.
+  const result = await verifyAdminRequest(req).catch(() => null);
+  if (result?.ok) {
+    return { ok: true, email: result.email, via: result.via };
   }
-
-  // 2) Google credential from the secret-gate session (header or
-  //    body), verified against Google tokeninfo by verifyUser.
-  //    The Authorization header is stripped for this check so a
-  //    Supabase JWT for the other admin email cannot shadow it.
-  const credential =
-    header(req, 'x-google-credential') ||
-    str(body?.credential ?? body?.googleCredential, 4000);
-  if (credential) {
-    const googleOnlyReq: ApiRequest = {
-      method: req.method,
-      headers: { ...req.headers, authorization: '', 'x-google-credential': credential },
-      query: req.query,
-    };
-    const user = await verifyUser(googleOnlyReq, { credential }).catch(() => null);
-    if (user && user.email === SUPPORT_ADMIN_EMAIL) {
-      return { ok: true, email: user.email, via: 'google-credential' };
-    }
-  }
-
-  const hasCredentials = Boolean(
-    header(req, 'authorization') || header(req, 'x-admin-session') || credential,
-  );
-  return hasCredentials
-    ? {
-        ok: false,
-        status: 403,
-        errorCode: 'support_admin_required',
-        messageAr: `رسائل الدعم متاحة لحساب ${SUPPORT_ADMIN_EMAIL} بس — سجّل دخول الأدمن بالحساب ده وحاول تاني.`,
-      }
-    : {
-        ok: false,
-        status: 401,
-        errorCode: 'admin_session_required',
-        messageAr: 'مفيش جلسة أدمن نشطة — سجّل دخول الأدمن الأول وحاول تاني.',
-      };
+  // Uniform 401, same body as every other /api/admin/* route; the
+  // owner address is never named in the response.
+  return {
+    ok: false,
+    status: 401,
+    errorCode: 'admin_session_required',
+    messageAr: 'مفيش جلسة أدمن نشطة — سجّل دخول الأدمن الأول وحاول تاني.',
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -576,7 +535,7 @@ export const messagePreview = (body: string, attachments: SupportAttachment[]): 
 //             service connected to sketchorder.eg@gmail.com,
 //             from_name 'Sketch Order', reply_to the customer
 //             email when valid.
-//   SECONDARY Resend copy -> karimo07zsc@gmail.com ONLY (no
+//   SECONDARY Resend copy -> the OWNER_COPY_EMAIL recipient ONLY (no
 //             Resend attempt to the primary), From name
 //             'Sketch Order', reply_to the customer when valid.
 // ---------------------------------------------------------------------------

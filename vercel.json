@@ -1,47 +1,31 @@
 {
   "rewrites": [
     {
+      "source": "/sitemap.xml",
+      "destination": "/api/router?__route=sitemap"
+    },
+    {
+      "source": "/robots.txt",
+      "destination": "/api/router?__route=robots"
+    },
+    {
       "source": "/api/(.*)",
       "destination": "/api/router?__path=$1"
     },
     {
-      "source": "/templates",
+      "source": "/api",
+      "destination": "/api/router?__path="
+    },
+    {
+      "source": "/([tT][eE][mM][pP][lL][aA][tT][eE][sS]|[sS][tT][uU][dD][iI][oO]|[tT][rR][aA][cC][kK]|[tT][eE][rR][mM][sS]|[pP][rR][iI][vV][aA][cC][yY]|[fF][aA][vV][oO][rR][iI][tT][eE][sS]|[sS][eE][cC][rR][eE][tT]-[aA][dD][mM][iI][nN]|[aA][dD][mM][iI][nN]-[vV][aA][uU][lL][tT]|[aA][dD][mM][iI][nN]|[pP][oO][rR][tT][aA][lL]|[dD][eE][mM][oO])/?",
       "destination": "/index.html"
     },
     {
-      "source": "/studio",
+      "source": "/([tT][eE][mM][pP][lL][aA][tT][eE][sS])/([fF][aA][vV][oO][rR][iI][tT][eE][sS])/?",
       "destination": "/index.html"
     },
     {
-      "source": "/privacy",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/terms",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/track",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/admin",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/portal",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/portal/:path*",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/store/:path+",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/demo/:path+",
+      "source": "/([sS][tT][oO][rR][eE]|[dD][eE][mM][oO]|[pP][oO][rR][tT][aA][lL])/([a-zA-Z0-9][a-zA-Z0-9-]*)/?",
       "destination": "/index.html"
     }
   ],
@@ -51,7 +35,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-mH6fX6W/lXeoc61A3IGxotk+wWjhzMAVw8n3uhzVkCo=' https://accounts.google.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.emailjs.com https://accounts.google.com https://oauth2.googleapis.com https://challenges.cloudflare.com https://fonts.googleapis.com https://fonts.gstatic.com https://dns.google; frame-src https://accounts.google.com https://challenges.cloudflare.com https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self' blob:; manifest-src 'self'; media-src 'self' blob: https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self' 'sha256-mH6fX6W/lXeoc61A3IGxotk+wWjhzMAVw8n3uhzVkCo=' 'sha256-Q1FCUFmJkEE9W0C2xPwof6FwRxw4/RcjKz9/9YolFno=' https://accounts.google.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://images.pexels.com https://images.unsplash.com https://cdn.pixabay.com https://thumb.wikimedia.org https://upload.wikimedia.org https://live.staticflickr.com https://res.cloudinary.com https://api.dicebear.com https://lh3.googleusercontent.com https://lztlwvpkenouovafsvzq.supabase.co https:; connect-src 'self' blob: https://lztlwvpkenouovafsvzq.supabase.co wss://lztlwvpkenouovafsvzq.supabase.co https://challenges.cloudflare.com https://accounts.google.com https://api.emailjs.com https://dns.google; frame-src https://accounts.google.com https://challenges.cloudflare.com https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; manifest-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
         },
         {
           "key": "X-Content-Type-Options",
@@ -76,6 +60,10 @@
         {
           "key": "Cross-Origin-Opener-Policy",
           "value": "same-origin-allow-popups"
+        },
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "same-origin"
         }
       ]
     },
@@ -107,11 +95,20 @@
       ]
     },
     {
-      "source": "/site.webmanifest",
+      "source": "/sitemap.xml",
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "no-cache"
+          "value": "public, s-maxage=3600, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
+      "source": "/robots.txt",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, s-maxage=3600, stale-while-revalidate=86400"
         }
       ]
     },
@@ -125,20 +122,140 @@
       ]
     },
     {
-      "source": "/brand/(.*)",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=604800, stale-while-revalidate=86400"
-        }
-      ]
-    },
-    {
       "source": "/index.html",
       "headers": [
         {
           "key": "Cache-Control",
           "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/site.webmanifest",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        },
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "cross-origin"
+        }
+      ]
+    },
+    {
+      "source": "/brand/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800, stale-while-revalidate=86400"
+        },
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "cross-origin"
+        }
+      ]
+    },
+    {
+      "source": "/.well-known/security.txt",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
+      ]
+    },
+    {
+      "source": "/og-image.png",
+      "headers": [
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "cross-origin"
+        }
+      ]
+    },
+    {
+      "source": "/favicon.ico",
+      "headers": [
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "cross-origin"
+        }
+      ]
+    },
+    {
+      "source": "/favicon.png",
+      "headers": [
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "cross-origin"
+        }
+      ]
+    },
+    {
+      "source": "/favicon-32x32.png",
+      "headers": [
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "cross-origin"
+        }
+      ]
+    },
+    {
+      "source": "/favicon-48x48.png",
+      "headers": [
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "cross-origin"
+        }
+      ]
+    },
+    {
+      "source": "/apple-touch-icon.png",
+      "headers": [
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "cross-origin"
+        }
+      ]
+    },
+    {
+      "source": "/icon-192.png",
+      "headers": [
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "cross-origin"
+        }
+      ]
+    },
+    {
+      "source": "/icon-512.png",
+      "headers": [
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "cross-origin"
+        }
+      ]
+    },
+    {
+      "source": "/icon-maskable-192.png",
+      "headers": [
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "cross-origin"
+        }
+      ]
+    },
+    {
+      "source": "/icon-maskable-512.png",
+      "headers": [
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "cross-origin"
         }
       ]
     }

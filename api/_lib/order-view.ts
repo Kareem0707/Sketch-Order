@@ -4,6 +4,7 @@
 // carries receipt data/paths, transaction refs, admin notes, or raw
 // store_config — only what the customer surfaces render.
 import { str } from './server.ts';
+import { getStoreUrl } from './siteUrl.ts';
 import { maskEmail, maskPhone, normalizeEmail, normalizeOrderCode, normalizeSlug } from './normalize.ts';
 
 export type OrderLifecycle = 'pending' | 'approved' | 'rejected' | 'archived';
@@ -161,7 +162,7 @@ export function sanitizedOrder(
     createdAt: str(website?.created_at, 60) || str(admin?.created_at, 60) || null,
     approvedAt: str(website?.approved_at, 60) || str(store?.approved_at, 60) || null,
     storeLive,
-    storeUrl: slug ? `https://sketchorder.vercel.app/#/store/${slug}` : null,
+    storeUrl: slug ? getStoreUrl(slug) : null,
     timeline: timelineFor(status, storeLive),
     ...(opts.masked
       ? { emailMasked: email ? maskEmail(email) : '', phoneMasked: phone ? maskPhone(phone) : '' }
@@ -181,7 +182,7 @@ export function sanitizedStore(row: Row): SanitizedStore | null {
     isLive,
     plan: str(row.plan_tier, 40),
     templateId: str(row.template_id, 80),
-    storeUrl: `https://sketchorder.vercel.app/#/store/${slug}`,
+    storeUrl: getStoreUrl(slug),
     createdAt: str(row.created_at, 60) || null,
     approvedAt: str(row.approved_at, 60) || null,
   };

@@ -6,7 +6,7 @@
 //   - Subject:  طلب متجر جديد #SK-XXXXXX — <brand> (<amount>)
 //               إعادة إرسال طلب متجر #SK-XXXXXX — <brand> (<amount>)
 //   - Top CTA (above the table): فتح الطلب في لوحة الأدمن ->
-//     https://sketchorder.vercel.app/#/secret-admin?tab=orders&order=CODE
+//     <SITE_URL>/secret-admin?tab=orders&order=CODE
 //     plus a WhatsApp button for the customer.
 //   - Full field table (customer, whatsapp, email, governorate,
 //     store + slug + store URL, plan, template, payment, amount /
@@ -22,7 +22,7 @@
 //     PRIMARY EmailJS from sketchorder.eg@gmail.com (from_name
 //     'Sketch Order', reply_to customer) to the admin notification
 //     email, template variables carrying receipt link/details;
-//     SECONDARY Resend copy to karimo07zsc@gmail.com ONLY until a
+//     SECONDARY Resend copy to the OWNER_COPY_EMAIL recipient ONLY until a
 //     domain is verified, receipt CID attached, reply_to customer.
 //
 // buildAdminOrderEmail() is pure (fixture-tested); only
@@ -36,7 +36,8 @@ import {
   type EmailAttachment,
   type EmailResult,
 } from './email.ts';
-import { SITE_URL, adminOrderUrl, esc, str, waLink } from './server.ts';
+import { adminOrderUrl, esc, str, waLink } from './server.ts';
+import { getStoreUrl, siteUrl } from './siteUrl.ts';
 
 export const RECEIPT_CONTENT_ID = 'transfer-receipt';
 
@@ -145,7 +146,7 @@ export function buildAdminOrderEmail(input: AdminOrderEmailInput): BuiltAdminOrd
   const orderCode = str(input.orderCode, 40).toUpperCase();
   const brandName = str(input.brandName, 120) || 'متجر جديد';
   const subdomain = str(input.subdomain, 63).toLowerCase();
-  const storeUrl = subdomain ? `${SITE_URL}/#/store/${subdomain}` : SITE_URL;
+  const storeUrl = subdomain ? getStoreUrl(subdomain) : siteUrl();
   const adminUrl = adminOrderUrl(orderCode);
   const whatsappUrl = waLink(input.whatsapp || '');
   const amount = amountLabel(input.amount);
@@ -226,7 +227,7 @@ ${
 }
 <div style="padding:18px 24px 22px;text-align:center">
 <a href="${esc(adminUrl)}" style="color:#C2410C;font-weight:900;text-decoration:none">مراجعة الطلب واعتماده من لوحة الأدمن ←</a>
-<p style="margin:14px 0 0;color:#8A8F98;font-size:11px;line-height:1.7">الإشعار الأساسي بيتبعت عبر EmailJS من sketchorder.eg@gmail.com، ودي نسخة Resend الثانوية على karimo07zsc@gmail.com لحد ما يتوثق دومين إرسال خاص في Resend.</p>
+<p style="margin:14px 0 0;color:#8A8F98;font-size:11px;line-height:1.7">الإشعار الأساسي بيتبعت عبر EmailJS من sketchorder.eg@gmail.com، ودي نسخة Resend الثانوية على عنوان نسخة المالك لحد ما يتوثق دومين إرسال خاص في Resend.</p>
 </div>
 </div></body></html>`;
 
@@ -298,7 +299,7 @@ export interface AdminOrderEmailResult extends EmailResult {
 /**
  * Build + send via the 23:03 sender path: EmailJS primary from
  * sketchorder.eg@gmail.com + Resend secondary copy to
- * karimo07zsc@gmail.com with receipt CID — see _lib/email.ts.
+ * the OWNER_COPY_EMAIL recipient with receipt CID — see _lib/email.ts.
  * Never throws.
  */
 export async function sendAdminOrderEmail(

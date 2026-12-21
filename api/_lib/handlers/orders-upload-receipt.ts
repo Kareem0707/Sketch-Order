@@ -25,6 +25,7 @@ import {
   type ApiResponse,
 } from '../server.ts';
 import { enforceRateLimit, safeApiError } from '../rate-limit.ts';
+import { enforceTurnstile } from '../turnstile.ts';
 import {
   MAX_RECEIPT_BYTES,
   decodeBase64Upload,
@@ -56,6 +57,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const body = parseBody(req);
     if (!body) {
       res.status(400).json({ ok: false, errorCode: 'malformed', messageAr: 'بيانات الرفع مش سليمة.' });
+      return;
+    }
+    // Stage 1: unauthenticated upload — Turnstile action
+    // 'receipt_upload' (distinct from order_submit/store_checkout;
+    // tokens are single-use, the client mints one per upload).
+    if (!(await enforceTurnstile(req, res, body, 'receipt_upload'))) {
       return;
     }
 

@@ -16,7 +16,12 @@ import {
   type TurnstileAction,
 } from './turnstile.ts';
 
-export { checkDurableRateLimit } from './durable-rate-limit.ts';
+export {
+  checkDurableRateLimit,
+  checkDurableRateLimitStrict,
+  peekDurableRateLimit,
+  resetDurableRateLimit,
+} from './durable-rate-limit.ts';
 export { safeApiError } from './safe-error.ts';
 
 /**
@@ -30,6 +35,24 @@ export function clientIp(req: ApiRequest): string {
   const real = header(req, 'x-real-ip').trim();
   const ip = (forwarded || real || '').slice(0, 64);
   return /^[0-9a-fA-F.:]+$/.test(ip) ? ip : 'unknown';
+}
+
+/**
+ * Spoof-proof caller IP for ADMIN endpoints (Stage 1 S2): in
+ * production only Vercel's edge-set x-vercel-forwarded-for counts
+ * (plain x-forwarded-for is client-forgeable and would let an
+ * attacker rotate buckets at will). Outside production the plain
+ * headers are honoured so local dev/probes get distinct buckets.
+ * 'unknown' shares one bucket — limiting never switches off.
+ */
+export function trustedClientIp(req: ApiRequest): string {
+  const vercel = header(req, 'x-vercel-forwarded-for').split(',')[0]?.trim() ?? '';
+  if (/^[0-9a-fA-F:.]{3,45}$/.test(vercel)) return vercel.toLowerCase();
+  const e = env();
+  const isProd = e.VERCEL_ENV === 'production' || e.NODE_ENV === 'production';
+  if (isProd) return 'unknown';
+  const local = clientIp(req);
+  return local === 'unknown' ? 'unknown' : local.toLowerCase();
 }
 
 export interface EnforceRateLimitOptions {
@@ -77,6 +100,9 @@ export async function enforceRateLimit(
   res.setHeader('X-RateLimit-Limit', String(opts.limit));
   if (result.remaining >= 0) {
     res.setHeader('X-RateLimit-Remaining', String(result.remaining));
+  }
+  if (result.resetAtSec > 0) {
+    res.setHeader('X-RateLimit-Reset', String(result.resetAtSec));
   }
   if (result.allowed) return true;
   res.setHeader('Retry-After', String(result.retryAfterSec));

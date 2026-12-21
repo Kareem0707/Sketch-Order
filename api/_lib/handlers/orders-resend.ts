@@ -38,8 +38,9 @@
 // amountEgp/discountPct/etc. are ignored entirely.
 //
 // Auth (SEC-3): same-origin AND one of —
-//   * platform admin (verifyAdminRequest: HMAC session token or
-//     kelshafie8743 Supabase JWT), cooldown-exempt, or
+//   * platform admin (verifyAdminRequest: the HttpOnly
+//     sketch_admin_session cookie ONLY, Stage 1 M5),
+//     cooldown-exempt, or
 //   * the order owner: Supabase JWT verified via auth.getUser whose
 //     email matches the order's owner_email (website_orders.
 //     customer_email, else admin_orders.customer_email, else —
@@ -108,6 +109,7 @@ import {
   type SupabaseConfig,
 } from '../server.ts';
 import { verifyAdminRequest } from '../auth-verify.ts';
+import { adminSessionCookieValue } from '../admin-session.ts';
 import { enforceRateLimit } from '../rate-limit.ts';
 import { enforceTurnstile } from '../turnstile.ts';
 import { sanitizeStoreConfigPaymentUrls } from '../payment-url-guard.ts';
@@ -390,10 +392,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       // Rebuild only: no stored row, so the payload email is the
       // claimed owner and the JWT must match it exactly.
       payloadEmail;
-    const hasCredential = Boolean(
-      header(req, 'authorization') || header(req, 'x-admin-session'),
-    );
-    const isAdminResend = hasCredential && (await verifyAdminRequest(req)).ok;
+    // Stage 1 M5: the admin exemption rides the session cookie
+    // ONLY; Authorization is the order-owner (merchant) proof.
+    const hasAdminCookie = Boolean(adminSessionCookieValue(req));
+    const hasCredential = Boolean(header(req, 'authorization')) || hasAdminCookie;
+    const isAdminResend =
+      hasAdminCookie && (await verifyAdminRequest(req).catch(() => null))?.ok === true;
     let isOwnerResend = false;
     if (!isAdminResend) {
       const email = await jwtEmail(req);

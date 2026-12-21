@@ -1,8 +1,8 @@
 // Sketch Order — store kill switch (Module 3, 2026-12-16).
 //   POST /api/admin/stores/kill-switch
 //     { subdomain, action: 'suspend' | 'reactivate', reason? }
-// AUTH: platform admin ONLY (kelshafie8743@gmail.com via HMAC
-// token or Supabase JWT — verifyAdminDefensive, same lock as
+// AUTH: platform admin ONLY (the ADMIN_OWNER_EMAIL owner via the
+// HttpOnly session cookie — verifyAdminDefensive, same lock as
 // every /api/admin/* endpoint). Every change is audit-logged
 // (STORE_SUSPENDED / STORE_REACTIVATED in admin_audit_logs).
 //

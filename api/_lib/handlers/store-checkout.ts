@@ -68,6 +68,7 @@ import { enforceRateLimit, safeApiError } from '../rate-limit.ts';
 import { enforceTurnstile } from '../turnstile.ts';
 import { normalizeGovernorateStrict } from '../order-validation.ts';
 import { sendNotificationEmail } from '../email.ts';
+import { getPortalUrl, getStoreUrl } from '../siteUrl.ts';
 
 const METHODS: CheckoutMethod[] = [
   'cash_on_delivery',
@@ -556,14 +557,14 @@ export default async function handler(
               `<b>العنوان:</b> ${esc(customerGovernorate)} — ${esc(customerAddress)}</p>` +
               `<p style="white-space:pre-wrap">${esc(itemsText)}</p>` +
               `<p><b>الإجمالي:</b> ${priced.total} ج.م</p>` +
-              `<p><a href="https://sketchorder.vercel.app/#/portal/${esc(subdomain)}">افتح لوحة تحكم متجرك</a></p></div>`,
+              `<p><a href="${esc(getPortalUrl(subdomain))}">افتح لوحة تحكم متجرك</a></p></div>`,
             text: [
               `طلب جديد #${orderId} في ${brandName}`,
               `العميل: ${customerName} — ${customerPhone}`,
               `العنوان: ${customerGovernorate} — ${customerAddress}`,
               itemsText,
               `الإجمالي: ${priced.total} ج.م`,
-              `لوحة التحكم: https://sketchorder.vercel.app/#/portal/${subdomain}`,
+              `لوحة التحكم: ${getPortalUrl(subdomain)}`,
             ].join('\n'),
             emailJsParams: {
               owner_name: str(storeRow.owner_name, 120) || brandName,
@@ -574,8 +575,8 @@ export default async function handler(
               customer_address: `${customerGovernorate} — ${customerAddress}`,
               items: itemsText,
               total: `${priced.total} ج.م`,
-              order_link: `https://sketchorder.vercel.app/#/store/${subdomain}`,
-              portal_link: `https://sketchorder.vercel.app/#/portal/${subdomain}`,
+              order_link: getStoreUrl(subdomain),
+              portal_link: getPortalUrl(subdomain),
             },
           });
           ownerEmailNotified = result.ok;

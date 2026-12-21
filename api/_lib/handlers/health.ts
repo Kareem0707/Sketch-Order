@@ -31,7 +31,8 @@
 // no row counts, no customer data — env NAMES and error codes only.
 // Cache-Control: no-store (a cached green light is a lie).
 import { configuredProviders, type EmailProvider } from '../email.ts';
-import { header, str, type ApiRequest, type ApiResponse } from '../server.ts';
+import { str, type ApiRequest, type ApiResponse } from '../server.ts';
+import { adminSessionCookieValue } from '../admin-session.ts';
 import { verifyAdminRequest } from '../auth-verify.ts';
 import { enforceRateLimit } from '../rate-limit.ts';
 import { turnstileStatus, type TurnstileStatus } from '../turnstile.ts';
@@ -381,9 +382,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       resolveSupabaseAdminEnv().configured && configuredProviders().length > 0;
     res.status(200).json({ ok, status: ok ? 'ok' : 'degraded' });
   };
-  const hasCredentials = Boolean(
-    header(req, 'authorization').trim() || header(req, 'x-admin-session').trim(),
-  );
+  // Stage 1 M5: admin detail rides the HttpOnly session cookie
+  // ONLY. Authorization / x-admin-session headers are not admin
+  // proofs and do not even trigger the credentialed path.
+  const hasCredentials = Boolean(adminSessionCookieValue(req));
   if (!hasCredentials) {
     // No credentials: answer immediately. No auth check, no probes,
     // and no durable rate-limit write either (that is itself a DB
@@ -391,8 +393,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     fastUnauth();
     return;
   }
-  // Credentialed requests keep the rate limit: verifying a JWT costs
-  // a Supabase Auth call, so guessing must stay throttled.
+  // Cookie-carrying requests keep the rate limit: verifying the
+  // session costs a session_version read, so guessing stays
+  // throttled.
   if (!(await enforceRateLimit(req, res, { bucket: 'health', limit: 60, windowSec: 60 }))) {
     return;
   }

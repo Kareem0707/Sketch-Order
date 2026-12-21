@@ -1,10 +1,11 @@
-// Sketch Order — admin logout (Wave 2, SEC-7/29).
-//   POST /api/admin/logout   (x-admin-session token or Supabase JWT)
-// Bumps admin_settings session_version, revoking EVERY outstanding
-// admin HMAC token on every device, and audits ADMIN_LOGOUT.
-// Cache-Control: no-store. A caller with no valid admin credential
-// gets the standard 401/403 — logout never bumps on a guess.
-import { PLATFORM_ADMIN_EMAIL } from '../../../config/admin-auth.ts';
+// Sketch Order — admin logout = sign-out-all (Stage 1 M5b,
+// 2026-12-21).
+//   POST /api/admin/logout   (sketch_admin_session cookie)
+// Bumps admin_settings session_version, revoking EVERY
+// outstanding admin cookie on every device, clears this
+// browser's cookie (both spellings), and audits ADMIN_LOGOUT.
+// An unauthenticated call still clears the local cookie but
+// answers 401 and never bumps on a guess. Cache-Control: no-store.
 import {
   envNotConfiguredBody,
   isSameOrigin,
@@ -13,7 +14,7 @@ import {
   type ApiResponse,
 } from '../server.ts';
 import {
-  adminSessionClearCookieHeader,
+  adminSessionClearCookieHeaders,
   bumpAdminSessionVersion,
 } from '../admin-session.ts';
 import {
@@ -34,19 +35,23 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   }
   const adminEmail = await verifyAdminDefensive(req);
   if (!adminEmail) {
+    res.setHeader('Set-Cookie', adminSessionClearCookieHeaders(req));
     const failure = adminAuthFailure(req);
-    res.status(failure.status).json(failure.body);
+    res.status(failure.status).json({ ...failure.body, signedOut: false });
     return;
   }
   const cfg = supabaseServiceConfig();
   if (!cfg) {
+    res.setHeader('Set-Cookie', adminSessionClearCookieHeaders(req));
     res.status(500).json(envNotConfiguredBody({ stage: 'env' }));
     return;
   }
   const bumped = await bumpAdminSessionVersion(cfg);
+  res.setHeader('Set-Cookie', adminSessionClearCookieHeaders(req));
   if (!bumped.ok) {
     res.status(500).json({
       ok: false,
+      signedOut: false,
       errorCode: 'session_revoke_failed',
       messageAr: 'تسجيل الخروج من السيرفر فشل — الجلسة المحلية اتمسحت، حاول تاني عشان تلغي كل الجلسات.',
     });
@@ -54,16 +59,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   }
   const auditLogged = await logAdminAudit(
     req,
-    PLATFORM_ADMIN_EMAIL,
+    adminEmail,
     'ADMIN_LOGOUT',
     'settings',
     'admin_session',
     'تسجيل خروج الأدمن وإلغاء كل الجلسات',
     { sessionVersion: bumped.version },
   );
-  res.setHeader('Set-Cookie', adminSessionClearCookieHeader());
   res.status(200).json({
     ok: true,
+    signedOut: true,
     sessionVersion: bumped.version,
     auditLogged,
     messageAr: 'تم تسجيل الخروج وإلغاء كل جلسات الأدمن.',

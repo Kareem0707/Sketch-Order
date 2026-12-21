@@ -5,7 +5,7 @@
 //   the admin proof (namespace admin/<conversationId>/…) and are
 //   re-validated against the stored object here.
 //
-// AUTH: kelshafie8743@gmail.com ONLY (verifySupportAdmin).
+// AUTH: the ADMIN_OWNER_EMAIL owner ONLY (verifySupportAdmin).
 // A reply marks the thread 'pending' (waiting on the customer),
 // bumps unread_for_customer (dock badge) and clears the admin
 // unread for the thread. Replying to a closed thread reopens it

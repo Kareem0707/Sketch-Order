@@ -3,7 +3,7 @@
 // AUTH: Vercel Cron sends `Authorization: Bearer $CRON_SECRET`
 // when the env var is set — compared with timingSafeEqual over
 // SHA-256 digests (never ===, never length-leaking). The
-// platform admin session (kelshafie8743@gmail.com) is the manual
+// platform admin session (the ADMIN_OWNER_EMAIL owner) is the manual
 // path from Admin OS → الأمان والصيانة. Nobody else.
 //
 // dryRun: body { dryRun: true } or ?dryRun=1. Cron GET runs for

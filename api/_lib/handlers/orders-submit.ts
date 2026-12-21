@@ -476,7 +476,7 @@ async function storeReceipt(
 // api/_lib/send-admin-order-email.ts — RTL table, top admin CTA,
 // WhatsApp button, reply_to customer; sender path: EmailJS primary
 // from sketchorder.eg@gmail.com + Resend secondary copy to
-// karimo07zsc@gmail.com with receipt CID)
+// the OWNER_COPY_EMAIL recipient with receipt CID)
 // ---------------------------------------------------------------------------
 
 /**

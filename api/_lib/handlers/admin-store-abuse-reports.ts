@@ -3,7 +3,7 @@
 //   POST /api/admin/stores/abuse-reports
 //     { id, action: 'reviewed' | 'actioned' | 'dismissed',
 //       resolutionNote? }
-// AUTH: platform admin ONLY (kelshafie8743@gmail.com). Triage is
+// AUTH: platform admin ONLY (the ADMIN_OWNER_EMAIL owner). Triage is
 // audit-logged. Pre-SQL the GET answers an honest empty list with
 // tableMissing:true (same contract as admin plan-upgrades).
 import {

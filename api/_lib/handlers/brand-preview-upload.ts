@@ -39,6 +39,7 @@ import {
   type SupabaseConfig,
 } from '../server.ts';
 import { enforceRateLimit, safeApiError } from '../rate-limit.ts';
+import { enforceTurnstile } from '../turnstile.ts';
 import {
   decodeBase64Upload,
   sniffReceiptType,
@@ -197,6 +198,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         }
       }
       res.status(200).json({ ok: true, verified: paths.length });
+      return;
+    }
+
+    // Stage 1: ticket MINTING is Turnstile-protected (action
+    // 'brand_preview_upload', distinct from brand_preview_ai;
+    // tokens are single-use). The post-upload {action:'verify'}
+    // branch above is deliberately not captcha-gated: it mints
+    // nothing and the mint token is already consumed by then.
+    if (!(await enforceTurnstile(req, res, body, 'brand_preview_upload'))) {
       return;
     }
 

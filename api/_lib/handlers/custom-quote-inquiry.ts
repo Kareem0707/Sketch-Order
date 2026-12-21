@@ -25,7 +25,8 @@ import { sendNotificationEmail, type EmailChannel } from '../email.ts';
 import { createDeadline, isSameOrigin, markEmailNotified, type Deadline } from '../server.ts';
 import { normalizePhoneEg } from '../normalize.ts';
 import { enforceRateLimit, isHoneypotTripped } from '../rate-limit.ts';
-import { verifyTurnstileToken } from '../turnstile.ts';
+import { enforceTurnstile } from '../turnstile.ts';
+import { getAdminGateUrl, siteUrl } from '../siteUrl.ts';
 
 interface ApiRequest {
   method?: string;
@@ -42,8 +43,8 @@ interface ApiResponse {
 const env = (): Record<string, string | undefined> =>
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
 
-const ADMIN_PANEL_URL = 'https://sketchorder.vercel.app/#secret-admin';
-const SITE_URL = 'https://sketchorder.vercel.app';
+const ADMIN_PANEL_URL = getAdminGateUrl();
+const SITE_URL = siteUrl();
 const DEFAULT_NOTIFICATION_EMAIL = 'sketchorder.eg@gmail.com';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -202,7 +203,7 @@ function confirmationHtml(q: Quote): string {
 /**
  * Delegates to the shared email layer (api/_lib/email.ts): EmailJS
  * primary from sketchorder.eg@gmail.com + Resend secondary copy
- * to karimo07zsc@gmail.com only until a domain is verified.
+ * to the OWNER_COPY_EMAIL recipient only until a domain is verified.
  * Customer confirmation gets no copy.
  */
 async function sendEmail(
@@ -275,8 +276,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     }
 
     // WAVE 3 (SEC10): honeypot silently drops bots (generic
-    // success, nothing saved/emailed); Turnstile enforced only
-    // when TURNSTILE_SECRET_KEY is configured.
+    // success, nothing saved/emailed); Turnstile always enforced
+    // (Stage 1 fail-closed, incl. missing secret in production).
     if (isHoneypotTripped(body)) {
       res.status(200).json({ ok: true, saved: false, provider: 'none', confirmationSent: false });
       return;
@@ -291,9 +292,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     ) {
       return;
     }
-    // Module 1: action-bound Turnstile (fail-closed when configured).
-    if (!(await verifyTurnstileToken(req as never, body, 'custom_quote')).ok) {
-      res.status(403).json({ ok: false, errorAr: 'التحقق الأمني فشل — حدّث الصفحة وحاول تاني.' });
+    // Stage 1: action-bound Turnstile, always fail-closed; exact
+    // 403 { ok:false, code:'turnstile_failed', messageAr } shape
+    // (no errorAr — clients read code/messageAr).
+    if (!(await enforceTurnstile(req as never, res as never, body, 'custom_quote'))) {
       return;
     }
 

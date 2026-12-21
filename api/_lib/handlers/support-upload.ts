@@ -1,7 +1,7 @@
 // Sketch Order — M7 support chat: attachment upload tickets.
 // POST /api/support/upload
 //   Customer: { visitorId, files:[{name,mime,size}] } (max 4)
-//   Admin:    { conversationId, files:[...] } + kelshafie admin proof
+//   Admin:    { conversationId, files:[...] } + admin session cookie
 //   -> { ok, uploads:[{path, uploadUrl, name, mime, size, kind}] }
 //
 // The file BYTES never pass through this function (10MB x 4 would
@@ -34,6 +34,7 @@ import {
   type Row,
 } from '../support.ts';
 import { enforceRateLimit, safeApiError } from '../rate-limit.ts';
+import { enforceTurnstile } from '../turnstile.ts';
 import { uuidObjectPath } from '../upload-validation.ts';
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
@@ -66,6 +67,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       identity: str(body.visitorId, 80) || str(body.conversationId, 60) || undefined,
     }))
   ) {
+    return;
+  }
+  // Stage 1: attachment-ticket minting is Turnstile-protected for
+  // BOTH paths — guest visitor uploads and admin conversation
+  // uploads alike (action 'support_upload', distinct from
+  // support_guest_send; tokens are single-use). The admin inbox
+  // client must mint a matching token too.
+  if (!(await enforceTurnstile(req, res, body, 'support_upload'))) {
     return;
   }
   const files = Array.isArray(body.files) ? (body.files as Row[]) : [];

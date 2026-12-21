@@ -46,10 +46,15 @@ import {
 } from '../plan-upgrade.ts';
 import { sendNotificationEmail } from '../email.ts';
 import { enforceRateLimit } from '../rate-limit.ts';
+import { platformPaymentSettings } from '../platform-payment-settings.ts';
+import { getAdminGateUrl } from '../siteUrl.ts';
 
-const PAYMENT_LABEL: Record<string, string> = {
-  instapay: 'InstaPay — 01116610361',
-  vodafone_cash: 'Vodafone Cash — 01090678070',
+// Stage 2 M2: numbers from server env only, no hardcoded fallback.
+const paymentLabel = (method: string): string => {
+  const s = platformPaymentSettings();
+  if (method === 'instapay') return `InstaPay${s.instapayNumber ? ` — ${s.instapayNumber}` : ''}`;
+  if (method === 'vodafone_cash') return `Vodafone Cash${s.vodafoneCashNumber ? ` — ${s.vodafoneCashNumber}` : ''}`;
+  return method;
 };
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
@@ -266,13 +271,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
           `<p>المتجر: <b>${esc(store.brandName)}</b> (${esc(slug)})</p>` +
           `<p>المالك: ${esc(store.ownerName)} — ${esc(store.ownerEmail)} — ${esc(store.ownerPhone)}</p>` +
           `<p>فرق الترقية: <b>${pricing.diffEgp} ج.م</b> (الاحترافية ${pricing.proEgp} − الاقتصادية ${pricing.economyEgp})</p>` +
-          `<p>الدفع: ${esc(PAYMENT_LABEL[paymentMethod] ?? paymentMethod)}</p>` +
+          `<p>الدفع: ${esc(paymentLabel(paymentMethod))}</p>` +
           `<p>راجع الإيصال واعتمد من لوحة الأدمن ← طلبات المتاجر ← طلبات الترقية. ` +
-          `<a href="https://sketchorder.vercel.app/#secret-admin">فتح لوحة الأدمن</a></p></div>`,
+          `<a href="${getAdminGateUrl()}">فتح لوحة الأدمن</a></p></div>`,
         text:
           `طلب ترقية ${requestCode} — ${store.brandName} (${slug}) — ` +
-          `${pricing.diffEgp} ج.م عبر ${PAYMENT_LABEL[paymentMethod]}. ` +
-          `راجع واعتمد من لوحة الأدمن: https://sketchorder.vercel.app/#secret-admin`,
+          `${pricing.diffEgp} ج.م عبر ${paymentLabel(paymentMethod)}. ` +
+          `راجع واعتمد من لوحة الأدمن: ${getAdminGateUrl()}`,
         replyTo: store.ownerEmail,
         attachments: receiptBase64
           ? [{

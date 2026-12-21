@@ -9,7 +9,7 @@
 //   1. PRIMARY EmailJS from sketchorder.eg@gmail.com (from_name
 //      'Sketch Order') to the recipient (explicit `to`, else saved
 //      notification email, else sketchorder.eg@gmail.com).
-//   2. SECONDARY Resend copy to karimo07zsc@gmail.com ONLY (until
+//   2. SECONDARY Resend copy to the OWNER_COPY_EMAIL recipient ONLY (until
 //      a domain is verified; then Resend also falls back to the
 //      primary if EmailJS failed). Resend verdict reported exactly
 //      (403/422 = unverified domain guidance).
@@ -37,10 +37,11 @@ import {
   resendDomainVerified,
   resendFrom,
   senderPath,
-  OWNER_COPY_EMAIL,
+  ownerCopyEmail,
   PRIMARY_SENDER_EMAIL,
   SENDER_FROM_NAME,
 } from '../email.ts';
+import { getAdminGateUrl } from '../siteUrl.ts';
 
 const DEFAULT_EMAILJS_SERVICE_ID = 'service_2a9qka8';
 const DEFAULT_EMAILJS_TEMPLATE_ID = 'template_kq9qd4e';
@@ -51,7 +52,7 @@ const TEXT =
 const HTML = `<div dir="rtl" style="font-family:Arial,sans-serif;line-height:1.8">
 <h2>إيميل تجريبي — Sketch Order</h2>
 <p>ده إيميل تجريبي من لوحة أدمن Sketch Order. لو وصلك، إشعارات طلبات المتاجر الجديدة شغالة على العنوان ده.</p>
-<p><a href="https://sketchorder.vercel.app/#secret-admin">فتح لوحة الأدمن</a></p>
+<p><a href="${getAdminGateUrl()}">فتح لوحة الأدمن</a></p>
 </div>`;
 
 interface ProviderVerdict {
@@ -190,11 +191,11 @@ async function sendViaEmailJsDetailed(to: string): Promise<ProviderVerdict> {
           customer_address: '—',
           items: TEXT,
           message: TEXT,
-          receipt_link: 'https://sketchorder.vercel.app/#secret-admin',
-          receipt_url: 'https://sketchorder.vercel.app/#secret-admin',
+          receipt_link: getAdminGateUrl(),
+          receipt_url: getAdminGateUrl(),
           receipt_details: 'إيميل تجريبي — مفيش إيصال تحويل؛ في الطلبات الحقيقية الإيصال بيبقى CID في نسخة Resend ورابطه هنا.',
           receipt_status: 'test',
-          admin_order_link: 'https://sketchorder.vercel.app/#secret-admin',
+          admin_order_link: getAdminGateUrl(),
         },
       }),
     });
@@ -264,11 +265,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
 
   try {
     const to = await resolveRecipient(req, explicit);
+    const ownerCopy = ownerCopyEmail();
     const path = senderPath(to, PRIMARY_SENDER_EMAIL);
 
     // 1. PRIMARY: EmailJS from sketchorder.eg@gmail.com.
     const emailjs = await sendViaEmailJsDetailed(to);
-    // 2. SECONDARY: Resend copy to karimo07zsc@gmail.com ONLY
+    // 2. SECONDARY: Resend copy to the OWNER_COPY_EMAIL recipient ONLY
     //    (skipped when the recipient already is that address; after
     //    domain verification Resend also retries the primary).
     let resend: ProviderVerdict = {
@@ -279,12 +281,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       messageAr: 'نسخة Resend الثانوية ما اتبعتتش (المستلم هو نفسه عنوان النسخة).',
     };
     let copyDeliveredTo: string | null = null;
-    if (to !== OWNER_COPY_EMAIL) {
-      resend = await sendViaResendDetailed(OWNER_COPY_EMAIL);
-      if (resend.ok) copyDeliveredTo = OWNER_COPY_EMAIL;
+    if (ownerCopy && to !== ownerCopy) {
+      resend = await sendViaResendDetailed(ownerCopy);
+      if (resend.ok) copyDeliveredTo = ownerCopy;
     }
     let primaryViaResend = false;
-    if (!emailjs.ok && resendDomainVerified() && to !== OWNER_COPY_EMAIL) {
+    if (!emailjs.ok && resendDomainVerified() && to !== ownerCopy) {
       const fallback = await sendViaResendDetailed(to);
       if (fallback.ok) {
         primaryViaResend = true;
@@ -307,7 +309,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       {
         provider,
         to,
-        copyTo: OWNER_COPY_EMAIL,
+        copyTo: ownerCopy || null,
         emailjsStatus: emailjs.status,
         resendStatus: resend.status,
         domainVerified: resendDomainVerified(),
@@ -326,8 +328,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         senderPath: path,
         auditLogged,
         messageAr: primaryDelivered
-          ? `اتبعت إيميل تجريبي على ${to} عبر EmailJS من ${PRIMARY_SENDER_EMAIL} (الأساسي)${copyDeliveredTo ? ` + نسخة Resend على ${OWNER_COPY_EMAIL}` : ''} — شيّك على الإنبوكس (والسبام).`
-          : `EmailJS الأساسي ما وصّلش لـ ${to}، بس نسخة Resend الثانوية وصلت ${OWNER_COPY_EMAIL} — راجع إعدادات EmailJS.`,
+          ? `اتبعت إيميل تجريبي على ${to} عبر EmailJS من ${PRIMARY_SENDER_EMAIL} (الأساسي)${copyDeliveredTo ? ` + نسخة Resend على ${ownerCopy}` : ''} — شيّك على الإنبوكس (والسبام).`
+          : `EmailJS الأساسي ما وصّلش لـ ${to}، بس نسخة Resend الثانوية وصلت ${ownerCopy} — راجع إعدادات EmailJS.`,
         ...(!emailjs.ok
           ? { warningAr: `${emailjs.messageAr} ${resend.guidanceAr ?? ''}`.trim() }
           : {}),
@@ -349,7 +351,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       errorCode: nothingConfigured ? 'email_not_configured' : 'test_email_failed',
       messageAr: nothingConfigured
         ? 'خدمة إشعارات الإيميل مش مهيأة لسه — ضيف مفاتيح EmailJS (الأساسي من sketchorder.eg@gmail.com) وRESEND_API_KEY (النسخة الثانوية) في Vercel واعمل Redeploy.'
-        : `الإيميل التجريبي ما اتبعتش على ${to}. EmailJS: ${emailjs.messageAr} Resend (نسخة ${OWNER_COPY_EMAIL}): ${resend.messageAr}`,
+        : `الإيميل التجريبي ما اتبعتش على ${to}. EmailJS: ${emailjs.messageAr} Resend (نسخة ${ownerCopy}): ${resend.messageAr}`,
       ...(resend.guidanceAr ? { guidanceAr: resend.guidanceAr } : {}),
     });
   } catch {

@@ -1,16 +1,32 @@
 // Sketch Order — niche analysis + Gemini PLANNER for Universal
 // Brand Preview. POST /api/brand-preview/analyze-niche
-//   { storeName?, description?|brief?|nicheBrief?, selectedNiche?,
-//     selectedSubStyle?, categories?, productTitles?|products?,
-//     variantsOverride?: boolean|null, turnstileToken?, lang? }
+//   { storeName? (<=60), description?|brief?|nicheBrief? (<=280),
+//     selectedNiche?|niche? (allowlist), selectedSubStyle?|subStyle?,
+//     categories? (<=4 x <=40), productTitles?|products? (<=12 x <=80),
+//     variantsOverride?: boolean|null, visitorId?, turnstileToken?,
+//     lang?: 'ar'|'en', customize?: boolean, credential? }
+//   Strict validation (Stage 4 L6): unknown fields, wrong types,
+//   over-bound values, invalid JSON, and a body with none of
+//   niche/brief/storeName all answer 400
+//   { ok:false, code:'invalid_request', errorCode:'invalid_request',
+//     messageAr:'يرجى اختيار مجال النشاط أو كتابة وصف قصير أولاً.',
+//     fields:[...] } (exact Stage 4 L6 copy; errorCode/fields are
+//   tolerated extras mirroring the Turnstile 403 convention). An empty
+//   POST therefore never returns the old ~82KB default plan.
 //   -> { ok, source: 'gemini'|'local', sourceKind: 'ai_gemini'|
-//        'local', cached?, latencyMs, model, data, ...data }
+//        'local', cached?, latencyMs, model, data }
 //        (source stays 'gemini' for existing clients; sourceKind
 //        is the ai_gemini spelling newer clients may key on.)
 //   data = NicheAnalysis (products expanded to 16-20, categories 4)
-//          + BrandPreviewPlan fields (variantDecision, mediaDirective,
-//            customNiche, imageSearchQueries, specialTemplatePlans[10],
-//            archetypeCopyVariants[24+]) + plan (same object nested).
+//          + BrandPreviewPlan fields FLAT, exactly once
+//            (variantDecision, mediaDirective, customNiche,
+//            imageSearchQueries, specialTemplatePlans[10],
+//            archetypeCopyVariants[24+]). The old contract also
+//            spread ...data at top level AND nested the same plan
+//            under data.plan (~95KB raw anime / ~87KB fashion);
+//            the client reconstructs the plan object from the flat
+//            fields (GlobalBrandPreviewModal extractPlan). A size
+//            guard trims copy (never counts) past 33KB raw.
 //
 // Contract:
 //   - Brief is PRIMARY: a manually selected niche is a hint that
@@ -34,22 +50,34 @@
 //     categories (selected niche only when brief is empty), Gemini
 //     results only, 30min TTL. Consulted AFTER rate-limit +
 //     Turnstile so a spent token cannot replay into a cached hit.
-//   - Guards unchanged: same-origin POST, durable rate limit
-//     12/10min/IP (last-hop identity), Turnstile 'brand_preview_ai'
-//     for guests (verified identities skip), circuit breaker on
-//     Gemini 429/503, bidi/URL/contrast hardening of core copy.
+//   - Guards (Stage 4 L6): same-origin POST; durable DUAL rate
+//     limit 15/min/IP + 10/min identity (verified email, else
+//     visitorId, else the IP itself) via durable-rate-limit
+//     (Upstash/Postgres, in-memory floor). NOT the strict
+//     fail-closed variant: that variant's only escape hatch is the
+//     admin-login dev env, so using it here would 503 every
+//     analysis whenever the durable store is unconfigured/down;
+//     the memory floor still caps per-instance abuse and guests
+//     remain behind fail-closed Turnstile. X-RateLimit-Limit/
+//     -Remaining/-Reset ride EVERY response (binding bucket);
+//     429 adds Retry-After. Turnstile 'brand_preview_ai' is
+//     required for guests and skipped ONLY for a verified Google
+//     ID token (verifyUser source 'google') or the admin session
+//     cookie (auth-verify verifyAdminRequest) — a Supabase bearer
+//     alone does not skip it. Circuit breaker on Gemini 429/503,
+//     bidi/URL/contrast hardening of core copy.
 import {
   header,
   isSameOrigin,
   parseBody,
-  str,
   verifyUser,
   type ApiRequest,
   type ApiResponse,
 } from '../server.ts';
 import { callGemini } from '../gemini-core.ts';
 import { checkDurableRateLimit, safeApiError } from '../rate-limit.ts';
-import { matchTemplatesTop5 } from '../ai-agent.ts';
+import type { RateLimitResult } from '../durable-rate-limit.ts';
+import { verifyAdminRequest } from '../auth-verify.ts';
 import { enforceTurnstile } from '../turnstile.ts';
 import {
   buildFallbackPlan,
@@ -66,14 +94,20 @@ import type { BrandPreviewPlan } from '../../../src/data/template-blueprints.ts'
 import {
   analyzeNicheLocally,
   isBrandPreviewNiche,
+  isValidSubStyle,
   normalizeSubStyle,
   sanitizeNicheAnalysis,
+  SUB_STYLES_BY_NICHE,
   type NicheAnalysis,
 } from '../../../src/utils/nicheMediaEngine.ts';
 
-const RATE_LIMIT = 12;
-const RATE_WINDOW_SEC = 600;
+/** Durable dual limit (Stage 4 L6): per-IP and per-identity. */
+const IP_RATE_LIMIT = 15;
+const IDENTITY_RATE_LIMIT = 10;
+const RATE_WINDOW_SEC = 60;
 const GEMINI_TIMEOUT_MS = 7000;
+/** Raw response ceiling: trim copy (never counts) past this. */
+const MAX_RESPONSE_BYTES = 33_000;
 
 const CAPS = {
   nicheBrief: 120,
@@ -135,22 +169,101 @@ interface PlannerResult {
   plan: BrandPreviewPlan;
 }
 
+/**
+ * Slim wire payload (Stage 4 L6): core analysis + plan fields
+ * flat, exactly once. No top-level ...data spread, no nested
+ * duplicate `plan`, no recommendedTemplateSlugs (no client read
+ * it). The modal reconstructs BrandPreviewPlan from these flat
+ * fields; adaptation data (10 specials, 24+ variants, 16-20
+ * products, media queries, decisions) is preserved whole.
+ */
 function toPayload(result: PlannerResult): Record<string, unknown> {
   const { analysis, plan } = result;
-  return {
-    ...analysis,
+  const data: Record<string, unknown> = {
+    niche: analysis.niche,
+    subStyle: analysis.subStyle,
+    tone: analysis.tone,
+    nicheBrief: analysis.nicheBrief,
+    heroTitle: analysis.heroTitle,
+    description: analysis.description,
+    accentColor: analysis.accentColor,
     // Plan lists win: categories exactly 4, products 16-20.
     categories: plan.categories,
     products: plan.products,
+    confidence: analysis.confidence,
+    matchedKeywords: analysis.matchedKeywords,
     variantDecision: plan.variantDecision,
     mediaDirective: plan.mediaDirective,
     customNiche: plan.customNiche,
     imageSearchQueries: plan.imageSearchQueries,
     specialTemplatePlans: plan.specialTemplatePlans,
     archetypeCopyVariants: plan.archetypeCopyVariants,
-    recommendedTemplateSlugs: matchTemplatesTop5({ niche: String(analysis.niche ?? 'general'), tone: 'editorial', colors: [], layoutKeywords: plan.categories, summary: '' }),
-    plan,
   };
+  return shrinkPayload(data);
+}
+
+const payloadBytes = (data: Record<string, unknown>): number =>
+  Buffer.byteLength(JSON.stringify(data), 'utf8');
+
+/**
+ * Pathological Gemini copy (every field at its cap) can still
+ * exceed the raw ceiling even single-copy. Trim in order of
+ * least adaptation loss — variant count to the 24 floor, product
+ * descriptions, widget copy, subtitles — never below the counts
+ * the client contract requires (10 specials / 24 variants /
+ * 16 products). Local-fallback payloads never reach step 1.
+ */
+function shrinkPayload(
+  data: Record<string, unknown>,
+): Record<string, unknown> {
+  if (payloadBytes(data) <= MAX_RESPONSE_BYTES) return data;
+  const out: Record<string, unknown> = { ...data };
+  const variants = out.archetypeCopyVariants as
+    | Record<string, unknown>[]
+    | undefined;
+  if (Array.isArray(variants) && variants.length > 24) {
+    out.archetypeCopyVariants = variants.slice(0, 24);
+  }
+  if (payloadBytes(out) <= MAX_RESPONSE_BYTES) return out;
+  const products = out.products as Record<string, unknown>[] | undefined;
+  if (Array.isArray(products)) {
+    out.products = products.map((p, i) => ({
+      ...p,
+      description:
+        i < 12 ? String(p.description ?? '').slice(0, 120) : '',
+    }));
+  }
+  if (payloadBytes(out) <= MAX_RESPONSE_BYTES) return out;
+  const specials = out.specialTemplatePlans as
+    | Record<string, unknown>[]
+    | undefined;
+  if (Array.isArray(specials)) {
+    out.specialTemplatePlans = specials.map((s) => ({
+      ...s,
+      widgetCopy: Object.fromEntries(
+        Object.entries(
+          (s.widgetCopy as Record<string, unknown>) ?? {},
+        ).slice(0, 4),
+      ),
+    }));
+  }
+  if (payloadBytes(out) <= MAX_RESPONSE_BYTES) return out;
+  if (Array.isArray(out.archetypeCopyVariants)) {
+    out.archetypeCopyVariants = (
+      out.archetypeCopyVariants as Record<string, unknown>[]
+    ).map((v) => ({
+      ...v,
+      subtitle: String(v.subtitle ?? '').slice(0, 80),
+      announcement: String(v.announcement ?? '').slice(0, 40),
+    }));
+  }
+  if (payloadBytes(out) <= MAX_RESPONSE_BYTES) return out;
+  if (Array.isArray(out.products)) {
+    out.products = (out.products as Record<string, unknown>[]).map(
+      (p) => ({ ...p, description: '' }),
+    );
+  }
+  return out;
 }
 
 // Semantic result cache (Gemini only) + circuit breaker. Per warm
@@ -340,27 +453,298 @@ async function planWithGemini(
   };
 }
 
-function sanitizeMerchantList(
-  raw: unknown,
-  maxItems: number,
-  maxChars: number,
-): string[] {
-  if (!Array.isArray(raw)) return [];
-  const out: string[] = [];
-  for (const item of raw) {
-    const value =
-      typeof item === 'string'
-        ? item
-        : item && typeof item === 'object'
-          ? String((item as Record<string, unknown>).title ?? '')
-          : '';
-    const clean = cleanText(value, maxChars);
-    if (clean && !URL_LIKE_RE.test(clean) && !out.includes(clean)) {
-      out.push(clean);
-    }
-    if (out.length >= maxItems) break;
+// ---------------------------------------------------------------------------
+// Strict request validation (Stage 4 L6).
+//
+// Client payload inventory (GlobalBrandPreviewModal analyze call,
+// the only sender): { storeName, brief, selectedNiche?,
+// selectedSubStyle?, categories, productTitles, variantsOverride,
+// visitorId, turnstileToken, lang } + x-turnstile-token header.
+// Legacy aliases (description/nicheBrief, niche, subStyle,
+// products, variantsEnabled, cf-turnstile-response, customize,
+// credential/googleCredential/idToken for the verified-skip path)
+// stay accepted but bounded; anything else is a 400.
+// ---------------------------------------------------------------------------
+
+const ALLOWED_FIELDS: ReadonlySet<string> = new Set([
+  'storeName', 'brief', 'description', 'nicheBrief',
+  'selectedNiche', 'niche', 'selectedSubStyle', 'subStyle',
+  'categories', 'productTitles', 'products',
+  'variantsOverride', 'variantsEnabled',
+  'visitorId', 'turnstileToken', 'cf-turnstile-response',
+  'lang', 'customize',
+  'credential', 'googleCredential', 'idToken',
+]);
+
+const ALL_SUB_STYLES: ReadonlySet<string> = new Set(
+  Object.values(SUB_STYLES_BY_NICHE).flat(),
+);
+
+interface ValidatedRequest {
+  input: MerchantPlannerInput;
+  visitorId: string;
+}
+
+type ValidationResult =
+  | { ok: true; value: ValidatedRequest }
+  | { ok: false; fields: string[] };
+
+function validateRequest(
+  body: Record<string, unknown>,
+): ValidationResult {
+  const fields: string[] = [];
+  const bad = (field: string) => {
+    if (!fields.includes(field)) fields.push(field);
+  };
+  for (const key of Object.keys(body)) {
+    if (!ALLOWED_FIELDS.has(key)) bad(key);
   }
-  return out;
+
+  /** Optional bounded string; undefined = absent/empty. */
+  const optString = (
+    field: string,
+    max: number,
+  ): string | undefined => {
+    const raw = body[field];
+    if (raw === undefined || raw === null) return undefined;
+    if (typeof raw !== 'string') {
+      bad(field);
+      return undefined;
+    }
+    const value = raw.trim();
+    if (value.length > max) {
+      bad(field);
+      return undefined;
+    }
+    return value || undefined;
+  };
+
+  const storeNameRaw = optString('storeName', 60);
+  const briefRaw =
+    optString('brief', 280) ??
+    optString('description', 280) ??
+    optString('nicheBrief', 280);
+  // Aliases present alongside the primary must still be in bounds.
+  if (body.brief !== undefined) {
+    optString('description', 280);
+    optString('nicheBrief', 280);
+  }
+  const nicheRaw =
+    optString('selectedNiche', 40) ?? optString('niche', 40);
+  if (body.selectedNiche !== undefined) optString('niche', 40);
+  const subStyleRaw =
+    optString('selectedSubStyle', 40) ?? optString('subStyle', 40);
+  if (body.selectedSubStyle !== undefined) optString('subStyle', 40);
+
+  let selectedNiche: string | undefined;
+  if (nicheRaw !== undefined) {
+    if (isBrandPreviewNiche(nicheRaw)) selectedNiche = nicheRaw;
+    else bad(body.selectedNiche !== undefined ? 'selectedNiche' : 'niche');
+  }
+  let selectedSubStyle: string | undefined;
+  if (subStyleRaw !== undefined) {
+    const valid = selectedNiche
+      ? isValidSubStyle(
+          selectedNiche as Parameters<typeof isValidSubStyle>[0],
+          subStyleRaw,
+        )
+      : ALL_SUB_STYLES.has(subStyleRaw);
+    if (valid) selectedSubStyle = subStyleRaw;
+    else {
+      bad(
+        body.selectedSubStyle !== undefined
+          ? 'selectedSubStyle'
+          : 'subStyle',
+      );
+    }
+  }
+
+  const stringList = (
+    field: string,
+    maxItems: number,
+    maxChars: number,
+    allowTitleObjects: boolean,
+  ): string[] => {
+    const raw = body[field];
+    if (raw === undefined || raw === null) return [];
+    if (!Array.isArray(raw) || raw.length > maxItems) {
+      bad(field);
+      return [];
+    }
+    const out: string[] = [];
+    for (const item of raw) {
+      const value =
+        typeof item === 'string'
+          ? item
+          : allowTitleObjects &&
+              item &&
+              typeof item === 'object' &&
+              !Array.isArray(item) &&
+              typeof (item as Record<string, unknown>).title ===
+                'string'
+            ? ((item as Record<string, unknown>).title as string)
+            : null;
+      if (value === null || value.trim().length > maxChars) {
+        bad(field);
+        return [];
+      }
+      const clean = cleanText(value, maxChars);
+      if (clean && !URL_LIKE_RE.test(clean) && !out.includes(clean)) {
+        out.push(clean);
+      }
+    }
+    return out;
+  };
+
+  const merchantCategories = stringList(
+    'categories',
+    CAPS.categories,
+    CAPS.category,
+    false,
+  );
+  const merchantProductTitles =
+    body.productTitles !== undefined
+      ? stringList('productTitles', 12, CAPS.productTitle, false)
+      : stringList('products', 12, CAPS.productTitle, true);
+  if (body.productTitles !== undefined && body.products !== undefined) {
+    stringList('products', 12, CAPS.productTitle, true);
+  }
+
+  let variantsOverride: boolean | null = null;
+  for (const field of ['variantsOverride', 'variantsEnabled']) {
+    const raw = body[field];
+    if (raw === undefined || raw === null) continue;
+    if (typeof raw !== 'boolean') bad(field);
+    else if (field === 'variantsOverride' || variantsOverride === null) {
+      variantsOverride = raw;
+    }
+  }
+
+  let lang: 'ar' | 'en' = 'ar';
+  if (body.lang !== undefined && body.lang !== null) {
+    if (body.lang === 'ar' || body.lang === 'en') lang = body.lang;
+    else bad('lang');
+  }
+  if (
+    body.customize !== undefined &&
+    body.customize !== null &&
+    typeof body.customize !== 'boolean'
+  ) {
+    bad('customize');
+  }
+  optString('turnstileToken', 4096);
+  optString('cf-turnstile-response', 4096);
+  optString('credential', 4000);
+  optString('googleCredential', 4000);
+  optString('idToken', 4000);
+
+  let visitorId = '';
+  if (body.visitorId !== undefined && body.visitorId !== null) {
+    const raw = optString('visitorId', 64);
+    if (raw !== undefined) {
+      if (/^[A-Za-z0-9_-]{8,64}$/.test(raw)) visitorId = raw;
+      else bad('visitorId');
+    }
+  }
+
+  const storeName = storeNameRaw ? cleanText(storeNameRaw, 60) : '';
+  const brief = briefRaw ? cleanText(briefRaw, 280) : '';
+  // At least one classification signal is required: {} / lang-only /
+  // token-only bodies are 400, never the old default-plan 200. A
+  // present-but-invalid signal already named its own field above.
+  const signalPresent = [
+    body.storeName, body.brief, body.description, body.nicheBrief,
+    body.selectedNiche, body.niche,
+  ].some((v) => typeof v === 'string' && v.trim().length > 0);
+  if (!storeName && !brief && !selectedNiche && !signalPresent) {
+    bad('storeName');
+    bad('brief');
+    bad('selectedNiche');
+  }
+
+  if (fields.length > 0) return { ok: false, fields };
+  return {
+    ok: true,
+    value: {
+      visitorId,
+      input: {
+        storeName,
+        brief,
+        selectedNiche,
+        selectedSubStyle,
+        merchantCategories,
+        merchantProductTitles,
+        lang,
+        variantsOverride,
+        briefOverrodeSelection: false,
+      },
+    },
+  };
+}
+
+function invalidRequest(
+  res: ApiResponse,
+  fields: string[],
+): void {
+  res.status(400).json({
+    ok: false,
+    code: 'invalid_request',
+    errorCode: 'invalid_request',
+    messageAr: 'يرجى اختيار مجال النشاط أو كتابة وصف قصير أولاً.',
+    fields,
+  });
+}
+
+/**
+ * X-RateLimit-* on every response, describing the binding (most
+ * constrained) bucket known so far: IP first, then identity once
+ * counted. Remaining/reset come from that same bucket.
+ */
+function setRateHeaders(
+  res: ApiResponse,
+  ip: RateLimitResult,
+  identity?: RateLimitResult,
+): void {
+  const binding =
+    identity && identity.remaining <= ip.remaining
+      ? { limit: IDENTITY_RATE_LIMIT, result: identity }
+      : { limit: IP_RATE_LIMIT, result: ip };
+  res.setHeader('X-RateLimit-Limit', String(binding.limit));
+  if (binding.result.remaining >= 0) {
+    res.setHeader(
+      'X-RateLimit-Remaining',
+      String(binding.result.remaining),
+    );
+  }
+  if (binding.result.resetAtSec > 0) {
+    res.setHeader(
+      'X-RateLimit-Reset',
+      String(binding.result.resetAtSec),
+    );
+  }
+}
+
+function rateLimited(
+  res: ApiResponse,
+  ip: RateLimitResult,
+  identity?: RateLimitResult,
+): void {
+  const blocked = [ip, identity].filter(
+    (r): r is RateLimitResult => Boolean(r && !r.allowed),
+  );
+  const retryAfterSec = Math.max(
+    1,
+    ...blocked.map((r) => r.retryAfterSec),
+  );
+  setRateHeaders(res, ip, identity);
+  res.setHeader('Retry-After', String(retryAfterSec));
+  res.status(429).json({
+    ok: false,
+    code: 'rate_limited',
+    errorCode: 'rate_limited',
+    messageAr: 'طلبات تحليل كتير في وقت قصير — استنى شوية وحاول تاني.',
+    retryAfterSec,
+  });
 }
 
 export default async function handler(
@@ -369,10 +753,26 @@ export default async function handler(
 ): Promise<void> {
   res.setHeader('Cache-Control', 'no-store, max-age=0');
   const startedAt = Date.now();
+  // IP bucket counted first, for every request to this endpoint
+  // (invalid floods included), so rate headers are truthful on
+  // 400/403/405 responses too — never a fabricated full bucket.
+  const ip = rateIdentityIp(req);
+  let ipRate: RateLimitResult | null = null;
   try {
+    ipRate = await checkDurableRateLimit(
+      `brand-preview-analyze:ip:${ip}`,
+      IP_RATE_LIMIT,
+      RATE_WINDOW_SEC,
+    );
+    setRateHeaders(res, ipRate);
+    if (!ipRate.allowed) {
+      rateLimited(res, ipRate);
+      return;
+    }
     if (req.method !== 'POST') {
       res.status(405).json({
         ok: false,
+        code: 'method_not_allowed',
         errorCode: 'method_not_allowed',
         messageAr: 'الطريقة دي مش مدعومة.',
       });
@@ -381,6 +781,7 @@ export default async function handler(
     if (!isSameOrigin(req)) {
       res.status(403).json({
         ok: false,
+        code: 'cross_origin',
         errorCode: 'cross_origin',
         messageAr: 'الطلب ده من مصدر غير مسموح.',
       });
@@ -388,40 +789,50 @@ export default async function handler(
     }
     const body = parseBody(req);
     if (!body) {
-      res.status(400).json({
-        ok: false,
-        errorCode: 'bad_body',
-        messageAr: 'بيانات التحليل مش صالحة — حاول تاني.',
-      });
+      invalidRequest(res, ['body']);
       return;
     }
-    const selectedRaw = str(body.selectedNiche ?? body.niche, 40).trim();
-    const input: MerchantPlannerInput = {
-      storeName: cleanText(str(body.storeName, 80), 80),
-      brief: cleanText(
-        str(body.brief ?? body.description ?? body.nicheBrief, 300),
-        300,
-      ),
-      selectedNiche: isBrandPreviewNiche(selectedRaw) ? selectedRaw : undefined,
-      selectedSubStyle: cleanText(
-        str(body.selectedSubStyle ?? body.subStyle, 40),
-        40,
-      ) || undefined,
-      merchantCategories: sanitizeMerchantList(body.categories, CAPS.categories, CAPS.category),
-      merchantProductTitles: sanitizeMerchantList(
-        body.productTitles ?? body.products,
-        12,
-        CAPS.productTitle,
-      ),
-      lang: body.lang === 'en' ? 'en' : 'ar',
-      variantsOverride:
-        typeof body.variantsOverride === 'boolean'
-          ? body.variantsOverride
-          : typeof body.variantsEnabled === 'boolean'
-            ? body.variantsEnabled
-            : null,
-      briefOverrodeSelection: false,
-    };
+    const validated = validateRequest(body);
+    if (!validated.ok) {
+      invalidRequest(res, validated.fields);
+      return;
+    }
+    const { input, visitorId } = validated.value;
+
+    // Identity resolution + identity bucket. Turnstile skip is
+    // ONLY a verified Google ID token or the admin session
+    // cookie; a Supabase bearer still identifies the bucket but
+    // does not skip the challenge.
+    const [verified, admin] = await Promise.all([
+      verifyUser(req, body).catch(() => null),
+      verifyAdminRequest(req).catch(() => null),
+    ]);
+    const identityKey = verified
+      ? `user:${verified.email}`
+      : admin?.ok
+        ? 'admin'
+        : visitorId
+          ? `visitor:${visitorId}`
+          : `ip:${ip}`;
+    const identityRate = await checkDurableRateLimit(
+      `brand-preview-analyze:id:${identityKey}`,
+      IDENTITY_RATE_LIMIT,
+      RATE_WINDOW_SEC,
+    );
+    setRateHeaders(res, ipRate, identityRate);
+    if (!identityRate.allowed) {
+      rateLimited(res, ipRate, identityRate);
+      return;
+    }
+
+    const turnstileSkipped =
+      verified?.source === 'google' || admin?.ok === true;
+    if (
+      !turnstileSkipped &&
+      !(await enforceTurnstile(req, res, body, 'brand_preview_ai'))
+    ) {
+      return;
+    }
 
     const local = classifyLocally(input);
     input.briefOverrodeSelection = local.briefOverrodeSelection;
@@ -430,43 +841,15 @@ export default async function handler(
       plan: buildFallbackPlan(local.analysis, input),
     };
 
-    // Nothing to classify: deterministic local answer, no Gemini
-    // quota, no rate-limit or Turnstile burn.
+    // Niche-only (no store/brief): deterministic local answer, no
+    // Gemini quota — but only AFTER validation, both rate buckets
+    // and Turnstile, so it is never a free default-plan oracle.
     if (!input.storeName && !input.brief) {
-      const data = toPayload(localResult);
       res.status(200).json({
         ok: true, source: 'local', sourceKind: 'local',
-        latencyMs: Date.now() - startedAt, model: null, data, ...data,
+        latencyMs: Date.now() - startedAt, model: null,
+        data: toPayload(localResult),
       });
-      return;
-    }
-
-    // Rate limit + identity in parallel (independent checks; the
-    // Turnstile gate below still depends on the identity result).
-    const [rate, verified] = await Promise.all([
-      checkDurableRateLimit(
-        `brand-preview-analyze:ip:${rateIdentityIp(req)}`,
-        RATE_LIMIT,
-        RATE_WINDOW_SEC,
-      ),
-      verifyUser(req, body).catch(() => null),
-    ]);
-    res.setHeader('X-RateLimit-Limit', String(RATE_LIMIT));
-    if (rate.remaining >= 0) {
-      res.setHeader('X-RateLimit-Remaining', String(rate.remaining));
-    }
-    if (!rate.allowed) {
-      res.setHeader('Retry-After', String(rate.retryAfterSec));
-      res.status(429).json({
-        ok: false,
-        errorCode: 'rate_limited',
-        messageAr: 'طلبات تحليل كتير في وقت قصير — استنى شوية وحاول تاني.',
-        retryAfterSec: rate.retryAfterSec,
-      });
-      return;
-    }
-
-    if (!verified && !(await enforceTurnstile(req, res, body, 'brand_preview_ai'))) {
       return;
     }
 
@@ -475,10 +858,10 @@ export default async function handler(
     const key = semanticCacheKey(input);
     const cached = cacheGet(key);
     if (cached) {
-      const data = toPayload(cached);
       res.status(200).json({
         ok: true, source: 'gemini', sourceKind: 'ai_gemini', cached: true,
-        latencyMs: Date.now() - startedAt, model: null, data, ...data,
+        latencyMs: Date.now() - startedAt, model: null,
+        data: toPayload(cached),
       });
       return;
     }
@@ -494,17 +877,20 @@ export default async function handler(
     const gemini = await pending;
     if (gemini) cacheSet(key, gemini.result);
     const result = gemini?.result ?? localResult;
-    const data = toPayload(result);
     res.status(200).json({
       ok: true,
       source: gemini ? 'gemini' : 'local',
       sourceKind: gemini ? 'ai_gemini' : 'local',
       latencyMs: Date.now() - startedAt,
       model: gemini?.model ?? null,
-      data,
-      ...data,
+      data: toPayload(result),
     });
   } catch (err) {
+    // Rate headers were set before any throw past the IP count;
+    // if the count itself threw, still emit the limit header.
+    if (!ipRate) {
+      res.setHeader('X-RateLimit-Limit', String(IP_RATE_LIMIT));
+    }
     safeApiError(err, res, { scope: 'brand-preview/analyze-niche', status: 502 });
   }
 }
