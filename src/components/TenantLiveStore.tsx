@@ -1,4 +1,4 @@
-import React, { Suspense, useState, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { Suspense, useCallback, useMemo, useState, useEffect, useLayoutEffect, useRef } from 'react';
 const StoreAiSurface = React.lazy(() => import('./ai/AiSurfaces').then((m) => ({ default: m.StoreAiSurface })));
 import '../storefront.css';
 import {
@@ -42,7 +42,7 @@ import { useRevealOnScroll } from '../utils/reveal';
 import { formatNum } from '../utils/format-numbers';
 import { parseOrderTimestamp, toIsoTimestamp } from '../lib/cairoTime';
 import { useZeroDelayFirstRow } from './storefront/zeroDelay';
-import { Bdi, resolveStoreLanguage, storeLangAttrs, storeT, StoreLanguagePill, StoreLanguageProvider, type StoreLanguage } from './storefront/storeLanguage';
+import { Bdi, resolveStoreLanguage, storeCurrencyLabel, storeLangAttrs, storeT, StoreLanguagePill, StoreLanguageProvider, type StoreLanguage } from './storefront/storeLanguage';
 import {
   MotionEffectsOverlays,
   MotionEffectsRoot,
@@ -61,7 +61,6 @@ import {
   loadTenantOrdersLite as loadTenantOrders,
   submitTenantOrderLite as submitTenantOrder,
   foreignTemplateHeroFallback,
-  uploadTenantOrderReceipt,
   fetchPendingStoreBySlugLite as fetchPendingStoreBySlug,
 } from '../lib/storefrontData';
 import { isSupabaseConfigured } from '../lib/supabaseConfig';
@@ -70,7 +69,8 @@ import {
   resolvePaymentSettings, enabledCheckoutMethods, discountPctFor,
   type CheckoutPaymentMethod,
 } from '../lib/merchantPayments';
-import { compressReceiptImage } from '../lib/receiptImage';
+// Stage 1 K bundle: receiptImage/receiptUpload dynamic-imported
+// in the checkout handler (receipt path only), not static here.
 import { BrandLogoMark } from './storefront/BrandLogoMark';
 import { generateIdempotencyKey, generateOrderId } from '../lib/orderIds';
 import type { EasyOrdersOptions } from './studioData';
@@ -125,7 +125,6 @@ import { prepaidPrice } from '../lib/merchantPayments';
 import { checkPaymentUrl } from '../utils/payment-url-guard';
 import {
   TURNSTILE_WAIT_AR,
-  turnstileClientConfigured,
   turnstileLocalBlock,
 } from '../utils/turnstile-loader';
 // Module 1: widget chunk loads only when a checkout surface needs it.
@@ -134,7 +133,16 @@ const TurnstileWidget = React.lazy(() =>
 );
 import type { TemplateFeatures } from './templateFeatures';
 type TemplateFeaturesModule = typeof import('./templateFeatures');
-import type { CodFields, CodOrder, CodSubmitResult } from './storefront/CodQuickOrder';
+// Stage 1 K bundle: gate provider from its tiny module — importing
+// it from CodQuickOrder dragged the COD form + SketchSelect into
+// the store static closure. Cod* types stay type-only (erased).
+import { CodTurnstileGateProvider } from './storefront/codTurnstileGate';
+import { useCheckoutA11y } from './storefront/checkoutFieldA11y';
+import type {
+  CodFields,
+  CodOrder,
+  CodSubmitResult,
+} from './storefront/CodQuickOrder';
 import { ShippingSettingsProvider } from './storefront/shippingSettingsContext';
 import { CopyOverrideBoundary } from './storefront/CopyOverrideBoundary';
 import { ImageOverrideBoundary } from './storefront/ImageOverrideBoundary';
@@ -180,7 +188,13 @@ const StorefrontFirstFold = React.lazy(() =>
   })),
 );
 import { heroArchetypeForTemplate, heroPolarityForTemplate, normalizeDisplayFont, normalizeHeroArchetype } from '../lib/heroArchetypeLite';
-import { SketchSelect } from './ui/SketchSelect';
+// Stage 2 bundle trim: SketchSelect (3.1 KB gz) is used only by the
+// checkout modal's governorate field — lazy so it leaves the store
+// static closure; preloaded when the cart drawer opens (the step
+// right before checkout) so the modal never waits on it in practice.
+const SketchSelect = React.lazy(() =>
+  import('./ui/SketchSelect').then((m) => ({ default: m.SketchSelect })),
+);
 import { AccessibleModal } from './ui/AccessibleModal';
 import { Ltr } from './ui/Bidi';
 import {
@@ -190,12 +204,276 @@ import {
   type PriceChange,
 } from '../lib/cartPersistence';
 import { fetchStoreSlugTaken } from '../lib/tenantStoreReads';
+import { restRpc } from '../lib/restClient';
+// Stage 3 L2: clean store URL host (worker Q owns src/config/siteUrl.ts;
+// SITE_HOST is the specified export — the configured site host).
+import { SITE_HOST, getStoreUrl } from '../config/siteUrl';
 import { deriveActiveCategories } from '../lib/activeCategories';
 import { variantPolicyFor, sanitizeCartSize } from '../utils/variantPolicy';
 
 // Easy-orders shared constants (data, not per-template copy):
 // Benefit-strip icons, paired with eo.benefits labels by index.
 const EO_BENEFIT_ICONS = [Eye, Feather, Sun, Sparkles] as const;
+
+// ---------------------------------------------------------------------------
+// Stage 3 L2: store not-found / inactive states + store-route head sync.
+//
+// Copy below is ASSUMED clean AR/EN copy (exact L2 copy was not in the
+// worker context) — flagged for Kareem/parent to confirm or replace.
+// It lives here, not in storeLanguage's STORE_EN, because that dictionary
+// has no suspended/archived entries and is outside this worker's files.
+//
+// Status distinction available today:
+//   owner/local read  -> full status (pending/suspended/archived gate)
+//   anon pending      -> get_store_slug_status 'taken' after the active
+//                        public read failed (LIFE-2, unchanged)
+//   anon suspended/archived vs nonexistent -> NOT distinguishable via the
+//                        existing public RPC/view (both active-only;
+//                        slug-status covers active+pending only). The
+//                        probe below calls a future server-safe
+//                        get_public_store_status(p_slug) RPC returning
+//                        {status, brand_name} (brand null for
+//                        pending/not_found, no owner PII); until that SQL
+//                        lands the RPC errors, the probe returns null and
+//                        behaviour is exactly today's. Partial until then.
+// ---------------------------------------------------------------------------
+type StoreGateKind = 'not_found' | 'pending' | 'suspended' | 'archived' | 'unavailable';
+
+const STORE_GATE_COPY: Record<
+  StoreGateKind,
+  Record<StoreLanguage, { title: string; body: string }>
+> = {
+  not_found: {
+    ar: {
+      title: 'المتجر غير موجود',
+      body: 'الرابط ده مش مربوط بمتجر على Sketch Order. تأكد من الاسم وحاول تاني، أو تصفّح القوالب واطلب متجرك الخاص.',
+    },
+    en: {
+      title: 'Store not found',
+      body: 'This link does not belong to a store on Sketch Order. Check the name and try again, or browse the templates and get your own store.',
+    },
+  },
+  pending: {
+    ar: {
+      title: 'المتجر قيد التجهيز',
+      body: 'الطلب قيد مراجعة الإدارة دلوقتي، وأول ما تتم الموافقة هيشتغل الرابط ده على طول — عادةً خلال أقل من 15 دقيقة.',
+    },
+    en: {
+      title: 'This store is being set up',
+      body: 'The order is being reviewed right now. As soon as it is approved, this link will go live — usually within 15 minutes.',
+    },
+  },
+  suspended: {
+    ar: {
+      title: 'المتجر متوقف مؤقتاً',
+      body: 'المتجر ده متوقف مؤقتاً ومش بيستقبل طلبات دلوقتي. جرّب تاني بعد شوية، ولو انت صاحب المتجر راجع إدارة Sketch Order لإعادة تفعيله.',
+    },
+    en: {
+      title: 'This store is temporarily paused',
+      body: 'This store is temporarily paused and is not taking orders right now. Please try again later. If this is your store, contact Sketch Order to reactivate it.',
+    },
+  },
+  archived: {
+    ar: {
+      title: 'المتجر لم يعد متاحاً',
+      body: 'المتجر ده اتأرشف ومش بيستقبل طلبات. شكراً لزيارتك — تقدر تصفّح قوالب Sketch Order وتطلب متجرك الخاص.',
+    },
+    en: {
+      title: 'This store is no longer available',
+      body: 'This store has been archived and is not taking orders. Thanks for visiting — browse the Sketch Order templates and get your own store.',
+    },
+  },
+  unavailable: {
+    ar: {
+      title: 'المتجر غير متاح حالياً',
+      body: 'المتجر ده مش مفعّل لاستقبال الطلبات دلوقتي. جرّب تاني بعد شوية أو راجع إدارة Sketch Order.',
+    },
+    en: {
+      title: 'This store is currently unavailable',
+      body: 'This store is not active for orders right now. Please try again later or contact Sketch Order.',
+    },
+  },
+};
+
+const STORE_GATE_CTA: Record<
+  StoreLanguage,
+  { home: string; templates: string; refresh: string }
+> = {
+  ar: { home: 'الرجوع للرئيسية', templates: 'تصفح القوالب', refresh: 'تحديث الحالة' },
+  en: { home: 'Back to home', templates: 'Browse templates', refresh: 'Refresh status' },
+};
+
+/** Clean canonical store URL (no hash) for display + head sync. */
+const cleanStoreUrl = (slug: string): string => getStoreUrl(slug);
+
+/** ?lang= deep link (search or hash query); fr/de/es map to en (L1a). */
+const routeLangFromUrl = (): StoreLanguage | null => {
+  try {
+    const fromSearch = new URLSearchParams(window.location.search).get('lang');
+    const hashQ = window.location.hash.indexOf('?');
+    const fromHash =
+      hashQ >= 0
+        ? new URLSearchParams(window.location.hash.slice(hashQ + 1)).get('lang')
+        : null;
+    const q = (fromSearch ?? fromHash)?.toLowerCase();
+    if (q === 'ar') return 'ar';
+    if (q === 'en' || q === 'fr' || q === 'de' || q === 'es') return 'en';
+  } catch {
+    // Non-browser / malformed URL: no route language.
+  }
+  return null;
+};
+
+const setMetaContent = (selector: string, attr: string, value: string): void => {
+  document.querySelector(selector)?.setAttribute(attr, value);
+};
+
+/**
+ * Store-route head sync: title, description, canonical, og:/twitter:
+ * mirrors, og:locale, robots, and <html lang/dir> — per store + language.
+ * Canonical/og:url always the clean /store/<slug> URL on SITE_HOST.
+ */
+const syncStoreHead = (opts: {
+  slug: string;
+  lang: StoreLanguage;
+  title?: string;
+  description?: string;
+  indexable: boolean;
+}): void => {
+  const canonical = cleanStoreUrl(opts.slug);
+  if (opts.title) {
+    document.title = opts.title;
+    setMetaContent('meta[property="og:title"]', 'content', opts.title);
+    setMetaContent('meta[name="twitter:title"]', 'content', opts.title);
+  }
+  if (opts.description) {
+    setMetaContent('meta[name="description"]', 'content', opts.description);
+    setMetaContent('meta[property="og:description"]', 'content', opts.description);
+    setMetaContent('meta[name="twitter:description"]', 'content', opts.description);
+  }
+  setMetaContent('link[rel="canonical"]', 'href', canonical);
+  setMetaContent('meta[property="og:url"]', 'content', canonical);
+  setMetaContent(
+    'meta[property="og:locale"]',
+    'content',
+    opts.lang === 'en' ? 'en_US' : 'ar_EG',
+  );
+  setMetaContent(
+    'meta[name="robots"]',
+    'content',
+    opts.indexable ? 'index, follow, max-image-preview:large' : 'noindex, nofollow',
+  );
+  document.documentElement.lang = opts.lang;
+  document.documentElement.dir = opts.lang === 'en' ? 'ltr' : 'rtl';
+};
+
+/**
+ * Future server-safe status probe (see L2 note above). Returns null when
+ * the RPC does not exist yet / errors / answers an unknown shape, so the
+ * caller falls back to today's slug-taken logic. Never throws, never
+ * logs; only status + (suspended/archived) brand name are read.
+ */
+const fetchPublicStoreStatus = async (
+  slug: string,
+): Promise<{ status: StoreGateKind | 'active'; brandName: string | null } | null> => {
+  try {
+    const { data, error } = await restRpc('get_public_store_status', {
+      p_slug: slug.trim().toLowerCase(),
+    });
+    if (error || !data || typeof data !== 'object') return null;
+    const row = data as Record<string, unknown>;
+    const status = typeof row.status === 'string' ? row.status.toLowerCase() : '';
+    if (!['active', 'pending', 'suspended', 'archived', 'not_found'].includes(status)) {
+      return null;
+    }
+    const brand =
+      typeof row.brand_name === 'string' && row.brand_name.trim()
+        ? row.brand_name.trim()
+        : null;
+    return {
+      status: status as StoreGateKind | 'active',
+      // Brand is only surfaced for stores that were once public.
+      brandName: status === 'suspended' || status === 'archived' ? brand : null,
+    };
+  } catch {
+    return null;
+  }
+};
+
+/** L2 gate page: distinct copy per kind, clean URL in <bdi dir="ltr">,
+ *  home/templates CTAs, no preview toolbar, 390px-safe (wraps, no
+ *  sideways overflow: long URLs break anywhere). */
+const StoreGatePage: React.FC<{
+  kind: StoreGateKind;
+  slug: string;
+  lang: StoreLanguage;
+  brandName?: string | null;
+  onBackToHome: () => void;
+}> = ({ kind, slug, lang, brandName, onBackToHome }) => {
+  const copy = STORE_GATE_COPY[kind][lang];
+  const cta = STORE_GATE_CTA[lang];
+  const showRefresh = kind === 'pending' || kind === 'suspended' || kind === 'unavailable';
+  return (
+    <div
+      className="min-h-dvh flex items-center justify-center bg-[#FAF8F5] text-[#141517] font-sans p-6 overflow-x-clip"
+      dir={lang === 'en' ? 'ltr' : 'rtl'}
+      lang={lang}
+      data-store-status-gate={kind}
+    >
+      <div className="text-center space-y-4 w-full max-w-md">
+        {brandName ? (
+          <p className="text-3xl sm:text-4xl font-black leading-snug break-words">
+            <Bdi>{brandName}</Bdi>
+          </p>
+        ) : null}
+        <h1 className="text-3xl sm:text-4xl font-black leading-snug">{copy.title}</h1>
+        {kind === 'not_found' ? (
+          <p className="font-bold text-zinc-600 leading-relaxed break-all">
+            {lang === 'en' ? (
+              <>The link <bdi dir="ltr">{getStoreUrl(slug)}</bdi> does not match an active store.</>
+            ) : (
+              <>الرابط <bdi dir="ltr">{getStoreUrl(slug)}</bdi> لا يخص متجراً مفعلاً حالياً.</>
+            )}
+          </p>
+        ) : (
+          <>
+            <p className="font-bold text-zinc-600 leading-relaxed">{copy.body}</p>
+            <p className="text-xs font-bold text-zinc-500 break-all">
+              <bdi dir="ltr">{`${SITE_HOST}/store/${slug.trim().toLowerCase()}`}</bdi>
+            </p>
+          </>
+        )}
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          {showRefresh ? (
+            <button
+              type="button"
+              onClick={() => { playClick(); window.location.reload(); }}
+              className="min-h-11 px-4 py-2.5 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-xs"
+            >
+              {cta.refresh}
+            </button>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => { playClick(); onBackToHome(); }}
+            className="min-h-11 px-4 py-2.5 rounded-xl bg-[#141517] text-white font-black text-xs"
+          >
+            {cta.home}
+          </button>
+          <button
+            type="button"
+            onClick={() => { playClick(); window.location.hash = '#/templates'; }}
+            className="min-h-11 px-4 py-2.5 rounded-xl bg-white border-2 border-zinc-300 text-zinc-800 font-black text-xs"
+          >
+            {cta.templates}
+          </button>
+        </div>
+        <p className="text-[11px] font-bold text-zinc-400">Powered by Sketch Order</p>
+      </div>
+    </div>
+  );
+};
+
 
 
 interface TenantLiveStoreProps {
@@ -226,7 +504,18 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const [featuresModule, setFeaturesModule] = useState<TemplateFeaturesModule | null>(null);
  // M4 holding page: set when this slug belongs to a store still
  // pending approval (brand name for the branded holding copy).
- const [pendingHolding, setPendingHolding] = useState<string | null>(null);
+ const [pendingHolding, setPendingHolding] = useState<{
+   brandName: string;
+   lang: StoreLanguage | null;
+ } | null>(null);
+ // L2: anon suspended/archived holding (only once the server-safe
+ // get_public_store_status RPC exists; null until then).
+ const [inactiveHolding, setInactiveHolding] = useState<{
+   kind: 'suspended' | 'archived';
+   brandName: string | null;
+ } | null>(null);
+ // L2: ?lang= deep-link language for gate states with no store config.
+ const [routeLang] = useState<StoreLanguage | null>(() => routeLangFromUrl());
  const [selectedCategory, setSelectedCategory] = useState<string>('الكل');
  const [searchQuery, setSearchQuery] = useState<string>('');
  const [cart, setCart] = useState<CartItem[]>([]);
@@ -264,8 +553,28 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const turnstileTokenRef = useRef<string | null>(null);
  const turnstileResetRef = useRef<(() => void) | null>(null);
  const [turnstileWanted, setTurnstileWanted] = useState(false);
+ const [turnstileReady, setTurnstileReady] = useState(false);
  const handleTurnstileToken = (token: string | null) => {
    turnstileTokenRef.current = token;
+   setTurnstileReady(Boolean(token));
+ };
+ // COD quick-order gate (Stage 1 G): paradigm + product-page COD
+ // submit buttons consume this and stay disabled until the
+ // store_checkout token exists; mounting a COD form requests the
+ // widget so the token can mint before the shopper submits.
+ const requestCodTurnstile = useCallback(() => setTurnstileWanted(true), []);
+ const codTurnstileGate = useMemo(
+   () => ({ ready: turnstileReady, requestToken: requestCodTurnstile }),
+   [turnstileReady, requestCodTurnstile],
+ );
+ // Stage 1 Turnstile (receipt_upload): fresh token for the shopper
+ // receipt mint, distinct from the store_checkout token.
+ const receiptTurnstileTokenRef = useRef<string | null>(null);
+ const receiptTurnstileResetRef = useRef<(() => void) | null>(null);
+ const [receiptTurnstileReady, setReceiptTurnstileReady] = useState(false);
+ const handleReceiptTurnstileToken = (token: string | null) => {
+   receiptTurnstileTokenRef.current = token;
+   setReceiptTurnstileReady(Boolean(token));
  };
  const [activeProduct, setActiveProduct] = useState<CustomProduct | null>(null);
  const [selectedSize, setSelectedSize] = useState<string>('42');
@@ -314,6 +623,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // it yields to the lock (hidden) and does not fight it. Cleanup
  // restores the body's previous inline overflow.
  const overlaysOpen = isCheckoutOpen || !!orderConfirmed || isCartOpen || isCompareOpen;
+ // Preload the lazy checkout governorate select while the cart
+ // drawer is open, so opening checkout renders it synchronously.
+ useEffect(() => {
+   if (isCartOpen) void import('./ui/SketchSelect');
+ }, [isCartOpen]);
  useEffect(() => {
    if (overlaysOpen) return;
    const prev = document.body.style.overflow;
@@ -341,6 +655,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const [customerPhone, setCustomerPhone] = useState<string>('');
  const [customerGov, setCustomerGov] = useState<string>('القاهرة');
  const [customerAddress, setCustomerAddress] = useState<string>('');
+ const checkoutA11y = useCheckoutA11y();
  const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>('cash_on_delivery');
  const [receiptFile, setReceiptFile] = useState<File | null>(null);
  const [receiptError, setReceiptError] = useState('');
@@ -382,6 +697,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  setStore(found);
  setStoreNotFound(false);
  setPendingHolding(null);
+ setInactiveHolding(null);
  return;
  }
  if (found && found.status === 'pending') {
@@ -389,7 +705,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // storefront (it is not approved/live yet).
  setStore(null);
  setStoreNotFound(false);
- setPendingHolding(found.brandName);
+ setPendingHolding({
+   brandName: found.brandName,
+   lang: resolveStoreLanguage(found.storeConfig),
+ });
+ setInactiveHolding(null);
  return;
  }
  // Not a live store. If this slug is a PENDING store (order under
@@ -401,7 +721,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  if (pending) {
  setStore(null);
  setStoreNotFound(false);
- setPendingHolding(pending.brandName);
+ setPendingHolding({ brandName: pending.brandName, lang: null });
+ setInactiveHolding(null);
  return;
  }
  // LIFE-2: other-device/anon pending store. The existing
@@ -411,21 +732,43 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // holding page instead of not-found/demo. Brand name is not in
  // that RPC, so the slug stands in until module2 extends it to
  // return status+brand_name (noted, no SQL edited here).
+ // L2: server-safe status probe — distinguishes anon
+ // suspended/archived from nonexistent once get_public_store_status
+ // exists; null (RPC absent today) falls through unchanged.
+ const publicStatus = await fetchPublicStoreStatus(subdomain);
+ if (cancelled) return;
+ if (publicStatus?.status === 'suspended' || publicStatus?.status === 'archived') {
+ setStore(null);
+ setStoreNotFound(false);
+ setPendingHolding(null);
+ setInactiveHolding({ kind: publicStatus.status, brandName: publicStatus.brandName });
+ return;
+ }
+ if (publicStatus?.status === 'pending') {
+ setStore(null);
+ setStoreNotFound(false);
+ setPendingHolding({ brandName: subdomain, lang: null });
+ setInactiveHolding(null);
+ return;
+ }
  const slugTaken = await fetchStoreSlugTaken(subdomain);
  if (cancelled) return;
  if (slugTaken) {
  setStore(null);
  setStoreNotFound(false);
- setPendingHolding(subdomain);
+ setPendingHolding({ brandName: subdomain, lang: null });
+ setInactiveHolding(null);
  return;
  }
  setStoreNotFound(true);
  setStore(null);
  setPendingHolding(null);
+ setInactiveHolding(null);
  };
  setStore(null);
  setStoreNotFound(false);
  setPendingHolding(null);
+ setInactiveHolding(null);
  void load();
  return () => {
  cancelled = true;
@@ -450,14 +793,70 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
    saveCartForSlug(subdomain, cart);
  }, [cart, subdomain]);
 
- // SEO-2: merchant share preview carries the STORE name, not Sketch's.
+ // L2 head sync (extends SEO-2): title / description / canonical /
+ // og:url / og:locale / robots / <html lang/dir> per store + language,
+ // for the active store AND every gate state. Canonical is always the
+ // clean SITE_HOST/store/<slug> URL. Gate states are noindex.
  useEffect(() => {
-   if (!store || store.status !== 'active') return;
-   const title = `${store.brandName} — Sketch Order`;
-   document.title = title;
-   document.querySelector('meta[property="og:title"]')?.setAttribute('content', title);
-   document.querySelector('meta[name="twitter:title"]')?.setAttribute('content', title);
- }, [store]);
+   if (store && store.status === 'active') {
+     const tagline = store.storeConfig.tagline?.trim();
+     syncStoreHead({
+       slug: subdomain,
+       lang: storeLang,
+       title: `${store.brandName} — Sketch Order`,
+       description:
+         tagline && tagline.length >= 12
+           ? tagline.slice(0, 160)
+           : storeLang === 'en'
+             ? `${store.brandName} — shop online and order in minutes. Powered by Sketch Order.`
+             : `${store.brandName} — تسوّق أونلاين واطلب في دقائق. متجر مستقل عبر Sketch Order.`,
+       indexable: true,
+     });
+     return;
+   }
+   const gate: { kind: StoreGateKind; lang: StoreLanguage; brandName?: string | null } | null =
+     store && store.status !== 'active'
+       ? {
+           kind:
+             store.status === 'suspended' || store.status === 'archived' || store.status === 'pending'
+               ? store.status
+               : 'unavailable',
+           lang: storeLang,
+           brandName: store.brandName,
+         }
+       : pendingHolding
+         ? { kind: 'pending', lang: pendingHolding.lang ?? routeLang ?? 'ar', brandName: pendingHolding.brandName }
+         : inactiveHolding
+           ? { kind: inactiveHolding.kind, lang: routeLang ?? 'ar', brandName: inactiveHolding.brandName }
+           : storeNotFound
+             ? { kind: 'not_found', lang: routeLang ?? 'ar' }
+             : null;
+   if (gate) {
+     const copy = STORE_GATE_COPY[gate.kind][gate.lang];
+     syncStoreHead({
+       slug: subdomain,
+       lang: gate.lang,
+       title: gate.brandName
+         ? `${gate.brandName} — ${copy.title} | Sketch Order`
+         : `${copy.title} | Sketch Order`,
+       description: copy.body,
+       indexable: false,
+     });
+     return;
+   }
+   // Loading: pin canonical/lang/dir only; title/description land with
+   // the resolved state above (no wrong-store flash).
+   syncStoreHead({ slug: subdomain, lang: routeLang ?? storeLang, indexable: false });
+ }, [store, storeNotFound, pendingHolding, inactiveHolding, subdomain, storeLang, routeLang]);
+ // Restore platform <html lang/dir> when leaving the store route.
+ useEffect(() => {
+   const prevLang = document.documentElement.lang;
+   const prevDir = document.documentElement.dir;
+   return () => {
+     if (prevLang) document.documentElement.lang = prevLang;
+     if (prevDir) document.documentElement.dir = prevDir;
+   };
+ }, []);
 
  // Easy-orders flags, resolved early (store may still be loading) so the
  // social-proof effect below can depend on them without breaking hook
@@ -590,34 +989,36 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
  if (pendingHolding) {
  return (
- <div className="min-h-screen flex items-center justify-center bg-[#FAF8F5] text-[#141517] font-sans p-6" dir="rtl">
- <div className="text-center space-y-4 max-w-md">
- <div className="text-5xl" aria-hidden="true">⏳</div>
- <p className="text-3xl sm:text-4xl font-black leading-snug">{st('متجر')} <Bdi>{pendingHolding}</Bdi> {st('قيد التجهيز والتفعيل قريباً')}</p>
- <p className="font-bold text-zinc-600 leading-relaxed">{st('الطلب قيد مراجعة الإدارة دلوقتي، وأول ما تتم الموافقة هيشتغل الرابط ده على طول — عادةً خلال أقل من 15 دقيقة.')}</p>
- <p className="text-xs font-bold text-zinc-500" dir="ltr">https://sketchorder.vercel.app/#/store/{subdomain}</p>
- <div className="flex items-center justify-center gap-2">
- <button onClick={() => { playClick(); window.location.reload(); }} className="px-4 py-2.5 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-xs">{st('تحديث الحالة الآن ↻')}</button>
- <button onClick={() => { playClick(); onBackToHome(); }} className="px-4 py-2.5 rounded-xl bg-white border-2 border-zinc-300 text-zinc-800 font-black text-xs">{st('الرجوع للرئيسية')}</button>
- </div>
- <p className="text-[11px] font-bold text-zinc-400">Powered by Sketch Order</p>
- </div>
- </div>
+ <StoreGatePage
+   kind="pending"
+   slug={subdomain}
+   lang={pendingHolding.lang ?? routeLang ?? 'ar'}
+   brandName={pendingHolding.brandName}
+   onBackToHome={onBackToHome}
+ />
+ );
+ }
+
+ if (inactiveHolding) {
+ return (
+ <StoreGatePage
+   kind={inactiveHolding.kind}
+   slug={subdomain}
+   lang={routeLang ?? 'ar'}
+   brandName={inactiveHolding.brandName}
+   onBackToHome={onBackToHome}
+ />
  );
  }
 
  if (storeNotFound) {
  return (
- <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white font-sans p-6">
- <div className="text-center space-y-4 max-w-md">
- <p className="text-5xl font-black">{st('المتجر غير موجود')}</p>
- <p className="font-bold text-slate-300">{st('اللينك')} {`https://sketchorder.vercel.app/#/store/${subdomain}`} {st('لا يخص متجراً مفعّلاً بعد. تأكد من الاسم، أو اطلب متجرك من سكتش أوردر.')}</p>
- <div className="flex items-center justify-center gap-2">
- <button onClick={() => { playClick(); onBackToHome(); }} className="px-4 py-2.5 rounded-xl bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] font-black text-xs">{st('الرجوع للرئيسية')}</button>
- <button onClick={() => { playClick(); window.location.hash = '#/templates'; }} className="px-4 py-2.5 rounded-xl bg-white text-slate-900 font-black text-xs">{st('تصفح القوالب')}</button>
- </div>
- </div>
- </div>
+ <StoreGatePage
+   kind="not_found"
+   slug={subdomain}
+   lang={routeLang ?? 'ar'}
+   onBackToHome={onBackToHome}
+ />
  );
  }
 
@@ -626,7 +1027,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white font-sans">
  <div className="text-center space-y-3">
  <div className="w-8 h-8 border-4 border-[var(--acc,#D9722B)] dark:border-[#D9722B]/60 border-t-transparent rounded-full animate-spin mx-auto"></div>
- <p className="font-bold">{st('جاري تحميل المتجر المستقل...')}</p>
+ <p className="font-bold">{(routeLang ?? storeLang) === 'en' ? 'Loading the store...' : st('جاري تحميل المتجر المستقل...')}</p>
  </div>
  </div>
  );
@@ -640,43 +1041,25 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // shopper had already transferred money. Pending keeps its holding
  // page above; suspended/archived/unknown get this Arabic gate.
  if (store.status !== 'active') {
- const gateCopy =
- store.status === 'suspended'
- ? {
- title: st('المتجر متوقف مؤقتاً'),
- body: st('المتجر ده متوقف مؤقتاً ومش بيستقبل طلبات دلوقتي. لو انت صاحب المتجر، راجع إدارة سكتش أوردر لإعادة تفعيله.'),
- }
- : store.status === 'archived'
- ? {
- title: st('المتجر لم يعد متاحاً'),
- body: st('المتجر ده اتأرشف ومش بيستقبل طلبات. شكراً لزيارتك — تقدر تتصفح قوالب سكتش أوردر وتطلب متجرك الخاص.'),
- }
- : store.status === 'pending'
- ? {
- title: st('المتجر قيد التجهيز'),
- body: st('الطلب قيد مراجعة الإدارة دلوقتي، وأول ما تتم الموافقة هيشتغل الرابط ده على طول.'),
- }
- : {
- title: st('المتجر غير متاح حالياً'),
- body: st('المتجر ده مش مفعّل لاستقبال الطلبات دلوقتي. جرّب تاني بعد شوية أو راجع إدارة سكتش أوردر.'),
- };
  return (
- <div className="min-h-screen flex items-center justify-center bg-[#FAF8F5] text-[#141517] font-sans p-6" dir="rtl" data-store-status-gate={store.status}>
- <div className="text-center space-y-4 max-w-md">
- <p className="text-3xl sm:text-4xl font-black leading-snug">{st('متجر')} <Bdi>{store.brandName}</Bdi></p>
- <p className="text-xl font-black text-[#D9722B]">{gateCopy.title}</p>
- <p className="font-bold text-zinc-600 leading-relaxed">{gateCopy.body}</p>
- <div className="flex items-center justify-center gap-2">
- <button onClick={() => { playClick(); window.location.reload(); }} className="px-4 py-2.5 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-xs">{st('تحديث الحالة الآن ↻')}</button>
- <button onClick={() => { playClick(); onBackToHome(); }} className="px-4 py-2.5 rounded-xl bg-white border-2 border-zinc-300 text-zinc-800 font-black text-xs">{st('الرجوع للرئيسية')}</button>
- </div>
- <p className="text-[11px] font-bold text-zinc-400">Powered by Sketch Order</p>
- </div>
- </div>
+ <StoreGatePage
+   kind={
+     store.status === 'suspended' || store.status === 'archived' || store.status === 'pending'
+       ? store.status
+       : 'unavailable'
+   }
+   slug={subdomain}
+   lang={storeLang}
+   brandName={store.brandName}
+   onBackToHome={onBackToHome}
+ />
  );
  }
 
  const { storeConfig } = store;
+ // One-point currency label: ج.م prints as EGP in an English store
+ // (and EGP as ج.م in Arabic); merchant-set currencies pass through.
+ const currencyLabel = storeCurrencyLabel(storeConfig.currency, storeLang);
  // Category tabs from actual resolved products (preferred config
  // order); a stale/orphaned selection fails safe to الكل so the
  // grid is never empty while products exist (Task A).
@@ -1103,7 +1486,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <div data-cart-price-notice role="alert" className="rounded-2xl border border-amber-500/50 bg-amber-500/10 p-3 text-[11px] font-black leading-relaxed">
  <p>{st('الأسعار اتحدثت من آخر زيارة — الإجمالي المعروض هو السعر الحالي:')}</p>
  {cartPriceChanges.map((c) => (
- <p key={c.id}><Bdi>{c.name}</Bdi>: <Ltr>{formatNum(c.oldPrice)} ← {formatNum(c.newPrice)}</Ltr> {storeConfig.currency}</p>
+ <p key={c.id}><Bdi>{c.name}</Bdi>: <Ltr>{formatNum(c.oldPrice)} ← {formatNum(c.newPrice)}</Ltr> {currencyLabel}</p>
  ))}
  {cartDroppedNames.map((name) => (
  <p key={name}><Bdi>{name}</Bdi> {st('لم يعد متاحاً واتشال من السلة')}</p>
@@ -1209,6 +1592,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  e.preventDefault();
  if (store.status !== 'active') return; // LIFE-1: never take a receipt for a dead store
  if (cart.length === 0 || checkoutBusy) return;
+ if (!checkoutA11y.validate(
+   { name: customerName, phone: customerPhone, address: customerAddress, notes: orderNotes },
+   { lang: storeLang },
+ )) return;
  if (turnstileLocalBlock('store_checkout', turnstileTokenRef.current)) {
    setTurnstileWanted(true);
    setStockError(st(TURNSTILE_WAIT_AR));
@@ -1228,6 +1615,15 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
    return;
  }
  setReceiptError('');
+ if (
+   receiptFile &&
+   (activePayMethod === 'instapay' || activePayMethod === 'vodafone_cash') &&
+   turnstileLocalBlock('receipt_upload', receiptTurnstileTokenRef.current)
+ ) {
+   setTurnstileWanted(true);
+   setReceiptError(st(TURNSTILE_WAIT_AR));
+   return;
+ }
  setCheckoutBusy(true);
  playCashSound();
 
@@ -1250,8 +1646,14 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  let paymentReceiptUrl: string | undefined;
  if (receiptFile && (activePayMethod === 'instapay' || activePayMethod === 'vodafone_cash')) {
    let compressed: File;
+   let uploadTenantOrderReceipt: typeof import('../lib/receiptUpload').uploadTenantOrderReceipt;
    try {
-     compressed = await compressReceiptImage(receiptFile);
+     const [receiptImage, receiptUpload] = await Promise.all([
+       import('../lib/receiptImage'),
+       import('../lib/receiptUpload'),
+     ]);
+     uploadTenantOrderReceipt = receiptUpload.uploadTenantOrderReceipt;
+     compressed = await receiptImage.compressReceiptImage(receiptFile);
    } catch (err) {
      setReceiptError(
        err instanceof Error && err.name === 'ImageConversionError'
@@ -1260,7 +1662,12 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
      );
      return;
    }
-   const uploaded = await uploadTenantOrderReceipt(subdomain, compressed);
+   const uploaded = await uploadTenantOrderReceipt(
+     subdomain,
+     compressed,
+     receiptTurnstileTokenRef.current ?? undefined,
+   );
+   receiptTurnstileResetRef.current?.();
    if (uploaded) {
      paymentReceiptUrl = uploaded;
    } else if (receiptRequired) {
@@ -1295,6 +1702,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
      netProfit: frozen.netProfit ?? undefined,
    };
    await submitTenantOrder(localOrder, store);
+   turnstileResetRef.current?.();
    announceConfirmedOrder(localOrder);
  } else {
    const result = await submitStoreCheckout({
@@ -1395,6 +1803,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
      codFee: safeFiniteNonNeg(paymentSettings.cod.extraFeeEgp) || undefined,
    };
    await submitTenantOrder(localOrder, store);
+   turnstileResetRef.current?.();
    codAttemptRef.current = null;
    announceConfirmedOrder(localOrder);
    setActiveProduct(null);
@@ -1539,7 +1948,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
      <h3 className="font-black text-sm leading-snug line-clamp-2" dir="auto"><Bdi>{prod.name}</Bdi></h3>
      {cardVariantSwatches(prod)}
      <p className="font-black text-base">
-      {prod.price} {storeConfig.currency}
+      {prod.price} {currencyLabel}
       {prod.originalPrice && prod.originalPrice > prod.price && (
        <span className="text-xs line-through mr-1.5 font-bold" style={{ color: 'var(--sf-muted)' }}>{prod.originalPrice}</span>
       )}
@@ -1589,7 +1998,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
     {cardVariantSwatches(prod, 16)}
     <p className="text-xs font-bold line-clamp-2 mt-0.5" style={{ color: 'var(--sf-muted)' }}>{prod.description || prod.category}</p>
     <p className="font-black text-base mt-1">
-     {prod.price} {storeConfig.currency}
+     {prod.price} {currencyLabel}
      {prod.originalPrice && prod.originalPrice > prod.price && (
       <span className="text-xs line-through mr-1.5 font-bold" style={{ color: 'var(--sf-muted)' }}>{prod.originalPrice}</span>
      )}
@@ -1625,7 +2034,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
     <div className="min-w-0">
      <h3 className="font-black text-lg leading-snug line-clamp-2" dir="auto"><Bdi>{prod.name}</Bdi></h3>
      <p className="font-black text-base mt-0.5">
-      {prod.price} {storeConfig.currency}
+      {prod.price} {currencyLabel}
       {prod.originalPrice && prod.originalPrice > prod.price && (
        <span className="text-xs opacity-70 line-through mr-1.5 font-bold">{prod.originalPrice}</span>
       )}
@@ -1716,9 +2125,12 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {st('✓ تمت الإضافة')}
  </div>
  ) : null;
+ const receiptUploadNeeded =
+   isCheckoutOpen &&
+   !!receiptFile &&
+   (activePayMethod === 'instapay' || activePayMethod === 'vodafone_cash');
  const turnstileEl =
-   turnstileClientConfigured() &&
-   (turnstileWanted || isCheckoutOpen || isCartOpen || !!activeProduct) ? (
+   turnstileWanted || isCheckoutOpen || isCartOpen || !!activeProduct ? (
      <div className="fixed bottom-4 left-1/2 z-[130] -translate-x-1/2" data-store-turnstile>
        <Suspense fallback={null}>
          <TurnstileWidget
@@ -1728,6 +2140,15 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
            theme={isDarkTemplate ? 'dark' : 'light'}
            language={storeLang}
          />
+         {receiptUploadNeeded ? (
+           <TurnstileWidget
+             action="receipt_upload"
+             onToken={handleReceiptTurnstileToken}
+             resetRef={receiptTurnstileResetRef}
+             theme={isDarkTemplate ? 'dark' : 'light'}
+             language={storeLang}
+           />
+         ) : null}
        </Suspense>
      </div>
    ) : null;
@@ -1736,10 +2157,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const paradigmAccent = liveAccent;
  const paradigmProps = {
  products: storeConfig.products,
- currency: storeConfig.currency,
+ currency: currencyLabel,
  accent: paradigmAccent,
  onAccText: liveOnAcc,
- formatPrice: (n: number) => `${formatNum(n)} ${storeConfig.currency}`,
+ formatPrice: (n: number) => `${formatNum(n)} ${currencyLabel}`,
  layout: (isDesktopLayout ? 'desktop' : 'mobile') as 'desktop' | 'mobile',
  cart,
  onAddToCart: (p: CustomProduct, size?: string, color?: string) => handleAddToCart(p, size ?? '', color ?? '', 1),
@@ -1757,6 +2178,14 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  showStoreNameWithLogo: storeConfig.showStoreNameWithLogo,
  textHighlights: storeConfig.textHighlights,
  onBackToHome,
+ // M2: paradigm checkout/contact shows the MERCHANT's own numbers
+ // (never platform/founder, never synthetic in a live store).
+ storeContact: {
+ demo: false,
+ whatsappNumber: contactPhone,
+ instapayNumber: paymentSettings.instapay.enabled ? paymentSettings.instapay.accountValue : '',
+ vodafoneCashNumber: paymentSettings.vodafoneCash.enabled ? paymentSettings.vodafoneCash.walletNumber : '',
+ },
  };
  const paradigmEl = (
  <Suspense fallback={<div className="min-h-screen" style={{ backgroundColor: liveToneRaw.bgPage }} aria-hidden="true" />}>
@@ -1778,7 +2207,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <CopyOverrideBoundary overrides={storeConfig.copyOverrides}><ImageOverrideBoundary overrides={storeConfig.imageOverrides} heroImage={storeConfig.images?.hero} heroDefault={templateMeta?.previewImage}>
  <div {...storeLangAttrs(storeLang)} data-store-theme>
  <MotionEffectsRoot effects={tenantMotionEffects} accent={paradigmAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)} dw-${resolveDesignWorldLite(storeConfig, templateMeta?.designWorld)} ${resolveStoreBackground(storeConfig).className}`} style={{ '--acc': paradigmAccent, '--on-acc': livePalette.accentInk, '--acc-text': livePalette.accentText, '--acc-raw': paradigmAccent, '--fx-accent': paradigmAccent, ...designWorldVarsForLite(storeConfig, templateMeta?.designWorld), ...resolveStoreBackground(storeConfig).vars, ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: paradigmAccent }) } as React.CSSProperties}>
- {paradigmEl}{(storeConfig.aiConcierge?.enabled && (store.planTier ?? storeConfig.planTier) !== 'standard') ? <StoreAiSurface enabled={storeConfig.aiConcierge?.enabled} planTier={store.planTier ?? storeConfig.planTier} storeName={storeConfig.storeName} storeSlug={subdomain} products={storeConfig.products} currency={storeConfig.currency} accentColor={storeConfig.accentColor} onAddToCart={(p) => handleAddToCart(p, p.sizes?.[0] ?? '', p.colors?.[0]?.name ?? '', 1)} /> : null}
+ <CodTurnstileGateProvider value={codTurnstileGate}>{paradigmEl}</CodTurnstileGateProvider>{(storeConfig.aiConcierge?.enabled && (store.planTier ?? storeConfig.planTier) !== 'standard') ? <StoreAiSurface enabled={storeConfig.aiConcierge?.enabled} planTier={store.planTier ?? storeConfig.planTier} storeName={storeConfig.storeName} storeSlug={subdomain} products={storeConfig.products} currency={currencyLabel} accentColor={storeConfig.accentColor} onAddToCart={(p) => handleAddToCart(p, p.sizes?.[0] ?? '', p.colors?.[0]?.name ?? '', 1)} /> : null}
  {addedToastEl}{turnstileEl}
  </MotionEffectsRoot>
  </div>
@@ -1799,11 +2228,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <CopyOverrideBoundary overrides={storeConfig.copyOverrides}><ImageOverrideBoundary overrides={storeConfig.imageOverrides} heroImage={storeConfig.images?.hero} heroDefault={templateMeta?.previewImage}>
  <div {...storeLangAttrs(storeLang)} data-store-theme>
  <MotionEffectsRoot effects={tenantMotionEffects} accent={liveAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)}`} style={{ '--acc': livePalette.accentStrong, '--on-acc': livePalette.accentInk, ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: liveAccent }) } as React.CSSProperties}>
- <Suspense fallback={<div className="min-h-screen" aria-hidden="true" />}><StoreProductPage
+ <CodTurnstileGateProvider value={codTurnstileGate}><Suspense fallback={<div className="min-h-screen" aria-hidden="true" />}><StoreProductPage
  key={activeProduct.id}
  product={activeProduct}
  products={storeConfig.products.filter((p) => p.visible !== false)}
- currency={storeConfig.currency}
+ currency={currencyLabel}
  accent={liveAccent}
  onAccText={livePalette.accentInk}
  dark={isDarkTemplate}
@@ -1839,7 +2268,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  }}
  showShare={eo.share ?? false}
  onShare={() => {
- const link = `https://sketchorder.vercel.app/#/store/${subdomain}`;
+ const link = cleanStoreUrl(subdomain); // L2: clean share URL, no hash
  if (navigator.clipboard) { navigator.clipboard.writeText(link).catch(() => {}); }
  }}
  buyLabel={eoBuyLabel}
@@ -1854,7 +2283,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  onOpenCart={() => { setActiveProduct(null); setIsCartOpen(true); }}
  cartCount={cartCount}
  onPlayClick={() => playClick()}
- /></Suspense>
+ /></Suspense></CodTurnstileGateProvider>
  {addedToastEl}{turnstileEl}
  </MotionEffectsRoot>
  </div>
@@ -1965,7 +2394,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {rawAxes.cart === 'top-bar' && (
  <div className="flex w-full items-center gap-2 overflow-hidden px-3 py-1.5 text-xs font-black border-b border-slate-200 bg-white text-slate-900" style={{ order: -20 }}>
  <ShoppingBag className="w-4 h-4 shrink-0" />
- <span className="flex-1 truncate">{cartCount} {st('منتج —')} {grandTotal} {storeConfig.currency}</span>
+ <span className="flex-1 truncate">{cartCount} {st('منتج —')} {grandTotal} {currencyLabel}</span>
  <button
  onClick={() => { playClick(); setIsCartOpen(true); }}
  className="px-3 py-1 rounded-lg text-[var(--on-acc,#FFFFFF)] text-[11px] font-black shrink-0"
@@ -2271,7 +2700,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
  {cart.length > 0 && (
  <span className="whitespace-nowrap text-[12px] font-black tabular-nums" dir="ltr">
- {grandTotal} {storeConfig.currency}
+ {grandTotal} {currencyLabel}
  </span>
  )}
  </button>
@@ -2548,7 +2977,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {activePage === 'home' && features?.bentoHero && eoHeroProduct && (
  <Suspense fallback={null}><BentoHero
  product={eoHeroProduct}
- currency={storeConfig.currency}
+ currency={currencyLabel}
  accent={liveAccent}
  onAccText={liveOnAcc}
  videoUrl={eo.demoVideoUrl}
@@ -2566,7 +2995,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {activePage === 'home' && features?.reels && (
  <Suspense fallback={null}><ReelsFeed
  products={storeConfig.products.filter((p) => p.visible !== false)}
- currency={storeConfig.currency}
+ currency={currencyLabel}
  accent={liveAccent}
  onAccText={liveOnAcc}
  layout="auto"
@@ -2578,7 +3007,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {activePage === 'home' && features?.lookbook && (
  <Suspense fallback={null}><LookbookStrip
  products={storeConfig.products.filter((p) => p.visible !== false)}
- currency={storeConfig.currency}
+ currency={currencyLabel}
  accent={liveAccent}
  onAccText={liveOnAcc}
  onOpenProduct={openProduct}
@@ -2589,7 +3018,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <Suspense fallback={null}><ColorwaySwitcher
  product={eoHeroProduct}
  sizes={features.quickSizes ?? eoHeroProduct.sizes ?? []}
- currency={storeConfig.currency}
+ currency={currencyLabel}
  accent={liveAccent}
  onAccText={liveOnAcc}
  onAddToCart={(p, size, color, qty) => handleAddToCart(p, size, color, qty)}
@@ -2599,7 +3028,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <Suspense fallback={null}><BundleCalculator
  product={eoHeroProduct}
  sizes={features.quickSizes ?? eoHeroProduct.sizes ?? []}
- currency={storeConfig.currency}
+ currency={currencyLabel}
  accent={liveAccent}
  onAccText={liveOnAcc}
  onAddToCart={(p, size, color, qty) => handleAddToCart(p, size, color, qty)}
@@ -2908,9 +3337,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
  <p className="font-black text-base lg:text-[16px] tabular-nums pt-0.5">
  {discount > 0 ? (
- <span className="text-[#C0392B]">{prod.price} {storeConfig.currency}</span>
+ <span className="text-[#C0392B]">{prod.price} {currencyLabel}</span>
  ) : (
- <span>{prod.price} {storeConfig.currency}</span>
+ <span>{prod.price} {currencyLabel}</span>
  )}
  {prod.originalPrice && prod.originalPrice > prod.price && (
  <span className="text-xs opacity-50 line-through mr-1.5 font-bold">
@@ -3035,7 +3464,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <div className="pt-2 border-t border-inherit/20 flex items-baseline justify-between">
  <div>
  <span className="text-base sm:text-lg lg:text-[16px] font-black font-mono tabular-nums text-[var(--acc-text,#B85A1B)] dark:text-[#E88B4D]">
- {prod.price} {storeConfig.currency}
+ {prod.price} {currencyLabel}
  </span>
  {prod.originalPrice && (
  <span className="text-xs line-through mr-1 font-mono" style={{ color: 'var(--sf-muted)' }}>
@@ -3114,7 +3543,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {p.originalPrice && p.originalPrice > p.price ? (
  <span className="line-through opacity-50">{p.originalPrice}</span>
  ) : null}
- <span className="font-black">{p.price} {storeConfig.currency}</span>
+ <span className="font-black">{p.price} {currencyLabel}</span>
  {pct > 0 ? (
  <span className="px-1.5 py-0.5 rounded-full text-white text-[10px] font-black shrink-0" style={{ backgroundColor: 'var(--acc, #D9722B)' }}>
  {st('خصم')} {pct}%
@@ -3136,7 +3565,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <button key={p.id} onClick={() => openProduct(p)} className="rounded-2xl overflow-hidden bg-white text-slate-900 border border-slate-200 text-right">
  <SmartStoreImage src={p.imageUrl} alt={p.name} className="w-full aspect-square object-cover" />
  <span className="block px-3 py-2 text-xs font-black truncate"><Bdi>{p.name}</Bdi></span>
- <span className="block px-3 pb-3 text-sm font-black" style={{ color: 'var(--acc, #D9722B)' }}>{p.price} {storeConfig.currency}</span>
+ <span className="block px-3 pb-3 text-sm font-black" style={{ color: 'var(--acc, #D9722B)' }}>{p.price} {currencyLabel}</span>
  </button>
  ))}
  </div>
@@ -3264,7 +3693,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <div className="flex-1">
  <h4 className="font-bold text-xs line-clamp-1"><Bdi>{item.name}</Bdi></h4>
  <div className="text-[11px] opacity-60 mt-0.5 font-mono">
- {item.price} {storeConfig.currency} {item.selectedSize ? `• ${st('المقاس:')} ${item.selectedSize}` : ''}{item.selectedColor ? ` • ${item.selectedColor}` : ''}
+ {item.price} {currencyLabel} {item.selectedSize ? `• ${st('المقاس:')} ${item.selectedSize}` : ''}{item.selectedColor ? ` • ${item.selectedColor}` : ''}
  </div>
  <div className="flex items-center gap-2 mt-2">
  <button
@@ -3307,21 +3736,21 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  keywords={features.upsell.keywords}
  maxPrice={features.upsell.maxPrice}
  title={features.upsell.title}
- currency={storeConfig.currency}
+ currency={currencyLabel}
  accent={liveAccent}
  onAccText={liveOnAcc}
  onAdd={(p) => handleAddToCart(p, p.sizes?.[0] ?? '', p.colors?.[0]?.name ?? '', 1)}
  /></Suspense>
  )}
  {bundleResult.discount > 0 && (
- <p className="text-[11px] font-black text-green-600">{bundleResult.label ?? `${st('وفّرت')} ${Math.round(bundleResult.discount)} ${storeConfig.currency} ${st('مع عرض الباقة')}`}</p>
+ <p className="text-[11px] font-black text-green-600">{bundleResult.label ?? `${st('وفّرت')} ${Math.round(bundleResult.discount)} ${currencyLabel} ${st('مع عرض الباقة')}`}</p>
  )}
  {freeShipThreshold && freeShipThreshold > 0 && (
  <div className="space-y-1.5">
  <p className="text-[11px] font-bold">
  {eoFreeShipReached
  ? st('مبروك! طلبك مؤهل للشحن المجاني')
- : `${st('أضف')} ${freeShipThreshold - cartSubtotal} ${storeConfig.currency} ${st('للشحن المجاني')}`}
+ : `${st('أضف')} ${freeShipThreshold - cartSubtotal} ${currencyLabel} ${st('للشحن المجاني')}`}
  </p>
  <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
  <div
@@ -3334,15 +3763,15 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <div className="space-y-1.5 text-xs font-bold">
  <div className="flex justify-between">
  <span className="opacity-70">{st('المجموع الفرعي:')}</span>
- <span className="font-mono">{cartSubtotal} {storeConfig.currency}</span>
+ <span className="font-mono">{cartSubtotal} {currencyLabel}</span>
  </div>
  <div className="flex justify-between">
  <span className="opacity-70">{st('مصاريف الشحن:')}</span>
- <span className="font-mono text-[var(--acc-text,#B85A1B)] dark:text-[#E88B4D]">{shippingFee} {storeConfig.currency}</span>
+ <span className="font-mono text-[var(--acc-text,#B85A1B)] dark:text-[#E88B4D]">{shippingFee} {currencyLabel}</span>
  </div>
  <div className="flex justify-between text-base font-black pt-2 border-t border-inherit/15">
  <span>{st('الإجمالي الكلي:')}</span>
- <span className="font-mono text-[var(--acc-text,#B85A1B)] dark:text-[#E88B4D]">{grandTotal} {storeConfig.currency}</span>
+ <span className="font-mono text-[var(--acc-text,#B85A1B)] dark:text-[#E88B4D]">{grandTotal} {currencyLabel}</span>
  </div>
  </div>
 
@@ -3388,21 +3817,23 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
  {cartPriceNotice}
 
- <form onSubmit={handleCompleteOrder} className="space-y-3 text-xs">
+ <form onSubmit={handleCompleteOrder} noValidate className="space-y-3 text-xs">
  <div>
- <label className="block font-bold mb-1">{st('اسمك بالكامل:')}</label>
+ <label className="block font-bold mb-1" {...checkoutA11y.labelProps('name')}>{st('اسمك بالكامل:')}</label>
  <input
  type="text"
  required
  placeholder={st('مثال: كريم عبد العزيز')}
  value={customerName}
+ {...checkoutA11y.fieldProps('name', undefined, { lang: storeLang })}
  onChange={(e) => setCustomerName(e.target.value)}
  className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
  />
+ {checkoutA11y.errorEl('name')}
  </div>
 
  <div>
- <label className="block font-bold mb-1">{st('رقم الواتساب / الهاتف للتأكيد:')}</label>
+ <label className="block font-bold mb-1" {...checkoutA11y.labelProps('phone')}>{st('رقم الواتساب / الهاتف للتأكيد:')}</label>
  <input
  type="tel"
  dir="ltr"
@@ -3411,27 +3842,32 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  required
  placeholder="010XXXXXXXX"
  value={customerPhone}
+ {...checkoutA11y.fieldProps('phone', undefined, { lang: storeLang })}
  onChange={(e) => setCustomerPhone(e.target.value)}
  className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold"
  />
+ {checkoutA11y.errorEl('phone')}
  </div>
 
  <div>
- <label className="block font-bold mb-1">{st('المحافظة:')}</label>
+ <label className="block font-bold mb-1" {...checkoutA11y.labelProps('governorate')}>{st('المحافظة:')}</label>
+ <Suspense fallback={<div aria-hidden="true" className="w-full min-h-[44px] p-2.5 rounded-xl border border-inherit/30 bg-inherit" />}>
  <SketchSelect
 value={customerGov}
 onChange={(v) => { playClick(); setCustomerGov(v); }}
 options={EGYPT_GOVERNORATES.map((g) => {
 const fee = merchantSettings?.shippingFees?.[g] ?? merchantSettings?.shippingFeeDefault ?? DEFAULT_GOVERNORATE_SHIPPING_FEES[g];
-return { value: g, label: `${st(g)} — ${st('الشحن')} ${fee} ${storeConfig.currency}` };
+return { value: g, label: `${st(g)} — ${st('الشحن')} ${fee} ${currencyLabel}` };
 })}
 theme={isDarkTemplate ? 'dark' : 'light'}
 aria-label={st('المحافظة')}
 menuFontFamily="var(--store-font-family, inherit)"
 accentColor={liveAccent}
 className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
-dataAttributes={{ 'data-checkout-governorate': '' }}
+id={checkoutA11y.fieldId('governorate')}
+dataAttributes={{ 'data-checkout-governorate': '', 'data-checkout-field': 'governorate' }}
 />
+ </Suspense>
 
  </div>
 
@@ -3465,7 +3901,7 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
  {/* Merchant payment details for the selected method (Module 2) */}
  {activePayMethod === 'cash_on_delivery' && (codFeeAmount > 0 || paymentSettings.cod.noteAr) && (
    <p className="mt-2 text-[11px] font-black rounded-xl border border-inherit/20 p-2.5" data-cod-details>
-     {codFeeAmount > 0 && <span>{st('رسوم إضافية عند الاستلام:')} {codFeeAmount} {storeConfig.currency}</span>}
+     {codFeeAmount > 0 && <span>{st('رسوم إضافية عند الاستلام:')} {codFeeAmount} {currencyLabel}</span>}
      {paymentSettings.cod.noteAr && <span className="block opacity-75">{paymentSettings.cod.noteAr}</span>}
    </p>
  )}
@@ -3550,33 +3986,37 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
  )} </div>
 
  <div>
- <label className="block font-bold mb-1">{st('العنوان التفصيلي للتوصيل:')}</label>
+ <label className="block font-bold mb-1" {...checkoutA11y.labelProps('address')}>{st('العنوان التفصيلي للتوصيل:')}</label>
  <input
  type="text"
  required
  placeholder={st('اسم الشارع، رقم العمارة، رقم الشقة')}
  value={customerAddress}
+ {...checkoutA11y.fieldProps('address', undefined, { lang: storeLang })}
  onChange={(e) => setCustomerAddress(e.target.value)}
  className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
  />
+ {checkoutA11y.errorEl('address')}
  </div>
 
  <div>
- <label className="block font-bold mb-1">{st('ملاحظات للمندوب (اختياري):')}</label>
+ <label className="block font-bold mb-1" {...checkoutA11y.labelProps('notes')}>{st('ملاحظات للمندوب (اختياري):')}</label>
  <textarea
  rows={2}
  placeholder={st('مثال: رن الجرس واسيب الأوردر مع الأمن')}
  value={orderNotes}
+ {...checkoutA11y.fieldProps('notes', undefined, { lang: storeLang, textarea: true })}
  onChange={(e) => setOrderNotes(e.target.value)}
  className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
  />
+ {checkoutA11y.errorEl('notes')}
  </div>
 
  {(merchantSettings?.promoCodes?.some((c) => c.active)) && (
  <div>
- <label className="block font-bold mb-1">{st('كود الخصم (اختياري):')}</label>
- <input type="text" dir="ltr" data-promo-input placeholder="CODE" value={promoCodeInput} onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())} className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" />
- {promo && <p className="text-[11px] font-black text-emerald-600 dark:text-emerald-400 mt-1" data-promo-applied>{st('اتطبق خصم')} {promoDiscount} {storeConfig.currency} بكود {promo.code} ✓</p>}
+ <label className="block font-bold mb-1" {...checkoutA11y.labelProps('promo')}>{st('كود الخصم (اختياري):')}</label>
+ <input {...checkoutA11y.fieldProps('promo')} data-promo-input placeholder="CODE" value={promoCodeInput} onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())} className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" />
+ {promo && <p className="text-[11px] font-black text-emerald-600 dark:text-emerald-400 mt-1" data-promo-applied>{st('اتطبق خصم')} {promoDiscount} {currencyLabel} بكود {promo.code} ✓</p>}
  </div>
  )}
  {cartStockIssues.length > 0 && (
@@ -3590,23 +4030,23 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
  <div className="p-3 rounded-xl bg-[#D9722B]/10 border border-[#D9722B]/30 font-bold flex justify-between items-center text-xs">
  <span>{st('المبلغ المطلوب تسليمه:')}</span>
  <span data-checkout-total className="text-base font-black font-mono text-[var(--acc-text,#B85A1B)] dark:text-[#E88B4D]">
- {checkoutTotal} {storeConfig.currency}
+ {checkoutTotal} {currencyLabel}
  </span>
  </div>
  {prepaidDiscountAmount > 0 && (
  <p className="text-center text-[11px] font-black text-emerald-600 dark:text-emerald-400" data-prepaid-discount>
- {st('وفّرت')} {prepaidDiscountAmount} {storeConfig.currency} {st('بالدفع المسبق')} (−{prepaidDiscountPct}%)
+ {st('وفّرت')} {prepaidDiscountAmount} {currencyLabel} {st('بالدفع المسبق')} (−{prepaidDiscountPct}%)
  </p>
  )}
  {codFeeAmount > 0 && (
  <p className="text-center text-[11px] font-black opacity-70" data-cod-fee-note>
- {st('شامل رسوم الدفع عند الاستلام')} +{codFeeAmount} {storeConfig.currency}
+ {st('شامل رسوم الدفع عند الاستلام')} +{codFeeAmount} {currencyLabel}
  </p>
  )}
 
  <button
  type="submit"
- disabled={cartStockBlocked.length > 0 || checkoutBusy}
+ disabled={cartStockBlocked.length > 0 || checkoutBusy || !turnstileReady || (receiptUploadNeeded && !receiptTurnstileReady)}
  className="w-full py-3.5 rounded-2xl bg-[var(--acc,#D9722B)] disabled:opacity-50 hover:bg-[#C25E1D] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-[var(--on-acc,#FFFFFF)] font-black text-sm shadow-xl transition-transform active:scale-95 flex items-center justify-center gap-2"
  >
  <Send className="w-4 h-4" />
@@ -3720,9 +4160,9 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
           </div>
 
           <a
-            href={`https://wa.me/20${(storeConfig.whatsappNumber || '01012345678').replace(/^0/, '')}?text=${encodeURIComponent(
+            href={contactPhone ? `https://wa.me/${waDigits}?text=${encodeURIComponent(
               `أهلاً، أود متابعة شحن طلبي رقم #${orderConfirmed?.id} باسم ${orderConfirmed?.customerName}`
-            )}`}
+            )}` : '#'}
             target="_blank"
             rel="noopener noreferrer"
             className="w-full py-3 rounded-2xl bg-[var(--acc,#D9722B)] hover:bg-[#C25E1D] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-[var(--on-acc,#FFFFFF)] font-black text-xs shadow-md flex items-center justify-center gap-2 transition-transform active:scale-95"
@@ -3748,7 +4188,7 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
  <SmartStoreImage slot="thumbnail" src={eoHeroProduct.imageUrl} alt="" className="w-10 h-10 rounded-xl object-cover shrink-0" />
  <div className="flex-1 min-w-0">
  <p className="text-xs font-black truncate" dir="auto"><Bdi>{eoHeroProduct.name}</Bdi></p>
- <p className="text-xs font-black" style={{ color: 'var(--acc, #D9722B)' }}>{eoHeroProduct.price} {storeConfig.currency}</p>
+ <p className="text-xs font-black" style={{ color: 'var(--acc, #D9722B)' }}>{eoHeroProduct.price} {currencyLabel}</p>
  </div>
  <button
  onClick={() => openProduct(eoHeroProduct)}
@@ -3766,7 +4206,7 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
  {features?.stickyBuyBar && !(isEasyOrders && (eo.stickyBuyBar ?? false)) && axes.cart !== 'bottom-nav' && isSectionOn(storeConfig, 'floatingCart') && eoHeroProduct && !isCartOpen && !isCheckoutOpen && !activeProduct && (
  <Suspense fallback={null}><StickyBuyBar
  product={eoHeroProduct}
- currency={storeConfig.currency}
+ currency={currencyLabel}
  accent={liveAccent}
  onAccText={liveOnAcc}
  buyLabel={eoBuyLabel}
@@ -3863,7 +4303,7 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
            <Suspense fallback={null}><FloatingStoreCart
              cartCount={cartCount}
              cartTotal={grandTotal}
-             currency={storeConfig.currency}
+             currency={currencyLabel}
              onOpenCart={openCart}
              accent={liveAccent}
              onAccent={liveOnAcc}
@@ -3887,7 +4327,7 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
           onSearch={openStoreSearch}
            cartCount={cartCount}
            cartTotal={grandTotal}
-           currency={storeConfig.currency}
+           currency={currencyLabel}
            onOpenCart={openCart}
            onCheckout={openCart}
            accent={liveAccent}
@@ -3930,9 +4370,9 @@ dataAttributes={{ 'data-checkout-governorate': '' }}
  <div key={p.id} className="space-y-2 text-center">
  <SmartStoreImage src={p.imageUrl} alt={p.name} className="w-full aspect-square object-cover rounded-2xl" />
  <p className="text-sm font-black"><Bdi>{p.name}</Bdi></p>
- <p className="font-black" style={{ color: 'var(--acc, #D9722B)' }}>{p.price} {storeConfig.currency}</p>
+ <p className="font-black" style={{ color: 'var(--acc, #D9722B)' }}>{p.price} {currencyLabel}</p>
  {p.originalPrice && p.originalPrice > p.price ? (
- <p className="text-xs line-through opacity-50">{p.originalPrice} {storeConfig.currency}</p>
+ <p className="text-xs line-through opacity-50">{p.originalPrice} {currencyLabel}</p>
  ) : null}
  <button
  onClick={() => { handleAddToCart(p, p.sizes?.[0] ?? '', p.colors?.[0]?.name ?? '', 1); setIsCompareOpen(false); }}

@@ -418,7 +418,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   favoritesOnly = false,
   onFavoritesOnlyChange,
 }) => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   // Worker E: category/mode switches re-window up to 153 cards —
   // run them as transitions so the pill/header paint first and the
   // grid update never blocks input (60fps filter feel). Search
@@ -917,12 +917,18 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
         <section className="pt-4 lg:pt-5">
           {/* Swipeable pills row: favorites chip + sliding-pill categories.
               Arrows sit OUTSIDE the scroll area (reserved slots in
-              HorizontalCategoryScroller) so they never overlap a pill. */}
+              HorizontalCategoryScroller) so they never overlap a pill.
+              D2-01: the full-bleed -mx-4 rail put the 34px arrows in
+              their 38px slots just 2px from the viewport edges, so
+              their border/shadow clipped at both edges (audit
+              overflowX=3px @393). px-[6px] insets the whole rail —
+              arrows now sit 8px from each edge, shadow included,
+              and the pill scroller shrinks by the same 12px. */}
           <HorizontalCategoryScroller
             isDarkMode={isDarkMode}
             prevLabel={t('gallery.categoriesPrev')}
             nextLabel={t('gallery.categoriesNext')}
-            className="-mx-4 sm:mx-0"
+            className="-mx-4 px-[6px] sm:mx-0 sm:px-0"
           >
             <div className="flex w-max items-center gap-2 px-1.5 sm:px-0">
             {/* Item 8 — favorites filter chip (the heart is the section's
@@ -1034,8 +1040,9 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                   />
                 </div>
                 <p className="max-w-2xl text-[13px] leading-relaxed font-bold text-[#D6CFC7] sm:text-sm">
-                  قوالب توقيعية بإخراج فني خاص لكل قالب، وتخصيص مُنتقى بعناية
-                  يحافظ على شخصية التصميم الأصلية. قوالب سبيشيال ضمن باقة برو فقط.
+                  {lang === 'en'
+                    ? 'Signature templates with bespoke art direction for each design, and carefully curated customisation that preserves the original character. Special templates are Pro plan only.'
+                    : 'قوالب توقيعية بإخراج فني خاص لكل قالب، وتخصيص مُنتقى بعناية يحافظ على شخصية التصميم الأصلية. قوالب سبيشيال ضمن باقة برو فقط.'}
                 </p>
               </div>
               {/* Same responsive grid as the flexible gallery, so a

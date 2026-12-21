@@ -1,6 +1,6 @@
 // Sketch Order — Admin AI ops panel (2026-12-19): config, kill
 // switch, quota and telemetry for the Sketch AI surfaces.
-// Standalone/lazy; mount inside the admin shell (kelshafie8743 only,
+// Standalone/lazy; mount inside the admin shell (owner only,
 // enforced server-side — this panel only ever sends the token it is
 // given and never displays it).
 //
@@ -66,11 +66,11 @@ export interface AdminAiTelemetry {
 
 export interface AdminAiOpsPanelProps {
   endpoint?: string;
-  /** Admin session/JWT. Absent = local preview mode (no server calls). */
+  /** @deprecated Stage 1 M5: admin-ops is cookie-only; ignored. */
   authToken?: string | null;
   initialConfig?: Partial<AdminAiConfig>;
   initialTelemetry?: Partial<AdminAiTelemetry>;
-  /** Fetch on mount when a token exists. Default true. */
+  /** Fetch on mount (cookie session). Default true. */
   fetchOnMount?: boolean;
   disabled?: boolean;
   onConfigChange?: (config: AdminAiConfig) => void;
@@ -183,7 +183,6 @@ function Switch({
 
 export function AdminAiOpsPanel({
   endpoint = '/api/ai/admin-ops',
-  authToken,
   initialConfig,
   initialTelemetry,
   fetchOnMount = true,
@@ -208,7 +207,9 @@ export function AdminAiOpsPanel({
   const [confirmKill, setConfirmKill] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const modelId = useId();
-  const localMode = !authToken;
+  // Stage 1 M5: cookie session is the credential — always live
+  // mode inside the admin shell; a 401 returns the panel to gate.
+  const localMode = false;
 
   const fail = useCallback((error: unknown) => {
     const message = aiErrorMessageAr(error);
@@ -218,10 +219,9 @@ export function AdminAiOpsPanel({
   }, [onError]);
 
   const refresh = useCallback(async (silent = false) => {
-    if (!authToken) return;
     setBusy(true);
     try {
-      const payload = await getAiJson<Record<string, unknown>>(endpoint, { authToken });
+      const payload = await getAiJson<Record<string, unknown>>(endpoint, {});
       const src = asRecord(payload.result ?? payload);
       setConfig((prev) => parseConfig(src.config, prev));
       setTelemetry(parseTelemetry(src.telemetry));
@@ -234,10 +234,10 @@ export function AdminAiOpsPanel({
     } finally {
       setBusy(false);
     }
-  }, [authToken, endpoint, fail]);
+  }, [endpoint, fail]);
 
   useEffect(() => {
-    if (fetchOnMount && authToken) void refresh();
+    if (fetchOnMount) void refresh();
     // Mount-only fetch; refresh identity changes must not refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -252,7 +252,7 @@ export function AdminAiOpsPanel({
     }
     setBusy(true);
     try {
-      await postAiJson(endpoint, { action: 'update-config', config: next }, { authToken });
+      await postAiJson(endpoint, { action: 'update-config', config: next }, {});
       setStatus(successAr);
       setStatusTone('success');
     } catch (error) {
@@ -275,7 +275,7 @@ export function AdminAiOpsPanel({
     }
     setBusy(true);
     try {
-      await postAiJson(endpoint, { action: 'kill-switch', enabled }, { authToken });
+      await postAiJson(endpoint, { action: 'kill-switch', enabled }, {});
       setStatus(enabled ? 'اتوقفت كل خدمات الذكاء الاصطناعي فورًا.' : 'رجعت خدمات الذكاء الاصطناعي للشغل.');
       setStatusTone('success');
     } catch (error) {
@@ -295,7 +295,7 @@ export function AdminAiOpsPanel({
     }
     setBusy(true);
     try {
-      await postAiJson(endpoint, { action: 'reset-quota' }, { authToken });
+      await postAiJson(endpoint, { action: 'reset-quota' }, {});
       setStatus('اتصفّرت حصّة الاستخدام.');
       setStatusTone('success');
       await refresh(true);

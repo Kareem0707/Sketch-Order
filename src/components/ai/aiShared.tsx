@@ -8,6 +8,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Loader2, Send, Sparkles, X } from 'lucide-react';
 import { copyTextToClipboard } from '../../lib/aiClient';
+import { TurnstileWidget } from '../security/TurnstileWidget';
+import { turnstileLocalBlock } from '../../utils/turnstile-loader';
 
 export const AI_FONT = "'Cairo', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
 
@@ -149,6 +151,56 @@ export function AiMessageList({
   );
 }
 
+/**
+ * Stage 1 G — Turnstile gate for the public AI surfaces.
+ * Server reality (api/_lib/ai-agent.ts, read-only check): the AI
+ * handlers verify a Google/Supabase JWT when one is sent
+ * (optionalIdentity / merchantAdvisor) but do NOT yet call
+ * enforceTurnstile — there is no AI-specific Turnstile action;
+ * 'brand_preview_ai' is the only AI action in the client/server
+ * action lists, so guest tokens are minted for it and forwarded
+ * via x-turnstile-token + body turnstileToken (aiClient) for the
+ * backend to enforce. Signed-in callers (authToken present) skip
+ * the widget entirely and pass authToken as today; guests get the
+ * widget (exact Arabic retry prompt on failure) and submit stays
+ * disabled until a token exists. Tokens are single-use: call
+ * consume() after every attempt to mint a fresh one.
+ */
+export interface AiTurnstileGate {
+  guest: boolean;
+  ready: boolean;
+  token: string | null;
+  consume: () => void;
+  widget: React.ReactNode;
+}
+export function useAiTurnstileGate(
+  authToken?: string | null,
+  externalToken?: string | null,
+): AiTurnstileGate {
+  const guest = !authToken;
+  const [token, setToken] = useState<string | null>(null);
+  const resetRef = useRef<(() => void) | null>(null);
+  const effective = externalToken ?? token;
+  const ready = !guest || !turnstileLocalBlock('brand_preview_ai', effective);
+  return {
+    guest,
+    ready,
+    token: guest ? effective : (externalToken ?? null),
+    consume: () => {
+      if (guest && !externalToken) resetRef.current?.();
+    },
+    widget:
+      guest && !externalToken ? (
+        <TurnstileWidget
+          action="brand_preview_ai"
+          onToken={setToken}
+          resetRef={resetRef}
+          className="px-3.5 py-2"
+        />
+      ) : null,
+  };
+}
+
 export function AiComposer({
   value,
   onChange,
@@ -157,6 +209,7 @@ export function AiComposer({
   label,
   disabled,
   busy,
+  submitDisabled,
   submitLabel = 'إرسال',
 }: {
   value: string;
@@ -166,6 +219,8 @@ export function AiComposer({
   label: string;
   disabled?: boolean;
   busy?: boolean;
+  /** Submit-only gate (e.g. guest Turnstile token pending). */
+  submitDisabled?: boolean;
   submitLabel?: string;
 }) {
   return (
@@ -173,7 +228,7 @@ export function AiComposer({
       className="flex shrink-0 items-end gap-2 border-t border-[#E6E3DC] bg-white p-3 dark:border-white/10 dark:bg-[#14171E]"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!disabled && !busy && value.trim()) onSubmit();
+        if (!disabled && !busy && !submitDisabled && value.trim()) onSubmit();
       }}
     >
       <textarea
@@ -183,7 +238,7 @@ export function AiComposer({
         onKeyDown={(event) => {
           if (event.key === 'Enter' && !event.shiftKey) {
             event.preventDefault();
-            if (!disabled && !busy && value.trim()) onSubmit();
+            if (!disabled && !busy && !submitDisabled && value.trim()) onSubmit();
           }
         }}
         placeholder={placeholder}
@@ -191,7 +246,7 @@ export function AiComposer({
         disabled={disabled}
         className={`${aiInputCls} max-h-32 flex-1 resize-none`}
       />
-      <button type="submit" disabled={disabled || busy || !value.trim()} aria-label={submitLabel} className={`${aiPrimaryBtnCls} h-11 w-11 shrink-0 px-0`}>
+      <button type="submit" disabled={disabled || busy || submitDisabled || !value.trim()} aria-label={submitLabel} className={`${aiPrimaryBtnCls} h-11 w-11 shrink-0 px-0`}>
         {busy ? (
           <Loader2 size={19} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
         ) : (

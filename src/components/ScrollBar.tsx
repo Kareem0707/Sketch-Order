@@ -37,6 +37,7 @@
 
 import { useEffect, useRef } from 'react';
 import { DOCK_OVERLAY_EVENT } from '../lib/dockOverlay';
+import { useLanguage } from '../i18n';
 
 const MIN_THUMB_PX = 40;
 const IDLE_AFTER_MS = 1600;
@@ -77,6 +78,7 @@ function onThumbKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
 }
 
 export const PageScrollBar: React.FC = () => {
+  const { lang } = useLanguage();
   const trackRef = useRef<HTMLDivElement>(null);
   const thumbRef = useRef<HTMLDivElement>(null);
 
@@ -254,7 +256,7 @@ export const PageScrollBar: React.FC = () => {
         role="scrollbar"
         aria-controls="root"
         aria-orientation="vertical"
-        aria-label="شريط التمرير"
+        aria-label={lang === 'en' ? 'Scrollbar' : 'شريط التمرير'}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={0}

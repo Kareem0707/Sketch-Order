@@ -1,3 +1,4 @@
+import { SITE_HOST, extractStoreSlug, getStoreUrl } from '../config/siteUrl';
 // Simplified Studio — rebuilt from scratch (2026-11-30).
 //
 // The old Studio (4922 lines, dark, 3 columns, 11-button top bar, embedded
@@ -184,6 +185,7 @@ import { ParadigmStorefront, paradigmFlagFor } from './storefront/paradigmRegist
 import { ShippingSettingsProvider } from './storefront/shippingSettingsContext';
 import { shippingFeeFor } from '../lib/merchantOs';
 import { resolvePaymentSettings } from '../lib/merchantPayments';
+import { StoreContactProvider } from '../lib/storeContact';
 import { safeFiniteNonNeg } from '../lib/safe';
 import { safeLocalSet, safeJsonParse } from '../lib/safe';
 
@@ -1435,6 +1437,17 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       showStoreNameWithLogo: config.showStoreNameWithLogo,
       textHighlights: config.textHighlights,
       onBackToHome: () => onScreenChange('home'),
+      // M2: preview shows merchant-entered numbers; synthetic demo
+      // display + WhatsApp intercept until a real number is typed.
+      storeContact: {
+        whatsappNumber: config.whatsappNumber,
+        instapayNumber: resolvePaymentSettings(config).instapay.enabled
+          ? resolvePaymentSettings(config).instapay.accountValue
+          : '',
+        vodafoneCashNumber: resolvePaymentSettings(config).vodafoneCash.enabled
+          ? resolvePaymentSettings(config).vodafoneCash.walletNumber
+          : '',
+      },
     };
     const paradigmEl = (
       <ParadigmStorefront
@@ -2947,6 +2960,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 axis except 'floating' with the floating pill), so Band 4
                 + seal stay fully visible and tappable above it — same
                 expression as the live store. */}
+            <StoreContactProvider contact={{ whatsappNumber: config.whatsappNumber }}>
             <SketchSignatureFooter
               variant="storefront"
               themeMode={meta.dark ? 'dark' : 'light'}
@@ -2971,6 +2985,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 previewScrollRef.current?.scrollTo({ top: 0 });
               }}
             />
+            </StoreContactProvider>
           </div>
           )}
         </div>
@@ -3033,7 +3048,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
             onToggleWishlist={(id) => setEoWish((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))}
             showShare={eo.share ?? false}
             onShare={() => {
-              if (navigator.clipboard) navigator.clipboard.writeText(`https://sketchorder.vercel.app/#/store/${meta.id}`).catch(() => {});
+              if (navigator.clipboard) navigator.clipboard.writeText(getStoreUrl(meta.id)).catch(() => {});
             }}
             buyLabel={eoBuyLabel}
             onAddToCart={(p, size, color, qty) => { for (let i = 0; i < qty; i++) onAddToCart(p, size, color); }}
@@ -3818,12 +3833,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     try {
       if (isSupabaseConfigured) {
         const loggedSub = localStorage.getItem('sketch_logged_merchant');
-        const draftSlug = (storeConfig.customDomain || '')
-          .split('#/store/')
-          .pop()
-          ?.split(/[/?#]/)[0]
-          .replace(/\..+$/, '')
-          .toLowerCase();
+        const draftSlug = extractStoreSlug(storeConfig.customDomain);
         if (loggedSub && draftSlug === loggedSub.toLowerCase()) {
           void loadTenantStore(loggedSub).then((store) => {
             if (store && store.subdomain === loggedSub) {
@@ -5139,7 +5149,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                     <span className="h-2.5 w-2.5 rounded-full bg-[#FF5F57]" />
                     <span className="h-2.5 w-2.5 rounded-full bg-[#FEBC2E]" />
                     <span className="h-2.5 w-2.5 rounded-full bg-[#28C840]" />
-                    <span className="ms-2 flex-1 truncate rounded-md bg-white px-2 py-0.5 text-[10px] font-bold text-zinc-500">sketchorder.vercel.app</span>
+                    <span className="ms-2 flex-1 truncate rounded-md bg-white px-2 py-0.5 text-[10px] font-bold text-zinc-500">{SITE_HOST}</span>
                   </div>
                   <div data-studio-preview-scroller className="overflow-y-auto overscroll-contain" style={{ height: effectiveFrameHeight }}>
                     <StorefrontPreview {...previewProps} idPrefix="studio" />

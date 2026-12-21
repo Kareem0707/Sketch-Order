@@ -1,3 +1,4 @@
+import { SITE_HOST, extractStoreSlug, getStoreUrl } from '../config/siteUrl';
 import React, { Suspense, useState, useEffect, useRef } from 'react';
 import { isSpecialTemplate } from '../../config/template-tiers';
 import '../platform.css';
@@ -32,7 +33,8 @@ import {
   getStoredGoogleProfile,
   loadGoogleIdentityScript,
 } from '../services/googleAuthService';
-import { ADMIN_WHATSAPP_NUMBER, isSupabaseConfigured, supabase } from '../lib/supabase';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { usePlatformPaymentSettings } from '../lib/platformPaymentSettings';
 import { fetchStoreSlugTaken } from '../lib/tenantStoreReads';
 import { EGYPT_GOVERNORATES, normalizeGovernorate } from '../lib/governorates';
 import {
@@ -181,13 +183,10 @@ const getPlanInfo = (
  return merged;
 };
 
-// Payment numbers — given explicitly by Kareem (InstaPay 2026-11-29,
-// Vodafone Cash 2026-12-06; the Vodafone Cash number is the same as his
-// WhatsApp number). These are the ONLY payment methods: InstaPay +
-// Vodafone Cash (this supersedes the old "InstaPay only" rule).
-const INSTAPAY_NUMBER = '01116610361';
+// M2: platform payment/WhatsApp numbers come from the server
+// (GET /api/platform/payment-settings, env source) — never hardcoded
+// in the bundle. InstaPay + Vodafone Cash are the ONLY methods.
 const INSTAPAY_LINK = 'https://www.instapay.eg/';
-const VODAFONE_CASH_NUMBER = '01090678070';
 // Receipt: the picked image is compressed in-browser (max 1200px,
 // WebP/JPEG q0.78, target <180KB — utils/compress-receipt) and sent
 // base64 inside the POST /api/orders/submit payload. The original
@@ -231,11 +230,10 @@ const explicitStudioPhone = (cfg: CustomStoreConfig): string => {
 
 const explicitStudioSlug = (cfg: CustomStoreConfig): string => {
   if (!cfg.customDomain) return '';
-  // customDomain is a full working link
-  // (https://sketchorder.vercel.app/#/store/<sub>) or a legacy
-  // "<sub>.sketchorder.store" value — extract the subdomain either way.
-  const fromLink = cfg.customDomain.split('#/store/').pop() || cfg.customDomain;
-  const slug = fromLink.split(/[/?#]/)[0].replace(/\..+$/, '').toLowerCase();
+  // customDomain is a full working link (<SITE_URL>/store/<sub>,
+  // or the legacy hash form) or a legacy "<sub>.sketchorder.store"
+  // value — extract the subdomain either way.
+  const slug = extractStoreSlug(cfg.customDomain);
   if (!slug || slug === cfg.templateId || slug === 'mybrand') return '';
   return slug.replace(/[^a-z0-9-]/g, '');
 };
@@ -249,6 +247,10 @@ export const OrderModal: React.FC<OrderModalProps> = ({
 }) => {
   const { t, lang } = useLanguage();
   const pricingState = usePricingState();
+  const platformPayment = usePlatformPaymentSettings(isOpen);
+  const INSTAPAY_NUMBER = platformPayment.settings?.instapayNumber ?? '';
+  const VODAFONE_CASH_NUMBER = platformPayment.settings?.vodafoneCashNumber ?? '';
+  const ADMIN_WHATSAPP_NUMBER = platformPayment.settings?.whatsappNumber ?? '';
 
  // Wizard Step state: 1, 2, or 3
  const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
@@ -505,9 +507,35 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  const [notifyWarning, setNotifyWarning] = useState<string>('');
  const [authoritativeAmount, setAuthoritativeAmount] = useState<number | null>(null);
  const orderIdRef = useRef<string>('');
- // Module 1 Turnstile (order_submit), mounted on step 3.
+ // Stage 1 Turnstile (order_submit), mounted on step 3, fail-closed.
  const turnstileTokenRef = useRef<string | null>(null);
  const turnstileResetRef = useRef<(() => void) | null>(null);
+ const [turnstileReady, setTurnstileReady] = useState(false);
+ // Stage 1 Turnstile (brand_preview_upload): fresh token per
+ // brand-image mint chunk at submit, distinct from order_submit.
+ const brandTurnstileTokenRef = useRef<string | null>(null);
+ const brandTurnstileResetRef = useRef<(() => void) | null>(null);
+ const [brandTurnstileReady, setBrandTurnstileReady] = useState(false);
+ const usedBrandTokenRef = useRef<string | null>(null);
+ const nextBrandUploadToken = async (): Promise<string | null> => {
+   const current = brandTurnstileTokenRef.current;
+   if (current && current !== usedBrandTokenRef.current) {
+     usedBrandTokenRef.current = current;
+     return current;
+   }
+   brandTurnstileResetRef.current?.();
+   const deadline = Date.now() + 10000;
+   while (Date.now() < deadline) {
+     const token = brandTurnstileTokenRef.current;
+     if (token && token !== usedBrandTokenRef.current) {
+       usedBrandTokenRef.current = token;
+       return token;
+     }
+     // eslint-disable-next-line no-await-in-loop
+     await new Promise((resolve) => window.setTimeout(resolve, 200));
+   }
+   return null;
+ };
  const [desiredSubdomain, setDesiredSubdomain] = useState<string>('');
  // Module 5 auto-slug: the link auto-populates from the brand name
  // (generateStoreSlug) until the client edits it by hand. Clearing
@@ -642,6 +670,11 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  }, [isOpen]);
 
  const cleanSubdomain = desiredSubdomain.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+ // Brand-image upload mint may run at submit when brand preview is
+ // active or the Studio config carries blob: images.
+ const brandUploadMayBeNeeded =
+   isBrandPreviewActive(getBrandPreviewSnapshot()) ||
+   JSON.stringify(formData.customStoreConfig ?? '').includes('blob:');
 
  // Promo/referral revalidation on edit: any change to the slug, email
  // or plan after a code was applied clears it (the code stays in the
@@ -1057,6 +1090,15 @@ export const OrderModal: React.FC<OrderModalProps> = ({
      setSubmitStage('error');
      return;
    }
+   if (
+     brandUploadMayBeNeeded &&
+     turnstileLocalBlock('brand_preview_upload', brandTurnstileTokenRef.current)
+   ) {
+     setCurrentStep(3);
+     setSubmitError(TURNSTILE_WAIT_AR);
+     setSubmitStage('error');
+     return;
+   }
    const phone = validateEgyptianPhone(formData.whatsapp);
    if (!phone.ok || typeof currentPlan.price !== 'number') {
      setSubmitStage('idle');
@@ -1151,7 +1193,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
        ...baseConfig,
        storeName: formData.storeName.trim(),
        whatsappNumber: phone.normalized,
-       customDomain: `https://sketchorder.vercel.app/#/store/${cleanSubdomain}`,
+       customDomain: getStoreUrl(cleanSubdomain),
        governorate: formData.governorate,
        // Cleared image slots travel as '' from Studio; strip them so
        // live `images.hero ?? fallback` never renders an empty src.
@@ -1165,7 +1207,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
      };
      // VER-01: brand-preview blob: images upload to Supabase Storage
      // via signed URLs; only https URLs enter the order payload.
-     const storeConfig = await replaceBlobUrlsInConfig(mergedConfig);
+     const storeConfig = await replaceBlobUrlsInConfig(mergedConfig, nextBrandUploadToken);
      const templateNameEn = templateDisplayName(selectedTemplate.nameEn);
 
      const newOrder: CheckoutSubmitPayload['order'] = {
@@ -1225,6 +1267,8 @@ export const OrderModal: React.FC<OrderModalProps> = ({
      let savedOrderId = orderId;
      try {
        const saved = await postOrderSubmit(payload);
+       turnstileResetRef.current?.();
+       brandTurnstileResetRef.current?.();
        savedOrderId = saved.orderId;
        // Stage 3 — server already emailed admin inside
        // /api/orders/submit (Resend + EmailJS fallback); surface a
@@ -1256,6 +1300,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
      } catch (primaryErr) {
        // Single-use token: fresh one for the retry button.
        turnstileResetRef.current?.();
+       brandTurnstileResetRef.current?.();
        // Wave 1 (FLOW-4/SEC-2): NO browser fallback. The old M1 leg
        // (direct website_orders upsert + notify email) bypassed
        // server pricing/promo/referral validation and could present
@@ -1326,7 +1371,7 @@ ${t('order.145')} (${generatedOrderId || orderIdRef.current}):
 - القالب: ${selectedTemplate ? templateDisplayName(selectedTemplate.nameEn) : '—'}
 - ${t('order.149')}: ${effectiveStoreType}
 - ${t('order.150')}: ${formData.governorate}
-${t('order.140', { subdomain: cleanSubdomain })}
+${t('order.140', { siteHost: SITE_HOST, subdomain: cleanSubdomain })}
 - ${t('order.151')}: ${selectedPaymentMethod === 'vodafone_cash' ? t('studio.002') : t('order.032')}${receiptBase64 ? `\n${t('order.142', { file: receiptFileName || '—' })}` : ''}
 - ${t('order.152')}: ${normalizedPhone}
 - ${t('order.153')}: ${formData.notes.trim() || t('order.154')}
@@ -1628,7 +1673,7 @@ ${t('order.155')}`;
 
  <div className="flex items-center min-w-0" dir="ltr">
  <span className="p-2.5 bg-black/[0.04] dark:bg-[#262626] border-2 border-[#0F0F0F] dark:border-[#333333] text-[11px] tabular-nums font-bold text-[#0F0F0F]/60 dark:text-white/70 whitespace-nowrap shrink-0">
- sketchorder.vercel.app/#/store/
+ {SITE_HOST}/store/
  </span>
  <input
  type="text"
@@ -1705,7 +1750,7 @@ ${t('order.155')}`;
  </span>
  </div>
  <span className="tabular-nums text-[11px] text-[#C2410C] dark:text-[#E88B4D] break-all min-w-0" dir="ltr">
- sketchorder.vercel.app/#/store/{cleanSubdomain}
+ {SITE_HOST}/store/{cleanSubdomain}
  </span>
  </div>
  ) : (
@@ -2024,7 +2069,7 @@ ${t('order.155')}`;
           <span className="font-bold min-w-0">{t('order.095')}{' '}<strong className="break-words">{formData.storeName || t('order.056')}</strong>
           </span>
           <span className="tabular-nums text-[11px] text-[#C2410C] dark:text-[#E88B4D] font-bold break-all min-w-0" dir="ltr">
-            https://sketchorder.vercel.app/#/store/{cleanSubdomain}
+            https://{SITE_HOST}/store/{cleanSubdomain}
           </span>
         </div>
       </div>
@@ -2093,12 +2138,14 @@ ${t('order.155')}`;
  {t(selectedPaymentMethod === 'vodafone_cash' ? 'order.165' : 'order.100')}
  </div>
  <div className="font-black text-2xl sm:text-3xl tracking-wider tabular-nums text-[#0F0F0F] dark:text-white" dir="ltr">
- {selectedPaymentMethod === 'vodafone_cash' ? VODAFONE_CASH_NUMBER : INSTAPAY_NUMBER}
+ {(selectedPaymentMethod === 'vodafone_cash' ? VODAFONE_CASH_NUMBER : INSTAPAY_NUMBER) ||
+   (platformPayment.status === 'loading' ? '…' : '—')}
  </div>
  </div>
 
  <button
  type="button"
+ disabled={!(selectedPaymentMethod === 'vodafone_cash' ? VODAFONE_CASH_NUMBER : INSTAPAY_NUMBER)}
  onClick={() =>
  handleCopyText(
  selectedPaymentMethod === 'vodafone_cash' ? VODAFONE_CASH_NUMBER : INSTAPAY_NUMBER,
@@ -2124,6 +2171,19 @@ ${t('order.155')}`;
  )}
  </button>
  </div>
+
+ {platformPayment.status === 'loading' ? (
+ <p className="text-center text-[11px] font-bold text-[#0F0F0F]/60 dark:text-white/60" aria-live="polite">
+ {lang === 'ar' ? 'جاري تحميل رقم الدفع…' : 'Loading payment number…'}
+ </p>
+ ) : platformPayment.unavailable ? (
+ <p className="text-center text-[11px] font-bold text-red-600 dark:text-red-400" aria-live="polite">
+ {lang === 'ar' ? 'رقم الدفع مش متاح دلوقتي — ' : 'Payment number unavailable right now — '}
+ <button type="button" onClick={platformPayment.retry} className="underline font-black">
+ {lang === 'ar' ? 'حاول تاني' : 'Retry'}
+ </button>
+ </p>
+ ) : null}
 
  {selectedPaymentMethod === 'instapay' ? (
  <a
@@ -2202,14 +2262,17 @@ ${t('order.155')}`;
 
  {/* Notes */}
  <div>
- <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-white/70">{t('order.109')}</label>
+ <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-white/70" htmlFor="order-notes">{t('order.109')}</label>
  <textarea
+ id="order-notes"
+ name="order-notes"
+ autoComplete="off"
  rows={2}
- maxLength={1000}
+ maxLength={300}
  placeholder={t('order.058')}
  value={formData.notes}
  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
- className="w-full p-2 text-xs font-bold border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#0F0F0F]/60 dark:placeholder:text-white/60 focus:outline-hidden resize-none"
+ className="w-full p-2 text-base font-bold border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#0F0F0F]/60 dark:placeholder:text-white/60 focus:outline-hidden resize-none"
  ></textarea>
  </div>
 
@@ -2238,11 +2301,15 @@ ${t('order.155')}`;
  <div className="flex gap-2">
  <input
  id="order-promo-code"
+ name="promo-code"
+ type="text"
+ autoComplete="off"
+ maxLength={32}
  dir="ltr"
  value={promoInput}
  onChange={(e) => { setPromoInput(e.target.value.toUpperCase()); setPromoError(''); }}
  placeholder={t('promo.placeholder')}
- className="flex-1 min-w-0 p-2.5 text-sm tabular-nums font-bold border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white focus:outline-hidden uppercase"
+ className="flex-1 min-w-0 p-2.5 text-base tabular-nums font-bold border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white focus:outline-hidden uppercase"
  />
  <button type="button" disabled={promoChecking || !promoInput.trim()} onClick={() => void handleApplyPromo()} className="btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! px-4 text-sm font-heading disabled:opacity-50 shrink-0">
  {promoChecking ? t('promo.checking') : t('promo.apply')}
@@ -2310,8 +2377,9 @@ ${t('order.155')}`;
  <div className="flex flex-col sm:flex-row gap-2">
  <button
  type="button"
+ disabled={!turnstileReady || (brandUploadMayBeNeeded && !brandTurnstileReady)}
  onClick={() => void handleSubmit()}
- className="btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! flex-1 text-sm py-2.5 font-heading"
+ className="btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! flex-1 text-sm py-2.5 font-heading disabled:opacity-50"
  >
  ↻ إعادة المحاولة الآن
  </button>
@@ -2332,12 +2400,26 @@ ${t('order.155')}`;
    action="order_submit"
    onToken={(token) => {
      turnstileTokenRef.current = token;
+     setTurnstileReady(Boolean(token));
    }}
    resetRef={turnstileResetRef}
    theme="auto"
    language={lang}
    className="flex justify-center"
  />
+ {brandUploadMayBeNeeded ? (
+   <TurnstileWidget
+     action="brand_preview_upload"
+     onToken={(token) => {
+       brandTurnstileTokenRef.current = token;
+       setBrandTurnstileReady(Boolean(token));
+     }}
+     resetRef={brandTurnstileResetRef}
+     theme="auto"
+     language={lang}
+     className="flex justify-center"
+   />
+ ) : null}
 
  {/* Module 4: required terms acceptance */}
  <div>
@@ -2406,7 +2488,7 @@ ${t('order.155')}`;
 
  <button
  type="submit"
- disabled={isSubmitting || receiptCompressing || !termsAccepted}
+ disabled={isSubmitting || receiptCompressing || !termsAccepted || !turnstileReady || (brandUploadMayBeNeeded && !brandTurnstileReady)}
  className="btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! w-2/3 text-sm sm:text-base py-3.5 -rotate-1 font-heading flex items-center justify-center gap-2 disabled:opacity-50 disabled:pointer-events-none"
  >
  {isSubmitting ? (
@@ -2449,7 +2531,7 @@ ${t('order.155')}`;
  {t('order.158', { date: stampDate, plan: currentPlan.name, price: authoritativeAmount != null ? formatCurrencyEGP(authoritativeAmount) : totalPriceDisplay })}
  </div>
  <div className="text-xs tabular-nums font-bold mt-2 text-[#C2410C] dark:text-[#E88B4D] bg-black/[0.04] dark:bg-white/[0.06] py-1 px-3 rounded-md border border-black/15 dark:border-[#D9722B] break-all" dir="ltr">
- https://sketchorder.vercel.app/#/store/{cleanSubdomain}
+ https://{SITE_HOST}/store/{cleanSubdomain}
  </div>
  {formData.customerEmail && (
    <div className="text-[11px] font-bold mt-2 text-[#0F0F0F] dark:text-white bg-black/[0.04] dark:bg-white/[0.06] py-1 px-3 rounded-md border border-black/15 dark:border-white/20 flex flex-wrap items-center justify-center gap-1.5" dir="ltr">

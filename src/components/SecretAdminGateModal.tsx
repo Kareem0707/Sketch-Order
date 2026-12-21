@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import '../platform.css';
-import { ShieldCheck, Lock, Eye, EyeOff, KeyRound, CheckCircle2, Copy, Check, AlertCircle, X } from 'lucide-react';
+import { ShieldCheck, Lock, Eye, EyeOff, KeyRound, CheckCircle2, Copy, Check, AlertCircle, X, Loader2 } from 'lucide-react';
 import { playCashSound, playClick } from '../utils/soundEffects';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import {
@@ -12,10 +12,9 @@ import {
 import { useLanguage } from '../i18n';
 import type { GoogleUserProfile } from '../types';
 import {
-  PLATFORM_ADMIN_EMAIL,
-  isPlatformAdminEmail,
-} from '../../config/admin-auth';
-import { AUTHORIZED_OWNER_EMAIL, adminLoginViaApi, storeAdminSession } from '../lib/adminSession';
+  adminLoginViaApi,
+  fetchAdminSession,
+} from '../lib/adminSession';
 import { TurnstileWidget } from './security/TurnstileWidget';
 import {
   TURNSTILE_WAIT_AR,
@@ -23,8 +22,9 @@ import {
 } from '../utils/turnstile-loader';
 // Task A: session helpers moved to lib/adminSession.ts (so the App
 // shell need not import this modal); re-exported for compat.
+// Stage 1 M5: cookie-only session — no token is stored or read in
+// JS, and no owner email exists client-side to compare or display.
 export {
-  AUTHORIZED_OWNER_EMAIL,
   adminLoginViaApi,
   adminLogoutViaApi,
   getAdminSessionToken,
@@ -33,6 +33,7 @@ export {
   storeAdminSession,
   type AdminLoginResult,
 } from '../lib/adminSession';
+import { getAdminGateUrl } from '../config/siteUrl';
 
 interface SecretAdminGateModalProps {
   isOpen: boolean;
@@ -64,14 +65,15 @@ const GoogleGIcon = () => (
 
 // M10 audit: record the gate login (dynamic import keeps the audit
 // module out of the public bundle's critical path; local mirror
-// records it even without a Supabase session).
-const logGateLogin = (via: string, email?: string): void => {
+// records it even without a Supabase session). No email is logged
+// from the client — the server audit is authoritative.
+const logGateLogin = (via: string): void => {
   void import('../lib/admin/auditLog')
     .then(({ logAdminAction }) =>
       logAdminAction(
         'ADMIN_LOGIN',
         'settings',
-        email ? `تسجيل دخول أدمن من البوابة (${email})` : 'تسجيل دخول أدمن من البوابة',
+        'تسجيل دخول أدمن من البوابة',
         { via },
       ),
     )
@@ -86,74 +88,115 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
 }) => {
   const { t, lang } = useLanguage();
 
-  const [adminEmail, setAdminEmail] = useState(PLATFORM_ADMIN_EMAIL);
+  const [adminEmail, setAdminEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loginBusy, setLoginBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberDevice, setRememberDevice] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
   const [successUser, setSuccessUser] = useState<string>('');
   const [copiedLink, setCopiedLink] = useState(false);
-  const [activeTab, setActiveTab] = useState<'google' | 'password'>('google');
+  // S2c: Google is the primary path; password is a secondary toggle.
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
+  // 429 (rate_limited / admin_login_locked): disable + countdown
+  // from Retry-After; no localStorage lockout counters.
+  const [retryAfterSec, setRetryAfterSec] = useState(0);
+  useEffect(() => {
+    if (retryAfterSec <= 0) return;
+    const id = window.setInterval(
+      () => setRetryAfterSec((v) => Math.max(0, v - 1)),
+      1000,
+    );
+    return () => window.clearInterval(id);
+  }, [retryAfterSec > 0]);
+  // Cookie-session probe on open: a valid cookie enters directly
+  // (no re-login), so Kareem's entry survives reloads/devices with
+  // a live session. 'checking' avoids flashing the login form.
+  const [sessionCheck, setSessionCheck] = useState<'checking' | 'done'>('checking');
   const googleBtnContainerRef = useRef<HTMLDivElement>(null);
-  // Module 1 Turnstile (admin_login): one token for either tab.
+  // Module 1 Turnstile (admin_login): one fresh token for either
+  // path; submit stays disabled until it exists (fail-closed).
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const turnstileTokenRef = useRef<string | null>(null);
   const turnstileResetRef = useRef<(() => void) | null>(null);
+  const onSuccessRef = useRef(onSuccess);
+  onSuccessRef.current = onSuccess;
+  const retryAfterRef = useRef(0);
+  retryAfterRef.current = retryAfterSec;
 
   // Lock scrolling only while the modal is actually open. The component
   // stays mounted (it returns null when closed), so locking
   // unconditionally would lock the whole page from the moment it loads.
   useBodyScrollLock(isOpen);
 
-  // Initialize Google Identity for Admin Verification
   useEffect(() => {
     if (!isOpen) return;
+    let mounted = true;
+    setSessionCheck('checking');
+    setErrorMsg('');
+    setIsSuccess(false);
+    void fetchAdminSession(true)
+      .then((session) => {
+        if (!mounted) return;
+        if (session.authenticated) {
+          onSuccessRef.current();
+          return;
+        }
+        setSessionCheck('done');
+      })
+      .catch(() => {
+        if (mounted) setSessionCheck('done');
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [isOpen]);
+
+  // Initialize Google Identity for Admin Verification
+  useEffect(() => {
+    if (!isOpen || sessionCheck !== 'done') return;
 
     let mounted = true;
     const clientId = getActiveGoogleClientId();
 
     const handleGoogleSuccess = (profile: GoogleUserProfile, credential?: string) => {
       if (!mounted) return;
-      const email = (profile.email || '').toLowerCase().trim();
-
-      // M3 single-admin lock: any other Google email is refused
-      // here AND by /api/admin/login (403) — no auto access.
-      if (!isPlatformAdminEmail(email)) {
-        setErrorMsg(t('gate.019', { email, owner: AUTHORIZED_OWNER_EMAIL }));
-        return;
-      }
-      // Mint the HMAC session token server-side (credential is
-      // verified by the API; the browser never grants itself).
+      // No client-side email comparison: the credential is verified
+      // server-side against the owner env; a non-owner account gets
+      // the same generic 401 as any other credential failure.
+      if (retryAfterRef.current > 0) return;
       if (turnstileLocalBlock('admin_login', turnstileTokenRef.current)) {
         setErrorMsg(TURNSTILE_WAIT_AR);
         return;
       }
       void (async () => {
         setLoginBusy(true);
+        setErrorMsg('');
         const result = credential
           ? await adminLoginViaApi({
               credential,
               turnstileToken: turnstileTokenRef.current ?? undefined,
             })
-          : { ok: false, messageAr: t('gate.002') };
+          : { ok: false, status: 0, messageAr: t('gate.002') };
         turnstileResetRef.current?.();
         if (!mounted) return;
         setLoginBusy(false);
-        if (!result.ok || !result.token) {
+        if (!result.ok) {
+          if (result.status === 429 && result.retryAfterSec) {
+            setRetryAfterSec(result.retryAfterSec);
+          }
           setErrorMsg(result.messageAr || t('gate.002'));
           return;
         }
         playCashSound();
         setIsSuccess(true);
-        setSuccessUser(`${profile.name} (${email})`);
-        storeAdminSession(result.token, result.expiresAt || '', rememberDevice);
-        logGateLogin('google-gate', email);
+        setSuccessUser(profile.name || '');
+        logGateLogin('google-gate');
         window.dispatchEvent(
           new CustomEvent('sketch-client-google-change', { detail: profile }),
         );
         setTimeout(() => {
-          onSuccess();
+          onSuccessRef.current();
         }, 1200);
       })();
     };
@@ -168,7 +211,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
           theme: isDarkMode ? 'filled_black' : 'outline',
           size: 'large',
           text: 'signin_with',
-          width: 320,
+          width: 280,
           locale: lang,
         });
       }
@@ -182,20 +225,21 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
     return () => {
       mounted = false;
     };
-  }, [isOpen, isDarkMode, onSuccess, lang]);
+  }, [isOpen, sessionCheck, isDarkMode, lang, t]);
 
   if (!isOpen) return null;
 
   const handlePasswordSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (retryAfterSec > 0) return;
     setErrorMsg('');
     if (turnstileLocalBlock('admin_login', turnstileTokenRef.current)) {
       setErrorMsg(TURNSTILE_WAIT_AR);
       return;
     }
-    // M4: API-only login. The server enforces the single admin
-    // email and verifies against the cloud credential; nothing is
-    // compared or stored in localStorage here.
+    // API-only login: the server verifies against the cloud
+    // credential and sets the HttpOnly cookie; nothing is compared
+    // or stored in web storage here, and failures are generic.
     void (async () => {
       setLoginBusy(true);
       const result = await adminLoginViaApi({
@@ -205,23 +249,25 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
       });
       turnstileResetRef.current?.();
       setLoginBusy(false);
-      if (!result.ok || !result.token) {
+      if (!result.ok) {
+        if (result.status === 429 && result.retryAfterSec) {
+          setRetryAfterSec(result.retryAfterSec);
+        }
         setErrorMsg(result.messageAr || t('gate.002'));
         return;
       }
       playCashSound();
       setIsSuccess(true);
       setSuccessUser(t('gate.001'));
-      storeAdminSession(result.token, result.expiresAt || '', rememberDevice);
       setPassword('');
-      logGateLogin('password-gate', PLATFORM_ADMIN_EMAIL);
+      logGateLogin('password-gate');
       setTimeout(() => {
-        onSuccess();
+        onSuccessRef.current();
       }, 900);
     })();
   };
 
-  const secretLinkFull = `${typeof window !== 'undefined' ? window.location.origin : 'https://sketchorder.vercel.app'}/#secret-admin`;
+  const secretLinkFull = getAdminGateUrl();
 
   const handleCopySecretLink = () => {
     playClick();
@@ -230,236 +276,217 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
     setTimeout(() => setCopiedLink(false), 2500);
   };
 
+  const inputCls = `w-full min-w-0 px-4 py-3 rounded-2xl border-2 text-base transition-all focus:outline-hidden ${
+    isDarkMode
+      ? 'bg-zinc-900 border-zinc-700 text-white focus:border-[#F97316]'
+      : 'bg-zinc-50 border-zinc-300 text-zinc-900 focus:border-[#F97316]'
+  }`;
+
   return (
     <div className="fixed inset-0 z-50 flex justify-center overflow-y-auto overscroll-contain p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200">
       <div
-        className={`w-full max-w-md m-auto p-6 sm:p-8 rounded-3xl border-3 sketch-border-2 shadow-2xl relative transition-all ${
+        className={`w-full max-w-[420px] m-auto py-6 sm:py-8 rounded-3xl border-3 sketch-border-2 shadow-2xl relative transition-all ${
           isDarkMode
             ? 'bg-[#18181B] border-[#F97316]/70 text-zinc-100 shadow-[6px_6px_0px_#FAF8F5]'
             : 'bg-white border-[#0F0F0F] text-slate-900 shadow-[6px_6px_0px_#0F0F0F]'
         }`}
       >
-        {/* Top Header Badge */}
-        <div className="flex items-center justify-between mb-5 pb-4 border-b border-dashed border-zinc-700/30">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-[#F97316]/15 border-2 border-[#F97316] flex items-center justify-center text-[#D9722B] sketch-border-circle shadow-inner">
-              <Lock className="w-5 h-5 animate-pulse" />
-            </div>
-            <div>
-              <span className="text-[11px] font-black tracking-widest uppercase bg-[#F97316]/15 text-[#C2410C] dark:text-[#E88B4D] px-2.5 py-0.5 rounded-full border border-[#F97316]/30">
-                SECRET VAULT ACCESS
-              </span>
-              <h2 className="text-lg font-black mt-0.5">{t('gate.006')}</h2>
-            </div>
-          </div>
-          <button
-            onClick={() => {
-              playClick();
-              onClose();
-            }}
-            className="text-zinc-400 hover:text-zinc-700 dark:hover:text-white p-1 rounded-xl transition-colors"
-            title={t('gate.003')}
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {isSuccess ? (
-          <div className="py-8 text-center space-y-4 animate-in zoom-in-95 duration-300">
-            <div className="w-16 h-16 mx-auto rounded-full bg-emerald-500/20 border-2 border-emerald-500 flex items-center justify-center text-emerald-500">
-              <CheckCircle2 className="w-8 h-8" />
-            </div>
-            <h3 className="text-xl font-black text-emerald-500">{t('gate.007')}</h3>
-            <p className="text-xs text-zinc-400 font-bold">{t('gate.008')}{' '}<span className="text-[#E88B4D] ">{successUser}</span>
-            </p>
-            <p className="text-[11px] text-zinc-500">{t('gate.009')}</p>
-          </div>
-        ) : (
-          <div className="space-y-5">
-            {/* Owner email requirement banner */}
-            <div className="p-3.5 rounded-2xl bg-[#F97316]/10 border border-[#F97316]/25 text-xs text-[#9A3412] dark:text-[#FDBA74] space-y-1.5">
-              <div className="flex items-center gap-2 font-black">
-                <ShieldCheck className="w-4 h-4 text-[#D9722B] shrink-0" />
-                <span>{t('gate.010')}</span>
+        {/* M4: single-column gate, capped + padded so 360/390/430px
+            viewports never overflow sideways. */}
+        <div className="flex flex-col gap-4 w-full max-w-[420px] mx-auto px-4">
+          {/* Top Header Badge */}
+          <div className="flex items-center justify-between pb-4 border-b border-dashed border-zinc-700/30">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-10 h-10 shrink-0 rounded-2xl bg-[#F97316]/15 border-2 border-[#F97316] flex items-center justify-center text-[#D9722B] sketch-border-circle shadow-inner">
+                <Lock className="w-5 h-5 animate-pulse" />
               </div>
-              <p className="text-[11px] font-bold text-[#C2410C] dark:text-[#E88B4D] bg-[#F97316]/10 px-2 py-1 rounded-lg border border-[#F97316]/20 text-center" dir="ltr">
-                {AUTHORIZED_OWNER_EMAIL}
-              </p>
-              <p className="text-[11px] opacity-80 leading-relaxed">{t('gate.011')}</p>
-            </div>
-
-            {/* Error Message Box */}
-            {errorMsg && (
-              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-xs font-bold flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span className="leading-relaxed">{errorMsg}</span>
+              <div className="min-w-0">
+                <span className="text-[11px] font-black tracking-widest uppercase bg-[#F97316]/15 text-[#C2410C] dark:text-[#E88B4D] px-2.5 py-0.5 rounded-full border border-[#F97316]/30">
+                  SKETCH ORDER
+                </span>
+                <h2 className="text-lg font-black mt-0.5 w-full min-w-0 text-start leading-relaxed">{t('gate.006')}</h2>
               </div>
-            )}
-
-            {/* Method Tabs */}
-            <div className="grid grid-cols-2 gap-2 p-1 bg-zinc-100 dark:bg-zinc-800/80 rounded-xl border border-zinc-200 dark:border-zinc-700 text-xs font-black">
-              <button
-                type="button"
-                onClick={() => {
-                  playClick();
-                  setActiveTab('google');
-                  setErrorMsg('');
-                }}
-                className={`py-2 px-3 rounded-lg flex items-center justify-center gap-2 transition-all ${
-                  activeTab === 'google'
-                    ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white shadow-xs'
-                    : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
-                }`}
-              >
-                <GoogleGIcon />
-                <span>{t('gate.012')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  playClick();
-                  setActiveTab('password');
-                  setErrorMsg('');
-                }}
-                className={`py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 transition-all ${
-                  activeTab === 'password'
-                    ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white shadow-xs'
-                    : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
-                }`}
-              >
-                <KeyRound className="w-3.5 h-3.5" />
-                <span>{t('gate.013')}</span>
-              </button>
             </div>
-
-            <TurnstileWidget
-              action="admin_login"
-              onToken={(token) => {
-                turnstileTokenRef.current = token;
+            <button
+              onClick={() => {
+                playClick();
+                onClose();
               }}
-              resetRef={turnstileResetRef}
-              theme={isDarkMode ? 'dark' : 'light'}
-              language={lang}
-              className="flex justify-center"
-            />
+              className="shrink-0 text-zinc-400 hover:text-zinc-700 dark:hover:text-white p-1 rounded-xl transition-colors"
+              title={t('gate.003')}
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
 
-            {/* TAB 1: GOOGLE SIGN-IN */}
-            {activeTab === 'google' && (
-              <div className="space-y-4 text-center py-2">
-                <div className="flex flex-col items-center justify-center min-h-[50px]">
-                  <div ref={googleBtnContainerRef} className="mx-auto flex justify-center"></div>
-                </div>
-
-                <p className="text-[11px] text-zinc-500 dark:text-zinc-400">{t('gate.014')}{' '}<strong className="text-zinc-800 dark:text-zinc-200">{AUTHORIZED_OWNER_EMAIL}</strong>
-                </p>
-
-                <label className="flex items-center justify-center gap-2 cursor-pointer text-xs select-none">
-                  <input
-                    type="checkbox"
-                    checked={rememberDevice}
-                    onChange={(e) => setRememberDevice(e.target.checked)}
-                    className="w-4 h-4 accent-[#F97316] rounded-md cursor-pointer"
-                  />
-                  <span className="text-zinc-600 dark:text-zinc-300 font-medium">{t('gate.016')}</span>
-                </label>
+          {isSuccess ? (
+            <div className="py-8 text-center space-y-4 animate-in zoom-in-95 duration-300">
+              <div className="w-16 h-16 mx-auto rounded-full bg-emerald-500/20 border-2 border-emerald-500 flex items-center justify-center text-emerald-500">
+                <CheckCircle2 className="w-8 h-8" />
               </div>
-            )}
+              <h3 className="text-xl font-black text-emerald-500">{t('gate.007')}</h3>
+              <p className="text-xs text-zinc-400 font-bold w-full min-w-0 leading-relaxed">{t('gate.008')}{' '}<span className="text-[#E88B4D]">{successUser}</span>
+              </p>
+              <p className="text-[11px] text-zinc-500 w-full min-w-0 leading-relaxed">{t('gate.009')}</p>
+            </div>
+          ) : sessionCheck === 'checking' ? (
+            <div className="py-10 flex flex-col items-center gap-3" aria-busy="true">
+              <Loader2 className="w-6 h-6 animate-spin text-[#C2410C] dark:text-[#E88B4D]" />
+              <p className="text-xs font-bold text-zinc-500 w-full min-w-0 text-center leading-relaxed">
+                {lang === 'ar' ? 'جاري التحقق من الجلسة…' : 'Checking your session…'}
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Neutral owner-access copy (no email anywhere). */}
+              <div className="p-3.5 rounded-2xl bg-[#F97316]/10 border border-[#F97316]/25 text-[#9A3412] dark:text-[#FDBA74]">
+                <div className="flex items-start gap-2">
+                  <ShieldCheck className="w-4 h-4 text-[#D9722B] shrink-0 mt-0.5" />
+                  <p className="text-xs font-bold w-full min-w-0 text-start leading-relaxed">{t('gate.011')}</p>
+                </div>
+              </div>
 
-            {/* TAB 2: MASTER PASSWORD OVERRIDE */}
-            {activeTab === 'password' && (
-              <form onSubmit={handlePasswordSubmit} className="space-y-4">
-                <div>
-                  <label className="block text-xs font-black mb-1.5">
-                    <span>{t('admin.022')}</span>
-                  </label>
-                  <input
-                    type="email"
-                    value={adminEmail}
-                    onChange={(e) => setAdminEmail(e.target.value)}
-                    required
-                    dir="ltr"
-                    autoComplete="username"
-                    className={`w-full px-4 py-3 rounded-2xl border-2 text-sm transition-all focus:outline-hidden ${
-                      isDarkMode
-                        ? 'bg-zinc-900 border-zinc-700 text-white focus:border-[#F97316]'
-                        : 'bg-zinc-50 border-zinc-300 text-zinc-900 focus:border-[#F97316]'
-                    }`}
+              {/* Error Message Box */}
+              {errorMsg && (
+                <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 text-xs font-bold flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span className="w-full min-w-0 text-start leading-relaxed">{errorMsg}</span>
+                </div>
+              )}
+
+              {retryAfterSec > 0 && (
+                <p className="text-xs font-black text-amber-600 dark:text-amber-400 w-full min-w-0 text-center leading-relaxed" role="status">
+                  {lang === 'ar'
+                    ? `محاولات كتير — استنى ${retryAfterSec} ثانية وحاول تاني.`
+                    : `Too many attempts — wait ${retryAfterSec}s and try again.`}
+                </p>
+              )}
+
+              {/* Turnstile: own centered block above every submit,
+                  never in a row with text. */}
+              <div className="w-full flex justify-center">
+                <div className="w-[300px] max-w-full min-h-[65px] overflow-hidden">
+                  <TurnstileWidget
+                    action="admin_login"
+                    onToken={(token) => {
+                      turnstileTokenRef.current = token;
+                      setTurnstileToken(token);
+                    }}
+                    resetRef={turnstileResetRef}
+                    theme={isDarkMode ? 'dark' : 'light'}
+                    language={lang}
+                    className="flex justify-center"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-black mb-1.5 flex items-center justify-between">
-                    <span>{t('gate.015')}</span>
-                  </label>
-                  <div className="relative">
+              </div>
+
+              {/* PRIMARY: Google sign-in, prominent. */}
+              <div className="flex flex-col items-center gap-3 w-full">
+                <div className="flex items-center gap-2 text-sm font-black">
+                  <GoogleGIcon />
+                  <span className="min-w-0 text-start leading-relaxed">{t('gate.012')}</span>
+                </div>
+                <div className="flex flex-col items-center justify-center min-h-[50px] w-full">
+                  <div ref={googleBtnContainerRef} className="mx-auto flex justify-center max-w-full overflow-hidden"></div>
+                </div>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 w-full min-w-0 text-center leading-relaxed">
+                  {t('gate.014')}
+                </p>
+              </div>
+
+              {/* SECONDARY: password toggle. */}
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  setShowPasswordForm((v) => !v);
+                  setErrorMsg('');
+                }}
+                aria-expanded={showPasswordForm}
+                className="w-full py-2.5 px-4 rounded-2xl border-2 border-dashed border-zinc-300 dark:border-zinc-700 text-xs font-black text-zinc-600 dark:text-zinc-300 flex items-center justify-center gap-1.5 transition-colors hover:border-[#F97316]"
+              >
+                <KeyRound className="w-3.5 h-3.5 shrink-0" />
+                <span className="min-w-0 leading-relaxed">
+                  {lang === 'ar' ? 'دخول بديل بكلمة السر' : 'Alternative sign-in with password'}
+                </span>
+              </button>
+
+              {showPasswordForm && (
+                <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-4 w-full">
+                  <div className="w-full min-w-0">
+                    <label className="block text-xs font-black mb-1.5 w-full min-w-0 text-start leading-relaxed">
+                      <span>{t('admin.022')}</span>
+                    </label>
                     <input
-                      type={showPassword ? 'text' : 'password'}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder={t('gate.004')}
+                      type="email"
+                      value={adminEmail}
+                      onChange={(e) => setAdminEmail(e.target.value)}
                       required
-                      autoFocus
-                      className={`w-full px-4 py-3 pl-11 rounded-2xl border-2 text-sm tracking-wider transition-all focus:outline-hidden ${
-                        isDarkMode
-                          ? 'bg-zinc-900 border-zinc-700 text-white focus:border-[#F97316]'
-                          : 'bg-zinc-50 border-zinc-300 text-zinc-900 focus:border-[#F97316]'
-                      }`}
+                      dir="ltr"
+                      autoComplete="username"
+                      className={inputCls}
                     />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 p-1"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
                   </div>
-                </div>
+                  <div className="w-full min-w-0">
+                    <label className="block text-xs font-black mb-1.5 w-full min-w-0 text-start leading-relaxed">
+                      <span>{t('gate.015')}</span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder={t('gate.004')}
+                        required
+                        autoComplete="current-password"
+                        className={`${inputCls} pl-11 tracking-wider`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 p-1"
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
 
-                <label className="flex items-center gap-2 cursor-pointer text-xs select-none">
-                  <input
-                    type="checkbox"
-                    checked={rememberDevice}
-                    onChange={(e) => setRememberDevice(e.target.checked)}
-                    className="w-4 h-4 accent-[#F97316] rounded-md cursor-pointer"
-                  />
-                  <span className="text-zinc-600 dark:text-zinc-300 font-medium">{t('gate.016')}</span>
-                </label>
-
-                <div className="pt-2 flex gap-2">
                   <button
                     type="submit"
-                    disabled={loginBusy}
-                    className="flex-1 py-3 px-4 bg-[#D9722B] hover:bg-[#C2410C] active:scale-98 text-white font-black rounded-2xl border-2 border-[#9A3412] shadow-md transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50"
+                    disabled={loginBusy || !turnstileToken || retryAfterSec > 0}
+                    className="w-full py-3 px-4 bg-[#D9722B] hover:bg-[#C2410C] active:scale-98 text-white font-black rounded-2xl border-2 border-[#9A3412] shadow-md transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    <KeyRound className="w-4 h-4" />
-                    <span>{t('gate.017')}</span>
+                    <KeyRound className="w-4 h-4 shrink-0" />
+                    <span className="min-w-0 leading-relaxed">{t('gate.017')}</span>
+                  </button>
+                </form>
+              )}
+
+              {/* Secret Link Display & 1-Click Copy */}
+              <div className="pt-3 border-t border-zinc-700/20 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-xs font-bold text-zinc-500 dark:text-zinc-400">
+                  <span className="min-w-0 text-start leading-relaxed">{t('gate.018')}</span>
+                  <button
+                    type="button"
+                    onClick={handleCopySecretLink}
+                    className="shrink-0 text-[#D9722B] hover:text-[#C2410C] flex items-center gap-1 text-[11px]"
+                  >
+                    {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedLink ? t('portal.063') : t('gate.005')}</span>
                   </button>
                 </div>
-              </form>
-            )}
-
-            {/* Secret Link Display & 1-Click Copy */}
-            <div className="pt-3 border-t border-zinc-700/20 space-y-2">
-              <div className="flex items-center justify-between text-xs font-bold text-zinc-500 dark:text-zinc-400">
-                <span>{t('gate.018')}</span>
-                <button
-                  type="button"
+                <div
+                  className="p-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-[11px] text-zinc-700 dark:text-zinc-300 truncate select-all cursor-pointer"
                   onClick={handleCopySecretLink}
-                  className="text-[#D9722B] hover:text-[#C2410C] flex items-center gap-1 text-[11px]"
+                  dir="ltr"
                 >
-                  {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedLink ? t('portal.063') : t('gate.005')}</span>
-                </button>
+                  {secretLinkFull}
+                </div>
               </div>
-              <div
-                className="p-2 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-800 text-[11px] text-zinc-700 dark:text-zinc-300 truncate select-all cursor-pointer"
-                onClick={handleCopySecretLink}
-                dir="ltr"
-              >
-                {secretLinkFull}
-              </div>
-            </div>
-          </div>
-        )}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

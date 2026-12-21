@@ -569,7 +569,7 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
                         ) : (
                           <Copy className="w-3.5 h-3.5" strokeWidth={1.75} />
                         )}
-                        {copiedSql === 'copied' ? 'اتنسخ كود SQL' : copiedSql === 'failed' ? 'النسخ فشل — حاول تاني' : 'نسخ كود SQL'}
+                        {copiedSql === 'copied' ? 'اتنسخت التعليمات' : copiedSql === 'failed' ? 'النسخ فشل — حاول تاني' : 'نسخ تعليمات SQL'}
                       </button>
                       <button
                         type="button"

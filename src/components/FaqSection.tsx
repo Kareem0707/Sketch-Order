@@ -4,6 +4,7 @@ import { HandDrawnDivider } from './common/HandDrawnDivider';
 import { InstaPayLogo, VodafoneCashLogo } from './PaymentMethodLogos';
 import { playPencilScratch } from '../utils/soundEffects';
 import { useLanguage, type TFunction } from '../i18n';
+import { usePlatformPaymentSettings } from '../lib/platformPaymentSettings';
 
 interface FaqItem {
  question: string;
@@ -49,7 +50,9 @@ const getFaqs = (t: TFunction): FaqItem[] => [
 ];
 
 export const FaqSection: React.FC = () => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  // M2: platform numbers fetched from server env, never bundled.
+  const platformPayment = usePlatformPaymentSettings();
 
  const [openIndex, setOpenIndex] = useState<number | null>(0);
 
@@ -115,6 +118,25 @@ export const FaqSection: React.FC = () => {
  <span dir="ltr">Vodafone Cash</span>
  </span>
  </div>
+ )}
+ {faq.isPayment && (
+ platformPayment.status === 'loading' ? (
+ <p className="text-xs font-bold text-[#0F0F0F]/60 dark:text-slate-400" aria-live="polite">
+ {lang === 'ar' ? 'جاري تحميل أرقام الدفع…' : 'Loading payment numbers…'}
+ </p>
+ ) : platformPayment.unavailable ? (
+ <p className="text-xs font-bold text-red-600 dark:text-red-400" aria-live="polite">
+ {lang === 'ar' ? 'أرقام الدفع مش متاحة دلوقتي — ' : 'Payment numbers unavailable right now — '}
+ <button type="button" onClick={platformPayment.retry} className="underline font-black">
+ {lang === 'ar' ? 'حاول تاني' : 'Retry'}
+ </button>
+ </p>
+ ) : (
+ <div className="flex flex-wrap gap-2 text-xs font-black text-[#0F0F0F] dark:text-white" data-faq-payment-numbers>
+ <span>InstaPay: <span dir="ltr" className="tabular-nums">{platformPayment.settings?.instapayNumber}</span></span>
+ <span>Vodafone Cash: <span dir="ltr" className="tabular-nums">{platformPayment.settings?.vodafoneCashNumber}</span></span>
+ </div>
+ )
  )}
 
  <div className="p-2 border border-dashed border-[#0F0F0F] dark:border-zinc-400/40 dark:border-[#D9722B]/40 bg-[#FAF9F6] dark:bg-[#D9722B]/10 sketch-border-tag text-xs font-bold text-[#0F0F0F] dark:text-zinc-300">

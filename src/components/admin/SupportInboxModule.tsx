@@ -3,10 +3,10 @@
 // badges) and thread (bubbles, mascot avatar on admin replies,
 // attachment thumbnails/lightbox + file cards, status control,
 // reply composer with attachments). Data comes only from
-// /api/admin/support/* — kelshafie8743@gmail.com only, enforced
+// /api/admin/support/* — owner-cookie only, enforced
 // server-side; a 401/403 renders the exact Arabic reason instead
-// of an empty inbox. Freshness: 8s polling + Realtime subscription
-// (the admin's authenticated session is the one RLS lets through).
+// of an empty inbox. Freshness: 8s polling (Realtime is a
+// reported partial — no direct channel outside the cookie session).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCheck,
@@ -18,7 +18,6 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import { supabase } from '../../lib/supabase';
 import { startVisibilityPoll } from '../../lib/visibilityPoll';
 import {
   MASCOT_FALLBACK_SRC,
@@ -35,6 +34,11 @@ import {
   type SupportStatus,
 } from '../../lib/supportChat';
 import { SupportAttachments } from '../support/SupportAttachments';
+import { TurnstileWidget } from '../security/TurnstileWidget';
+import {
+  TURNSTILE_WAIT_AR,
+  turnstileLocalBlock,
+} from '../../utils/turnstile-loader';
 import { SupportComposer, type ComposerFile } from '../support/SupportComposer';
 import { cardSoft, fmtNum, inputCls } from './adminUi';
 import { SketchSelect } from '../ui/SketchSelect';
@@ -92,6 +96,11 @@ export const SupportInboxModule: React.FC<{
   const [messages, setMessages] = useState<SupportMessageView[]>([]);
   const [files, setFiles] = useState<ComposerFile[]>([]);
   const [busy, setBusy] = useState(false);
+  // Stage 1 Turnstile (support_upload): required on the admin
+  // conversation upload path too, fresh token per upload.
+  const uploadTurnstileTokenRef = useRef<string | null>(null);
+  const uploadTurnstileResetRef = useRef<(() => void) | null>(null);
+  const [uploadTurnstileReady, setUploadTurnstileReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [mobileThread, setMobileThread] = useState(Boolean(initialConversationId));
@@ -180,25 +189,11 @@ export const SupportInboxModule: React.FC<{
     }
   }, [initialConversationId, refreshThread, refreshList]);
 
-  // Realtime: new customer messages refresh list + open thread.
-  useEffect(() => {
-    if (!supabase) return;
-    const channel = supabase
-      .channel('support-admin-inbox')
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'support_messages' },
-        () => {
-          void refreshList();
-          if (selectedRef.current) void refreshThread(selectedRef.current);
-        },
-      )
-      .subscribe();
-    return () => {
-      void supabase?.removeChannel(channel);
-    };
-  }, [refreshList, refreshThread]);
-
+  // PARTIAL (Stage 1 G, backend F): Realtime support_messages is
+  // not covered by the admin gateway, and a direct authenticated
+  // channel would leak message events outside the cookie session.
+  // Freshness is the 8s visibility poll above (admin support API)
+  // — no realtime channel is opened.
   useEffect(() => {
     if (!profile) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setProfile(null); };
@@ -227,6 +222,13 @@ export const SupportInboxModule: React.FC<{
 
   const handleReply = async (text: string): Promise<boolean> => {
     if (!thread || busy) return false;
+    if (
+      files.length &&
+      turnstileLocalBlock('support_upload', uploadTurnstileTokenRef.current)
+    ) {
+      setError(TURNSTILE_WAIT_AR);
+      return false;
+    }
     const replyThreadId = thread.id;
     setBusy(true);
     setError(null);
@@ -240,7 +242,9 @@ export const SupportInboxModule: React.FC<{
             setFiles((prev) =>
               prev.map((f, i) => (i === idx ? { ...f, progress: pct } : f)),
             ),
+          uploadTurnstileTokenRef.current ?? undefined,
         );
+        uploadTurnstileResetRef.current?.();
         attachments = uploaded.map(({ path, name, mime, size }) => ({
           path,
           name,
@@ -266,6 +270,7 @@ export const SupportInboxModule: React.FC<{
       void refreshList();
       return true;
     } catch (err) {
+      uploadTurnstileResetRef.current?.();
       setError(err instanceof Error ? err.message : 'الرد ما اتبعتش — حاول تاني.');
       setFiles((prev) => prev.map((f) => ({ ...f, progress: null })));
       return false;
@@ -570,10 +575,24 @@ export const SupportInboxModule: React.FC<{
                 ) : null}
               </div>
 
+              {files.length > 0 && (
+                <TurnstileWidget
+                  action="support_upload"
+                  onToken={(token) => {
+                    uploadTurnstileTokenRef.current = token;
+                    setUploadTurnstileReady(Boolean(token));
+                  }}
+                  resetRef={uploadTurnstileResetRef}
+                  theme="auto"
+                  language="ar"
+                  className="flex justify-center px-3 pt-2"
+                />
+              )}
               <SupportComposer
                 key={thread.id}
                 placeholder="اكتب ردك للعميل…"
                 busy={busy}
+                disabled={files.length > 0 && !uploadTurnstileReady}
                 files={files}
                 onFilesChange={setFiles}
                 onSend={(text) => handleReply(text)}

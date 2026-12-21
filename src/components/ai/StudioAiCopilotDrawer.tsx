@@ -39,6 +39,7 @@ import {
   newAiMessage,
   useAiPanelKeys,
   type AiChatMessage,
+  useAiTurnstileGate,
 } from './aiShared';
 
 export interface StudioAiApplyMeta {
@@ -129,6 +130,7 @@ export function StudioAiCopilotDrawer({
   onError,
 }: StudioAiCopilotDrawerProps) {
   const panelRef = useAiPanelKeys(open, onClose);
+  const aiGate = useAiTurnstileGate(authToken, turnstileToken);
   const [messages, setMessages] = useState<AiChatMessage[]>([
     newAiMessage(
       'assistant',
@@ -154,7 +156,7 @@ export function StudioAiCopilotDrawer({
 
   const send = async (rawPrompt: string) => {
     const prompt = rawPrompt.trim().slice(0, 2000);
-    if (!prompt || busy || disabled) return;
+    if (!prompt || busy || disabled || !aiGate.ready) return;
     setBusy(true);
     setStatus(null);
     setReceipt(null);
@@ -170,7 +172,7 @@ export function StudioAiCopilotDrawer({
           context: buildStudioAiContext(config),
           history: messages.slice(-6).map((m) => ({ role: m.role, text: m.text.slice(0, 600) })),
         },
-        { authToken, turnstileToken, timeoutMs: 30_000 },
+        { authToken, turnstileToken: aiGate.token, timeoutMs: 30_000 },
       );
       const { replyAr, validation, warningsAr } = parseStudioCopilotReply(payload, {
         isSpecial,
@@ -198,6 +200,7 @@ export function StudioAiCopilotDrawer({
       onError?.(message);
     } finally {
       setBusy(false);
+      aiGate.consume();
     }
   };
 
@@ -357,7 +360,7 @@ export function StudioAiCopilotDrawer({
         </AiMessageList>
 
         <div className="shrink-0 space-y-2.5 border-t border-[#E6E3DC] bg-[#FAF9F6] px-3.5 py-3 dark:border-white/10 dark:bg-[#111318]">
-          <AiChipRow chips={promptChips} label="طلبات جاهزة" disabled={busy || disabled} onPick={(chip) => void send(chip)} />
+          <AiChipRow chips={promptChips} label="طلبات جاهزة" disabled={busy || disabled || !aiGate.ready} onPick={(chip) => void send(chip)} />
           {undoStack.length ? (
             <button type="button" onClick={undo} disabled={!onRestoreSnapshot && !onUndo} className={aiGhostBtnCls}>
               <RotateCcw size={16} aria-hidden="true" />
@@ -367,7 +370,9 @@ export function StudioAiCopilotDrawer({
           <AiStatus message={status} tone="error" />
         </div>
 
+        {aiGate.widget}
         <AiComposer
+          submitDisabled={!aiGate.ready}
           value={input}
           onChange={setInput}
           onSubmit={() => void send(input)}

@@ -27,15 +27,15 @@ import {
 import {
   adminLoginViaApi,
   adminLogoutViaApi,
-  getAdminSessionToken,
   setDeviceAdminAuthenticated,
-  storeAdminSession,
 } from './SecretAdminGateModal';
 import {
-  ADMIN_SESSION_STORAGE_KEY,
-  PLATFORM_ADMIN_EMAIL,
-  isPlatformAdminEmail,
-} from '../../config/admin-auth';
+  ADMIN_SESSION_CHANGE_EVENT,
+  ADMIN_UNAUTHORIZED_EVENT,
+  adminApiFetch,
+  fetchAdminSession,
+  type AdminSessionState,
+} from '../lib/adminSession';
 import { TurnstileWidget } from './security/TurnstileWidget';
 import {
   TURNSTILE_WAIT_AR,
@@ -43,8 +43,8 @@ import {
 } from '../utils/turnstile-loader';
 import { playClick, playCashSound } from '../utils/soundEffects';
 import { formatTimeArLatin } from '../utils/format-numbers';
-import { supabase, isSupabaseConfigured } from '../lib/supabase';
-import type { Session } from '@supabase/supabase-js';
+import { isSupabaseConfigured } from '../lib/supabase';
+import { adminDb } from '../lib/admin/adminDataApi';
 import {
   loadWebsiteOrders,
   saveWebsiteOrdersLocal,
@@ -87,6 +87,7 @@ import {
  readEmailNotifiedMap,
 } from '../lib/adminOrderNotify';
 import { safeLocalSet, safeJsonParse } from '../lib/safe';
+import { SITE_HOST, extractStoreSlug, getAdminGateUrl, getStoreUrl } from '../config/siteUrl';
 
 
 interface OwnerAdminPageProps {
@@ -152,171 +153,135 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
     errorTimeoutRef.current = window.setTimeout(() => setActionErrorMessage(null), hideAfterMs);
   };
 
-  // Admin sign-in (M3+M4): THE platform admin is
-  // kelshafie8743@gmail.com ONLY. Login goes through
-  // POST /api/admin/login first (cloud credential single source,
-  // mints the HMAC session token), then Supabase sign-in with the
-  // same password for the panel's RLS data session. A Supabase
-  // session for any other email (merchant/customer/karimo07zsc)
-  // is ignored here — never renders the panel, never signed out
-  // from under its owner.
-  const [sbSession, setSbSession] = useState<Session | null>(null);
-  const [sbAuthEmail, setSbAuthEmail] = useState(PLATFORM_ADMIN_EMAIL);
+  // Admin sign-in (Stage 1 M5): the HttpOnly admin cookie is the
+  // ONLY panel credential. Auth state comes from
+  // GET /api/admin/session — no owner email in the client, no
+  // localStorage token, and no Supabase password sign-in flow.
+  // The login form below is the password path (Google primary
+  // lives in the gate modal); both mint the same cookie via
+  // POST /api/admin/login. A 401 from any admin API call fires
+  // ADMIN_UNAUTHORIZED_EVENT and returns the panel to this form.
+  const [adminSession, setAdminSession] = useState<AdminSessionState | null>(null);
+  const adminAuthed = adminSession?.authenticated === true;
+  const [sbAuthEmail, setSbAuthEmail] = useState('');
   const [sbAuthPassword, setSbAuthPassword] = useState('');
   const [sbAuthError, setSbAuthError] = useState('');
   const [sbAuthBusy, setSbAuthBusy] = useState(false);
-  // Module 1 Turnstile (admin_login) for this login form.
+  const [sbAuthNotice, setSbAuthNotice] = useState('');
+  // 429 countdown (Retry-After); no localStorage lockout counters.
+  const [retryAfterSec, setRetryAfterSec] = useState(0);
+  useEffect(() => {
+    if (retryAfterSec <= 0) return;
+    const id = window.setInterval(
+      () => setRetryAfterSec((v) => Math.max(0, v - 1)),
+      1000,
+    );
+    return () => window.clearInterval(id);
+  }, [retryAfterSec > 0]);
+  // Module 1 Turnstile (admin_login) for this login form; submit
+  // stays disabled until a fresh token exists (fail-closed).
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const turnstileTokenRef = useRef<string | null>(null);
   const turnstileResetRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return;
-    const applySession = (session: Session | null) =>
-      setSbSession(
-        session && isPlatformAdminEmail(session.user.email) ? session : null,
-      );
-    supabase.auth.getSession().then(({ data }) => applySession(data.session));
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      applySession(session);
-    });
-    return () => listener.subscription.unsubscribe();
+    let mounted = true;
+    void fetchAdminSession(true)
+      .then((session) => {
+        if (mounted) setAdminSession(session);
+      })
+      .catch(() => {
+        if (mounted) {
+          setAdminSession({
+            authenticated: false,
+            isOwner: false,
+            isAdmin: false,
+            email: null,
+            expiresAt: null,
+            checkedAt: Date.now(),
+          });
+        }
+      });
+    const onSessionChange = (e: Event) => {
+      const detail = (e as CustomEvent<AdminSessionState>).detail;
+      if (detail) setAdminSession(detail);
+    };
+    const onUnauthorized = (e: Event) => {
+      const detail = (e as CustomEvent<{ messageAr?: string }>).detail;
+      if (detail?.messageAr) setSbAuthNotice(detail.messageAr);
+      setAdminSession({
+        authenticated: false,
+        isOwner: false,
+        isAdmin: false,
+        email: null,
+        expiresAt: null,
+        checkedAt: Date.now(),
+      });
+    };
+    window.addEventListener(ADMIN_SESSION_CHANGE_EVENT, onSessionChange);
+    window.addEventListener(ADMIN_UNAUTHORIZED_EVENT, onUnauthorized);
+    return () => {
+      mounted = false;
+      window.removeEventListener(ADMIN_SESSION_CHANGE_EVENT, onSessionChange);
+      window.removeEventListener(ADMIN_UNAUTHORIZED_EVENT, onUnauthorized);
+    };
   }, []);
 
-  // Admin avatar: the REAL Google profile photo of the signed-in
-  // admin — never a substitute image; the shell falls back to the
-  // email monogram only when no provider photo exists or it fails
-  // to load. Resolution order (all email-matched to the admin
-  // session, so another account's photo can never leak in):
-  //   1. Supabase user_metadata / identity_data (avatar_url|picture)
-  //      — present if the admin Auth user is Google-linked.
-  //   2. Stored Google profile ('sketch_customer_google_account')
-  //      when its email IS the admin email — the admin signs in to
-  //      the panel by password, so his Google photo normally
-  //      arrives through his customer/merchant Google sign-in.
-  //   3. user_profiles.avatar for the admin email (written by the
-  //      user-sync flow from the Google picture; RLS lets the
-  //      kelshafie session read/write its own row).
-  // A photo found via 1/2 is persisted back to user_profiles.avatar
-  // (existing column, no new table) when the stored value differs,
-  // so it survives a cleared local profile on the next device.
+  // Admin avatar: the stored Google profile photo, shown ONLY when
+  // its email matches the server-reported session email — another
+  // account's photo can never leak into the admin shell. Without a
+  // server email the shell falls back to its monogram.
   const [adminAvatarUrl, setAdminAvatarUrl] = useState<string | null>(null);
-  const adminSessionEmail = sbSession?.user.email?.trim().toLowerCase() ?? null;
-  const adminSessionUser = sbSession?.user ?? null;
+  const adminSessionEmail = adminSession?.email ?? null;
   useEffect(() => {
-    if (!adminSessionEmail || !adminSessionUser) {
+    if (!adminAuthed || !adminSessionEmail) {
       setAdminAvatarUrl(null);
       return;
     }
-    let cancelled = false;
-    const asHttpsUrl = (v: unknown): string | null =>
-      typeof v === 'string' && /^https:\/\//.test(v.trim()) ? v.trim() : null;
-    const meta = (adminSessionUser.user_metadata ?? {}) as Record<string, unknown>;
-    const identityData = (adminSessionUser.identities ?? [])
-      .map((i) => (i.identity_data ?? {}) as Record<string, unknown>)
-      .find((d) => asHttpsUrl(d.avatar_url) || asHttpsUrl(d.picture));
-    const fromSession =
-      asHttpsUrl(meta.avatar_url) ||
-      asHttpsUrl(meta.picture) ||
-      asHttpsUrl(identityData?.avatar_url) ||
-      asHttpsUrl(identityData?.picture);
     const storedProfile = getStoredGoogleProfile();
-    const fromStoredProfile =
+    const picture =
       storedProfile &&
-      storedProfile.email.trim().toLowerCase() === adminSessionEmail
-        ? asHttpsUrl(storedProfile.picture)
+      storedProfile.email.trim().toLowerCase() === adminSessionEmail &&
+      typeof storedProfile.picture === 'string' &&
+      /^https:\/\//.test(storedProfile.picture.trim())
+        ? storedProfile.picture.trim()
         : null;
-    const localPhoto = fromSession || fromStoredProfile;
-    if (localPhoto) setAdminAvatarUrl(localPhoto);
+    setAdminAvatarUrl(picture);
+  }, [adminAuthed, adminSessionEmail]);
 
-    if (!supabase) return;
-    void (async () => {
-      try {
-        const { data } = await supabase
-          .from('user_profiles')
-          .select('avatar')
-          .eq('email', adminSessionEmail)
-          .maybeSingle();
-        if (cancelled) return;
-        const dbAvatar = asHttpsUrl(
-          (data as { avatar?: unknown } | null)?.avatar,
-        );
-        if (!localPhoto && dbAvatar) setAdminAvatarUrl(dbAvatar);
-        if (localPhoto && dbAvatar !== localPhoto) {
-          // Persist the provider photo into the existing avatar
-          // column. Fire-and-forget: a refusal (RLS/offline) only
-          // means the local sources above keep serving it.
-          await supabase
-            .from('user_profiles')
-            .upsert(
-              { email: adminSessionEmail, avatar: localPhoto },
-              { onConflict: 'email' },
-            );
-        }
-      } catch {
-        // Avatar is decoration: never block or error the panel.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [adminSessionEmail, adminSessionUser]);
-
-  const handleSupabaseSignIn = async (e: React.FormEvent) => {
+  const handleAdminSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!supabase) return;
-    const email = sbAuthEmail.trim().toLowerCase();
-    if (!isPlatformAdminEmail(email)) {
-      setSbAuthError(t('gate.019', { email, owner: PLATFORM_ADMIN_EMAIL }));
-      return;
-    }
+    if (retryAfterSec > 0) return;
     if (turnstileLocalBlock('admin_login', turnstileTokenRef.current)) {
       setSbAuthError(TURNSTILE_WAIT_AR);
       return;
     }
     setSbAuthBusy(true);
     setSbAuthError('');
-    // 1) Cloud single source: /api/admin/login verifies the
-    //    password against admin_credentials and mints the token.
+    // Cookie login only: the server verifies the credential
+    // against the cloud single source and sets the HttpOnly
+    // cookie. Failures are the generic 401 message — never which
+    // field was wrong.
     const login = await adminLoginViaApi({
-      email,
+      email: sbAuthEmail.trim().toLowerCase(),
       password: sbAuthPassword,
       turnstileToken: turnstileTokenRef.current ?? undefined,
     });
     turnstileResetRef.current?.();
-    if (!login.ok || !login.token) {
-      setSbAuthBusy(false);
+    setSbAuthBusy(false);
+    if (!login.ok) {
+      if (login.status === 429 && login.retryAfterSec) {
+        setRetryAfterSec(login.retryAfterSec);
+      }
       setSbAuthError(login.messageAr || t('admin.001'));
       return;
     }
-    storeAdminSession(login.token, login.expiresAt || '', true);
-    // 2) Supabase session for RLS panel data (same password — the
-    //    Auth user is synced by change-password / bootstrap).
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password: sbAuthPassword,
-    });
-    setSbAuthBusy(false);
-    if (error) {
-      setSbAuthError(
-        'تسجيل دخول الأدمن بالسحابة نجح، بس جلسة Supabase للوحة فشلت — غيّر كلمة السر من الإعدادات عشان الحسابين يتزامنوا، أو حاول تاني.',
-      );
-      return;
-    }
-    const signedInEmail = (data.user?.email || '').toLowerCase().trim();
-    if (!isPlatformAdminEmail(signedInEmail)) {
-      await supabase.auth.signOut();
-      setSbAuthError(t('gate.019', { email: signedInEmail, owner: PLATFORM_ADMIN_EMAIL }));
-      return;
-    }
+    setSbAuthNotice('');
     setSbAuthPassword('');
-    void logAdminAction('ADMIN_LOGIN', 'settings', `تسجيل دخول أدمن (${signedInEmail})`, {
-      via: 'cloud+supabase',
+    setAdminSession(await fetchAdminSession(true));
+    void logAdminAction('ADMIN_LOGIN', 'settings', 'تسجيل دخول أدمن', {
+      via: 'cookie-password',
     });
-  };
-
-  const handleSupabaseSignOut = async () => {
-    playClick();
-    if (supabase) await supabase.auth.signOut();
   };
 
   // Receipt viewer: signed URLs expire after 1h, so mint a fresh one
@@ -354,7 +319,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
 
   const handleCopySecretUrl = () => {
     playClick();
-    const url = `${window.location.origin}${window.location.pathname}#secret-admin`;
+    const url = getAdminGateUrl();
     void navigator.clipboard.writeText(url).then(() => {
       setCopiedSecretUrl(true);
       setTimeout(() => setCopiedSecretUrl(false), 3000);
@@ -366,10 +331,9 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
 
   const handleLogoutAll = async () => {
     playClick();
-    // SEC-7/29: revoke every admin token server-side first, then
-    // end the Supabase session + local gate together.
-    await adminLogoutViaApi().catch(() => undefined);
-    if (supabase) await supabase.auth.signOut().catch(() => undefined);
+    // Sign out everywhere: the server clears this cookie and
+    // bumps the session version, revoking every other device.
+    await adminLogoutViaApi({ signOutAll: true }).catch(() => undefined);
     handleLogoutAndHide();
   };
 
@@ -444,8 +408,8 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
   // In Supabase mode no demo stores are seeded — only real approved stores.
   const loadTenantStores = async () => {
     if (isSupabaseConfigured) {
-      if (!sbSession) return;
-      setTenantStores(await loadTenantStoresFromDb());
+      if (!adminAuthed) return;
+      setTenantStores(await loadTenantStoresFromDb({ viaAdminGateway: true }));
       return;
     }
     try {
@@ -472,7 +436,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
               niche: 'fashion',
               templateId: 'kaira-fashion',
               accentColor: '#111111',
-              customDomain: 'https://sketchorder.vercel.app/#/store/kaira',
+              customDomain: getStoreUrl('kaira'),
               currency: t('pricing.008'),
               whatsappNumber: '01012345678',
               governorate: t('order.031'),
@@ -516,7 +480,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
               niche: 'grocery',
               templateId: 'shopery-grocery',
               accentColor: '#16A34A',
-              customDomain: 'https://sketchorder.vercel.app/#/store/shopery',
+              customDomain: getStoreUrl('shopery'),
               currency: t('pricing.008'),
               whatsappNumber: '01122334455',
               governorate: t('order.050'),
@@ -553,10 +517,10 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
 
   useEffect(() => {
     void loadTenantStores();
-  }, [sbSession]);
+  }, [adminAuthed]);
 
   // Kill switch (Module 3): suspend/reactivate goes through
-  // POST /api/admin/stores/kill-switch — kelshafie8743-only,
+  // POST /api/admin/stores/kill-switch — owner-cookie only,
   // audit-logged with the reason, suspension columns recorded.
   // No direct client write and no local-only fake toggle anymore.
   const handleToggleTenantStatus = async (subdomain: string) => {
@@ -582,22 +546,10 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
     ) {
       return;
     }
-    const adminToken = getAdminSessionToken();
-    if (!sbSession?.access_token && !adminToken) {
-      showError('إيقاف/تفعيل المتجر محتاج تسجيل دخول الأدمن — الحالة ما اتغيرتش.');
-      return;
-    }
     try {
-      const res = await fetch('/api/admin/stores/kill-switch', {
+      const res = await adminApiFetch('/api/admin/stores/kill-switch', {
         method: 'POST',
-        cache: 'no-store',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(sbSession?.access_token
-            ? { Authorization: `Bearer ${sbSession.access_token}` }
-            : {}),
-          ...(adminToken ? { 'x-admin-session': adminToken } : {}),
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ subdomain, action, reason }),
       });
       const data = (await res.json().catch(() => null)) as {
@@ -640,13 +592,13 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
     const name = current ? current.brandName : subdomain;
     if (
       confirm(
-        t('admin.149', { name, subdomain })
+        t('admin.149', { name, siteHost: SITE_HOST, subdomain })
       )
     ) {
       const updated = { ...tenantStores };
       delete updated[subdomain];
       setTenantStores(updated);
-      if (isSupabaseConfigured && sbSession) {
+      if (isSupabaseConfigured && adminAuthed) {
         const deleted = await deleteTenantStore(subdomain);
         if (!deleted) {
           setTenantStores(tenantStores);
@@ -666,7 +618,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  useEffect(() => {
  const load = async () => {
  if (isSupabaseConfigured) {
- if (!sbSession) {
+ if (!adminAuthed) {
  setOrders([]);
  return;
  }
@@ -687,7 +639,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
   }
  };
  void load();
- }, [sbSession]);
+ }, [adminAuthed]);
 
  const saveOrders = (newOrders: ClientOrderRequest[], opts?: { allowEmpty?: boolean }) => {
  setOrders(newOrders);
@@ -766,7 +718,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
    templateId: order.templateId,
    planTier: order.selectedPlan,
    whatsappNumber: order.whatsappNumber,
-   customDomain: `https://sketchorder.vercel.app/#/store/${cleanSlug}`,
+   customDomain: getStoreUrl(cleanSlug),
    governorate:
      order.governorate || customConfig?.governorate || baseConfig.governorate,
    currency: customConfig?.currency || baseConfig.currency,
@@ -805,25 +757,13 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  // with the call; there is NO client-side stamping after the fact
  // and no local fake-deploy on failure — a failed approve leaves
  // the order pending with no email/credit sent.
- const adminToken = getAdminSessionToken();
- if (!sbSession?.access_token && !adminToken) {
-   showError(`اعتماد طلب ${order.brandName} محتاج تسجيل دخول الأدمن — الطلب لسه قيد المراجعة.`);
-   return false;
- }
  let apiOk = false;
  let apiMessage = '';
  let apiWarnings: string[] = [];
  try {
-   const res = await fetch('/api/admin/orders', {
+   const res = await adminApiFetch('/api/admin/orders', {
      method: 'POST',
-     cache: 'no-store',
-     headers: {
-       'Content-Type': 'application/json',
-       ...(sbSession?.access_token
-         ? { Authorization: `Bearer ${sbSession.access_token}` }
-         : {}),
-       ...(adminToken ? { 'x-admin-session': adminToken } : {}),
-     },
+     headers: { 'Content-Type': 'application/json' },
      body: JSON.stringify({
        action: 'approve',
        orderCode: order.id,
@@ -870,7 +810,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  provisionTenantLocally(newTenant);
  }
 
- const storeLink = `https://sketchorder.vercel.app/#/store/${order.subdomain.replace(/\.sketchorder\.(com|store)$/, '').replace(/\.store$/, '')}`;
+ const storeLink = getStoreUrl(extractStoreSlug(order.subdomain));
  // Customer congrats email is sent SERVER-side by
  // POST /api/admin/orders (approve action, EmailJS primary from
  // sketchorder.eg@gmail.com + live/dashboard links) — the old
@@ -886,7 +826,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  playClick();
  if (confirm(t('admin.016'))) {
  const updated = orders.filter((o) => o.id !== id);
- if (isSupabaseConfigured && sbSession) {
+ if (isSupabaseConfigured && adminAuthed) {
  const target = orders.find((o) => o.id === id);
  const deleted = await deleteWebsiteOrder(target ?? { id });
  if (!deleted) saveOrders(updated);
@@ -901,7 +841,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  playClick();
  if (confirm(t('admin.017'))) {
       // Phase 1: Demo reset is disabled. This clears real orders only.
-      if (isSupabaseConfigured && sbSession) {
+      if (isSupabaseConfigured && adminAuthed) {
         const results = await Promise.all(orders.map((o) => deleteWebsiteOrder(o)));
         if (results.every(Boolean)) setOrders([]);
         else saveOrders([], { allowEmpty: true });
@@ -927,9 +867,10 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  const [searchOpen, setSearchOpen] = useState(false);
  const [syncOpen, setSyncOpen] = useState(false);
  const [ordersPresetQuery, setOrdersPresetQuery] = useState('');
- // M3 admin deep link (2026-12-13): #/secret-admin?tab=orders&order=SK-XXXXXX
- // (the link in the admin notification email). Parsed on mount — the
- // hash survives the gate — and on hashchange while the panel is open.
+ // M3 admin deep link (2026-12-13): /secret-admin?tab=orders&order=SK-XXXXXX
+ // (the link in the admin notification email; legacy hash form
+ // canonicalizes to it). Parsed on mount — params survive the gate —
+ // and on hashchange/popstate while the panel is open.
  const [deepLinkOrderCode, setDeepLinkOrderCode] = useState('');
  // M7 support deep link: #/secret-admin?tab=support&conv=<uuid>
  // (the link in the support notification email).
@@ -939,8 +880,13 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
    const applyDeepLink = () => {
      const hash = window.location.hash || '';
      const qIdx = hash.indexOf('?');
-     if (qIdx < 0) return;
-     const params = new URLSearchParams(hash.slice(qIdx + 1));
+     const params = new URLSearchParams(window.location.search || '');
+     if (qIdx >= 0) {
+       for (const [key, value] of new URLSearchParams(hash.slice(qIdx + 1))) {
+         if (!params.has(key)) params.set(key, value);
+       }
+     }
+     if (!params.has('tab') && !params.has('order') && !params.has('conv')) return;
      const tab = (params.get('tab') ?? '').trim().toLowerCase();
      const order = (params.get('order') ?? '').trim().toUpperCase();
      const sections: AdminSectionId[] = [
@@ -963,13 +909,17 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
    };
    applyDeepLink();
    window.addEventListener('hashchange', applyDeepLink);
-   return () => window.removeEventListener('hashchange', applyDeepLink);
+   window.addEventListener('popstate', applyDeepLink);
+   return () => {
+     window.removeEventListener('hashchange', applyDeepLink);
+     window.removeEventListener('popstate', applyDeepLink);
+   };
  }, []);
  // M7 support unread badge: poll the inbox summary while signed in
- // (the endpoint is kelshafie-only; a refusal just leaves the badge
+ // (owner-cookie only; a refusal just leaves the badge
  // at 0 and the inbox itself shows the exact reason).
  useEffect(() => {
-   if (!sbSession) return;
+   if (!adminAuthed) return;
    let cancelled = false;
    const load = () => {
      fetchAdminConversations('all', '')
@@ -985,7 +935,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
      cancelled = true;
      stop();
    };
- }, [sbSession, adminSection]);
+ }, [adminAuthed, adminSection]);
  const [storesPresetQuery, setStoresPresetQuery] = useState('');
 
  // Template names render English one-word everywhere (2026-12-12 rule):
@@ -1074,20 +1024,20 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  // (or immediately in local-only mode). Re-runs when raw orders change
  // (approve/reject/delete) so counts stay live.
  useEffect(() => {
-   if (isSupabaseConfigured && !sbSession) return;
+   if (isSupabaseConfigured && !adminAuthed) return;
    void refreshAdminOrders();
    // eslint-disable-next-line react-hooks/exhaustive-deps
- }, [sbSession, orders]);
+ }, [adminAuthed, orders]);
 
  // M5 freshness: manual refresh button + 15s visibility-aware poll
- // + Supabase realtime on the canonical tables. Any one path alone
+ // (gateway loads; realtime is a reported partial). Any one path alone
  // keeps the inbox current; all failing leaves last real data with
  // the local-data banner stating the source honestly.
  const refreshAllOrders = async () => {
    if (ordersRefreshing) return;
    setOrdersRefreshing(true);
    try {
-     if (isSupabaseConfigured && sbSession) {
+     if (isSupabaseConfigured && adminAuthed) {
        setOrders(await loadWebsiteOrders());
      }
      await refreshAdminOrders();
@@ -1099,7 +1049,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  refreshAllRef.current = refreshAllOrders;
 
  useEffect(() => {
-   if (isSupabaseConfigured && !sbSession) return;
+   if (isSupabaseConfigured && !adminAuthed) return;
    // MT-5: 15s poll only while visible; immediate refresh on return.
    const stop = startVisibilityPoll(() => refreshAllRef.current(), 15_000);
    // MT-4: a sync finished in another admin tab — refresh here too.
@@ -1112,37 +1062,16 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
      unsubscribe();
    };
    // eslint-disable-next-line react-hooks/exhaustive-deps
- }, [sbSession]);
+ }, [adminAuthed]);
 
+ // PARTIAL (Stage 1 G, backend F): Realtime postgres_changes is
+ // not covered by the admin gateway, and a direct authenticated
+ // channel on website_orders/admin_orders/tenant_stores would
+ // leak row events outside the cookie session. Freshness is the
+ // 15s visibility poll above (gateway loads) + manual refresh +
+ // cross-tab sync-complete — no realtime channel is opened.
  useEffect(() => {
-   if (!isSupabaseConfigured || !supabase || !sbSession) return;
-   let channel: ReturnType<typeof supabase.channel> | null = null;
-   let debounce: number | null = null;
-   try {
-     channel = supabase.channel('admin-orders-live');
-     for (const table of ['website_orders', 'admin_orders', 'tenant_stores']) {
-       channel.on(
-         'postgres_changes',
-         { event: '*', schema: 'public', table },
-         () => {
-           if (debounce) window.clearTimeout(debounce);
-           debounce = window.setTimeout(() => void refreshAllRef.current(), 600);
-         },
-       );
-     }
-     channel.subscribe();
-   } catch {
-     channel = null; // polling covers it
-   }
-   return () => {
-     if (debounce) window.clearTimeout(debounce);
-     if (channel && supabase) void supabase.removeChannel(channel);
-   };
-   // eslint-disable-next-line react-hooks/exhaustive-deps
- }, [sbSession]);
-
- useEffect(() => {
-   if (isSupabaseConfigured && !sbSession) return;
+   if (isSupabaseConfigured && !adminAuthed) return;
    let cancelled = false;
    void checkAdminSchema().then((health) => {
      if (!cancelled) setSchemaHealth(health);
@@ -1150,7 +1079,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
    return () => {
      cancelled = true;
    };
- }, [sbSession]);
+ }, [adminAuthed]);
 
  const recheckSchema = () => {
    void checkAdminSchema().then(setSchemaHealth);
@@ -1171,13 +1100,12 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  ).length;
 
  // M5 server actions: POST /api/admin/orders (atomic RPCs when the
- // migration has run). Returns null ONLY when there are no
- // credentials to send at all. Phase 1.5: a 503 / network failure
+ // migration has run), cookie credentials only. Phase 1.5: a 503 / network failure
  // surfaces its real messageAr with unavailable:true instead of a
  // generic null (callers that have a legacy fallback — delete —
  // key off unavailable; reject/archive show the message). A 403
- // admin_required clears the stored admin-session token so a stale
- // token cannot keep poisoning later requests.
+ // A 401 (expired/revoked cookie) returns the panel to the gate
+ // via adminApiFetch; no token is stored client-side any more.
  const callAdminOrdersApi = async (
    action: 'approve' | 'reject' | 'archive' | 'delete',
    orderCode: string,
@@ -1189,19 +1117,10 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
    warnings?: string[];
    unavailable?: boolean;
  } | null> => {
-   const adminToken = getAdminSessionToken();
-   if (!sbSession?.access_token && !adminToken) return null;
    try {
-     const res = await fetch('/api/admin/orders', {
+     const res = await adminApiFetch('/api/admin/orders', {
        method: 'POST',
-       cache: 'no-store',
-       headers: {
-         'Content-Type': 'application/json',
-         ...(sbSession?.access_token
-           ? { Authorization: `Bearer ${sbSession.access_token}` }
-           : {}),
-         ...(adminToken ? { 'x-admin-session': adminToken } : {}),
-       },
+       headers: { 'Content-Type': 'application/json' },
        body: JSON.stringify({ action, orderCode, ...extra }),
      });
      const data = (await res.json().catch(() => null)) as {
@@ -1211,13 +1130,15 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
        warnings?: string[];
        errorCode?: string;
      } | null;
-     if (res.status === 403 && data?.errorCode === 'admin_required') {
-       try {
-         localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
-         sessionStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
-       } catch {
-         // Storage blocked: server-side fallthrough still applies.
-       }
+     if (res.status === 401) {
+       // adminApiFetch already dropped the cached session and
+       // fired the back-to-gate event.
+       return {
+         ok: false,
+         messageAr:
+           data?.messageAr ||
+           'جلسة الأدمن انتهت — سجّل الدخول من البوابة تاني وبعدين كمّل الإجراء.',
+       };
      }
      if (!data || res.status === 503) {
        return {
@@ -1399,9 +1320,9 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
      prev.map((o) => (o.orderCode === adminOrder.orderCode ? { ...o, adminNotes: notes || null } : o)),
    );
    let cloudSaved = false;
-   if (isSupabaseConfigured && supabase && sbSession) {
+   if (adminAuthed) {
      try {
-       const { error } = await supabase
+       const { error } = await adminDb
          .from('admin_orders')
          .update({ admin_notes: notes || null })
          .eq('order_code', adminOrder.orderCode);
@@ -1586,31 +1507,44 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
    if (sectionId === 'stores') setStoresPresetQuery(query ?? '');
  };
 
- // Supabase admin sign-in gate (Phase 2): website orders can only be read
- // by a signed-in admin, so the panel shows this sign-in form until the
- // admin signs in with the Supabase Auth user (see supabase/schema.sql).
- // Auth logic unchanged; presentation restyled to the Admin OS palette.
- if (isSupabaseConfigured && !sbSession) {
+ // Cookie-session gate (Stage 1 M5): the panel renders only with
+ // a server-confirmed admin cookie. While the session check runs
+ // we show a neutral checking state (no login-form flash, no
+ // panel flash); unauthenticated shows the password login form
+ // (Google primary is in the gate modal — same cookie either way).
+ if (adminSession === null || !adminAuthed) {
  return (
  <div
    dir="rtl"
    data-admin-theme={adminTheme}
    className="min-h-screen flex items-center justify-center p-4 font-body"
  >
- <form onSubmit={handleSupabaseSignIn} className="w-full max-w-sm bg-white border-[1.5px] border-[#141517] rounded-2xl p-6 space-y-4 shadow-[4px_4px_0_#141517]">
- <div className="text-center space-y-1.5">
-   <p className="font-black text-[13px] tracking-wide" dir="ltr">SKETCH ORDER</p>
-   <h1 className="font-black text-lg">{t('admin.061')}</h1>
-   <p className="text-xs font-bold text-[#5A5E68] leading-relaxed">{t('admin.062')}</p>
+ {adminSession === null ? (
+ <div className="flex flex-col items-center gap-3" aria-busy="true">
+   <p className="text-sm font-black text-[#5A5E68] leading-relaxed">جاري التحقق من الجلسة…</p>
  </div>
- <input type="email" required value={sbAuthEmail} onChange={(e) => setSbAuthEmail(e.target.value)} placeholder={t('admin.022')} dir="ltr" className="w-full px-3 py-2.5 text-sm font-bold border border-[#E6E3DC] rounded-xl bg-white outline-none focus:border-[#F97316]" />
- <input type="password" required value={sbAuthPassword} onChange={(e) => setSbAuthPassword(e.target.value)} placeholder={t('admin.023')} dir="ltr" className="w-full px-3 py-2.5 text-sm font-bold border border-[#E6E3DC] rounded-xl bg-white outline-none focus:border-[#F97316]" />
- <TurnstileWidget action="admin_login" onToken={(token) => { turnstileTokenRef.current = token; }} resetRef={turnstileResetRef} theme="light" language="ar" className="flex justify-center" />
- {sbAuthError ? (<div className="text-xs font-black text-rose-700 bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 leading-relaxed">{sbAuthError}</div>) : null}
- <button type="submit" disabled={sbAuthBusy} className="w-full py-3 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-black text-sm border-[1.5px] border-[#141517] shadow-[2px_2px_0_#141517] disabled:opacity-50">
+ ) : (
+ <form onSubmit={handleAdminSignIn} className="flex flex-col gap-4 w-full max-w-[420px] mx-auto px-4 py-6 bg-white border-[1.5px] border-[#141517] rounded-2xl shadow-[4px_4px_0_#141517]">
+ <div className="text-center space-y-1.5 w-full min-w-0">
+   <p className="font-black text-[13px] tracking-wide" dir="ltr">SKETCH ORDER</p>
+   <h1 className="font-black text-lg w-full min-w-0 leading-relaxed">{t('gate.006')}</h1>
+   <p className="text-xs font-bold text-[#5A5E68] w-full min-w-0 leading-relaxed">{t('gate.011')}</p>
+ </div>
+ <input type="email" required value={sbAuthEmail} onChange={(e) => setSbAuthEmail(e.target.value)} placeholder={t('admin.022')} dir="ltr" autoComplete="username" className="w-full min-w-0 px-3 py-2.5 text-base font-bold border border-[#E6E3DC] rounded-xl bg-white outline-none focus:border-[#F97316]" />
+ <input type="password" required value={sbAuthPassword} onChange={(e) => setSbAuthPassword(e.target.value)} placeholder={t('admin.023')} dir="ltr" autoComplete="current-password" className="w-full min-w-0 px-3 py-2.5 text-base font-bold border border-[#E6E3DC] rounded-xl bg-white outline-none focus:border-[#F97316]" />
+ <div className="w-full flex justify-center">
+   <div className="w-[300px] max-w-full min-h-[65px] overflow-hidden">
+     <TurnstileWidget action="admin_login" onToken={(token) => { turnstileTokenRef.current = token; setTurnstileToken(token); }} resetRef={turnstileResetRef} theme="light" language="ar" className="flex justify-center" />
+   </div>
+ </div>
+ {sbAuthNotice ? (<div className="text-xs font-black text-emerald-800 bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 w-full min-w-0 text-start leading-relaxed">{sbAuthNotice}</div>) : null}
+ {retryAfterSec > 0 ? (<p className="text-xs font-black text-amber-600 w-full min-w-0 text-center leading-relaxed" role="status">محاولات كتير — استنى {retryAfterSec} ثانية وحاول تاني.</p>) : null}
+ {sbAuthError ? (<div className="text-xs font-black text-rose-700 bg-neutral-50 border border-neutral-200 rounded-xl px-3 py-2 w-full min-w-0 text-start leading-relaxed">{sbAuthError}</div>) : null}
+ <button type="submit" disabled={sbAuthBusy || !turnstileToken || retryAfterSec > 0} className="w-full py-3 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-black text-sm border-[1.5px] border-[#141517] shadow-[2px_2px_0_#141517] disabled:opacity-50 disabled:cursor-not-allowed">
  {sbAuthBusy ? t('admin.024') : t('admin.025')}
  </button>
  </form>
+ )}
  </div>
  );
  }
@@ -1628,12 +1562,12 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
    onRecheckSchema={recheckSchema}
    onOpenSearch={() => setSearchOpen(true)}
    onOpenSync={() => setSyncOpen(true)}
-   adminEmail={sbSession?.user.email ?? null}
+   adminEmail={adminSessionEmail}
    adminAvatarUrl={adminAvatarUrl}
    copiedSecretUrl={copiedSecretUrl}
    onCopySecretUrl={handleCopySecretUrl}
    onChangePassword={() => setAdminSection('integrations')}
-   onSupabaseSignOut={isSupabaseConfigured && sbSession ? () => void handleSupabaseSignOut() : null}
+   onSupabaseSignOut={null}
    onLogout={handleLogoutAndHide}
    onBackToHome={() => {
      playClick();
@@ -1719,7 +1653,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
    )}
    {adminSection === 'template-editor' && (
      <TemplateEditorModule
-       adminEmail={sbSession?.user.email ?? null}
+       adminEmail={adminSessionEmail}
        onToast={(message, ok) => (ok ? showSuccess(message) : showError(message))}
      />
    )}
@@ -1756,7 +1690,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
      />
    )}
    {adminSection === 'security' && (<>
-     <React.Suspense fallback={null}><AdminAiSurface authToken={sbSession?.access_token ?? getAdminSessionToken()} /></React.Suspense>
+     <React.Suspense fallback={null}><AdminAiSurface /></React.Suspense>
      <SecurityModule
        onToast={(message, ok) => (ok ? showSuccess(message) : showError(message))}
        onOpenStore={(slug) => {
@@ -1802,7 +1736,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
        }}
        onResetOrders={() => void handleResetDefaults()}
        onToast={(message, ok) => (ok ? showSuccess(message) : showError(message))}
-       adminEmail={sbSession?.user.email ?? null}
+       adminEmail={adminSessionEmail}
        copiedSecretUrl={copiedSecretUrl}
        onCopySecretUrl={handleCopySecretUrl}
        onLogoutAll={() => void handleLogoutAll()}

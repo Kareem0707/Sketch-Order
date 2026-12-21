@@ -29,7 +29,7 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
   onOpenStudio: _onOpenStudio,
   className = '',
 }) => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   const [selectedImageModal, setSelectedImageModal] = useState<{
     src: string;
@@ -311,7 +311,7 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
               </div>
               <button
                 onClick={() => setSelectedImageModal(null)}
-                aria-label="إغلاق"
+                aria-label={lang === 'en' ? 'Close' : 'إغلاق'}
                 className="p-1.5 rounded-xl hover:bg-neutral-100 dark:hover:bg-[#262626] text-zinc-500 hover:text-zinc-900 dark:hover:text-white"
               >
                 <X className="w-5 h-5" />

@@ -19,7 +19,7 @@ import {
   postAiJson,
 } from '../../lib/aiClient';
 import { safeImageUrl } from '../../utils/safe-url';
-import { AI_FONT, AiSpinner, aiGhostBtnCls, aiHintCls, aiRootCls } from './aiShared';
+import { AI_FONT, AiSpinner, aiGhostBtnCls, aiHintCls, aiRootCls, useAiTurnstileGate } from './aiShared';
 
 export interface TemplateRecommendation {
   templateId: string;
@@ -100,19 +100,27 @@ export function TemplateRecommendationsBanner({
   const [failed, setFailed] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const requestRef = useRef(0);
+  const aiGate = useAiTurnstileGate(authToken, turnstileToken);
+  const fetchedKeyRef = useRef<string | null>(null);
+  const [retrySeq, setRetrySeq] = useState(0);
 
   const shouldFetch =
     autoFetch && !itemsProp?.length && Boolean(brief?.trim() || niche);
 
   useEffect(() => {
-    if (!shouldFetch) return;
+    // Guests: no fetch until the Turnstile token exists (submit
+    // equivalent for this auto-fetch banner); signed-in skip.
+    if (!shouldFetch || !aiGate.ready) return;
+    const fetchKey = `${endpoint}|${brief ?? ''}|${niche ?? ''}|${storeName ?? ''}`;
+    if (fetchedKeyRef.current === fetchKey) return;
+    fetchedKeyRef.current = fetchKey;
     const seq = (requestRef.current += 1);
     setLoading(true);
     setFailed(false);
     postAiJson<Record<string, unknown>>(
       endpoint,
       { brief: brief?.trim().slice(0, 600), niche, storeName: storeName?.slice(0, 80), limit: 5 },
-      { authToken, turnstileToken, timeoutMs: 25_000 },
+      { authToken, turnstileToken: aiGate.token, timeoutMs: 25_000 },
     )
       .then((payload) => {
         if (requestRef.current !== seq) return;
@@ -125,14 +133,32 @@ export function TemplateRecommendationsBanner({
       })
       .finally(() => {
         if (requestRef.current === seq) setLoading(false);
+        aiGate.consume();
       });
     // One fetch per brief/niche identity; callbacks are not deps.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shouldFetch, endpoint, brief, niche, storeName]);
+  }, [shouldFetch, endpoint, brief, niche, storeName, aiGate.ready, retrySeq]);
 
   const items = (itemsProp?.length ? [...itemsProp] : fetched ?? []).slice(0, 5);
 
-  if (dismissed || failed) return null;
+  if (dismissed) return null;
+  // Guest waiting on / failed Turnstile: keep the widget (with its
+  // exact Arabic retry prompt) visible instead of vanishing.
+  if (shouldFetch && aiGate.guest && !items.length && (failed || !aiGate.ready)) {
+    return (
+      <section dir="rtl" style={{ fontFamily: AI_FONT }} aria-label={titleAr} className={`${aiRootCls} max-w-full rounded-[24px] border-[1.5px] border-[#141517] bg-[#FAF9F6] p-4 dark:border-white/20 dark:bg-[#14171E]`}>
+        <p className={aiHintCls}>{failed ? 'تعذّر جلب الترشيحات دلوقتي.' : 'بنجهّز ترشيحات تناسب نشاطك…'}</p>
+        {aiGate.widget}
+        {failed ? (
+          <button type="button" disabled={!aiGate.ready} className={aiGhostBtnCls}
+            onClick={() => { fetchedKeyRef.current = null; setFailed(false); setRetrySeq((n) => n + 1); }}>
+            إعادة المحاولة
+          </button>
+        ) : null}
+      </section>
+    );
+  }
+  if (failed) return null;
   if (!loading && !items.length) return null;
 
   return (

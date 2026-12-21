@@ -13,6 +13,7 @@ const PageScrollBar = React.lazy(() =>
 );
 import { safeJsonParse } from './lib/safe';
 import { parseRoute } from './lib/routing';
+import { isPreviewChromeEnabled } from './lib/previewChrome';
 import { STUDIO_DRAFT_KEY } from './components/studioDataLite';
 import type { StudioTemplateMeta } from './components/studioData';
 import {
@@ -23,9 +24,20 @@ import {
 import type { CustomStoreConfig, TemplateId } from './types';
 import { playClick, playPaperFlip } from './utils/soundEffects';
 import { useDockOverlaySignal } from './lib/dockOverlay';
-import { useNativeMobileLock } from './hooks/useNativeMobileLock';
 import { useLanguage } from './i18n';
 import { usePlatformTheme } from './lib/platformTheme';
+import {
+  SITE_URL,
+  adminGatePath,
+  extractStoreSlug,
+  getStoreUrl,
+  legacyHashToCleanUrl,
+  normalizeCleanPath,
+  portalPath,
+  storePath,
+  studioPath,
+  templatesPath,
+} from './config/siteUrl';
 
 // ---------------------------------------------------------------------------
 // Task A code splitting (2026-12-16): App is a light routing shell.
@@ -91,20 +103,89 @@ const RouteShell: React.FC<{ label?: string }> = ({ label }) => (
   </div>
 );
 
-// Unified store link format: https://sketchorder.vercel.app/#/store/<subdomain>
-// sketchorder.store is NOT our domain (no DNS / no Vercel config), so the old
-// https://<subdomain>.sketchorder.store links were dead. sketchorder.vercel.app
-// is the only domain connected to the Vercel project, and its #/store/<sub>
-// hash route is the working per-store link.
-const cleanStoreSubdomain = (subdomain: string) => {
-  let s = subdomain.trim().toLowerCase();
-  const hashIdx = s.indexOf('#/store/');
-  if (hashIdx >= 0) s = s.slice(hashIdx + 8);
-  s = s.replace(/^https?:\/\//, '').split('/')[0].split('?')[0].split('#')[0];
-  return s.replace(/\.sketchorder\.(com|store)$/, '').replace(/\.store$/, '');
-};
+// Unified store link format (Stage 3 M3): <SITE_URL>/store/<slug>
+// — clean path on the configured origin (src/config/siteUrl.ts).
+// Legacy hash links (#/store/<slug>) still work: the boot
+// canonicalizer below rewrites them to the clean twin.
 export const getStoreLink = (subdomain: string) =>
-  `https://sketchorder.vercel.app/#/store/${cleanStoreSubdomain(subdomain)}`;
+  getStoreUrl(extractStoreSlug(subdomain) || subdomain);
+
+/**
+ * Stage 3 M3 URL canonicalizer: legacy hash routes and legacy
+ * query-param routes (?store= ?portal= ?view= ?admin=secret) become
+ * clean paths via replaceState (no history entry, no loop — the
+ * clean URL has no hash route left to rewrite), preserving search +
+ * in-hash query params (preview/lang/tab/order/…). Clean paths are
+ * case/trailing-slash normalized the same way. Auth hashes and
+ * in-page anchors are left untouched.
+ */
+function canonicalizeUrl(): void {
+  try {
+    const { hash, search, pathname } = window.location;
+    const fromHash = legacyHashToCleanUrl(hash, search, pathname);
+    if (fromHash) {
+      if (fromHash !== pathname + search) {
+        window.history.replaceState(null, '', fromHash);
+      }
+      return;
+    }
+    if (hash) return; // anchor / auth / unknown hash: parser decides
+    const normalized = normalizeCleanPath(pathname);
+    if (normalized) {
+      window.history.replaceState(null, '', normalized + search);
+      return;
+    }
+    if (pathname !== '/') return;
+    const params = new URLSearchParams(search);
+    const take = (key: string): string | null => {
+      const value = params.get(key);
+      if (value !== null) params.delete(key);
+      return value;
+    };
+    let clean: string | null = null;
+    const storeParam = params.get('store')?.trim();
+    if (storeParam) {
+      take('store');
+      clean = storePath(storeParam);
+    } else if (params.has('portal')) {
+      clean = portalPath(take('portal') ?? '');
+    } else if (params.get('admin') === 'secret' || params.has('admin_key')) {
+      take('admin');
+      clean = adminGatePath();
+    } else {
+      const view = params.get('view');
+      const viewPaths: Record<string, string> = {
+        templates: '/templates',
+        studio: '/studio',
+        track: '/track',
+        privacy: '/privacy',
+        terms: '/terms',
+      };
+      if (view && viewPaths[view]) {
+        take('view');
+        clean = viewPaths[view];
+      }
+    }
+    if (clean) {
+      const rest = params.toString();
+      window.history.replaceState(null, '', clean + (rest ? `?${rest}` : ''));
+    }
+  } catch {
+    // Canonicalization is cosmetic; routing below still runs.
+  }
+}
+
+/** In-app navigation on clean paths (search params ride along). */
+function pushCleanPath(path: string): void {
+  try {
+    const target = path + window.location.search;
+    if (window.location.pathname + window.location.search !== target) {
+      window.history.pushState(null, '', target);
+    }
+  } catch {
+    window.location.hash = `#${path}`;
+  }
+}
 
 type ViewMode =
   | 'home'
@@ -120,9 +201,6 @@ type ViewMode =
   | 'not_found';
 
 export const App: React.FC = () => {
-  // Module 4 native mobile lock: block iOS pinch-zoom gestures app-wide
-  // (viewport meta + CSS halves live in index.html / index.css).
-  useNativeMobileLock();
   const { t, lang } = useLanguage();
 
   // Global View Routing
@@ -148,6 +226,14 @@ export const App: React.FC = () => {
   // '#/templates/favorites' hash so the bottom nav's احببته tab, the
   // templates page chip and a reloaded URL all agree.
   const [templatesFavoritesOnly, setTemplatesFavoritesOnly] = useState<boolean>(false);
+  // M1: preview chrome (plan switcher / upsell / demo toolbar) is
+  // hidden on public store + demo URLs; only an explicit ?preview=1
+  // (search or hash query) turns it on. Recomputed on every route
+  // check below so hash navigation flips it without a reload. The
+  // Studio has its own live-preview shell and is unaffected.
+  const [previewChrome, setPreviewChrome] = useState<boolean>(() =>
+    isPreviewChromeEnabled(),
+  );
   // The Studio autosaves its draft (template + config) to localStorage;
   // restore the saved template choice on reload so a returning user lands
   // on the template they were editing, not the default. An old draft may
@@ -277,10 +363,12 @@ export const App: React.FC = () => {
   // Comprehensive URL Routing (Hash & Query Params) for 100% Working Live Links
   useEffect(() => {
     const handleUrlRouteCheck = () => {
-      // Wave 4 (CODE-12/13/14): single parser — query params never
-      // hijack an explicit hash, hash paths normalize (case /
-      // trailing slash / in-hash query), unknown paths 404.
+      // Stage 3 M3: legacy hash/query URLs canonicalize to clean
+      // paths first (replaceState, params preserved), then the
+      // single parser routes the clean URL. Unknown paths 404.
+      canonicalizeUrl();
       const route = parseRoute(window.location.hash || '', window.location.search || '', window.location.pathname || '/');
+      setPreviewChrome(isPreviewChromeEnabled());
       switch (route.kind) {
         case 'recovery': {
           void import('./lib/supabase')
@@ -446,35 +534,45 @@ export const App: React.FC = () => {
   // (hash twins canonicalize to it); private/unknown views are
   // noindex instead of soft-404/home duplicates.
   useEffect(() => {
-    const origin = 'https://sketchorder.vercel.app';
     const pathByView: Record<string, string> = {
       home: '/',
-      templates: '/templates',
+      templates: templatesPath(templatesFavoritesOnly),
       studio: '/studio',
       privacy: '/privacy',
       terms: '/terms',
       track: '/track',
-      owner_admin: '/admin',
-      merchant_portal: '/portal',
-      tenant_live_store: `/store/${activeTenantSubdomain}`,
-      demo_store: `/demo/${activeDemoSlug}`,
+      owner_admin: adminGatePath(),
+      merchant_portal: portalPath(activeTenantSubdomain),
+      tenant_live_store: storePath(activeTenantSubdomain),
+      demo_store: `/demo/${activeDemoSlug.toLowerCase()}`,
       not_found: window.location.pathname || '/',
     };
-    const canonical = `${origin}${pathByView[viewMode] ?? '/'}`;
+    // Unauthenticated admin gate: viewMode stays 'home' behind the
+    // modal, but the URL is /secret-admin — canonical/noindex must
+    // follow the URL, not the background view.
+    const onAdminGate =
+      window.location.pathname === adminGatePath() || isSecretGateOpen;
+    const canonical = `${SITE_URL}${
+      onAdminGate && viewMode === 'home'
+        ? adminGatePath()
+        : pathByView[viewMode] ?? '/'
+    }`;
     document
       .querySelector('link[rel="canonical"]')
       ?.setAttribute('href', canonical);
     document
       .querySelector('meta[property="og:url"]')
       ?.setAttribute('content', canonical);
-    const noindex = ['not_found', 'owner_admin', 'merchant_portal', 'track'].includes(viewMode);
+    const noindex =
+      onAdminGate ||
+      ['not_found', 'owner_admin', 'merchant_portal', 'track'].includes(viewMode);
     document
       .querySelector('meta[name="robots"]')
       ?.setAttribute(
         'content',
         noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large',
       );
-  }, [viewMode, activeTenantSubdomain, activeDemoSlug]);
+  }, [viewMode, activeTenantSubdomain, activeDemoSlug, templatesFavoritesOnly, isSecretGateOpen]);
 
   // (The backup PASSWORD_RECOVERY auth listener is registered by
   // the route-gated identity boot above — immediately on recovery /
@@ -516,7 +614,7 @@ export const App: React.FC = () => {
 
   const handleRecoveryGoToAdmin = () => {
     setIsPasswordRecovery(false);
-    window.location.hash = '#secret-admin';
+    pushCleanPath(adminGatePath());
   };
 
   // Single global platform theme (main-header toggle only).
@@ -551,7 +649,7 @@ export const App: React.FC = () => {
 
   const openFullStudio = () => {
     playClick();
-    window.location.hash = '#/studio';
+    pushCleanPath(studioPath());
     window.scrollTo({ top: 0, behavior: 'smooth' });
     setViewMode('studio');
   };
@@ -561,7 +659,7 @@ export const App: React.FC = () => {
     playPaperFlip();
     setActiveStudioTemplateId(tId);
     setActiveCustomStore(null);
-    window.location.hash = '#/studio';
+    pushCleanPath(studioPath());
     window.scrollTo({ top: 0, behavior: 'smooth' });
     setViewMode('studio');
   };
@@ -569,7 +667,7 @@ export const App: React.FC = () => {
   const openTemplatesShowcase = () => {
     playClick();
     setTemplatesFavoritesOnly(false);
-    window.location.hash = '#/templates';
+    pushCleanPath(templatesPath());
     window.scrollTo({ top: 0, behavior: 'smooth' });
     setViewMode('templates');
   };
@@ -579,7 +677,7 @@ export const App: React.FC = () => {
   const openTemplatesFavorites = () => {
     playClick();
     setTemplatesFavoritesOnly(true);
-    window.location.hash = '#/templates/favorites';
+    pushCleanPath(templatesPath(true));
     window.scrollTo({ top: 0, behavior: 'smooth' });
     setViewMode('templates');
   };
@@ -606,7 +704,7 @@ export const App: React.FC = () => {
 
   const openOwnerAdmin = () => {
     playClick();
-    window.location.hash = '#secret-admin';
+    pushCleanPath(adminGatePath());
     if (isDeviceAdminAuthenticated()) {
       setIsAdminAuthenticated(true);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -623,7 +721,7 @@ export const App: React.FC = () => {
     void adminLogoutViaApi().catch(() => undefined);
     setDeviceAdminAuthenticated(false);
     setIsAdminAuthenticated(false);
-    window.location.hash = '';
+    pushCleanPath('/');
     setViewMode('home');
   };
 
@@ -631,7 +729,7 @@ export const App: React.FC = () => {
     playClick();
     const targetSub = subdomain || activeTenantSubdomain || '';
     setActiveTenantSubdomain(targetSub);
-    window.location.hash = targetSub ? `#/portal/${targetSub}` : '#/portal';
+    pushCleanPath(portalPath(targetSub));
     window.scrollTo({ top: 0, behavior: 'smooth' });
     setViewMode('merchant_portal');
   };
@@ -640,14 +738,14 @@ export const App: React.FC = () => {
     playClick();
     const targetSub = subdomain || activeTenantSubdomain || 'kaira';
     setActiveTenantSubdomain(targetSub);
-    window.location.hash = `#/store/${targetSub}`;
+    pushCleanPath(storePath(targetSub));
     window.scrollTo({ top: 0, behavior: 'smooth' });
     setViewMode('tenant_live_store');
   };
 
   const handleBackToHome = () => {
     playClick();
-    window.location.hash = '';
+    pushCleanPath('/');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     setViewMode('home');
   };
@@ -672,8 +770,11 @@ export const App: React.FC = () => {
         isOpen={isSecretGateOpen}
         onClose={() => {
           setIsSecretGateOpen(false);
-          if (window.location.hash.includes('admin')) {
-            window.location.hash = '';
+          if (
+            window.location.hash.includes('admin') ||
+            window.location.pathname === adminGatePath()
+          ) {
+            pushCleanPath('/');
           }
         }}
         onSuccess={() => {
@@ -714,7 +815,7 @@ export const App: React.FC = () => {
             setActiveStudioTemplateId(tId);
             setActiveCustomStore(null);
             setViewMode('studio');
-            window.location.hash = '#/studio';
+            pushCleanPath(studioPath());
           }}
           onOpenLiveStore={(tId) => {
             openTenantLiveStore(tId);
@@ -728,7 +829,7 @@ export const App: React.FC = () => {
           favoritesOnly={templatesFavoritesOnly}
           onFavoritesOnlyChange={(showFavorites) => {
             setTemplatesFavoritesOnly(showFavorites);
-            window.location.hash = showFavorites ? '#/templates/favorites' : '#/templates';
+            pushCleanPath(templatesPath(showFavorites));
           }}
         />
         </Suspense>
@@ -934,6 +1035,7 @@ export const App: React.FC = () => {
           <Suspense fallback={<RouteShell label="جاري تحميل المتجر المستقل..." />}>
             <DemoStorefront
               template={storeRouteTemplate}
+              showPreviewChrome={previewChrome}
               onEditInStudio={(tId) => openStudioWithTemplate(tId)}
               onOwnTemplate={handleBuyTemplateById}
             />
@@ -1015,6 +1117,7 @@ export const App: React.FC = () => {
         <Suspense fallback={<RouteShell label="جاري تحميل المتجر المستقل..." />}>
         <DemoStorefront
           template={activeDemoTemplate}
+          showPreviewChrome={previewChrome}
           onEditInStudio={(tId) => openStudioWithTemplate(tId)}
           onOwnTemplate={handleBuyTemplateById}
         />

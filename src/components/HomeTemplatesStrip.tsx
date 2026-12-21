@@ -316,7 +316,7 @@ const LiteMobileStage: React.FC<{ tpl: HomeFlagshipLite; heroFold: React.ReactNo
 export const HomeTemplatesStrip: React.FC<HomeTemplatesStripProps> = (props) => {
   const { isDarkMode, onOpenStudioWithTemplate, onOpenTemplates, onOpenLiveStore } =
     props;
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { isFavorite, toggleFavorite } = useFavorites();
   const [previewMode, setPreviewMode] = useState<PreviewMode>('mobile');
   const [previewTemplate, setPreviewTemplate] =
@@ -500,7 +500,7 @@ export const HomeTemplatesStrip: React.FC<HomeTemplatesStripProps> = (props) => 
                             aria-hidden="true"
                             className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#F97316] shadow-[0_0_6px_rgba(249,115,22,0.9)]"
                           />
-                          سبيشيال • برو
+                          {lang === 'en' ? 'Special • Pro' : 'سبيشيال • برو'}
                         </span>
                       ) : (
                         <span className="inline-flex h-[26px] items-center rounded-full bg-[#FFF1E6] px-2.5 text-[11px] font-black text-[#9A3412] dark:bg-[#2A1A10] dark:text-[#FDBA74]">

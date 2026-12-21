@@ -15,8 +15,7 @@ import {
   RefreshCcw,
   X,
 } from 'lucide-react';
-import { supabase, isSupabaseConfigured } from '../../lib/supabase';
-import { getAdminSessionToken } from '../SecretAdminGateModal';
+import { adminApiJson } from '../../lib/adminSession';
 import { logAdminAction } from '../../lib/admin/auditLog';
 import {
   EmptyState,
@@ -63,27 +62,10 @@ const STATUS_META: Record<PlanUpgradeStatus, { label: string; tone: PillTone }> 
   rejected: { label: 'مرفوض', tone: 'rose' },
 };
 
-async function adminFetch(
-  path: string,
-  init: { method?: string; body?: Record<string, unknown> } = {},
-): Promise<{ status: number; data: Record<string, unknown> | null }> {
-  const headers: Record<string, string> = {};
-  if (init.body) headers['Content-Type'] = 'application/json';
-  if (isSupabaseConfigured && supabase) {
-    const { data } = await supabase.auth.getSession();
-    const token = data?.session?.access_token;
-    if (token) headers.Authorization = `Bearer ${token}`;
-  }
-  const adminToken = getAdminSessionToken();
-  if (adminToken) headers['x-admin-session'] = adminToken;
-  const res = await fetch(path, {
-    method: init.method ?? (init.body ? 'POST' : 'GET'),
-    headers,
-    ...(init.body ? { body: JSON.stringify(init.body) } : {}),
-  });
-  const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-  return { status: res.status, data };
-}
+// Stage 1 M5: cookie-only admin auth (credentials:'include',
+// no Authorization/x-admin-session headers); a 401 returns the
+// panel to the gate via adminApiJson.
+const adminFetch = adminApiJson;
 
 const strField = (data: Record<string, unknown> | null, key: string): string =>
   typeof data?.[key] === 'string' ? (data[key] as string) : '';

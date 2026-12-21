@@ -3,7 +3,7 @@
 // one-tap kill switch per report), maintenance dry-run/run
 // (POST /api/cron/maintenance with the admin session), and the
 // standing security posture in one place. All endpoints are
-// kelshafie8743-only server-side; this module only renders.
+// owner-only server-side (admin cookie); this module only renders.
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Flag,
@@ -14,8 +14,7 @@ import {
   ShieldCheck,
   Wrench,
 } from 'lucide-react';
-import { supabase, isSupabaseConfigured } from '../../lib/supabase';
-import { getAdminSessionToken } from '../SecretAdminGateModal';
+import { adminApiJson } from '../../lib/adminSession';
 import {
   EmptyState,
   Pill,
@@ -60,26 +59,14 @@ const STATUS_META: Record<AbuseReport['status'], { label: string; tone: PillTone
   dismissed: { label: 'مرفوض', tone: 'neutral' },
 };
 
+// Stage 1 M5: cookie-only admin auth (credentials:'include',
+// no Authorization/x-admin-session headers); a 401 returns the
+// panel to the gate via adminApiJson. Body present = POST.
 async function adminFetch(
   path: string,
   body?: Record<string, unknown>,
 ): Promise<{ status: number; data: Record<string, unknown> | null }> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (isSupabaseConfigured && supabase) {
-    const { data } = await supabase.auth.getSession();
-    const token = data?.session?.access_token;
-    if (token) headers.Authorization = `Bearer ${token}`;
-  }
-  const adminToken = getAdminSessionToken();
-  if (adminToken) headers['x-admin-session'] = adminToken;
-  const res = await fetch(path, {
-    method: body ? 'POST' : 'GET',
-    cache: 'no-store',
-    headers,
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-  const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-  return { status: res.status, data };
+  return adminApiJson(path, body ? { body } : {});
 }
 
 const messageOf = (data: Record<string, unknown> | null, fallback: string): string =>

@@ -39,6 +39,7 @@ import {
   aiPrimaryBtnCls,
   aiRootCls,
   aiTabCls,
+  useAiTurnstileGate,
 } from './aiShared';
 
 export interface LogoDna {
@@ -163,6 +164,7 @@ export function VisionTools({
   onPickInspiration,
   onError,
 }: VisionToolsProps) {
+  const aiGate = useAiTurnstileGate(authToken, turnstileToken);
   const [tab, setTab] = useState<VisionTab>('logo');
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
@@ -215,9 +217,21 @@ export function VisionTools({
           ? { image: { mimeType: image.mimeType, dataBase64: image.base64 } }
           : {}),
       },
-      { authToken, turnstileToken, timeoutMs: AI_VISION_TIMEOUT_MS },
+      { authToken, turnstileToken: aiGate.token, timeoutMs: AI_VISION_TIMEOUT_MS },
     );
     return asRecord(payload.result ?? payload);
+  };
+  // Single-use guest token: reset after every analyze attempt.
+  const callVisionGated = async (
+    mode: string,
+    image: AiCompressedImage | null,
+    extra: Record<string, unknown>,
+  ) => {
+    try {
+      return await callVision(mode, image, extra);
+    } finally {
+      aiGate.consume();
+    }
   };
 
   const analyzeLogo = async () => {
@@ -225,7 +239,7 @@ export function VisionTools({
     setBusy(true);
     setStatus(null);
     try {
-      const result = await callVision('logo-dna', logoImage, {});
+      const result = await callVisionGated('logo-dna', logoImage, {});
       const dnaRecord = asRecord(result.dna ?? result);
       const palette = pickStringArray(dnaRecord, ['palette', 'colors'], 6, 7)
         .map((hex) => cleanHex(hex))
@@ -257,7 +271,7 @@ export function VisionTools({
     setBusy(true);
     setStatus(null);
     try {
-      const result = await callVision('photo-product', productImage, {
+      const result = await callVisionGated('photo-product', productImage, {
         hint: productHint.trim().slice(0, 300) || undefined,
       });
       const src = asRecord(result.product ?? result);
@@ -290,7 +304,7 @@ export function VisionTools({
     setBusy(true);
     setStatus(null);
     try {
-      const result = await callVision('inspiration', inspirationImage, {
+      const result = await callVisionGated('inspiration', inspirationImage, {
         brief: brief.trim().slice(0, 600),
         limit: 5,
       });
@@ -330,6 +344,7 @@ export function VisionTools({
       <p className={`${aiHintCls} mt-1`}>
         ارفع صورة وهنقرأها لك. الصورة بتتصغّر في متصفحك قبل ما تتبعت، ومفيش حاجة بتتطبق على متجرك غير بضغطة منك.
       </p>
+      {aiGate.widget}
 
       <div className="mt-3 flex gap-1 rounded-2xl border border-[#E6E3DC] p-1 dark:border-white/10" role="tablist" aria-label="أدوات الصور">
         {tabs.map((item) => (
@@ -359,7 +374,7 @@ export function VisionTools({
               disabled={disabled}
               onPick={(file) => void compress(file, (image) => { setLogoImage(image); setLogoDna(null); })}
             />
-            <button type="button" disabled={disabled || busy || !logoImage} onClick={() => void analyzeLogo()} className={aiPrimaryBtnCls}>
+            <button type="button" disabled={disabled || busy || !logoImage || !aiGate.ready} onClick={() => void analyzeLogo()} className={aiPrimaryBtnCls}>
               اقرأ هوية الشعار
             </button>
             {logoDna ? (
@@ -412,7 +427,7 @@ export function VisionTools({
                 className={aiInputCls}
               />
             </div>
-            <button type="button" disabled={disabled || busy || !productImage} onClick={() => void analyzeProduct()} className={aiPrimaryBtnCls}>
+            <button type="button" disabled={disabled || busy || !productImage || !aiGate.ready} onClick={() => void analyzeProduct()} className={aiPrimaryBtnCls}>
               حوّل الصورة لبيانات منتج
             </button>
             {draft ? (
@@ -495,7 +510,7 @@ export function VisionTools({
               disabled={disabled}
               onPick={(file) => void compress(file, setInspirationImage)}
             />
-            <button type="button" disabled={disabled || busy || (!brief.trim() && !inspirationImage)} onClick={() => void analyzeInspiration()} className={aiPrimaryBtnCls}>
+            <button type="button" disabled={disabled || busy || (!brief.trim() && !inspirationImage) || !aiGate.ready} onClick={() => void analyzeInspiration()} className={aiPrimaryBtnCls}>
               هات أقوى 5 اتجاهات
             </button>
             {inspiration.length ? (

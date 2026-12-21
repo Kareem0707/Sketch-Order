@@ -1,3 +1,4 @@
+import { KNOWN_SITE_HOSTS, getStoreUrl } from '../config/siteUrl';
 import React, { Suspense, useState, useEffect, useRef } from 'react';
 const PortalAiSurface = React.lazy(() => import('./ai/AiSurfaces').then((m) => ({ default: m.PortalAiSurface })));
 import '../platform.css';
@@ -48,7 +49,12 @@ import { Ltr } from './ui/Bidi';
 import { ClientGoogleSignIn, CLIENT_GOOGLE_CHANGE_EVENT, switchGoogleAccount } from './ClientGoogleSignIn';
 import { SketchSelect } from './ui/SketchSelect';
 import { SketchBadge } from './ui/SketchBadge';
-import { isPlatformAdminEmail } from '../../config/admin-auth';
+import {
+  ADMIN_SESSION_CHANGE_EVENT,
+  fetchAdminSession,
+  getCachedAdminSession,
+  type AdminSessionState,
+} from '../lib/adminSession';
 import {
   getStoredGoogleProfile,
   storeGoogleProfile,
@@ -162,10 +168,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  
  // Owner-only access gate: only the store owner (Google email == owner_email)
  // may enter the portal. The old subdomain-typing login is gone.
- // PLATFORM ADMIN OVERRIDE (M3 single-admin lock): only
- // kelshafie8743@gmail.com may enter ANY store's portal to support
- // clients (config/admin-auth.ts). karimo07zsc@gmail.com keeps
- // normal merchant access to stores it owns, nothing more. An
+ // PLATFORM ADMIN OVERRIDE (single-admin lock): only the
+ // platform owner may enter ANY store's portal to support
+ // clients. Every other account keeps normal merchant access to
+ // stores it owns, nothing more. An
  // admin entry shows a "دخول أدمن" badge in the portal header.
  const [googleProfile, setGoogleProfile] = useState<GoogleUserProfile | null>(() =>
  getStoredGoogleProfile(),
@@ -173,6 +179,38 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const [gate, setGate] = useState<'checking' | 'signin' | 'denied' | 'choose' | 'open'>('checking');
  const [gateNote, setGateNote] = useState<string | null>(null);
  const [isAdminEntry, setIsAdminEntry] = useState(false);
+ // Stage 1 G: platform-admin recognition is the HttpOnly cookie
+ // session's isAdmin flag ONLY — no client-side email comparison
+ // (the owner email is server-env only). Probed async on mount and
+ // kept live via ADMIN_SESSION_CHANGE_EVENT; until the probe lands
+ // the flag is false, so admin surfaces never flash for merchants.
+ // UX contract: the OWNER portal stays Google-only (Supabase
+ // session email == owner_email, RLS-enforced; merchant mutations
+ // still need that Google session). Admin SUPPORT entry is the
+ // cookie: with a valid admin cookie the gate offers every store
+ // (loaded via the admin data gateway) even before/without a
+ // Google sign-in; without the cookie there is no admin entry at
+ // all, whatever Google account is signed in.
+ const [cookieIsAdmin, setCookieIsAdmin] = useState<boolean>(
+   () => getCachedAdminSession()?.isAdmin === true,
+ );
+ const cookieIsAdminRef = useRef(cookieIsAdmin);
+ cookieIsAdminRef.current = cookieIsAdmin;
+ useEffect(() => {
+   let cancelled = false;
+   void fetchAdminSession().then((session) => {
+     if (!cancelled) setCookieIsAdmin(session.isAdmin === true);
+   });
+   const onSessionChange = (e: Event) => {
+     const detail = (e as CustomEvent<AdminSessionState>).detail;
+     setCookieIsAdmin(detail?.isAdmin === true);
+   };
+   window.addEventListener(ADMIN_SESSION_CHANGE_EVENT, onSessionChange);
+   return () => {
+     cancelled = true;
+     window.removeEventListener(ADMIN_SESSION_CHANGE_EVENT, onSessionChange);
+   };
+ }, []);
  const [myStores, setMyStores] = useState<TenantStoreAccount[]>([]);
  const [storesReady, setStoresReady] = useState(false);
  // M4 lifecycle: a pending-only client gets the status screen
@@ -250,7 +288,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const ownerEmailOfCurrent = (currentStore?.ownerEmail || '').trim().toLowerCase();
  const isOwnerEntry = !!gateEmail && !!ownerEmailOfCurrent && gateEmail === ownerEmailOfCurrent;
  const effectiveIsAdminEntry =
-   isAdminEntry && !isOwnerEntry && isPlatformAdminEmail(gateEmail);
+   isAdminEntry && !isOwnerEntry && cookieIsAdmin;
 
  // Referral system (2026-12-15): {SLUG}SK code = 10% for the buyer,
  // credited when the referred store is approved/paid. 2 credited
@@ -610,7 +648,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // signed-in dashboard (gate stays closed on {}).
  const loadStores = async () => {
  if (isSupabaseConfigured) {
- const stores = await loadTenantStoresFromDb({ cloudOnly: true });
+ // Cookie-admin support entry: stores come through the admin data
+ // gateway (POST /api/admin/data), not merchant RLS — the admin
+ // may have no Google session at all. Merchants keep the RLS path.
+ const adminSession = await fetchAdminSession().catch(() => null);
+ const stores = await loadTenantStoresFromDb({
+   cloudOnly: true,
+   viaAdminGateway: adminSession?.isAdmin === true,
+ });
  setAllStores(stores);
  return stores;
  }
@@ -641,7 +686,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  templateId: 'kaira-fashion',
  planTier: 'pro',
  accentColor: '#111111',
- customDomain: 'https://sketchorder.vercel.app/#/store/kaira',
+ customDomain: getStoreUrl('kaira'),
  currency: t('pricing.008'),
  whatsappNumber: '01012345678',
  governorate: t('order.031'),
@@ -790,7 +835,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    !chosenSlugRef.current &&
    !initialSubdomain &&
    googleEmail &&
-   !isPlatformAdminEmail(googleEmail)
+   !cookieIsAdminRef.current
  ) {
    const candidateOwner = (candidate.ownerEmail || '').trim().toLowerCase();
    if (candidateOwner && candidateOwner !== googleEmail) {
@@ -803,7 +848,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  if (candidate) {
  const ownerEmail = (candidate.ownerEmail || '').trim().toLowerCase();
- const isAdmin = isPlatformAdminEmail(googleEmail);
+ const isAdmin = cookieIsAdminRef.current;
  if (ownerEmail) {
  if (googleEmail && googleEmail === ownerEmail) {
  openStore(candidate);
@@ -852,16 +897,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  return;
  }
 
- // No target store: fall back to the signed-in account's own stores.
- if (!googleEmail) {
- closePortalSession();
- setGate('signin');
- setGateNote(t('portal.006'));
- return;
- }
- // Platform admin with no target store: offer EVERY store to choose from,
- // so the admin can enter any client's portal for support.
- if (isPlatformAdminEmail(googleEmail)) {
+ // Platform admin (cookie session) with no target store: offer
+ // EVERY store to choose from, so the admin can enter any
+ // client's portal for support — cookie alone, no Google needed.
+ if (cookieIsAdminRef.current) {
  const all = Object.values(storesOverride ?? allStores);
  if (all.length === 1) {
  openStore(all[0], true);
@@ -871,6 +910,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  setMyStores(all);
  setGate('choose');
  setGateNote(all.length > 0 ? null : t('portal.009'));
+ return;
+ }
+ // No target store: fall back to the signed-in account's own
+ // stores (owner portal is Google-only).
+ if (!googleEmail) {
+ closePortalSession();
+ setGate('signin');
+ setGateNote(t('portal.006'));
  return;
  }
  const mine = await loadTenantStoresByOwnerEmail(googleEmail);
@@ -903,7 +950,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  return;
  }
  // Platform admin override (admin but not the owner).
- if (isPlatformAdminEmail(googleEmail)) {
+ if (cookieIsAdminRef.current) {
  openStore(store, true);
  return;
  }
@@ -934,7 +981,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  if (!storesReady || !sbAuthReady) return;
  void runGate();
  // eslint-disable-next-line react-hooks/exhaustive-deps
- }, [storesReady, googleProfile, sbSession, sbAuthReady, ssoPending, ssoStatus]);
+ }, [storesReady, googleProfile, sbSession, sbAuthReady, ssoPending, ssoStatus, cookieIsAdmin]);
 
  // Keep the Google profile in sync when sign-in/out happens elsewhere.
  useEffect(() => {
@@ -1502,7 +1549,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  if (gate !== 'open' || !gateEmail) return;
  let cancelled = false;
  void (async () => {
- const mine = isPlatformAdminEmail(gateEmail)
+ const mine = cookieIsAdminRef.current
  ? Object.values(allStoresRef.current)
  : Object.values(await loadTenantStoresByOwnerEmail(gateEmail));
  if (cancelled || mine.length === 0) return;
@@ -1515,7 +1562,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  })();
  return () => { cancelled = true; };
  // eslint-disable-next-line react-hooks/exhaustive-deps
- }, [gate, gateEmail]);
+ }, [gate, gateEmail, cookieIsAdmin]);
 
  // Change Customer Order Status — WAVE 1 (FLOW-43/44/46).
  // Cloud: POST /api/merchant/order-status only. The server moves
@@ -1932,7 +1979,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
   // The store's ready-to-share link (works immediately).
   const storeSlugForLink = currentStore?.subdomain || activeSubdomain || '';
   const guaranteedLiveStoreUrl = storeSlugForLink
-    ? `${typeof window !== 'undefined' ? window.location.origin : 'https://sketchorder.vercel.app'}/#/store/${storeSlugForLink}`
+    ? getStoreUrl(storeSlugForLink)
     : '';
 
   const actualLiveDomain = currentStore?.storeConfig?.customDomain && !currentStore.storeConfig.customDomain.includes('sketchorder.')
@@ -1955,9 +2002,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
     const clean = newDomain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
     // Never save the platform's own link (the modal used to prefill
     // the guaranteed sketchorder URL, so a bare Save overwrote
-    // customDomain with sketchorder.vercel.app) or a non-domain.
+    // customDomain with the site host) or a non-domain.
     if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(clean)
-      || clean === 'sketchorder.vercel.app' || clean.endsWith('.vercel.app')) {
+      || KNOWN_SITE_HOSTS.includes(clean) || clean.endsWith('.vercel.app')) {
       setVercelAddNote('اكتب رابطك الخاص بس (مثال: mystore.com) — رابط متجرك الجاهز للمشاركة شغال أصلاً ومش محتاج حفظ.');
       return;
     }
@@ -2159,7 +2206,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const lifecycleIdentityEmail = gateEmail || profileEmail;
  const lifecyclePendingOnly =
  !!lifecycleIdentityEmail &&
- !isPlatformAdminEmail(lifecycleIdentityEmail) &&
+ !cookieIsAdmin &&
  !lifecycle.loading &&
  (lifecycle.entries.length > 0 || lifecycle.unsyncedLocalOrders.length > 0) &&
  !lifecycle.entries.some((e) => e.status === 'approved');
@@ -2320,7 +2367,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  ) : myStores.length === 0 ? (
  <p className="text-xs font-bold opacity-70 leading-relaxed">{t('portal.076')}</p>
  ) : (() => {
- const isAdmin = isPlatformAdminEmail(gateEmail);
+ const isAdmin = cookieIsAdmin;
  const own = myStores.filter((st) => (st.ownerEmail || '').trim().toLowerCase() === gateEmail);
  const clients = isAdmin ? myStores.filter((st) => (st.ownerEmail || '').trim().toLowerCase() !== gateEmail) : [];
  const visible = isAdmin ? null : own;

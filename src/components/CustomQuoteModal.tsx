@@ -21,7 +21,10 @@ import { Check, Copy, Mail, MessageCircle, Send, X } from 'lucide-react';
 import { useLanguage } from '../i18n';
 import { STORE_CATEGORIES } from './storeCategories';
 import { STUDIO_TEMPLATES, templateDisplayName } from './studioData';
-import { ADMIN_WHATSAPP_NUMBER } from '../lib/supabase';
+import {
+  platformWhatsappHref,
+  usePlatformPaymentSettings,
+} from '../lib/platformPaymentSettings';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { AccessibleModal } from './ui/AccessibleModal';
 import { playClick } from '../utils/soundEffects';
@@ -61,6 +64,12 @@ const BUDGET_IDS = ['1', '2', '3', '4', '5'] as const;
 const TIMELINE_IDS = ['1', '2', '3', '4'] as const;
 
 const ADMIN_EMAIL = 'sketchorder.eg@gmail.com';
+
+/** Demo surfaces (clean /demo/<id> or legacy #/demo/<id>) never send. */
+const isDemoRoute = (): boolean =>
+  window.location.pathname.toLowerCase().startsWith('/demo/') ||
+  window.location.hash.includes('/demo');
+
 export const CUSTOM_QUOTE_LOCAL_KEY = 'sketch-custom-quotes-local';
 
 type Phase = 'form' | 'sending' | 'success' | 'fallback';
@@ -71,6 +80,7 @@ export const CustomQuoteModal: React.FC<{
   isDarkMode?: boolean;
 }> = ({ isOpen, onClose, isDarkMode }) => {
   const { t } = useLanguage();
+  const platformPayment = usePlatformPaymentSettings(isOpen);
   const [phase, setPhase] = useState<Phase>('form');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
@@ -93,6 +103,7 @@ export const CustomQuoteModal: React.FC<{
   // Module 1 Turnstile (custom_quote).
   const turnstileTokenRef = useRef<string | null>(null);
   const turnstileResetRef = useRef<(() => void) | null>(null);
+  const [turnstileReady, setTurnstileReady] = useState(false);
   useBodyScrollLock(isOpen);
 
   useEffect(() => {
@@ -178,14 +189,14 @@ export const CustomQuoteModal: React.FC<{
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()))
       return setError(t('quote.errEmail'));
     if (
-      !window.location.hash.includes('/demo') &&
+      !isDemoRoute() &&
       turnstileLocalBlock('custom_quote', turnstileTokenRef.current)
     )
       return setError(TURNSTILE_WAIT_AR);
     setError('');
 
     // Demo never sends: simulation only on demo surfaces.
-    if (window.location.hash.includes('/demo')) {
+    if (isDemoRoute()) {
       const demoCode = '#CQ-DEMO';
       setCode(demoCode);
       setPhase('success');
@@ -211,14 +222,33 @@ export const CustomQuoteModal: React.FC<{
           turnstileToken: turnstileTokenRef.current ?? undefined,
         }),
       });
+      // Failure shape (Stage 1): { ok:false, code, messageAr } —
+      // no errorAr. A Turnstile 403 carries the exact Arabic retry
+      // copy; show it and stay on the form with a fresh token
+      // instead of dropping to the mailto/WhatsApp fallback.
       const data = (await res.json().catch(() => null)) as {
         ok?: boolean;
         code?: string;
+        errorCode?: string;
+        messageAr?: string;
       } | null;
       if (res.ok && data?.ok && data.code) {
         setCode(data.code);
         saveLocal(data.code);
         setPhase('success');
+        return;
+      }
+      if (
+        res.status === 403 &&
+        (data?.code === 'turnstile_failed' ||
+          data?.errorCode === 'turnstile_failed')
+      ) {
+        turnstileResetRef.current?.();
+        setError(
+          data?.messageAr ||
+            'يرجى إتمام التحقق الأمني أولاً ثم المحاولة مرة أخرى.',
+        );
+        setPhase('form');
         return;
       }
       throw new Error('api-not-ok');
@@ -336,9 +366,13 @@ export const CustomQuoteModal: React.FC<{
                   {t('quote.mailto')}
                 </a>
                 <a
-                  href={`https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${encodeURIComponent(summaryText)}`}
+                  href={platformWhatsappHref(platformPayment.settings, summaryText) || '#'}
                   target="_blank"
                   rel="noreferrer"
+                  aria-disabled={!platformWhatsappHref(platformPayment.settings, summaryText)}
+                  onClick={(e) => {
+                    if (!platformWhatsappHref(platformPayment.settings, summaryText)) e.preventDefault();
+                  }}
                   className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-[#16A34A] px-3 text-xs font-black whitespace-nowrap text-white transition-colors hover:bg-[#15803D]"
                 >
                   <MessageCircle className="h-4 w-4 shrink-0" />
@@ -512,6 +546,7 @@ export const CustomQuoteModal: React.FC<{
                 action="custom_quote"
                 onToken={(token) => {
                   turnstileTokenRef.current = token;
+                  setTurnstileReady(Boolean(token));
                 }}
                 resetRef={turnstileResetRef}
                 theme={isDarkMode ? 'dark' : 'light'}
@@ -532,7 +567,7 @@ export const CustomQuoteModal: React.FC<{
               variant="accent"
               size="md"
               className="w-full"
-              disabled={phase === 'sending'}
+              disabled={phase === 'sending' || (!isDemoRoute() && !turnstileReady)}
               onClick={submit}
             >
               <Send className="h-4 w-4 shrink-0" />

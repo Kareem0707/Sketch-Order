@@ -3,7 +3,7 @@
 // renders the 7 domains as a live checklist: running spinner -> tick /
 // skip / error, with row counts, per-domain latency and the Arabic,
 // actionable error. When a domain failed because an admin_* table is
-// missing, a «نسخ كود SQL» button copies ADMIN_SCHEMA_SQL verbatim.
+// missing, a «نسخ تعليمات SQL» button copies placeholder instructions (SQL not bundled).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, CloudUpload, Copy, Loader2, MinusCircle, X, XCircle } from 'lucide-react';
 import {
@@ -270,7 +270,7 @@ export const SyncDrawer: React.FC<SyncDrawerProps> = ({ open, onClose, onSyncCom
               <p className="text-xs font-bold text-amber-800 leading-relaxed">{ADMIN_SCHEMA_INSTRUCTIONS_AR}</p>
               <button type="button" onClick={() => void copySql()} className={btnAccent}>
                 {copiedSql === 'copied' ? <Check className="w-3.5 h-3.5" strokeWidth={2} /> : <Copy className="w-3.5 h-3.5" strokeWidth={1.75} />}
-                {copiedSql === 'copied' ? 'اتنسخ كود SQL' : copiedSql === 'failed' ? 'النسخ فشل — حاول تاني' : 'نسخ كود SQL'}
+                {copiedSql === 'copied' ? 'اتنسخت التعليمات' : copiedSql === 'failed' ? 'النسخ فشل — حاول تاني' : 'نسخ تعليمات SQL'}
               </button>
             </div>
           ) : null}

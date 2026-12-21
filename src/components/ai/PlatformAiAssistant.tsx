@@ -31,6 +31,7 @@ import {
   newAiMessage,
   useAiPanelKeys,
   type AiChatMessage,
+  useAiTurnstileGate,
 } from './aiShared';
 
 export type PlatformAiTarget = 'templates' | 'pricing' | 'studio' | 'support';
@@ -107,6 +108,7 @@ export function PlatformAiAssistant({
     onOpenChange?.(next);
   };
   const panelRef = useAiPanelKeys(open, () => setOpen(false));
+  const aiGate = useAiTurnstileGate(authToken, turnstileToken);
   const [messages, setMessages] = useState<AiChatMessage[]>([
     newAiMessage(
       'assistant',
@@ -132,7 +134,7 @@ export function PlatformAiAssistant({
 
   const send = async (raw: string) => {
     const question = raw.trim().slice(0, 2000);
-    if (!question || busy || disabled) return;
+    if (!question || busy || disabled || !aiGate.ready) return;
     setBusy(true);
     setActions([]);
     setHandoffSuggested(false);
@@ -147,7 +149,7 @@ export function PlatformAiAssistant({
           context,
           history: messages.slice(-8).map((m) => ({ role: m.role, text: m.text.slice(0, 600) })),
         },
-        { authToken, turnstileToken, timeoutMs: 25_000 },
+        { authToken, turnstileToken: aiGate.token, timeoutMs: 25_000 },
       );
       const src = asRecord(payload.result ?? payload);
       const reply =
@@ -174,6 +176,7 @@ export function PlatformAiAssistant({
       onError?.(message);
     } finally {
       setBusy(false);
+      aiGate.consume();
     }
   };
 
@@ -228,13 +231,15 @@ export function PlatformAiAssistant({
             ) : null}
           </AiMessageList>
           <div className="shrink-0 space-y-2.5 border-t border-[#E6E3DC] bg-[#FAF9F6] px-3.5 py-3 dark:border-white/10 dark:bg-[#111318]">
-            <AiChipRow chips={promptChips} label="أسئلة شائعة" disabled={busy || disabled} onPick={(chip) => void send(chip)} />
+            <AiChipRow chips={promptChips} label="أسئلة شائعة" disabled={busy || disabled || !aiGate.ready} onPick={(chip) => void send(chip)} />
             <button type="button" onClick={() => handoff('user-request')} className={aiGhostBtnCls}>
               <Headset size={16} aria-hidden="true" />
               عايز أكلم إنسان
             </button>
           </div>
+          {aiGate.widget}
           <AiComposer
+            submitDisabled={!aiGate.ready}
             value={input}
             onChange={setInput}
             onSubmit={() => void send(input)}

@@ -22,6 +22,7 @@ import {
   PAYLOAD_TOO_LARGE_AR,
 } from '../../../config/payload-limits';
 import { supabase } from '../../lib/supabase';
+import { TURNSTILE_FAILED_AR } from '../../utils/turnstile-loader';
 import { safeJsonParse } from '../../lib/safe';
 
 export const ORDER_SUBMIT_TIMEOUT_MS = 15_000;
@@ -52,7 +53,7 @@ export interface CheckoutSubmitPayload {
     termsAccepted: boolean;
   };
   receipt: CheckoutReceiptPayload;
-  /** Module 1 Turnstile token (order_submit), when configured. */
+  /** Stage 1 Turnstile token (order_submit), required fail-closed. */
   turnstileToken?: string;
 }
 
@@ -189,6 +190,9 @@ export async function postOrderSubmit(
   payload: CheckoutSubmitPayload,
   timeoutMs: number = ORDER_SUBMIT_TIMEOUT_MS,
 ): Promise<CheckoutSubmitSuccess> {
+  if (!payload.turnstileToken) {
+    throw new OrderSubmitError(TURNSTILE_FAILED_AR, 403, 'turnstile: no token');
+  }
   // VER-01 preflight: serialize ONCE and measure UTF-8 bytes before
   // anything is sent. Over 2.5MB (Studio base64 images + receipt)
   // the platform would 413 with no Arabic explanation — block here

@@ -35,7 +35,11 @@ import {
   type UnsyncedLocalOrder,
 } from '../lib/userSync';
 import { UnsyncedLocalOrderNotices } from './merchant/UnsyncedLocalOrderNotice';
-import { ADMIN_WHATSAPP_NUMBER, supabase } from '../lib/supabase';
+import { supabase } from '../lib/supabase';
+import {
+  platformWhatsappHref,
+  usePlatformPaymentSettings,
+} from '../lib/platformPaymentSettings';
 import { playClick } from '../utils/soundEffects';
 import { formatDateArLatin } from '../utils/format-numbers';
 import { TurnstileWidget } from './security/TurnstileWidget';
@@ -64,6 +68,7 @@ const fmtDate = (iso: string | null): string => {
 };
 
 const OrderCard: React.FC<{ order: TrackOrder }> = ({ order }) => {
+  const platformPayment = usePlatformPaymentSettings();
   const [copied, setCopied] = useState(false);
   const meta = STATUS_META[order.status] ?? STATUS_META.pending;
   const waText =
@@ -166,10 +171,14 @@ const OrderCard: React.FC<{ order: TrackOrder }> = ({ order }) => {
           </>
         ) : null}
         <a
-          href={`https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${encodeURIComponent(waText)}`}
+          href={platformWhatsappHref(platformPayment.settings, waText) || '#'}
           target="_blank"
           rel="noreferrer"
-          onClick={playClick}
+          aria-disabled={!platformWhatsappHref(platformPayment.settings, waText)}
+          onClick={(e) => {
+            if (!platformWhatsappHref(platformPayment.settings, waText)) e.preventDefault();
+            playClick();
+          }}
           className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black border-2 border-zinc-900 dark:border-zinc-700"
         >
           <MessageCircle className="w-4 h-4" strokeWidth={1.75} />
@@ -218,6 +227,7 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
   // the token lands is queued and runs when it arrives.
   const turnstileTokenRef = useRef<string | null>(null);
   const turnstileResetRef = useRef<(() => void) | null>(null);
+  const [turnstileReady, setTurnstileReady] = useState(false);
   const pendingSearchRef = useRef<{ code: string; factor: string } | null>(null);
 
   const search = useCallback(async (rawCode: string, rawVerify: string) => {
@@ -280,14 +290,20 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
     }
   }, []);
 
-  // Deep link #/track?q=SK-XXXXXX prefills the code; it searches
-  // immediately only when a verify factor rides along (or the
-  // visitor is signed in) — a bare code is never enough.
+  // Deep link /track?q=SK-XXXXXX (legacy #/track?q=… canonicalizes
+  // to it) prefills the code; it searches immediately only when a
+  // verify factor rides along (or the visitor is signed in) — a bare
+  // code is never enough.
   useEffect(() => {
     const hash = window.location.hash || '';
     const qIdx = hash.indexOf('?');
+    const params = new URLSearchParams(window.location.search || '');
     if (qIdx >= 0) {
-      const params = new URLSearchParams(hash.slice(qIdx + 1));
+      for (const [key, value] of new URLSearchParams(hash.slice(qIdx + 1))) {
+        if (!params.has(key)) params.set(key, value);
+      }
+    }
+    {
       const q = params.get('q') || params.get('code');
       const v = params.get('verify') || '';
       if (q) {
@@ -393,7 +409,7 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
           />
           <button
             type="submit"
-            disabled={searching || !query.trim() || (!verify.trim() && !signedIn)}
+            disabled={searching || !turnstileReady || !query.trim() || (!verify.trim() && !signedIn)}
             className="shrink-0 inline-flex items-center gap-1.5 px-5 py-3 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] disabled:opacity-50 text-white text-sm font-black border-2 border-zinc-900 dark:border-zinc-700"
           >
             <Search className="w-4 h-4" strokeWidth={2} />
@@ -405,6 +421,7 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
           action="order_track"
           onToken={(token) => {
             turnstileTokenRef.current = token;
+            setTurnstileReady(Boolean(token));
             if (token && pendingSearchRef.current) {
               const pending = pendingSearchRef.current;
               pendingSearchRef.current = null;

@@ -8,7 +8,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Mail, MessageCircle, RefreshCcw, Sparkles } from 'lucide-react';
-import { supabase, isSupabaseConfigured } from '../../lib/supabase';
+import { adminDb } from '../../lib/admin/adminDataApi';
 import { CUSTOM_QUOTE_LOCAL_KEY } from '../CustomQuoteModal';
 import { EmptyState, Pill, btnGhost, cardPrimary, fmtOrderDate, waLink, type PillTone } from './adminUi';
 import { SketchSelect } from '../ui/SketchSelect';
@@ -70,14 +70,8 @@ export const CustomQuotesModule: React.FC = () => {
   const load = useCallback(async () => {
     setLoading(true);
     const local = loadLocalQuotes();
-    if (!isSupabaseConfigured || !supabase) {
-      setTableMissing(true);
-      setQuotes(local);
-      setLoading(false);
-      return;
-    }
     try {
-      const client = supabase;
+      const client = adminDb;
       const read = await fetchAllPaginated<AdminCustomQuote>((from, to, signal) =>
         client
           .from('admin_custom_quotes')
@@ -115,7 +109,7 @@ export const CustomQuotesModule: React.FC = () => {
     setQuotes((prev) =>
       prev.map((q) => (q.quote_code === quote.quote_code && q.created_at === quote.created_at ? { ...q, status } : q)),
     );
-    if (quote.local || !supabase) {
+    if (quote.local) {
       // Local-only quote: persist the status in the local mirror,
       // otherwise it silently reverted on the next load.
       try {
@@ -130,7 +124,7 @@ export const CustomQuotesModule: React.FC = () => {
     }
     setBusyCode(quote.quote_code);
     try {
-      const { error } = await supabase
+      const { error } = await adminDb
         .from('admin_custom_quotes')
         .update({ status })
         .eq('quote_code', quote.quote_code);

@@ -6,8 +6,8 @@
 // zone. State/handlers stay in OwnerAdminPage; presentation here.
 // M3 (2026-12-13): password change, email-settings save and the
 // test email go through the server endpoints /api/admin/*
-// (change-password / settings / test-email) with the admin session
-// Bearer token; results render inline in Arabic, including the
+// (change-password / settings / test-email) with the HttpOnly
+// admin cookie; results render inline in Arabic, including the
 // exact Resend 403/422 domain guidance and the degraded
 // Auth-sync password warning (cloud hash is the single source).
 import React from 'react';
@@ -45,7 +45,7 @@ import {
   fetchCloudHealth,
   type CloudHealthReport,
 } from '../../lib/admin/cloudHealth';
-import { supabase, isSupabaseConfigured } from '../../lib/supabase';
+import { adminDb } from '../../lib/admin/adminDataApi';
 import {
   DEFAULT_ADMIN_NOTIFICATION_EMAIL,
   readLocalNotificationSettings,
@@ -53,7 +53,16 @@ import {
 } from '../../lib/adminOrderNotify';
 import type { LiveDnsCheckResult, VercelDomainRecord } from '../../types';
 import { Pill, btnAccent, btnGhost, cardPrimary, cardSoft, fmtNum, inputCls } from './adminUi';
-import { getAdminSessionToken, setDeviceAdminAuthenticated } from '../SecretAdminGateModal';
+import {
+  adminApiJson,
+  notifyAdminUnauthorized,
+} from '../../lib/adminSession';
+import { TurnstileWidget } from '../security/TurnstileWidget';
+import {
+  TURNSTILE_WAIT_AR,
+  turnstileLocalBlock,
+} from '../../utils/turnstile-loader';
+import { getAdminGateUrl } from '../../config/siteUrl';
 
 type Translate = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -124,23 +133,14 @@ const InlineMessageView: React.FC<{ message: InlineMessage | null }> = ({ messag
     </div>
   ) : null;
 
+// Stage 1 M5: cookie-only admin auth (credentials:'include',
+// no Authorization/x-admin-session headers); a 401 returns the
+// panel to the gate via adminApiJson.
 async function postAdminJson(
   path: string,
   body: Record<string, unknown>,
 ): Promise<{ status: number; data: Record<string, unknown> | null }> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (isSupabaseConfigured && supabase) {
-    const { data } = await supabase.auth.getSession();
-    const token = data?.session?.access_token;
-    if (token) headers.Authorization = `Bearer ${token}`;
-  }
-  // M4: HMAC login token — accepted by verifyAdminRequest even
-  // without a Supabase session.
-  const adminToken = getAdminSessionToken();
-  if (adminToken) headers['x-admin-session'] = adminToken;
-  const res = await fetch(path, { method: 'POST', headers, body: JSON.stringify(body) });
-  const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
-  return { status: res.status, data };
+  return adminApiJson(path, { method: 'POST', body });
 }
 
 const strField = (data: Record<string, unknown> | null, key: string): string =>
@@ -151,7 +151,7 @@ const strField = (data: Record<string, unknown> | null, key: string): string =>
 // check (Supabase service env, canonical tables incl. user_profiles,
 // PRIVATE receipt buckets, email provider), exact errors verbatim,
 // recheck button, and a copy button for the idempotent
-// supabase/master-cloud-sync.sql (verbatim ?raw import, never drifts).
+// supabase/master-cloud-sync.sql (placeholder instructions only — SQL not bundled).
 // ---------------------------------------------------------------------------
 const CloudDiagnosticsSection: React.FC<{
   onToast?: (message: string, ok: boolean) => void;
@@ -190,7 +190,7 @@ const CloudDiagnosticsSection: React.FC<{
     }
     setCopiedSql(true);
     window.setTimeout(() => setCopiedSql(false), 2500);
-    onToast?.('اتنسخ كود SQL — الصقه في Supabase SQL Editor واضغط Run.', true);
+    onToast?.('اتنسخت تعليمات SQL — افتح الملف من نسخة المشروع والصقه في Supabase SQL Editor واضغط Run.', true);
   };
 
   const tablesOk = report
@@ -386,7 +386,7 @@ const CloudDiagnosticsSection: React.FC<{
           ) : (
             <Copy className="w-4 h-4" strokeWidth={1.75} />
           )}
-          {copiedSql ? 'اتنسخ SQL' : 'نسخ كود SQL (master-cloud-sync)'}
+          {copiedSql ? 'اتنسخت التعليمات' : 'نسخ تعليمات SQL (master-cloud-sync)'}
         </button>
       </div>
     </section>
@@ -430,9 +430,7 @@ const SecurityStatusSection: React.FC = () => {
   const modeLabel =
     !turnstile || turnstile.mode === 'off'
       ? 'مش مفعّل — لسه ما اتهيّأش'
-      : turnstile.mode === 'monitor'
-        ? 'وضع المراقبة (بيتحقق ويسجّل بس، مش بيمنع)'
-        : 'مفعّل وبيمنع الطلبات المشبوهة';
+      : 'مفعّل وبيمنع الطلبات المشبوهة';
   return (
     <section className={`${cardPrimary} p-4 sm:p-6 space-y-4`} aria-label="حالة الحماية" data-security-status-card>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6E3DC] pb-4">
@@ -485,9 +483,8 @@ const SecurityStatusSection: React.FC = () => {
           <p className="text-[11px] font-bold text-[#5A5E68] leading-relaxed">
             الدومينات المسموحة للتحقق:{' '}
             <span dir="ltr">{turnstile.allowedHostnames.join('، ')}</span>
-            {' — '}للتحكم في الإطلاق التدريجي استخدم{' '}
-            <span dir="ltr">TURNSTILE_ENFORCE</span> (monitor للمراقبة، أو قائمة
-            أكشنز مفصولة بفواصل، أو احذفه للتفعيل الكامل).
+            {' — '}التحقق مفعّل دايماً وبيمنع أي طلب من غير توكن صالح
+            (fail-closed)؛ مفيش وضع مراقبة أو إيقاف من العميل.
           </p>
           <div className="space-y-1.5">
             <p className="text-xs font-black text-[#141517]">دومينات الدفع المعتمدة</p>
@@ -539,8 +536,8 @@ const EmailNotificationsSection: React.FC<{
   React.useEffect(() => {
     let cancelled = false;
     // Cloud settings win over the local mirror when readable.
-    if (isSupabaseConfigured && supabase) {
-      const client = supabase;
+    {
+      const client = adminDb;
       void (async () => {
         try {
           const { data, error } = await client
@@ -578,7 +575,7 @@ const EmailNotificationsSection: React.FC<{
         }
       })();
     }
-    void fetch('/api/notify-admin-order')
+    void fetch('/api/notify-admin-order', { credentials: 'include', cache: 'no-store' })
       .then(async (res) => {
         const data = (await res.json().catch(() => null)) as { provider?: string } | null;
         if (cancelled) return;
@@ -622,12 +619,13 @@ const EmailNotificationsSection: React.FC<{
         report(strField(data, 'messageAr') || 'اتحفظت إعدادات إشعارات الإيميل في السحابة.', 'ok');
         return;
       }
-      // Endpoint unreachable / pre-deploy: fall back to the direct
-      // admin_settings upsert (same keys), honestly labelled.
+      // Endpoint unreachable: fall back to the admin_settings
+      // upsert via POST /api/admin/data (same keys), honestly
+      // labelled — never a direct table write.
       let cloudSaved = false;
-      if (isSupabaseConfigured && supabase) {
+      {
         try {
-          const { error } = await supabase.from('admin_settings').upsert(
+          const { error } = await adminDb.from('admin_settings').upsert(
             [
               {
                 key: 'email_notifications',
@@ -864,7 +862,12 @@ const SessionSecuritySection: React.FC<{
   const [confirmPassword, setConfirmPassword] = React.useState('');
   const [changing, setChanging] = React.useState(false);
   const [message, setMessage] = React.useState<InlineMessage | null>(null);
-  const secretUrl = `${window.location.origin}${window.location.pathname}#secret-admin`;
+  // Stage 1 I4: change-password requires the admin cookie PLUS a
+  // fresh admin_login Turnstile token; submit disabled until then.
+  const [turnstileToken, setTurnstileToken] = React.useState<string | null>(null);
+  const turnstileTokenRef = React.useRef<string | null>(null);
+  const turnstileResetRef = React.useRef<(() => void) | null>(null);
+  const secretUrl = getAdminGateUrl();
 
   const report = (text: string, tone: InlineMessage['tone'], detail?: string) => {
     setMessage({ text, tone, detail });
@@ -876,8 +879,20 @@ const SessionSecuritySection: React.FC<{
       report('اكتب كلمة السر الحالية الأول عشان تأكد التغيير.', 'error');
       return;
     }
-    if (newPassword.length < 8) {
-      report('كلمة السر الجديدة لازم تكون 8 حروف على الأقل.', 'error');
+    if (newPassword.length < 16) {
+      report('كلمة السر الجديدة لازم تكون 16 حرف على الأقل.', 'error');
+      return;
+    }
+    // Policy (server-enforced, mirrored here): >=3 of
+    // lowercase / uppercase / digit / symbol.
+    const classes = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((re) =>
+      re.test(newPassword),
+    ).length;
+    if (classes < 3) {
+      report(
+        'كلمة السر الجديدة لازم تجمع 3 أنواع على الأقل: حروف صغيرة وكبيرة وأرقام ورموز.',
+        'error',
+      );
       return;
     }
     if (new TextEncoder().encode(newPassword).length > 72) {
@@ -888,45 +903,53 @@ const SessionSecuritySection: React.FC<{
       report('كلمة السر وتأكيدها مش متطابقين — راجعهم وحاول تاني.', 'error');
       return;
     }
+    if (turnstileLocalBlock('admin_login', turnstileTokenRef.current)) {
+      report(TURNSTILE_WAIT_AR, 'error');
+      return;
+    }
     setChanging(true);
     try {
-      // M4: the cloud credential is the single source; the server
-      // accepts the HMAC login token OR the Supabase admin session.
-      const sessionData =
-        isSupabaseConfigured && supabase
-          ? (await supabase.auth.getSession()).data
-          : { session: null };
-      if (!sessionData.session && !getAdminSessionToken()) {
-        report('مفيش جلسة أدمن نشطة — سجّل دخول الأدمن الأول وبعدين غيّر كلمة السر.', 'error');
-        return;
-      }
-      const { data } = await postAdminJson('/api/admin/change-password', {
+      // Stage 1 I4: cookie session (credentials:'include' via
+      // postAdminJson) + fresh admin_login Turnstile token. The
+      // server verifies both, enforces >=16 complexity, bumps the
+      // session version and audits.
+      const { status, data } = await postAdminJson('/api/admin/change-password', {
         currentPassword,
         newPassword,
         confirmPassword,
+        turnstileToken: turnstileTokenRef.current ?? undefined,
       });
+      turnstileResetRef.current?.();
+      if (status === 401) {
+        report('جلسة الأدمن انتهت — سجّل الدخول من البوابة تاني وبعدين غيّر كلمة السر.', 'error');
+        return;
+      }
       if (data?.ok) {
         setCurrentPassword('');
         setNewPassword('');
         setConfirmPassword('');
-        // SEC-7/29: the server revoked every admin session token —
-        // clear the local one too; next entry needs a fresh login
-        // with the new password.
-        setDeviceAdminAuthenticated(false);
+        // Success = reauthRequired: the server cleared the cookie
+        // and bumped the session version (all devices revoked).
+        // Back to the gate with the success notice carried over.
+        const successAr =
+          strField(data, 'messageAr') ||
+          'اتغيّرت كلمة سر حساب الأدمن — سجّل الدخول بالجديدة.';
+        const warnings = Array.isArray(data.warnings)
+          ? data.warnings.filter((w): w is string => typeof w === 'string').join(' ')
+          : '';
         if (data.auditLogged === false) {
           void logAdminAction('PASSWORD_CHANGED', 'settings', 'تغيير كلمة سر حساب الأدمن', {
             via: 'settings',
             method: strField(data, 'method'),
           });
         }
-        const warnings = Array.isArray(data.warnings)
-          ? data.warnings.filter((w): w is string => typeof w === 'string').join(' ')
-          : '';
         report(
-          strField(data, 'messageAr') ||
-            'اتغيّرت كلمة سر حساب الأدمن — استخدم الجديدة في تسجيل الدخول الجاي.',
+          successAr,
           data.degraded === true || warnings ? 'warn' : 'ok',
           warnings || undefined,
+        );
+        notifyAdminUnauthorized(
+          warnings ? `${successAr} ${warnings}` : successAr,
         );
         return;
       }
@@ -1013,7 +1036,7 @@ const SessionSecuritySection: React.FC<{
           />
           <PasswordField
             id="admin-new-password"
-            label="كلمة السر الجديدة (8 حروف على الأقل)"
+            label="كلمة السر الجديدة (16 حرف على الأقل)"
             value={newPassword}
             onChange={setNewPassword}
             disabled={changing}
@@ -1026,10 +1049,25 @@ const SessionSecuritySection: React.FC<{
             disabled={changing}
           />
         </div>
+        <div className="w-full flex justify-center">
+          <div className="w-[300px] max-w-full min-h-[65px] overflow-hidden">
+            <TurnstileWidget
+              action="admin_login"
+              onToken={(token) => {
+                turnstileTokenRef.current = token;
+                setTurnstileToken(token);
+              }}
+              resetRef={turnstileResetRef}
+              theme="light"
+              language="ar"
+              className="flex justify-center"
+            />
+          </div>
+        </div>
         <button
           type="button"
           onClick={() => void handleChangePassword()}
-          disabled={changing}
+          disabled={changing || !turnstileToken}
           className={btnAccent}
         >
           {changing ? (
@@ -1047,7 +1085,7 @@ const SessionSecuritySection: React.FC<{
         <div>
           <p className="font-black text-sm text-[#141517]">تسجيل الخروج</p>
           <p className="text-xs font-bold text-[#5A5E68] mt-0.5">
-            بينهي جلسة Supabase وبوابة الجهاز مع بعض وبيخرجك من اللوحة.
+            بينهي جلسة الأدمن على كل الأجهزة وبيخرجك من اللوحة.
           </p>
         </div>
         <button

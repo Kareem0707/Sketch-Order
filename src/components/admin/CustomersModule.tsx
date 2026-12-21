@@ -61,6 +61,7 @@ import {
   type PillTone,
 } from './adminUi';
 import { SketchSelect } from '../ui/SketchSelect';
+import { getStoreUrl } from '../../config/siteUrl';
 
 interface CustomersModuleProps {
   orders: AdminOrder[];
@@ -75,7 +76,7 @@ const STATUS_META_CUSTOMER: Record<AdminCustomerStatus, { label: string; tone: P
   suspended: { label: 'موقوف', tone: 'rose' },
 };
 
-const storeLiveUrl = (slug: string) => `https://sketchorder.vercel.app/#/store/${slug}`;
+const storeLiveUrl = (slug: string) => getStoreUrl(slug);
 
 interface CustomerForm {
   fullName: string;

@@ -32,6 +32,7 @@ import {
   newAiMessage,
   useAiPanelKeys,
   type AiChatMessage,
+  useAiTurnstileGate,
 } from './aiShared';
 
 export interface StoreConciergePick {
@@ -115,6 +116,8 @@ export function StoreConcierge({
     onOpenChange?.(next);
   };
   const panelRef = useAiPanelKeys(open, () => setOpen(false));
+  // Shoppers are guests: always Turnstile-gated.
+  const aiGate = useAiTurnstileGate(null, turnstileToken);
   const [messages, setMessages] = useState<AiChatMessage[]>([
     newAiMessage('assistant', `أهلاً بيك في ${storeName}. قولّي بتدوّر على إيه أو ميزانيتك كام، وهرشّح لك من منتجات المتجر نفسه.`),
   ]);
@@ -129,7 +132,7 @@ export function StoreConcierge({
 
   const send = async (raw: string) => {
     const question = raw.trim().slice(0, 1000);
-    if (!question || busy || disabled) return;
+    if (!question || busy || disabled || !aiGate.ready) return;
     setBusy(true);
     setNotice(null);
     setPicks([]);
@@ -155,7 +158,7 @@ export function StoreConcierge({
           })),
           history: messages.slice(-6).map((m) => ({ role: m.role, text: m.text.slice(0, 400) })),
         },
-        { turnstileToken, timeoutMs: 25_000 },
+        { turnstileToken: aiGate.token, timeoutMs: 25_000 },
       );
       const src = asRecord(payload.result ?? payload);
       const reply =
@@ -202,6 +205,7 @@ export function StoreConcierge({
       }
     } finally {
       setBusy(false);
+      aiGate.consume();
     }
   };
 
@@ -291,9 +295,11 @@ export function StoreConcierge({
             <AiStatus message={notice} />
           </AiMessageList>
           <div className="shrink-0 border-t border-[#E6E3DC] bg-[#FAF9F6] px-3.5 py-3 dark:border-white/10 dark:bg-[#111318]">
-            <AiChipRow chips={promptChips} label="طلبات جاهزة" disabled={busy || disabled} onPick={(chip) => void send(chip)} />
+            <AiChipRow chips={promptChips} label="طلبات جاهزة" disabled={busy || disabled || !aiGate.ready} onPick={(chip) => void send(chip)} />
           </div>
+          {aiGate.widget}
           <AiComposer
+            submitDisabled={!aiGate.ready}
             value={input}
             onChange={setInput}
             onSubmit={() => void send(input)}

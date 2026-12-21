@@ -11,10 +11,13 @@
 // DemoStoreContext — this file imports nothing from storePersistence /
 // supabase / emailjs; keep it that way).
 //
-// Full-viewport shell: the sleek preview bar is a fixed-height strip at
-// the top and the storefront scrolls in the flex-1 container below it,
-// so the storefront's own sticky header parks exactly under the bar
-// instead of sliding underneath it.
+// M1 (Stage 2): the preview bar + merchant-OS plan strip render ONLY
+// with showPreviewChrome (explicit ?preview=1 via App). Public
+// store/demo URLs render the clean storefront from y=0 with no
+// toolbar offset and no device frame, desktop and mobile alike.
+// With chrome on, the bar is a fixed-height strip at the top and the
+// storefront scrolls in the flex-1 container below it, so the
+// storefront's own sticky header parks exactly under the bar.
 //
 // Module 1 (10-module upgrade, Worker C): the bar is the shared
 // PreviewTopBar (h-[54px], sticky) — الرجوع للقوالب (#/templates) +
@@ -31,7 +34,7 @@
 import '../platform.css';
 import '../storefront.css';
 import { BALANCED_MOTION_EFFECTS } from '../config/motion-effects';
-import React, { useCallback, useLayoutEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { ArrowLeft, Hammer } from 'lucide-react';
 import type { StudioTemplateMeta } from './studioData';
 import {
@@ -68,11 +71,19 @@ import type { TemplateId } from '../types';
 import { capabilitiesFor, merchantPlanOf, type MerchantPlanId } from '../config/merchant-plans';
 import { PlanPreviewSwitcher, LockedFeature } from './merchant/MerchantPlanUi';
 import { storeLangAttrs, StoreLanguagePill, StoreLanguageProvider, type StoreLanguage } from './storefront/storeLanguage';
+// Stage 3 L2: clean store/demo URL host (worker Q owns siteUrl.ts).
+import { getDemoUrl, getStoreUrl } from '../config/siteUrl';
 
 interface DemoStorefrontProps {
   template: StudioTemplateMeta;
   onEditInStudio: (templateId: TemplateId) => void;
   onOwnTemplate: (templateId: TemplateId) => void;
+  /** M1: preview chrome (PreviewTopBar + merchant-OS plan strip)
+   *  renders ONLY when true — App passes it solely for an explicit
+   *  ?preview=1 opt-in. Public store/demo URLs get the clean
+   *  storefront from y=0: no toolbar, no plan switcher, no upsell,
+   *  no device frame. Defaults to false (public-safe). */
+  showPreviewChrome?: boolean;
   /** Merchant copy overrides when the caller has a store config;
    *  the public demo route has none (defaults render unchanged). */
   copyOverrides?: Record<string, string>;
@@ -96,7 +107,7 @@ const DemoToast: React.FC = () => {
 export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
   template,
   onEditInStudio,
-  onOwnTemplate, copyOverrides }) => {
+  onOwnTemplate, copyOverrides, showPreviewChrome = false }) => {
   const { t, lang } = useLanguage();
   const { isFavorite, toggleFavorite } = useFavorites();
   // Recompute the theme when the brand-preview snapshot publishes
@@ -132,7 +143,15 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
   // whose config.storeLanguage is set in the Studio.
   const [storeLang, setStoreLang] = useState<StoreLanguage>(() => {
     try {
-      const q = new URLSearchParams(window.location.search).get('lang');
+      // ?lang= in the search query OR the hash query
+      // (#/store/x?lang=en) — shared links carry both shapes.
+      const fromSearch = new URLSearchParams(window.location.search).get('lang');
+      const hashQ = window.location.hash.indexOf('?');
+      const fromHash =
+        hashQ >= 0
+          ? new URLSearchParams(window.location.hash.slice(hashQ + 1)).get('lang')
+          : null;
+      const q = fromSearch ?? fromHash;
       if (q === 'en' || q === 'ar') return q;
     } catch {}
     // Inferno is English-first: its demo opens in en/LTR unless the
@@ -155,6 +174,44 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
       .then((m) => m.getBrandPreviewSnapshot())
       .catch(() => undefined);
   }, []);
+  // L2 head sync for the demo/store route: title, description,
+  // canonical, og:url and <html lang/dir> follow the template + store
+  // language. Canonical keeps the route shape the visitor arrived on
+  // (/store/<slug> fallback vs /demo/<slug>), always clean on SITE_HOST.
+  // (No not-found state here: App resolves the template before mounting
+  // this component; unknown slugs land in TenantLiveStore's L2 gate.)
+  useEffect(() => {
+    const onStoreRoute =
+      window.location.pathname.startsWith('/store/') ||
+      window.location.hash.startsWith('#/store/');
+    const canonical = onStoreRoute ? getStoreUrl(template.id) : getDemoUrl(template.id);
+    const pageTitle = `${title} — Sketch Order`;
+    const description =
+      storeLang === 'en'
+        ? `${title} — a Sketch Order storefront template. Browse the products and try the demo store.`
+        : template.description?.trim().slice(0, 160) ||
+          `${title} — قالب متجر من Sketch Order. تصفّح المنتجات وجرّب المتجر التجريبي.`;
+    document.title = pageTitle;
+    const setMeta = (selector: string, attr: string, value: string) =>
+      document.querySelector(selector)?.setAttribute(attr, value);
+    setMeta('meta[name="description"]', 'content', description);
+    setMeta('meta[property="og:title"]', 'content', pageTitle);
+    setMeta('meta[name="twitter:title"]', 'content', pageTitle);
+    setMeta('meta[property="og:description"]', 'content', description);
+    setMeta('meta[name="twitter:description"]', 'content', description);
+    setMeta('link[rel="canonical"]', 'href', canonical);
+    setMeta('meta[property="og:url"]', 'content', canonical);
+    setMeta('meta[property="og:locale"]', 'content', storeLang === 'en' ? 'en_US' : 'ar_EG');
+    const prevLang = document.documentElement.lang;
+    const prevDir = document.documentElement.dir;
+    document.documentElement.lang = storeLang;
+    document.documentElement.dir = storeLang === 'en' ? 'ltr' : 'rtl';
+    return () => {
+      if (prevLang) document.documentElement.lang = prevLang;
+      if (prevDir) document.documentElement.dir = prevDir;
+    };
+  }, [template.id, template.description, title, storeLang]);
+
   const [sheetBounds, setSheetBounds] = useState<SheetBounds | null>(null);
   const handleBounds = useCallback((bounds: SheetBounds | null) => {
     setSheetBounds((prev) =>
@@ -174,8 +231,11 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
       <div
         dir={lang === 'ar' ? 'rtl' : 'ltr'}
         data-demo-mode={mode}
+        data-preview-chrome={showPreviewChrome ? 'on' : 'off'}
         className="relative flex h-dvh flex-col overflow-hidden bg-white font-body text-[#0F0F0F]"
       >
+        {showPreviewChrome && (
+        <>
         <PreviewTopBar
           variant="dark"
           mode={mode}
@@ -252,26 +312,38 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
           <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-2">
             <PlanPreviewSwitcher value={previewPlan} onChange={(plan) => { playClick(); setPreviewPlan(plan); }} />
             <span className="text-[11px] font-black opacity-70">
-              أدوات التاجر في الباقة دي: منتجات {previewCaps.maxProducts === Infinity ? '∞' : previewCaps.maxProducts} — تصنيفات {previewCaps.maxCategories === Infinity ? '∞' : previewCaps.maxCategories}
+              {t('preview.merchantTools', {
+                products: previewCaps.maxProducts === Infinity ? '∞' : previewCaps.maxProducts,
+                categories: previewCaps.maxCategories === Infinity ? '∞' : previewCaps.maxCategories,
+              })}
             </span>
             {previewCaps.analytics ? (
-              <span data-os-unlocked className="rounded-full bg-emerald-500/15 text-emerald-700 px-2.5 py-1 text-[10px] font-black">تحليلات + COGS + أكواد خصم + مخزون مقاسات مفعّلة ✓</span>
+              <span data-os-unlocked className="rounded-full bg-emerald-500/15 text-emerald-700 px-2.5 py-1 text-[10px] font-black">{t('preview.analyticsUnlocked')}</span>
             ) : (
-              <span data-os-locked-note className="rounded-full bg-amber-500/15 text-amber-700 px-2.5 py-1 text-[10px] font-black">التحليلات وCOGS وأكواد الخصم في Pro</span>
+              <span data-os-locked-note className="rounded-full bg-amber-500/15 text-amber-700 px-2.5 py-1 text-[10px] font-black">{t('preview.analyticsInPro')}</span>
             )}
           </div>
           {!previewCaps.analytics && (
             <div className="mx-auto mt-2 max-w-[1280px]">
-              <LockedFeature featureAr="لوحة تحليلات التاجر" storeName={title}>
-                <div className="flex gap-3 p-4 text-xs font-black"><span>الإيرادات 8,450</span><span>صافي الربح 3,210</span><span>ساعات الذروة 8م</span></div>
-              </LockedFeature>
+              <LockedFeature featureAr={t('preview.analyticsFeature')} storeName={title} />
             </div>
           )}
         </div>
+        </>
+        )}
 
         <StoreLanguageProvider lang={storeLang}>
         <div {...storeLangAttrs(storeLang)} className="flex min-h-0 flex-1 flex-col">
-        {mode === 'desktop' ? (
+        {!showPreviewChrome ? (
+          /* M1 public store/demo: the storefront itself from y=0 —
+             no toolbar offset, no phone/desktop frame, native
+             responsive layout on desktop and mobile alike. The
+             @container wrapper keeps container queries identical
+             to the preview frames. */
+          <div className="@container min-h-0 flex-1 overflow-y-auto" data-public-storefront="">
+            <TemplateLiveStorefront template={template} interactive motionEffects={BALANCED_MOTION_EFFECTS} storeLangHint={storeLang} onStoreLangChange={setStoreLang} copyOverrides={copyOverrides} />
+          </div>
+        ) : mode === 'desktop' ? (
           /* M1: desktop mode is ALWAYS a desktop layout — native
              full-width on a wide screen, scaled 1280 miniature
              browser frame on a phone (DesktopPreviewFrame). The

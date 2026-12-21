@@ -47,7 +47,12 @@ const readBadgeHint = (profileEmail: string): number => {
 import brushLogoBlack from '../assets/sketch-brush-logo-black.png';
 import brushLogoWhite from '../assets/sketch-brush-logo-white.png';
 import { useLanguage, LANGUAGES } from '../i18n';
-import { isPlatformAdminEmail } from '../../config/admin-auth';
+import {
+  ADMIN_SESSION_CHANGE_EVENT,
+  fetchAdminSession,
+  getCachedAdminSession,
+  type AdminSessionState,
+} from '../lib/adminSession';
 
 interface NavbarProps {
   onOpenOrderModal: () => void;
@@ -119,18 +124,42 @@ export const Navbar: React.FC<NavbarProps> = ({
   // Signed-in client (Google, any account — no email restriction).
   const [clientProfile, setClientProfile] = useState<GoogleUserProfile | null>(() => getStoredGoogleProfile());
 
-  // Admin entry gating (M3 single-admin lock): the لوحة تحكم
-  // المنصة entry is ABSENT FROM THE DOM for everyone except
-  // kelshafie8743@gmail.com — shown only when (a) the signed-in
-  // Google account IS the platform admin, or (b) no Google account
-  // is signed in and this device holds a live /api/admin/login
-  // session (isAdminAuthenticated prop, token-checked in App/gate).
-  // A different signed-in Google email (karimo07zsc included)
-  // suppresses the entry even if a device session exists.
+  // Admin entry gating (Stage 1 M5/S3): NO hardcoded owner email
+  // and no client email comparison. The لوحة تحكم المنصة entry is
+  // ABSENT FROM THE DOM until GET /api/admin/session confirms the
+  // HttpOnly admin cookie (in-memory cache in lib/adminSession,
+  // 30s TTL, deduped) or the App shell reports a just-completed
+  // gate login via isAdminAuthenticated. UX: a Google-signed-in
+  // owner WITHOUT an admin cookie yet sees no entry — first entry
+  // is via #secret-admin, whose gate login mints the cookie; from
+  // then on the entry shows on every platform page. Visibility is
+  // the only leak: the panel and every admin API still require
+  // the cookie server-side.
   const profileEmail = clientProfile?.email?.trim().toLowerCase() ?? '';
+  const [adminSession, setAdminSession] = useState<AdminSessionState | null>(
+    () => getCachedAdminSession(),
+  );
+  useEffect(() => {
+    let mounted = true;
+    void fetchAdminSession()
+      .then((session) => {
+        if (mounted) setAdminSession(session);
+      })
+      .catch(() => undefined);
+    const onSessionChange = (e: Event) => {
+      const detail = (e as CustomEvent<AdminSessionState>).detail;
+      if (detail) setAdminSession(detail);
+    };
+    window.addEventListener(ADMIN_SESSION_CHANGE_EVENT, onSessionChange);
+    return () => {
+      mounted = false;
+      window.removeEventListener(ADMIN_SESSION_CHANGE_EVENT, onSessionChange);
+    };
+  }, []);
+  // Entry keyed on the session endpoint's isAdmin flag
+  // (adminSession.isOwner mirrors it), never an email compare.
   const isAdminSignedIn =
-    isPlatformAdminEmail(profileEmail) ||
-    (!profileEmail && isAdminAuthenticated === true);
+    adminSession?.isOwner === true || isAdminAuthenticated === true;
 
   // Admin entry tap from a menu: close the menus, then open the panel
   // through the existing gate flow (App opens the panel directly when
@@ -546,7 +575,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   // Language button — Globe icon at every width (the plain ع letter is
   // deleted); desktop adds the native name + chevron. Dropdown keeps
-  // all 5 languages.
+  // Arabic + English only (L1; LANGUAGES is the source of truth).
   const langEl = (
     <div className="relative" ref={langMenuRef}>
       <button

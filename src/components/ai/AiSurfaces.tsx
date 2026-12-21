@@ -1,5 +1,6 @@
 import React, { Suspense, useState } from 'react';
 import type { CustomProduct, CustomStoreConfig } from '../../types';
+import { useLanguage } from '../../i18n';
 
 const VisionTools = React.lazy(() => import('./VisionTools'));
 const StudioAiCopilotDrawer = React.lazy(() => import('./StudioAiCopilotDrawer'));
@@ -92,9 +93,11 @@ export function BrandAiSurface({ storeName, niche, brief, categories, onApplyLog
   onPickTemplate?: (templateId: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const { lang } = useLanguage();
+  const en = lang === 'en';
   return <section className="space-y-3">
-    <button type="button" className={btn} onClick={() => setOpen((v) => !v)}>أدوات ذكية للصور وترشيح القوالب</button>
-    {open && <Suspense fallback={fallback}>
+    <button type="button" className={btn} onClick={() => setOpen((v) => !v)}>{en ? 'Smart tools for images & template picks' : 'أدوات ذكية للصور وترشيح القوالب'}</button>
+    {open && <Suspense fallback={<div className="p-4 text-sm font-bold" role="status">{en ? 'Preparing the assistant…' : 'جاري تجهيز المساعد…'}</div>}>
       <VisionTools storeName={storeName} niche={niche} categories={categories} onApplyLogoDna={onApplyLogoDna} onFillProduct={onFillProduct}
         onPickInspiration={(item) => { if (item.templateId) onPickTemplate?.(item.templateId); }} />
       {(brief || niche) && <TemplateRecommendationsBanner brief={brief} niche={niche} storeName={storeName}
