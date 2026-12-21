@@ -17,15 +17,363 @@
       "destination": "/api/router?__path="
     },
     {
-      "source": "/([tT][eE][mM][pP][lL][aA][tT][eE][sS]|[sS][tT][uU][dD][iI][oO]|[tT][rR][aA][cC][kK]|[tT][eE][rR][mM][sS]|[pP][rR][iI][vV][aA][cC][yY]|[fF][aA][vV][oO][rR][iI][tT][eE][sS]|[sS][eE][cC][rR][eE][tT]-[aA][dD][mM][iI][nN]|[aA][dD][mM][iI][nN]-[vV][aA][uU][lL][tT]|[aA][dD][mM][iI][nN]|[pP][oO][rR][tT][aA][lL]|[dD][eE][mM][oO])/?",
+      "source": "/templates",
       "destination": "/index.html"
     },
     {
-      "source": "/([tT][eE][mM][pP][lL][aA][tT][eE][sS])/([fF][aA][vV][oO][rR][iI][tT][eE][sS])/?",
+      "source": "/templates/",
       "destination": "/index.html"
     },
     {
-      "source": "/([sS][tT][oO][rR][eE]|[dD][eE][mM][oO]|[pP][oO][rR][tT][aA][lL])/([a-zA-Z0-9][a-zA-Z0-9-]*)/?",
+      "source": "/Templates",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Templates/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/TEMPLATES",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/TEMPLATES/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/studio",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/studio/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Studio",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Studio/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/STUDIO",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/STUDIO/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/track",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/track/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Track",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Track/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/TRACK",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/TRACK/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/terms",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/terms/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Terms",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Terms/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/TERMS",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/TERMS/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/privacy",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/privacy/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Privacy",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Privacy/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/PRIVACY",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/PRIVACY/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/favorites",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/favorites/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Favorites",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Favorites/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/FAVORITES",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/FAVORITES/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/secret-admin",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/secret-admin/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Secret-Admin",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Secret-Admin/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/SECRET-ADMIN",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/SECRET-ADMIN/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin-vault",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin-vault/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Admin-Vault",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Admin-Vault/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/ADMIN-VAULT",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/ADMIN-VAULT/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Admin",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Admin/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/ADMIN",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/ADMIN/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/portal",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/portal/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Portal",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Portal/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/PORTAL",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/PORTAL/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/demo",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/demo/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Demo",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Demo/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/DEMO",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/DEMO/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/templates/favorites",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/templates/favorites/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Templates/Favorites",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Templates/Favorites/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/TEMPLATES/FAVORITES",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/TEMPLATES/FAVORITES/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/store/:slug",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/store/:slug/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Store/:slug",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Store/:slug/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/STORE/:slug",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/STORE/:slug/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/portal/:slug",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/portal/:slug/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Portal/:slug",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Portal/:slug/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/PORTAL/:slug",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/PORTAL/:slug/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/demo/:slug",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/demo/:slug/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Demo/:slug",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Demo/:slug/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/DEMO/:slug",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/DEMO/:slug/",
       "destination": "/index.html"
     }
   ],
