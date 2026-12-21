@@ -33,15 +33,15 @@ export const MobileSectionSheet: React.FC<MobileSectionSheetProps> = ({
       <Drawer.Content
         dir={rtl ? 'rtl' : 'ltr'}
         data-mobile-section-sheet
-        aria-label="التنقل السريع بين أقسام الصفحة"
+        aria-label={rtl ? 'التنقل السريع بين أقسام الصفحة' : 'Quick navigation between page sections'}
         className="fixed inset-x-0 bottom-0 z-[80] mx-auto flex w-full max-w-xl flex-col rounded-t-[28px] border-t-2 border-[#141517] bg-[#FAF9F6] px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-18px_48px_rgba(20,21,23,0.3)] outline-none dark:border-[#333333] dark:bg-[#1C1C1C]"
       >
         <Drawer.Handle className="mx-auto mb-3 h-1.5 w-12 shrink-0 rounded-full bg-[#141517]/20 dark:bg-white/20" />
         <Drawer.Title className="text-base font-black text-[#141517] dark:text-white">
-          التنقل السريع
+          {rtl ? 'التنقل السريع' : 'Quick navigation'}
         </Drawer.Title>
         <Drawer.Description className="mb-3 text-xs font-bold text-[#141517]/60 dark:text-white/60">
-          اختر قسمًا للانتقال إليه مباشرة
+          {rtl ? 'اختر قسمًا للانتقال إليه مباشرة' : 'Pick a section to jump straight to it'}
         </Drawer.Description>
         <div className="flex flex-col gap-2">
           {sections.map((section) => {
@@ -69,7 +69,7 @@ export const MobileSectionSheet: React.FC<MobileSectionSheetProps> = ({
                   {section.num}
                 </span>
                 <span className="flex-1 text-sm font-black text-[#141517] dark:text-white">
-                  {section.label}
+                  {rtl ? section.label : section.labelEn}
                 </span>
                 {isActive ? (
                   <Check

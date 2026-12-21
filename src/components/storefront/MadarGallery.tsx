@@ -17,6 +17,7 @@
 // images (pool is men/products only per repo rule).
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useStoreLanguage } from './storeLanguage';
 import { MerchantLogoMark } from './BrandLogoMark';
 import {
   ArrowLeft,
@@ -60,6 +61,7 @@ import {
 import { CountUp } from './CountUp';
 
 import { SmartStoreImage } from './SmartStoreImage';
+import { useStoreContactNumbers } from '../../lib/storeContact';
 export interface MadarGalleryProps {
   products: CustomProduct[]; // resolved 20: 8 frames first, then 12 pool watches
   currency: string;
@@ -166,6 +168,8 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
   storeName,
   onBackToHome,
 }) => {
+  const { st } = useStoreLanguage();
+  const { whatsappHref } = useStoreContactNumbers(); // M2: merchant own / demo synthetic
   const isMobile = layout === 'mobile';
   const violet = '#7C3AED';
   const shipThreshold = freeShipThreshold ?? MADAR_CONFIG.freeShipThreshold;
@@ -853,7 +857,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
             </div>
             <div className="space-y-2">
               <a
-                href="https://wa.me/201090678070"
+                href={whatsappHref()}
                 target="_blank"
                 rel="noreferrer"
                 className="flex items-center justify-center gap-2 w-full py-3 rounded-full font-black text-sm bg-white text-[#171719] transition-transform active:scale-[0.97]"
@@ -964,7 +968,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
         <button
           type="button"
           onClick={() => setPreview(null)}
-          aria-label="إغلاق"
+          aria-label={st('إغلاق')}
           className="absolute top-3 inset-inline-end-3 z-10 w-9 h-9 rounded-full bg-black/5 flex items-center justify-center"
         >
           <X className="w-5 h-5" />
@@ -1150,7 +1154,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
             <button
               type="button"
               onClick={() => setFaceFitOpen(false)}
-              aria-label="إغلاق"
+              aria-label={st('إغلاق')}
               className="w-9 h-9 rounded-full bg-black/5 flex items-center justify-center"
             >
               <X className="w-5 h-5" />
@@ -1317,7 +1321,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
             <button
               type="button"
               onClick={() => setSearchOpen(false)}
-              aria-label="إغلاق"
+              aria-label={st('إغلاق')}
               className="w-8 h-8 rounded-full bg-black/5 flex items-center justify-center shrink-0"
             >
               <X className="w-4 h-4" />
@@ -1385,7 +1389,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
           <button
             type="button"
             onClick={() => setCartOpen(false)}
-            aria-label="إغلاق"
+            aria-label={st('إغلاق')}
             className="w-9 h-9 rounded-full bg-black/5 flex items-center justify-center"
           >
             <X className="w-5 h-5" />
@@ -1595,7 +1599,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
       <button
         type="button"
         onClick={() => setSearchOpen(true)}
-        aria-label="بحث (Cmd+K)"
+        aria-label={st('بحث (Cmd+K)')}
         className="madar-dock-btn madar-mag w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-transform"
         style={{ backgroundColor: 'rgba(255,255,255,0.10)' }}
       >
@@ -1798,7 +1802,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
                     </p>
                   </div>
                   <a
-                    href="https://wa.me/201090678070"
+                    href={whatsappHref()}
                     target="_blank"
                     rel="noreferrer"
                     className="flex items-center justify-center gap-2 w-full py-3 rounded-full font-black text-sm bg-white text-[#171719]"
@@ -1897,7 +1901,7 @@ export const MadarGallery: React.FC<MadarGalleryProps> = ({
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            aria-label="بحث"
+            aria-label={st('بحث')}
             className="w-10 h-10 rounded-full flex items-center justify-center text-white/85"
           >
             <Search className="w-5 h-5" />

@@ -8,10 +8,8 @@
 // divider position DIRECTLY via refs — zero React state per pixel.
 // Keyboard (ArrowLeft/Right ±5%) uses state; click animates via rAF.
 //
-// PAYMENT (hard rule): no per-brand payment handle, no placeholder
-// all-zeros number anywhere.
-// Only Kareem's real numbers: InstaPay 01116610361, Vodafone Cash
-// 01090678070, WhatsApp 201090678070. Prepaid (InstaPay / Vodafone
+// PAYMENT (hard rule): no per-brand payment handle anywhere.
+// Numbers: merchant's own live, synthetic demo display (M2). Prepaid (InstaPay / Vodafone
 // Cash) = −5% via prepaidPrice(). The tenant order always records
 // paymentMethod 'cash_on_delivery' (parent handles it); the prepaid
 // choice + savings are recorded in the order's discountNote, and the
@@ -24,6 +22,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { useStoreLanguage } from './storeLanguage';
 import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
@@ -60,9 +59,12 @@ import type {
   CodOrder,
   CodSubmitResult,
 } from './CodQuickOrder';
+import { useCodTurnstileGate } from './CodQuickOrder';
+import { useCheckoutA11y } from './checkoutFieldA11y';
 import { CountUp } from './CountUp';
 
 import { SmartStoreImage } from './SmartStoreImage';
+import { useStoreContactNumbers } from '../../lib/storeContact';
 export interface HalProofStageProps {
   products: CustomProduct[];
   currency: string;
@@ -86,9 +88,6 @@ export interface HalProofStageProps {
 
 const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية', 'الغربية', 'المنوفية', 'البحيرة', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'مطروح', 'الوادي الجديد', 'شمال سيناء', 'جنوب سيناء'];
 
-const VODAFONE_CASH_NUMBER = '01090678070';
-const INSTAPAY_NUMBER = '01116610361';
-const WHATSAPP_NUMBER = '201090678070';
 
 const COBALT = '#1647FF';
 const INK = '#16181D';
@@ -121,6 +120,8 @@ export const HalProofStage: React.FC<HalProofStageProps> = ({
   storeName,
   onBackToHome,
 }) => {
+  const { st } = useStoreLanguage();
+  const { instapayNumber: INSTAPAY_NUMBER, vodafoneCashNumber: VODAFONE_CASH_NUMBER, whatsappHref } = useStoreContactNumbers(); // M2: merchant own / demo synthetic
   const isDesktop = layout === 'desktop';
   const accentColor = accent || COBALT;
   const fallbackProduct = products[0];
@@ -463,10 +464,14 @@ export const HalProofStage: React.FC<HalProofStageProps> = ({
     later(() => setCopied(false), 1800);
   };
 
+  // Stage 1 G: COD submit disabled until store_checkout token.
+  const codTurnstileReady = useCodTurnstileGate();
+  const checkoutA11y = useCheckoutA11y();
   const submitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
     const digits = phone.replace(/\D/g, '');
+    if (!checkoutA11y.validate({ name, phone, address })) return;
     if (!name.trim() || digits.length < 10 || !address.trim()) {
       setFormError(
         'أكمل البيانات: الاسم بالكامل، رقم موبايل صحيح (10 أرقام على الأقل)، والعنوان بالتفصيل.',
@@ -1071,9 +1076,7 @@ export const HalProofStage: React.FC<HalProofStageProps> = ({
           : ' الدفع عند الاستلام.'}
       </p>
       <a
-        href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
-          `طلب ${doneId} من متجر ${storeName} — إيصال الدفع`,
-        )}`}
+        href={whatsappHref(`طلب ${doneId} من متجر ${storeName} — إيصال الدفع`)}
         target="_blank"
         rel="noreferrer"
         className="w-full py-3 rounded-full text-white font-black text-sm flex items-center justify-center gap-2"
@@ -1092,7 +1095,7 @@ export const HalProofStage: React.FC<HalProofStageProps> = ({
       </button>
     </div>
   ) : (
-    <form onSubmit={submitOrder} className="p-4 space-y-4">
+    <form noValidate onSubmit={submitOrder} className="p-4 space-y-4">
       <div className="flex items-start gap-3">
         <SmartStoreImage slot="thumbnail" loading="lazy" decoding="async"
           src={gadgetProduct.imageUrl}
@@ -1110,7 +1113,7 @@ export const HalProofStage: React.FC<HalProofStageProps> = ({
         <button
           type="button"
           onClick={closeCheckout}
-          aria-label="إغلاق"
+          aria-label={st('إغلاق')}
           className="w-8 h-8 rounded-full grid place-items-center bg-black/5 shrink-0 transition-transform active:scale-90"
         >
           <X className="w-4 h-4" />
@@ -1287,7 +1290,7 @@ export const HalProofStage: React.FC<HalProofStageProps> = ({
               <span className="shrink-0">{formatPrice(item.price * item.quantity)}</span>
               <button
                 type="button"
-                aria-label="حذف من السلة"
+                aria-label={st('حذف من السلة')}
                 onClick={() => onRemoveFromCart(i)}
                 className="w-6 h-6 rounded-full grid place-items-center bg-black/5 active:scale-90 shrink-0"
               >
@@ -1316,33 +1319,35 @@ export const HalProofStage: React.FC<HalProofStageProps> = ({
 
       {/* 1-step form */}
       <div className="space-y-2">
-        <label className="block text-xs font-bold">
+        <label className="block text-xs font-bold" {...checkoutA11y.labelProps('name')}>
           الاسم بالكامل
           <input
             type="text"
             required
-            value={name}
+            value={name} {...checkoutA11y.fieldProps('name')}
             onChange={(e) => setName(e.target.value)}
             placeholder="ادخل اسمك بالكامل"
             className="mt-1 w-full p-2.5 rounded-xl border border-black/20 bg-inherit font-bold"
           />
+          {checkoutA11y.errorEl('name')}
         </label>
         <div className="grid grid-cols-2 gap-2">
-          <label className="block text-xs font-bold">
+          <label className="block text-xs font-bold" {...checkoutA11y.labelProps('phone')}>
             رقم الموبايل (واتساب)
             <input
               type="tel"
               required
-              value={phone}
+              value={phone} {...checkoutA11y.fieldProps('phone')}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="01xxxxxxxxx"
               dir="ltr"
               className="mt-1 w-full p-2.5 rounded-xl border border-black/20 bg-inherit font-bold text-left"
             />
+            {checkoutA11y.errorEl('phone')}
           </label>
-          <label className="block text-xs font-bold">
+          <label className="block text-xs font-bold" {...checkoutA11y.labelProps('governorate')}>
             المحافظة
-            <SketchSelect
+            <SketchSelect id={checkoutA11y.fieldId('governorate')} dataAttributes={{ 'data-checkout-field': 'governorate' }}
               value={governorate}
               onChange={(v) => setGovernorate(v)}
               options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
@@ -1354,16 +1359,17 @@ export const HalProofStage: React.FC<HalProofStageProps> = ({
             />
           </label>
         </div>
-        <label className="block text-xs font-bold">
+        <label className="block text-xs font-bold" {...checkoutA11y.labelProps('address')}>
           العنوان بالتفصيل
           <input
             type="text"
             required
-            value={address}
+            value={address} {...checkoutA11y.fieldProps('address')}
             onChange={(e) => setAddress(e.target.value)}
             placeholder="اسم الشارع، رقم المبنى، الشقة"
             className="mt-1 w-full p-2.5 rounded-xl border border-black/20 bg-inherit font-bold"
           />
+          {checkoutA11y.errorEl('address')}
         </label>
       </div>
 
@@ -1375,7 +1381,7 @@ export const HalProofStage: React.FC<HalProofStageProps> = ({
 
       <button
         type="submit"
-        disabled={submitting}
+        disabled={submitting || !codTurnstileReady}
         className="w-full py-3.5 rounded-full text-white font-black text-sm shadow-lg transition-transform active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2"
         style={{ backgroundColor: accentColor, color: onAccText }}
       >
@@ -1457,7 +1463,7 @@ export const HalProofStage: React.FC<HalProofStageProps> = ({
           <button
             type="button"
             onClick={() => setCheckoutOpen(true)}
-            aria-label="السلة وإتمام الطلب"
+            aria-label={st('السلة وإتمام الطلب')}
             className="relative px-3.5 py-2 rounded-full text-xs font-black text-white flex items-center gap-1.5 transition-transform active:scale-95 shrink-0"
             style={{ backgroundColor: INK }}
           >
@@ -1525,7 +1531,7 @@ export const HalProofStage: React.FC<HalProofStageProps> = ({
         <div className="fixed inset-0 z-50 flex items-end" role="dialog" aria-modal="true" aria-label="إتمام الطلب">
           <button
             type="button"
-            aria-label="إغلاق"
+            aria-label={st('إغلاق')}
             onClick={closeCheckout}
             className="absolute inset-0 bg-black/50"
           />

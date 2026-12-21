@@ -45,20 +45,22 @@ const MobileSectionSheet = React.lazy(() =>
 );
 import { DOCK_OVERLAY_EVENT, useDockOverlaySignal } from '../../lib/dockOverlay';
 import { playClick } from '../../utils/soundEffects';
+import { useLanguage } from '../../i18n';
 
 export interface MobileSection {
   id: string;
   num: string;
   label: string;
+  labelEn: string;
 }
 
 export const MOBILE_SECTIONS: MobileSection[] = [
-  { id: 'story-chaos', num: '01', label: 'البداية' },
-  { id: 'store-playground', num: '02', label: 'القوالب' },
-  { id: 'drafting-steps', num: '03', label: 'الخطوات' },
-  { id: 'split-simulator', num: '04', label: 'المقارنة' },
-  { id: 'core-features', num: '05', label: 'المميزات' },
-  { id: 'pricing-plans', num: '06', label: 'الباقات' },
+  { id: 'story-chaos', num: '01', label: 'البداية', labelEn: 'Start' },
+  { id: 'store-playground', num: '02', label: 'القوالب', labelEn: 'Templates' },
+  { id: 'drafting-steps', num: '03', label: 'الخطوات', labelEn: 'Steps' },
+  { id: 'split-simulator', num: '04', label: 'المقارنة', labelEn: 'Comparison' },
+  { id: 'core-features', num: '05', label: 'المميزات', labelEn: 'Features' },
+  { id: 'pricing-plans', num: '06', label: 'الباقات', labelEn: 'Plans' },
 ];
 
 const MOBILE_QUERY = '(max-width: 767px)';
@@ -305,7 +307,7 @@ export const MobileSectionPill: React.FC<{ rtl: boolean }> = ({ rtl }) => {
                 setSheetMounted(true);
                 setSheetOpen(true);
               }}
-              aria-label={`القسم الحالي: ${active.num} ${active.label} — فتح التنقل السريع`}
+              aria-label={rtl ? `القسم الحالي: ${active.num} ${active.label} — فتح التنقل السريع` : `Current section: ${active.num} ${active.labelEn} — open quick navigation`}
               aria-haspopup="dialog"
               aria-hidden={headlineNear || undefined}
               tabIndex={headlineNear ? -1 : undefined}
@@ -324,7 +326,7 @@ export const MobileSectionPill: React.FC<{ rtl: boolean }> = ({ rtl }) => {
                     exit={reduce ? { opacity: 0 } : { opacity: 0, y: -10 }}
                     transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
                   >
-                    {active.label}
+                    {rtl ? active.label : active.labelEn}
                   </MSpan>
                 </AnimatePresence>
               </span>
@@ -358,6 +360,7 @@ export const MobileSectionPill: React.FC<{ rtl: boolean }> = ({ rtl }) => {
 /* ------------------------------------------------------------------ */
 
 export const MobileBackToTop: React.FC = () => {
+  const { lang } = useLanguage();
   const isMobile = useIsMobile();
   const reduce = useReducedMotion();
   const { scrollY, scrollYProgress } = useScroll();
@@ -393,7 +396,7 @@ export const MobileBackToTop: React.FC = () => {
           <button
             type="button"
             data-mobile-back-to-top
-            aria-label="العودة إلى أعلى الصفحة"
+            aria-label={lang === 'en' ? 'Back to top' : 'العودة إلى أعلى الصفحة'}
             onClick={() => {
               playClick();
               window.scrollTo({

@@ -25,6 +25,8 @@
 // directly, so the badge can never drift into per-template variants.
 import { SketchOrderSeal } from './SketchOrderSeal';
 import { SmartStoreImage } from '../storefront/SmartStoreImage';
+import { useLanguage } from '../../i18n';
+import { useStoreLanguage } from '../storefront/storeLanguage';
 import type { SketchOrderSealMode, SketchOrderSealThemeMode } from './SketchOrderSeal';
 
 export type SketchBadgeMode = SketchOrderSealMode;
@@ -45,6 +47,9 @@ export interface SketchBadgeProps {
 }
 
 export function SketchBadge({ storeSlug, mode, signatureMode, themeMode, className, variant = 'link' }: SketchBadgeProps) {
+  const { lang: platformLang } = useLanguage();
+  const { lang: storeLang } = useStoreLanguage();
+  const sealEn = platformLang === 'en' || storeLang === 'en';
   // Whitelabel = no badge at all (and no wrapper box left behind).
   if ((signatureMode ?? mode ?? 'standard') === 'whitelabel') return null;
   if (variant === 'static') {
@@ -54,7 +59,7 @@ export function SketchBadge({ storeSlug, mode, signatureMode, themeMode, classNa
         data-sketch-badge="static"
         data-copy-locked
         aria-hidden="true"
-        dir="rtl" className={`pointer-events-none relative inline-flex h-[20px] shrink-0 select-none items-center gap-1.5 overflow-visible rounded-full border ps-[26px] pe-2.5 ${
+        dir={sealEn ? 'ltr' : 'rtl'} className={`pointer-events-none relative inline-flex h-[20px] shrink-0 select-none items-center gap-1.5 overflow-visible rounded-full border ps-[26px] pe-2.5 ${
           dark
             ? 'border-white/[0.16] bg-black/55 text-white shadow-[0_6px_16px_-8px_rgba(0,0,0,0.7)]'
             : 'border-[#141517]/[0.12] bg-white/90 text-[#141517] shadow-[0_6px_16px_-10px_rgba(20,21,23,0.45)]'
@@ -70,7 +75,7 @@ export function SketchBadge({ storeSlug, mode, signatureMode, themeMode, classNa
           draggable={false}
           className="so-seal-mascot pointer-events-none absolute -top-[9px] start-0.5 h-[25px] w-[24px] shrink-0 select-none object-contain drop-shadow-[0_2px_3px_rgba(0,0,0,0.35)]"
         />
-        <span className="shrink-0 text-[7px] font-bold leading-none opacity-70">مبني بـ</span>
+        <span className="shrink-0 text-[7px] font-bold leading-none opacity-70">{sealEn ? 'Built with' : 'مبني بـ'}</span>
         <span dir="ltr" className="shrink-0 text-[8.5px] font-extrabold leading-none">
           Sketch Order
         </span>

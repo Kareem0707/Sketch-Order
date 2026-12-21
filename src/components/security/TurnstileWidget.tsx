@@ -1,31 +1,25 @@
-// Sketch Order — Module 1 lazy Turnstile widget.
+// Sketch Order — Stage 1 lazy Turnstile widget (fail-closed).
 //
-// Mounted ONLY inside the protected forms (never app-wide), so
-// api.js loads on first need. Managed + interaction-only: invisible
-// for ordinary humans, a challenge appears only when Cloudflare
-// wants interaction. The token is single-use — owners must call the
-// reset ref after every submit attempt (success or failure) so the
-// next attempt gets a fresh token. Submit blocking goes through
-// turnstileLocalBlock() in the loader: enforced actions block while
-// configured-but-tokenless (TURNSTILE_WAIT_AR); in monitor mode the
-// submit proceeds tokenless and the server verifies + logs.
+// Mounted ONLY inside protected forms (never app-wide), so api.js
+// loads on first need. Managed + interaction-only: invisible for
+// ordinary humans, a challenge appears only when Cloudflare wants
+// interaction. The token is single-use — owners must call the reset
+// ref after every submit attempt so the next attempt gets a fresh
+// token, and must keep submit disabled/blocked while tokenless
+// (turnstileLocalBlock in the loader blocks whenever no token).
 //
-// Unconfigured (no VITE_TURNSTILE_SITE_KEY) renders nothing and
-// never calls onToken with a token; forms then submit tokenless and
-// the server (no TURNSTILE_SECRET_KEY) lets them through — the pair
-// is configured together, see .env.example.
+// NO BYPASS: error / expired / timeout / script-load failure /
+// missing VITE_TURNSTILE_SITE_KEY all clear the token and show the
+// exact Arabic retry prompt with a working «إعادة المحاولة» button
+// (window.turnstile.reset(widgetId), or a remount when no widget
+// exists yet). Nothing here ever lets a form submit tokenless.
 import React, { useEffect, useRef, useState } from 'react';
 import {
   TURNSTILE_FAILED_AR,
   TURNSTILE_SITE_KEY,
   loadTurnstile,
-  turnstileClientEnforcedFor,
   type TurnstileAction,
 } from '../../utils/turnstile-loader';
-
-/** Monitor-mode failure copy: honest, but the form still submits. */
-const TURNSTILE_MONITOR_FAILED_AR =
-  'التحقق الأمني مش متاح دلوقتي — تقدر تكمّل وتبعت عادي.';
 
 export interface TurnstileWidgetProps {
   /** Server-verified action name (must match api/_lib/turnstile.ts). */
@@ -55,17 +49,66 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
   const widgetIdRef = useRef<string | null>(null);
   const onTokenRef = useRef(onToken);
   onTokenRef.current = onToken;
-  const [failed, setFailed] = useState(false);
+  // Missing site key = failed from the start (fail-closed UI).
+  const [failed, setFailed] = useState(!TURNSTILE_SITE_KEY);
   const [retrySeq, setRetrySeq] = useState(0);
 
+  const fail = () => {
+    onTokenRef.current(null);
+    console.warn(`[turnstile-client] widget-failed action=${action}`);
+    setFailed(true);
+  };
+
+  const handleRetry = () => {
+    onTokenRef.current(null);
+    setFailed(!TURNSTILE_SITE_KEY);
+    if (widgetIdRef.current && window.turnstile) {
+      try {
+        window.turnstile.reset(widgetIdRef.current);
+        return;
+      } catch {
+        // fall through to remount
+      }
+    }
+    setRetrySeq((n) => n + 1);
+  };
+
   useEffect(() => {
-    if (!TURNSTILE_SITE_KEY) return;
+    if (!TURNSTILE_SITE_KEY) {
+      onTokenRef.current(null);
+      setFailed(true);
+      if (resetRef) {
+        resetRef.current = () => {
+          onTokenRef.current(null);
+          setRetrySeq((n) => n + 1);
+        };
+      }
+      return () => {
+        if (resetRef) resetRef.current = null;
+        onTokenRef.current(null);
+      };
+    }
     let cancelled = false;
     setFailed(false);
+    if (resetRef) {
+      resetRef.current = () => {
+        onTokenRef.current(null);
+        if (widgetIdRef.current && window.turnstile) {
+          try {
+            window.turnstile.reset(widgetIdRef.current);
+          } catch {
+            // widget already removed; next mount re-renders
+          }
+        } else {
+          // No live widget (load failed / not rendered yet):
+          // remount so a fresh token can mint for the retry.
+          setRetrySeq((n) => n + 1);
+        }
+      };
+    }
     void loadTurnstile()
       .then((api) => {
         if (cancelled || !containerRef.current) return;
-        // A re-render (theme/lang/retry) replaces the old widget.
         if (widgetIdRef.current) {
           try {
             api.remove(widgetIdRef.current);
@@ -83,53 +126,33 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
           appearance: 'interaction-only',
           size: 'flexible',
           retry: 'auto',
-          // Expired tokens (5 min) refresh themselves; the callback
-          // below also clears our copy so a stale token never submits.
-          'refresh-expired': 'auto',
+          // Manual: expiry clears the token and shows the exact
+          // retry prompt instead of silently refreshing.
+          'refresh-expired': 'manual',
           callback: (token) => {
-            if (!cancelled) onTokenRef.current(token);
+            if (cancelled) return;
+            setFailed(false);
+            onTokenRef.current(token);
           },
           'expired-callback': () => {
-            if (!cancelled) onTokenRef.current(null);
+            if (!cancelled) fail();
           },
           'timeout-callback': () => {
-            if (!cancelled) onTokenRef.current(null);
+            if (!cancelled) fail();
           },
           'error-callback': () => {
-            if (cancelled) return;
-            onTokenRef.current(null);
-            // Countable, PII-free: widget failures are otherwise
-            // invisible until a submit hits the local gate.
-            console.warn(
-              `[turnstile-client] widget-failed action=${action} enforced=${turnstileClientEnforcedFor(action)}`,
-            );
-            setFailed(true);
+            if (!cancelled) fail();
           },
         });
-        if (resetRef) {
-          resetRef.current = () => {
-            onTokenRef.current(null);
-            if (widgetIdRef.current && window.turnstile) {
-              try {
-                window.turnstile.reset(widgetIdRef.current);
-              } catch {
-                // widget already removed; next mount re-renders
-              }
-            }
-          };
-        }
       })
       .catch(() => {
-        if (cancelled) return;
-        onTokenRef.current(null);
-        console.warn(
-          `[turnstile-client] widget-failed action=${action} enforced=${turnstileClientEnforcedFor(action)}`,
-        );
-        setFailed(true);
+        if (!cancelled) fail();
       });
     return () => {
       cancelled = true;
       if (resetRef) resetRef.current = null;
+      // Never leave a stale token behind for a remounted form.
+      onTokenRef.current(null);
       if (widgetIdRef.current && window.turnstile) {
         try {
           window.turnstile.remove(widgetIdRef.current);
@@ -140,9 +163,8 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
       }
     };
     // theme/language changes re-render the widget in place.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [action, theme, language, resetRef, retrySeq]);
-
-  if (!TURNSTILE_SITE_KEY) return null;
 
   return (
     <div className={className} data-turnstile-action={action}>
@@ -150,21 +172,13 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
       {failed && (
         <p
           role="alert"
-          className={`mt-1.5 text-[11px] font-black leading-relaxed ${
-            turnstileClientEnforcedFor(action)
-              ? 'text-red-600 dark:text-red-400'
-              : 'text-zinc-500 dark:text-zinc-400'
-          }`}
+          className="mt-1.5 text-[11px] font-black leading-relaxed text-red-600 dark:text-red-400"
         >
-          {turnstileClientEnforcedFor(action)
-            ? TURNSTILE_FAILED_AR
-            : TURNSTILE_MONITOR_FAILED_AR}{' '}
-          <button
-            type="button"
-            className="underline"
-            onClick={() => setRetrySeq((n) => n + 1)}
-          >
-            إعادة المحاولة
+          {language === 'en'
+            ? 'The security check could not be completed — press “Retry” or refresh the page to continue'
+            : TURNSTILE_FAILED_AR}{' '}
+          <button type="button" className="underline" onClick={handleRetry}>
+            {language === 'en' ? 'Retry' : 'إعادة المحاولة'}
           </button>
         </p>
       )}

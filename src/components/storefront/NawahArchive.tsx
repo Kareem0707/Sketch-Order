@@ -19,6 +19,7 @@
 // read to gate the cursor-following preview card).
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useStoreLanguage } from './storeLanguage';
 import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
@@ -56,10 +57,13 @@ import type {
   CodOrder,
   CodSubmitResult,
 } from './CodQuickOrder';
+import { useCodTurnstileGate } from './CodQuickOrder';
+import { useCheckoutA11y, validateCheckoutFields, type CheckoutA11y } from './checkoutFieldA11y';
 import { CountUp } from './CountUp';
 import { useShippingSettings } from './shippingSettingsContext';
 
 import { SmartStoreImage } from './SmartStoreImage';
+import { useStoreContactNumbers } from '../../lib/storeContact';
 // Tokens — paper-tech / chalk / carbon / signal orange.
 const PAPER = '#F2F1ED';
 const CHALK = '#FAF9F6';
@@ -76,7 +80,6 @@ const ERROR_RED = '#B91C1C';
 // CodQuickOrder does not export it).
 const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية', 'الغربية', 'المنوفية', 'البحيرة', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'مطروح', 'الوادي الجديد', 'شمال سيناء', 'جنوب سيناء'];
 
-const ADMIN_WHATSAPP = '201090678070';
 
 const CATEGORIES = [
   'الكل',
@@ -146,12 +149,15 @@ const emptyFields = (): CodFields => ({
 });
 
 function validateCodFields(f: CodFields): Partial<Record<keyof CodFields, string>> {
-  const errors: Partial<Record<keyof CodFields, string>> = {};
-  if (f.name.trim().length < 2) errors.name = 'اكتب الاسم الكامل';
+  // L3 shared bounds + stricter Egyptian-mobile rule.
+  const errors: Partial<Record<keyof CodFields, string>> = validateCheckoutFields({
+    name: f.name,
+    phone: f.phone,
+    address: f.address,
+  });
   const digits = f.phone.replace(/\D/g, '');
   if (!/^01[0-9]{9}$/.test(digits)) errors.phone = 'رقم موبايل مصري صحيح يبدأ بـ 01 (11 رقم)';
   if (!f.governorate) errors.governorate = 'اختار المحافظة';
-  if (f.address.trim().length < 8) errors.address = 'اكتب العنوان بالتفصيل (شارع ورقم مبنى)';
   return errors;
 }
 
@@ -175,6 +181,8 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
   storeName,
   onBackToHome,
 }) => {
+  const { st } = useStoreLanguage();
+  const { whatsappHref } = useStoreContactNumbers(); // M2: merchant own / demo synthetic
   const fmt = (n: number) => (formatPrice ? formatPrice(n) : `${n} ${currency}`);
   const isDesktop = layout === 'desktop';
   const shipThreshold = freeShipThreshold ?? NAWAH_CONFIG.freeShipThreshold;
@@ -226,6 +234,8 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
   const [drawerSubmitting, setDrawerSubmitting] = useState(false);
   const [drawerError, setDrawerError] = useState<string | null>(null);
   const [drawerReceipt, setDrawerReceipt] = useState<CodReceipt | null>(null);
+  const checkoutA11yRow = useCheckoutA11y();
+  const checkoutA11yDrawer = useCheckoutA11y();
 
   // --- floating preview card --------------------------------------------
   const [previewProduct, setPreviewProduct] = useState<RowData | null>(null);
@@ -636,11 +646,14 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
     };
   };
 
+  // Stage 1 G: COD submit disabled until store_checkout token.
+  const codTurnstileReady = useCodTurnstileGate();
   const submitRowCod = async () => {
     const order = buildCodOrder();
     if (!expandedRow || !order || !codPricing) return;
     const errors = validateCodFields(codFields);
     setCodErrors(errors);
+    checkoutA11yRow.setFieldErrors(errors);
     setCodTouched(true);
     if (Object.keys(errors).length > 0) return;
     setSubmittingCod(true);
@@ -670,6 +683,7 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
     if (cart.length === 0) return;
     const errors = validateCodFields(drawerFields);
     setDrawerErrors(errors);
+    checkoutA11yDrawer.setFieldErrors(errors);
     setDrawerTouched(true);
     if (Object.keys(errors).length > 0) return;
     const lines: CodLineInput[] = cart.map((l, i) => ({
@@ -754,38 +768,48 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
     errors: Partial<Record<keyof CodFields, string>>,
     touched: boolean,
     stacked: boolean,
+    checkoutA11y: CheckoutA11y,
+    onBlurField: (k: 'name' | 'phone' | 'address', v: string) => void,
+    onSubmitForm: () => void,
   ) => {
     const showErr = (k: keyof CodFields) => touched && errors[k];
     return (
-      <div className={stacked ? 'nawah-cod-fields-stacked' : 'nawah-cod-fields'}>
-        <label className="nawah-cod-group" style={{ animationDelay: '120ms' }}>
+      <form
+        noValidate
+        className={stacked ? 'nawah-cod-fields-stacked' : 'nawah-cod-fields'}
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSubmitForm();
+        }}
+      >
+        <label className="nawah-cod-group" style={{ animationDelay: '120ms' }} {...checkoutA11y.labelProps('name')}>
           <span className="nawah-field-label">الاسم الكامل</span>
           <input
             type="text"
-            value={fields.name}
+            value={fields.name} {...checkoutA11y.fieldProps('name', showErr('name') || undefined)} onBlur={(e) => onBlurField('name', e.target.value)}
             onChange={(e) => setFields({ ...fields, name: e.target.value })}
             placeholder="ادخل اسمك بالكامل"
             className="nawah-input"
-            aria-invalid={!!showErr('name')}
           />
-          {showErr('name') && <span className="nawah-field-error">{errors.name}</span>}
+          {showErr('name') && <span id={checkoutA11y.errorId('name')} role="alert" className="nawah-field-error">{errors.name}</span>}
         </label>
-        <label className="nawah-cod-group" style={{ animationDelay: '160ms' }}>
+        <label className="nawah-cod-group" style={{ animationDelay: '160ms' }} {...checkoutA11y.labelProps('phone')}>
           <span className="nawah-field-label">رقم الموبايل / واتساب</span>
           <input
             type="tel"
             dir="ltr"
-            value={fields.phone}
+            value={fields.phone} {...checkoutA11y.fieldProps('phone', showErr('phone') || undefined)} onBlur={(e) => onBlurField('phone', e.target.value)}
             onChange={(e) => setFields({ ...fields, phone: e.target.value })}
             placeholder="01xxxxxxxxx"
             className="nawah-input"
-            aria-invalid={!!showErr('phone')}
           />
-          {showErr('phone') && <span className="nawah-field-error">{errors.phone}</span>}
+          {showErr('phone') && <span id={checkoutA11y.errorId('phone')} role="alert" className="nawah-field-error">{errors.phone}</span>}
         </label>
-        <label className="nawah-cod-group" style={{ animationDelay: '200ms' }}>
+        <label className="nawah-cod-group" style={{ animationDelay: '200ms' }} {...checkoutA11y.labelProps('governorate')}>
           <span className="nawah-field-label">المحافظة</span>
           <SketchSelect
+            id={checkoutA11y.fieldId('governorate')}
+            dataAttributes={{ 'data-checkout-field': 'governorate' }}
             value={fields.governorate}
             onChange={(v) => setFields({ ...fields, governorate: v })}
             options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
@@ -797,24 +821,23 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
           />
           {showErr('governorate') && <span className="nawah-field-error">{errors.governorate}</span>}
         </label>
-        <label className="nawah-cod-group" style={{ animationDelay: '240ms' }}>
+        <label className="nawah-cod-group" style={{ animationDelay: '240ms' }} {...checkoutA11y.labelProps('address')}>
           <span className="nawah-field-label">العنوان بالتفصيل</span>
           <input
             type="text"
-            value={fields.address}
+            value={fields.address} {...checkoutA11y.fieldProps('address', showErr('address') || undefined)} onBlur={(e) => onBlurField('address', e.target.value)}
             onChange={(e) => setFields({ ...fields, address: e.target.value })}
             placeholder="اسم الشارع، رقم المبنى، الشقة"
             className="nawah-input"
-            aria-invalid={!!showErr('address')}
           />
-          {showErr('address') && <span className="nawah-field-error">{errors.address}</span>}
+          {showErr('address') && <span id={checkoutA11y.errorId('address')} role="alert" className="nawah-field-error">{errors.address}</span>}
         </label>
-      </div>
+      </form>
     );
   };
 
   const renderReceipt = (rc: CodReceipt, onClose: () => void) => {
-    const waText = encodeURIComponent(`تأكيد طلب ${rc.orderId} — ${rc.summary} — متجر ${storeName}`);
+    const waText = `تأكيد طلب ${rc.orderId} — ${rc.summary} — متجر ${storeName}`;
     return (
       <div className="nawah-receipt">
         <CheckCircle2 className="nawah-receipt-icon" />
@@ -828,7 +851,7 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
         <p className="nawah-receipt-note">هنتواصل معاك للتأكيد قبل الشحن.</p>
         <a
           className="nawah-receipt-wa"
-          href={`https://wa.me/${ADMIN_WHATSAPP}?text=${waText}`}
+          href={whatsappHref(waText)}
           target="_blank"
           rel="noreferrer"
         >
@@ -971,7 +994,15 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
                   </span>
                 </button>
               </div>
-              {renderCodFields(codFields, setCodFields, codErrors, codTouched, !isDesktop)}
+              {renderCodFields(
+                codFields, setCodFields, codErrors, codTouched, !isDesktop,
+                checkoutA11yRow,
+                (k, v) => {
+                  setCodTouched(true);
+                  setCodErrors((prev) => ({ ...prev, [k]: checkoutA11yRow.validateField(k, v) }));
+                },
+                () => void submitRowCod(),
+              )}
               <div className="nawah-cod-total-row">
                 <span>
                   الإجمالي {pricing && pricing.shipping === 0 ? '— شحن مجاني' : `+ شحن ${fmt(pricing?.shipping ?? 0)}`}:
@@ -985,7 +1016,7 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
                 <button
                   type="button"
                   onClick={submitRowCod}
-                  disabled={submittingCod || !pricing}
+                  disabled={submittingCod || !pricing || !codTurnstileReady}
                   className="nawah-cod-cta"
                   style={{ backgroundColor: accent, color: onAccText }}
                 >
@@ -1026,7 +1057,7 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
             type="button"
             className="nawah-icon-btn"
             onClick={() => setCartOpen(false)}
-            aria-label="إغلاق السلة"
+            aria-label={st('إغلاق السلة')}
           >
             <X className="nawah-icon" />
           </button>
@@ -1084,7 +1115,7 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
                     type="button"
                     className="nawah-icon-btn"
                     onClick={() => onRemoveFromCart(i)}
-                    aria-label="حذف من السلة"
+                    aria-label={st('حذف من السلة')}
                   >
                     <Trash2 className="nawah-icon-sm" />
                   </button>
@@ -1122,14 +1153,22 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
               </div>
             </div>
             <p className="nawah-cart-cod-title">الدفع عند الاستلام — اطلب من السلة مباشرة</p>
-            {renderCodFields(drawerFields, setDrawerFields, drawerErrors, drawerTouched, true)}
+            {renderCodFields(
+              drawerFields, setDrawerFields, drawerErrors, drawerTouched, true,
+              checkoutA11yDrawer,
+              (k, v) => {
+                setDrawerTouched(true);
+                setDrawerErrors((prev) => ({ ...prev, [k]: checkoutA11yDrawer.validateField(k, v) }));
+              },
+              () => void submitDrawerCod(),
+            )}
             {drawerError && <p className="nawah-cod-error">{drawerError}</p>}
             <button
               type="button"
               className="nawah-cod-cta"
               style={{ backgroundColor: accent, color: onAccText }}
               onClick={submitDrawerCod}
-              disabled={drawerSubmitting || cart.length === 0}
+              disabled={drawerSubmitting || cart.length === 0 || !codTurnstileReady}
             >
               {drawerSubmitting
                 ? 'جاري إرسال الطلب...'
@@ -1147,7 +1186,7 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
       <div
         className="nawah-palette-panel"
         role="dialog"
-        aria-label="بحث سريع في الأرشيف"
+        aria-label={st('بحث سريع في الأرشيف')}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="nawah-palette-input-row">
@@ -1509,7 +1548,7 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
               <button
                 type="button"
                 onClick={() => setExpandedId(null)}
-                aria-label="إغلاق المعاينة"
+                aria-label={st('إغلاق المعاينة')}
               >
                 <X className="nawah-icon" />
               </button>
@@ -1526,7 +1565,7 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
                   type="button"
                   className="nawah-m-icon-btn"
                   onClick={() => setMobileSearchOpen(true)}
-                  aria-label="بحث"
+                  aria-label={st('بحث')}
                 >
                   <Search className="nawah-icon" />
                 </button>
@@ -1534,7 +1573,7 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
                   type="button"
                   className="nawah-m-icon-btn"
                   onClick={() => setCartOpen(true)}
-                  aria-label="السلة"
+                  aria-label={st('السلة')}
                 >
                   <ShoppingCart className="nawah-icon" />
                   <span key={pulseKey} className="nawah-m-cart-count">
@@ -1625,7 +1664,7 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
   const renderMobileSearch = () => (
     <>
       <div className="nawah-sheet-backdrop" onClick={() => setMobileSearchOpen(false)} />
-      <div className="nawah-sheet nawah-sheet-open" role="dialog" aria-label="بحث في الأرشيف">
+      <div className="nawah-sheet nawah-sheet-open" role="dialog" aria-label={st('بحث في الأرشيف')}>
         <div className="nawah-sheet-handle" aria-hidden="true" />
         <div className="nawah-palette-input-row">
           <Search className="nawah-icon" />
@@ -1641,7 +1680,7 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
             type="button"
             className="nawah-icon-btn"
             onClick={() => setMobileSearchOpen(false)}
-            aria-label="إغلاق البحث"
+            aria-label={st('إغلاق البحث')}
           >
             <X className="nawah-icon-sm" />
           </button>

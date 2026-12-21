@@ -16,6 +16,8 @@ import type { CartItem, CustomProduct } from '../../types';
 import { deriveActiveCategories, filterByActiveCategory } from '../../lib/activeCategories';
 import type { BundleResult } from '../templateFeatures';
 import type { CodFields, CodOrder, CodSubmitResult } from './CodQuickOrder';
+import { useCodTurnstileGate } from './CodQuickOrder';
+import { useCheckoutA11y } from './checkoutFieldA11y';
 import { StoreLanguagePill, useStoreLanguage, type StoreLanguage } from './storeLanguage';
 import { SketchBadge } from '../footer/SketchBadge';
 import { SketchSelect } from '../ui/SketchSelect';
@@ -210,7 +212,17 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
     setToast(t.added);
     window.setTimeout(() => setToast(''), 2600);
   };
+  // Stage 1 G: COD submit disabled until store_checkout token.
+  const codTurnstileReady = useCodTurnstileGate();
+  const checkoutA11y = useCheckoutA11y();
   const submit = async () => {
+    if (!checkoutA11y.validate(
+      { name: fields.name, phone: fields.phone, address: fields.address },
+      { lang },
+    )) {
+      setError(lang === 'ar' ? 'كمّل الاسم ورقم الموبايل والعنوان.' : 'Complete name, phone and address.');
+      return;
+    }
     if (!fields.name.trim() || !fields.phone.trim() || !fields.address.trim()) {
       setError(lang === 'ar' ? 'كمّل الاسم ورقم الموبايل والعنوان.' : 'Complete name, phone and address.');
       return;
@@ -378,28 +390,40 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
         <div className="flex justify-between"><dt>{t.shipping}</dt><dd className="tabular-nums">{formatPrice(shippingFee)}</dd></div>
         <div className="flex justify-between text-base font-black" style={{ color: INK }}><dt>{t.total}</dt><dd className="tabular-nums">{formatPrice(grandTotal)}</dd></div>
       </dl>
-      <div className="mt-5 grid gap-3">
+      <form
+        noValidate
+        className="mt-5 grid gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void submit();
+        }}
+      >
         {([['name', t.name], ['phone', t.phone], ['address', t.address]] as const).map(([key, label]) => (
-          <label key={key} className="grid gap-1 text-xs font-black" style={{ color: tokens.mutedText }}>
+          <label key={key} className="grid gap-1 text-xs font-black" style={{ color: tokens.mutedText }}
+            {...checkoutA11y.labelProps(key)}>
             {label}
             <input value={fields[key]} onChange={(e) => setFields({ ...fields, [key]: e.target.value })}
-              inputMode={key === 'phone' ? 'tel' : undefined}
+              {...checkoutA11y.fieldProps(key, undefined, { lang })}
               className="mono-focus min-h-11 px-3 text-sm font-bold"
               style={{ background: BG, color: INK, border: `1px solid ${tokens.hairlineStrong}` }} />
+            {checkoutA11y.errorEl(key)}
           </label>
         ))}
-        <label className="grid gap-1 text-xs font-black" style={{ color: tokens.mutedText }}>
+        <label className="grid gap-1 text-xs font-black" style={{ color: tokens.mutedText }}
+          {...checkoutA11y.labelProps('governorate')}>
           {t.gov}
-          <SketchSelect value={fields.governorate} onChange={(v) => setFields({ ...fields, governorate: v })}
+          <SketchSelect id={checkoutA11y.fieldId('governorate')}
+            dataAttributes={{ 'data-checkout-field': 'governorate' }}
+            value={fields.governorate} onChange={(v) => setFields({ ...fields, governorate: v })}
             options={EGYPT_GOVERNORATES.map((g) => ({ value: g, label: g }))} aria-label={t.gov} theme="dark" />
         </label>
         {error ? <p role="alert" className="text-sm font-black" style={{ color: tokens.accentText }}>{error}</p> : null}
-        <button type="button" disabled={sending} onClick={submit}
+        <button type="submit" disabled={sending || !codTurnstileReady}
           className="mono-tap mono-focus w-full px-5 text-sm font-black tracking-wide disabled:opacity-60"
           style={{ background: tokens.accentStrong, color: tokens.accentInk, clipPath: 'polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)' }}>
           {sending ? t.sending : t.checkout}
         </button>
-      </div>
+      </form>
     </div>
   );
 

@@ -30,6 +30,7 @@ import { templateDisplayName } from '../studioDataLite';
 import { playClick } from '../../utils/soundEffects';
 import { compressReceiptImage, isImageFile } from '../../utils/compress-receipt';
 import { supabase } from '../../lib/supabase';
+import { usePlatformPaymentSettings } from '../../lib/platformPaymentSettings';
 import { safeLocalSet } from '../../lib/safe';
 import { startVisibilityPoll } from '../../lib/visibilityPoll';
 import { TurnstileWidget } from '../security/TurnstileWidget';
@@ -182,9 +183,10 @@ export const ResendOrderButton: React.FC<{
     Math.ceil(resendCooldownLeftMs(entry) / 1000),
   );
   const receiptInputRef = useRef<HTMLInputElement | null>(null);
-  // Module 1 Turnstile (order_resend).
+  // Stage 1 Turnstile (order_resend), fail-closed.
   const turnstileTokenRef = useRef<string | null>(null);
   const turnstileResetRef = useRef<(() => void) | null>(null);
+  const [turnstileReady, setTurnstileReady] = useState(false);
 
   useEffect(() => {
     if (cooldownSec <= 0) return;
@@ -278,6 +280,7 @@ export const ResendOrderButton: React.FC<{
         });
       }
     } catch (err) {
+      turnstileResetRef.current?.();
       const detail =
         err instanceof Error && 'detail' in err
           ? String((err as Error & { detail?: string }).detail ?? '')
@@ -345,6 +348,7 @@ export const ResendOrderButton: React.FC<{
         action="order_resend"
         onToken={(token) => {
           turnstileTokenRef.current = token;
+          setTurnstileReady(Boolean(token));
         }}
         resetRef={turnstileResetRef}
         theme={isDarkMode ? 'dark' : 'light'}
@@ -353,7 +357,7 @@ export const ResendOrderButton: React.FC<{
       />
       <button
         type="button"
-        disabled={busy || cooling}
+        disabled={busy || cooling || !turnstileReady}
         onClick={handleClick}
         aria-live="polite"
         className={`w-full flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-[11px] font-black transition-colors ${
@@ -424,10 +428,16 @@ export const MyStoreCard: React.FC<MyStoreCardProps> = ({
   onOpenPortal,
   onChanged,
 }) => {
+  const platformPayment = usePlatformPaymentSettings();
   const [copied, setCopied] = useState(false);
   const [receiptBusy, setReceiptBusy] = useState(false);
   const [receiptNote, setReceiptNote] = useState<{ ok: boolean; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  // Stage 1 Turnstile (receipt_upload) for the rejected-receipt
+  // re-upload mint, fail-closed.
+  const receiptTurnstileTokenRef = useRef<string | null>(null);
+  const receiptTurnstileResetRef = useRef<(() => void) | null>(null);
+  const [receiptTurnstileReady, setReceiptTurnstileReady] = useState(false);
 
   const templateEn = entryTemplateNameEn(entry);
   const planAr = entryPlanLabelAr(entry);
@@ -444,9 +454,19 @@ export const MyStoreCard: React.FC<MyStoreCardProps> = ({
 
   const handleReceiptFile = async (file: File | undefined) => {
     if (!file || receiptBusy) return;
+    if (turnstileLocalBlock('receipt_upload', receiptTurnstileTokenRef.current)) {
+      setReceiptNote({ ok: false, text: TURNSTILE_WAIT_AR });
+      return;
+    }
     setReceiptBusy(true);
     setReceiptNote(null);
-    const result = await resubmitReceipt(entry, file, templateEn);
+    const result = await resubmitReceipt(
+      entry,
+      file,
+      templateEn,
+      receiptTurnstileTokenRef.current ?? undefined,
+    );
+    receiptTurnstileResetRef.current?.();
     setReceiptBusy(false);
     if (result.ok) {
       setReceiptNote({
@@ -517,7 +537,7 @@ export const MyStoreCard: React.FC<MyStoreCardProps> = ({
               <span />
             )}
             <a
-              href={whatsappReminderLink(entry)}
+              href={whatsappReminderLink(entry, platformPayment.settings?.whatsappNumber)}
               target="_blank"
               rel="noreferrer"
               onClick={() => playClick()}
@@ -602,10 +622,21 @@ export const MyStoreCard: React.FC<MyStoreCardProps> = ({
               e.target.value = '';
             }}
           />
+          <TurnstileWidget
+            action="receipt_upload"
+            onToken={(token) => {
+              receiptTurnstileTokenRef.current = token;
+              setReceiptTurnstileReady(Boolean(token));
+            }}
+            resetRef={receiptTurnstileResetRef}
+            theme={isDarkMode ? 'dark' : 'light'}
+            language="ar"
+            className="flex justify-center"
+          />
           <div className="grid grid-cols-2 gap-1.5">
             <button
               type="button"
-              disabled={receiptBusy}
+              disabled={receiptBusy || !receiptTurnstileReady}
               onClick={() => {
                 playClick();
                 fileRef.current?.click();
@@ -620,7 +651,7 @@ export const MyStoreCard: React.FC<MyStoreCardProps> = ({
               {receiptBusy ? 'جاري الرفع...' : 'رفع صورة إيصال جديدة وإعادة الإرسال'}
             </button>
             <a
-              href={whatsappReminderLink(entry)}
+              href={whatsappReminderLink(entry, platformPayment.settings?.whatsappNumber)}
               target="_blank"
               rel="noreferrer"
               onClick={() => playClick()}
@@ -669,7 +700,9 @@ export const PendingStatusScreen: React.FC<PendingStatusScreenProps> = ({
   onRefresh,
   onOpenPortal,
   onChanged,
-}) => (
+}) => {
+  const platformPayment = usePlatformPaymentSettings();
+  return (
   <div
     className={`p-6 sm:p-8 rounded-3xl border-2 shadow-2xl space-y-5 text-start ${
       isDarkMode
@@ -713,7 +746,7 @@ export const PendingStatusScreen: React.FC<PendingStatusScreenProps> = ({
     </button>
     {entries[0] && (
       <a
-        href={whatsappReminderLink(entries[0])}
+        href={whatsappReminderLink(entries[0], platformPayment.settings?.whatsappNumber)}
         target="_blank"
         rel="noreferrer"
         onClick={() => playClick()}
@@ -726,4 +759,5 @@ export const PendingStatusScreen: React.FC<PendingStatusScreenProps> = ({
       </a>
     )}
   </div>
-);
+  );
+};

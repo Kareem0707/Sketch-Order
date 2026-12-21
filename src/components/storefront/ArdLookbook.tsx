@@ -7,8 +7,8 @@
 // stays live beside the checkout. Mobile: swipeable room page on top,
 // piece card below, checkout in a bottom sheet.
 //
-// PAYMENT (HARD): no InstaPay handles, no placeholder zero numbers. Only the real
-// numbers below. Prepaid (InstaPay / Vodafone Cash) = −5% via
+// PAYMENT (HARD): no InstaPay handles. Numbers via
+// useStoreContactNumbers() — merchant own live, synthetic demo (M2). Prepaid (InstaPay / Vodafone Cash) = −5% via
 // prepaidPrice(). The tenant order always records paymentMethod
 // 'cash_on_delivery' (parent handles it); the prepaid choice + savings
 // are recorded in the order's discountNote. The receipt comes via
@@ -23,6 +23,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { useStoreLanguage } from './storeLanguage';
 import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
@@ -43,9 +44,12 @@ import type {
   CodOrder,
   CodSubmitResult,
 } from './CodQuickOrder';
+import { useCodTurnstileGate } from './CodQuickOrder';
+import { useCheckoutA11y } from './checkoutFieldA11y';
 import { CountUp } from './CountUp';
 
 import { SmartStoreImage } from './SmartStoreImage';
+import { useStoreContactNumbers } from '../../lib/storeContact';
 export interface ArdLookbookProps {
   products: CustomProduct[];
   currency: string;
@@ -70,9 +74,6 @@ export interface ArdLookbookProps {
 // Governorates copied verbatim from CodQuickOrder (not exported there).
 const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية', 'الغربية', 'المنوفية', 'البحيرة', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'مطروح', 'الوادي الجديد', 'شمال سيناء', 'جنوب سيناء'];
 
-const VODAFONE_CASH_NUMBER = '01090678070';
-const INSTAPAY_NUMBER = '01116610361';
-const WHATSAPP_NUMBER = '201090678070';
 
 const INK = '#19222B';
 const TERRA = '#B85233';
@@ -416,6 +417,7 @@ const CheckoutPanel: React.FC<CheckoutPanelProps> = ({
   onBackToModeA,
   onDone,
 }) => {
+  const { instapayNumber: INSTAPAY_NUMBER, vodafoneCashNumber: VODAFONE_CASH_NUMBER, whatsappHref } = useStoreContactNumbers(); // M2: merchant own / demo synthetic
   const [pay, setPay] = useState<'cod' | 'prepaid'>('cod');
   const [prepaidMethod, setPrepaidMethod] = useState<'instapay' | 'vodafone'>(
     'instapay',
@@ -451,10 +453,14 @@ const CheckoutPanel: React.FC<CheckoutPanelProps> = ({
     window.setTimeout(() => setCopied(false), 1600);
   };
 
+  // Stage 1 G: COD submit disabled until store_checkout token.
+  const codTurnstileReady = useCodTurnstileGate();
+  const checkoutA11y = useCheckoutA11y();
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
     const digits = phone.replace(/\D/g, '');
+    if (!checkoutA11y.validate({ name, phone, address })) return;
     if (!name.trim() || !address.trim() || digits.length < 10) {
       setError('من فضلك أكمل الاسم والعنوان، ورقم موبايل صحيح (10 أرقام على الأقل)');
       return;
@@ -519,7 +525,7 @@ const CheckoutPanel: React.FC<CheckoutPanelProps> = ({
         </p>
         <a
           className="ard-cert-wa"
-          href={`https://wa.me/${WHATSAPP_NUMBER}`}
+          href={whatsappHref()}
           target="_blank"
           rel="noreferrer"
         >
@@ -534,7 +540,7 @@ const CheckoutPanel: React.FC<CheckoutPanelProps> = ({
   }
 
   return (
-    <form className="ard-check" onSubmit={submit}>
+    <form noValidate className="ard-check" onSubmit={submit}>
       <div className="ard-check-top">
         <p className="ard-check-title">إتمام الطلب — {piece.name}</p>
         <button type="button" className="ard-return" onClick={onBackToModeA}>
@@ -654,30 +660,32 @@ const CheckoutPanel: React.FC<CheckoutPanelProps> = ({
       </div>
 
       <div className="ard-form-grid">
-        <label className="ard-field">
+        <label className="ard-field" {...checkoutA11y.labelProps('name')}>
           الاسم بالكامل
           <input
             className="ard-input"
             type="text"
-            value={name}
+            value={name} {...checkoutA11y.fieldProps('name')}
             onChange={(e) => setName(e.target.value)}
             placeholder="ادخل اسمك بالكامل"
           />
+          {checkoutA11y.errorEl('name')}
         </label>
-        <label className="ard-field">
+        <label className="ard-field" {...checkoutA11y.labelProps('phone')}>
           رقم الموبايل (واتساب)
           <input
             className="ard-input"
             type="tel"
             dir="ltr"
-            value={phone}
+            value={phone} {...checkoutA11y.fieldProps('phone')}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="01xxxxxxxxx"
           />
+          {checkoutA11y.errorEl('phone')}
         </label>
-        <label className="ard-field">
+        <label className="ard-field" {...checkoutA11y.labelProps('governorate')}>
           المحافظة
-          <SketchSelect
+          <SketchSelect id={checkoutA11y.fieldId('governorate')} dataAttributes={{ 'data-checkout-field': 'governorate' }}
             value={governorate}
             onChange={(v) => setGovernorate(v)}
             options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
@@ -688,15 +696,16 @@ const CheckoutPanel: React.FC<CheckoutPanelProps> = ({
             className="ard-input"
           />
         </label>
-        <label className="ard-field">
+        <label className="ard-field" {...checkoutA11y.labelProps('address')}>
           العنوان بالتفصيل
           <input
             className="ard-input"
             type="text"
-            value={address}
+            value={address} {...checkoutA11y.fieldProps('address')}
             onChange={(e) => setAddress(e.target.value)}
             placeholder="اسم الشارع، رقم المبنى، الشقة"
           />
+          {checkoutA11y.errorEl('address')}
         </label>
       </div>
 
@@ -706,7 +715,7 @@ const CheckoutPanel: React.FC<CheckoutPanelProps> = ({
         type="submit"
         className="ard-submit"
         style={{ backgroundColor: accent, color: onAccText }}
-        disabled={submitting}
+        disabled={submitting || !codTurnstileReady}
       >
         {submitting
           ? 'جاري إرسال الطلب...'
@@ -737,6 +746,7 @@ export const ArdLookbook: React.FC<ArdLookbookProps> = ({
   storeName,
   onBackToHome,
 }) => {
+  const { st } = useStoreLanguage();
   // Spread 01 defaults to the LUNA table (hotspot 02 = ard-1).
   const [spreadIdx, setSpreadIdx] = useState(0);
   const [activeIdx, setActiveIdx] = useState(1);
@@ -968,7 +978,7 @@ export const ArdLookbook: React.FC<ArdLookbookProps> = ({
             type="button"
             className="ard-bag"
             onClick={openBagCheckout}
-            aria-label="السلة وإتمام الطلب"
+            aria-label={st('السلة وإتمام الطلب')}
           >
             <ShoppingBag size={15} />
             <span className="ard-bag-count">{cartCount}</span>
@@ -1041,7 +1051,7 @@ export const ArdLookbook: React.FC<ArdLookbookProps> = ({
                 <button
                   type="button"
                   onClick={() => setSheetOpen(false)}
-                  aria-label="إغلاق"
+                  aria-label={st('إغلاق')}
                 >
                   <X size={16} />
                 </button>
@@ -1086,7 +1096,7 @@ export const ArdLookbook: React.FC<ArdLookbookProps> = ({
           type="button"
           className="ard-bag"
           onClick={openBagCheckout}
-          aria-label="السلة وإتمام الطلب"
+          aria-label={st('السلة وإتمام الطلب')}
         >
           <ShoppingBag size={15} />
           السلة

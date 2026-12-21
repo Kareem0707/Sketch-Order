@@ -11,12 +11,12 @@
 // paymentMethod 'cash_on_delivery' (handleCodSubmit in
 // TenantLiveStore.tsx). A prepaid choice (InstaPay / Vodafone Cash,
 // −5% via prepaidPrice()) is recorded in `notes` via discountNote,
-// and the receipt comes via WhatsApp after confirmation. No placeholder
-// payment handles or numbers are used anywhere — only the real numbers
-// below. Images come only from props.products (no external
+// and the receipt comes via WhatsApp after confirmation. Numbers
+// via useStoreContactNumbers() — merchant own live, synthetic demo (M2). Images come only from props.products (no external
 // URLs, no women's photos — supplement tubs / gear only).
 
 import React, { useMemo, useState } from 'react';
+import { useStoreLanguage } from './storeLanguage';
 import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
@@ -45,8 +45,11 @@ import type {
   CodOrder,
   CodSubmitResult,
 } from './CodQuickOrder';
+import { useCodTurnstileGate } from './CodQuickOrder';
+import { useCheckoutA11y } from './checkoutFieldA11y';
 
 import { SmartStoreImage } from './SmartStoreImage';
+import { useStoreContactNumbers } from '../../lib/storeContact';
 export interface VoltLabStackProps {
   products: CustomProduct[];
   currency: string;
@@ -71,9 +74,6 @@ export interface VoltLabStackProps {
 // Governorates copied verbatim from CodQuickOrder (not exported there).
 const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية', 'الغربية', 'المنوفية', 'البحيرة', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'مطروح', 'الوادي الجديد', 'شمال سيناء', 'جنوب سيناء'];
 
-const VODAFONE_CASH_NUMBER = '01090678070';
-const INSTAPAY_NUMBER = '01116610361';
-const WHATSAPP_NUMBER = '201090678070';
 
 // VOLT (the world accent) is bound per-render from the accent prop
 // inside the component, so a merchant accent change recolours the
@@ -120,6 +120,8 @@ export const VoltLabStack: React.FC<VoltLabStackProps> = ({
   storeName,
   onBackToHome,
 }) => {
+  const { st } = useStoreLanguage();
+  const { instapayNumber: INSTAPAY_NUMBER, vodafoneCashNumber: VODAFONE_CASH_NUMBER, whatsappHref } = useStoreContactNumbers(); // M2: merchant own / demo synthetic
   const isMobile = layout === 'mobile';
   const VOLT = accent;
   const goals = VOLTLAB_CONFIG.goals;
@@ -272,10 +274,14 @@ export const VoltLabStack: React.FC<VoltLabStackProps> = ({
     return parts.join(' • ');
   }, [includedCount, goal.stackSave, liveSave, duration, payment, prepaidMethod, prepaidSave]);
 
+  // Stage 1 G: COD submit disabled until store_checkout token.
+  const codTurnstileReady = useCodTurnstileGate();
+  const checkoutA11y = useCheckoutA11y();
   const submitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting || includedCount === 0) return;
     const digits = phone.replace(/\D/g, '');
+    if (!checkoutA11y.validate({ name, phone, address })) return;
     if (!name.trim() || !address.trim() || digits.length < 10) {
       setFormError('أكمل الاسم ورقم موبايل صحيح (10 أرقام على الأقل) والعنوان');
       return;
@@ -1013,9 +1019,7 @@ export const VoltLabStack: React.FC<VoltLabStackProps> = ({
                 </div>
 
                 <a
-                  href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
-                    `مرحباً، أنا صاحب الطلب ${doneId} — ستاك ${goal.labelAr} من ${storeName}. أريد متابعة مع الكوتش.`,
-                  )}`}
+                  href={whatsappHref(`مرحباً، أنا صاحب الطلب ${doneId} — ستاك ${goal.labelAr} من ${storeName}. أريد متابعة مع الكوتش.`)}
                   target="_blank"
                   rel="noreferrer"
                   style={{
@@ -1057,7 +1061,7 @@ export const VoltLabStack: React.FC<VoltLabStackProps> = ({
               </div>
             ) : (
               /* ---- Checkout form ---- */
-              <form onSubmit={submitOrder}>
+              <form noValidate onSubmit={submitOrder}>
                 <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <h3 style={{ margin: 0, fontSize: isMobile ? 17 : 19, fontWeight: 900 }}>
@@ -1087,7 +1091,7 @@ export const VoltLabStack: React.FC<VoltLabStackProps> = ({
                   <button
                     type="button"
                     onClick={closeDrawer}
-                    aria-label="إغلاق"
+                    aria-label={st('إغلاق')}
                     style={{
                       background: 'rgba(255,255,255,0.08)',
                       border: '1px solid rgba(255,255,255,0.15)',
@@ -1302,30 +1306,32 @@ export const VoltLabStack: React.FC<VoltLabStackProps> = ({
                     marginTop: 14,
                   }}
                 >
-                  <label>
+                  <label {...checkoutA11y.labelProps('name')}>
                     <span style={labelStyle}>الاسم بالكامل</span>
                     <input
                       type="text"
-                      value={name}
+                      value={name} {...checkoutA11y.fieldProps('name')}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="ادخل اسمك بالكامل"
                       style={inputStyle}
                     />
+                    {checkoutA11y.errorEl('name')}
                   </label>
-                  <label>
+                  <label {...checkoutA11y.labelProps('phone')}>
                     <span style={labelStyle}>رقم الموبايل (واتساب)</span>
                     <input
                       type="tel"
                       dir="ltr"
-                      value={phone}
+                      value={phone} {...checkoutA11y.fieldProps('phone')}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="01xxxxxxxxx"
                       style={{ ...inputStyle, textAlign: 'left' }}
                     />
+                    {checkoutA11y.errorEl('phone')}
                   </label>
-                  <label>
+                  <label {...checkoutA11y.labelProps('governorate')}>
                     <span style={labelStyle}>المحافظة</span>
-                    <SketchSelect
+                    <SketchSelect id={checkoutA11y.fieldId('governorate')} dataAttributes={{ 'data-checkout-field': 'governorate' }}
                       value={governorate}
                       onChange={(v) => setGovernorate(v)}
                       options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
@@ -1336,15 +1342,16 @@ export const VoltLabStack: React.FC<VoltLabStackProps> = ({
                       triggerStyle={{ ...inputStyle, background: SURFACE }}
                     />
                   </label>
-                  <label>
+                  <label {...checkoutA11y.labelProps('address')}>
                     <span style={labelStyle}>العنوان بالتفصيل</span>
                     <input
                       type="text"
-                      value={address}
+                      value={address} {...checkoutA11y.fieldProps('address')}
                       onChange={(e) => setAddress(e.target.value)}
                       placeholder="اسم الشارع، رقم المبنى، الشقة"
                       style={inputStyle}
                     />
+                    {checkoutA11y.errorEl('address')}
                   </label>
                 </div>
 
@@ -1356,7 +1363,7 @@ export const VoltLabStack: React.FC<VoltLabStackProps> = ({
 
                 <button
                   type="submit"
-                  disabled={submitting || includedCount === 0}
+                  disabled={submitting || includedCount === 0 || !codTurnstileReady}
                   className="voltlab-btn"
                   style={{
                     width: '100%',

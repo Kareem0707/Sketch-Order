@@ -21,6 +21,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { useStoreLanguage } from './storeLanguage';
 import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import type { CSSProperties } from 'react';
@@ -58,6 +59,8 @@ import type {
   CodOrder,
   CodSubmitResult,
 } from './CodQuickOrder';
+import { useCodTurnstileGate } from './CodQuickOrder';
+import { useCheckoutA11y, validateCheckoutFields } from './checkoutFieldA11y';
 import { CountUp } from './CountUp';
 import { useShippingSettings } from './shippingSettingsContext';
 
@@ -142,6 +145,7 @@ export const DiyaDualTrack: React.FC<DiyaDualTrackProps> = ({
   storeName,
   onBackToHome,
 }) => {
+  const { st } = useStoreLanguage();
   const fmt = (n: number) => formatPrice(n);
   const freeShipAt = freeShipThreshold ?? DIYA_CONFIG.freeShipThreshold;
 
@@ -451,7 +455,7 @@ export const DiyaDualTrack: React.FC<DiyaDualTrackProps> = ({
     <div
       className="diya-search-overlay"
       role="dialog"
-      aria-label="بحث في القطع"
+      aria-label={st('بحث في القطع')}
       onClick={() => setSearchOpen(false)}
     >
       <div
@@ -465,10 +469,10 @@ export const DiyaDualTrack: React.FC<DiyaDualTrackProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="ابحث عن نجفة، أباجورة، أبليك…"
-            aria-label="ابحث في القطع"
+            aria-label={st('ابحث في القطع')}
           />
           <kbd>⌘K</kbd>
-          <button type="button" onClick={() => setSearchOpen(false)} aria-label="إغلاق البحث">
+          <button type="button" onClick={() => setSearchOpen(false)} aria-label={st('إغلاق البحث')}>
             <X className="diya-ic" />
           </button>
         </div>
@@ -530,7 +534,7 @@ export const DiyaDualTrack: React.FC<DiyaDualTrackProps> = ({
               setSearchOpen(true);
               setRailTab('search');
             }}
-            aria-label="بحث"
+            aria-label={st('بحث')}
             className="diya-m-icon-btn"
           >
             <Search className="diya-ic" />
@@ -538,7 +542,7 @@ export const DiyaDualTrack: React.FC<DiyaDualTrackProps> = ({
           <button
             type="button"
             onClick={openCart}
-            aria-label="السلة"
+            aria-label={st('السلة')}
             className={`diya-m-cart-pill ${bounce ? 'diya-bounce' : ''}`}
             style={{ backgroundColor: accent, color: onAccText }}
           >
@@ -769,7 +773,7 @@ export const DiyaDualTrack: React.FC<DiyaDualTrackProps> = ({
             className={`diya-rail-cart ${bounce ? 'diya-bounce' : ''}`}
             style={{ backgroundColor: accent, color: onAccText }}
             onClick={openCart}
-            aria-label={`السلة — ${cartQty} قطعة`}
+            aria-label={`${st('السلة')} — ${cartQty} ${st('قطعة')}`}
           >
             <ShoppingBag className="diya-ic" />
             <span>[{cartCountLabel}]</span>
@@ -1357,6 +1361,7 @@ const CodPanel: React.FC<{
   const [area, setArea] = useState('');
   const [address, setAddress] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const checkoutA11y = useCheckoutA11y();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -1401,17 +1406,20 @@ const CodPanel: React.FC<{
   }, [qtyIdx, product, kelvin, freeShipThreshold, governorate, merchantSettings]);
 
   const validate = (): boolean => {
-    const next: Record<string, string> = {};
-    if (name.trim().length < 2) next.name = 'من فضلك ادخل الاسم الكامل';
+    // L3 shared bounds + Diya's stricter Egyptian-mobile rule.
+    const next: Record<string, string> = {
+      ...validateCheckoutFields({ name, phone, area, address }),
+    } as Record<string, string>;
     const digits = phone.replace(/[\s-]/g, '');
     if (!/^01[0-9]{9}$/.test(digits))
       next.phone = 'رقم الموبايل لازم يبدأ بـ 01 ويكون 11 رقم';
-    if (area.trim().length < 2) next.area = 'ادخل اسم المنطقة / الحي';
-    if (address.trim().length < 5) next.address = 'ادخل العنوان بالتفصيل';
     setErrors(next);
+    checkoutA11y.setFieldErrors(next);
     return Object.keys(next).length === 0;
   };
 
+  // Stage 1 G: COD submit disabled until store_checkout token.
+  const codTurnstileReady = useCodTurnstileGate();
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting || !validate()) return;
@@ -1536,36 +1544,36 @@ const CodPanel: React.FC<{
       </div>
 
       <div className="diya-form-grid">
-        <label className="diya-field">
+        <label className="diya-field" {...checkoutA11y.labelProps('name')}>
           الاسم الكامل
           <input
             type="text"
-            value={name}
+            value={name} {...checkoutA11y.fieldProps('name', errors.name || undefined)} onBlur={(e) => setErrors((p) => ({ ...p, name: checkoutA11y.validateField('name', e.target.value) ?? '' }))}
             onChange={(e) => {
               setName(e.target.value);
               if (errors.name) setErrors((p) => ({ ...p, name: '' }));
             }}
             placeholder="ادخل اسمك بالكامل"
           />
-          {errors.name && <small className="diya-field-err">{errors.name}</small>}
+          {errors.name && <small id={checkoutA11y.errorId('name')} role="alert" className="diya-field-err">{errors.name}</small>}
         </label>
-        <label className="diya-field">
+        <label className="diya-field" {...checkoutA11y.labelProps('phone')}>
           رقم الموبايل / واتساب
           <input
             type="tel"
             dir="ltr"
-            value={phone}
+            value={phone} {...checkoutA11y.fieldProps('phone', errors.phone || undefined)} onBlur={(e) => setErrors((p) => ({ ...p, phone: checkoutA11y.validateField('phone', e.target.value) ?? '' }))}
             onChange={(e) => {
               setPhone(e.target.value);
               if (errors.phone) setErrors((p) => ({ ...p, phone: '' }));
             }}
             placeholder="01xxxxxxxxx"
           />
-          {errors.phone && <small className="diya-field-err">{errors.phone}</small>}
+          {errors.phone && <small id={checkoutA11y.errorId('phone')} role="alert" className="diya-field-err">{errors.phone}</small>}
         </label>
-        <label className="diya-field">
+        <label className="diya-field" {...checkoutA11y.labelProps('governorate')}>
           المحافظة
-          <SketchSelect
+          <SketchSelect id={checkoutA11y.fieldId('governorate')} dataAttributes={{ 'data-checkout-field': 'governorate' }}
             value={governorate}
             onChange={(v) => setGovernorate(v)}
             options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
@@ -1575,31 +1583,31 @@ const CodPanel: React.FC<{
             accentColor={accent}
           />
         </label>
-        <label className="diya-field">
+        <label className="diya-field" {...checkoutA11y.labelProps('area')}>
           المنطقة / الحي
           <input
             type="text"
-            value={area}
+            value={area} {...checkoutA11y.fieldProps('area', errors.area || undefined)} onBlur={(e) => setErrors((p) => ({ ...p, area: checkoutA11y.validateField('area', e.target.value) ?? '' }))}
             onChange={(e) => {
               setArea(e.target.value);
               if (errors.area) setErrors((p) => ({ ...p, area: '' }));
             }}
             placeholder="مثال: مدينة نصر، الحي الثامن"
           />
-          {errors.area && <small className="diya-field-err">{errors.area}</small>}
+          {errors.area && <small id={checkoutA11y.errorId('area')} role="alert" className="diya-field-err">{errors.area}</small>}
         </label>
-        <label className="diya-field diya-field-wide">
+        <label className="diya-field diya-field-wide" {...checkoutA11y.labelProps('address')}>
           العنوان بالتفصيل
           <input
             type="text"
-            value={address}
+            value={address} {...checkoutA11y.fieldProps('address', errors.address || undefined)} onBlur={(e) => setErrors((p) => ({ ...p, address: checkoutA11y.validateField('address', e.target.value) ?? '' }))}
             onChange={(e) => {
               setAddress(e.target.value);
               if (errors.address) setErrors((p) => ({ ...p, address: '' }));
             }}
             placeholder="اسم الشارع، رقم المبنى، الشقة"
           />
-          {errors.address && <small className="diya-field-err">{errors.address}</small>}
+          {errors.address && <small id={checkoutA11y.errorId('address')} role="alert" className="diya-field-err">{errors.address}</small>}
         </label>
       </div>
 
@@ -1631,7 +1639,7 @@ const CodPanel: React.FC<{
         type="submit"
         className="diya-cta diya-sticky-cta"
         style={{ backgroundColor: accent, color: onAccText }}
-        disabled={submitting}
+        disabled={submitting || !codTurnstileReady}
       >
         {submitting
           ? 'جاري إرسال الطلب...'

@@ -17,6 +17,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { useStoreLanguage } from './storeLanguage';
 import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
@@ -51,10 +52,13 @@ import type {
   CodOrder,
   CodSubmitResult,
 } from './CodQuickOrder';
+import { useCodTurnstileGate } from './CodQuickOrder';
+import { useCheckoutA11y } from './checkoutFieldA11y';
 import { CountUp } from './CountUp';
 import { useShippingSettings } from './shippingSettingsContext';
 
 import { SmartStoreImage } from './SmartStoreImage';
+import { useStoreContactNumbers } from '../../lib/storeContact';
 export interface SafoCanvasProps {
   products: CustomProduct[];
   currency: string;
@@ -151,15 +155,17 @@ const SafoCodForm: React.FC<SafoCodFormProps> = ({
   governorate,
   onGovernorateChange: setGovernorate,
 }) => {
+  const { whatsappHref } = useStoreContactNumbers(); // M2: merchant own / demo synthetic
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [doneId, setDoneId] = useState<string | null>(null);
+  const checkoutA11y = useCheckoutA11y();
 
   if (doneId) {
-    const waText = encodeURIComponent(`طلب جديد ${doneId} — ${storeName} — صَفو`);
+    const waText = `طلب جديد ${doneId} — ${storeName} — صَفو`;
     return (
       <div className="safo-receipt">
         <CheckCircle2 className="safo-receipt-icon" style={{ color: EMERALD }} />
@@ -169,7 +175,7 @@ const SafoCodForm: React.FC<SafoCodFormProps> = ({
         {discountNote && <p className="safo-receipt-line">{discountNote}</p>}
         <a
           className="safo-wa-link"
-          href={`https://wa.me/201090678070?text=${waText}`}
+          href={whatsappHref(waText)}
           target="_blank"
           rel="noreferrer"
         >
@@ -182,9 +188,12 @@ const SafoCodForm: React.FC<SafoCodFormProps> = ({
     );
   }
 
+  // Stage 1 G: COD submit disabled until store_checkout token.
+  const codTurnstileReady = useCodTurnstileGate();
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
+    if (!checkoutA11y.validate({ name, phone, address })) return;
     if (name.trim().length < 2) {
       setError('من فضلك اكتب الاسم الكامل');
       return;
@@ -214,33 +223,35 @@ const SafoCodForm: React.FC<SafoCodFormProps> = ({
   };
 
   return (
-    <form onSubmit={submit} className="safo-cod">
+    <form noValidate onSubmit={submit} className="safo-cod">
       <p className="safo-cod-title">اطلب فوراً — الدفع عند الاستلام</p>
       <div className="safo-cod-grid">
-        <label className="safo-field">
+        <label className="safo-field" {...checkoutA11y.labelProps('name')}>
           الاسم الكامل
           <input
             type="text"
             required
-            value={name}
+            value={name} {...checkoutA11y.fieldProps('name')}
             onChange={(e) => setName(e.target.value)}
             placeholder="ادخل اسمك بالكامل"
           />
+          {checkoutA11y.errorEl('name')}
         </label>
-        <label className="safo-field">
+        <label className="safo-field" {...checkoutA11y.labelProps('phone')}>
           رقم الموبايل / واتساب
           <input
             type="tel"
             required
-            value={phone}
+            value={phone} {...checkoutA11y.fieldProps('phone')}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="01xxxxxxxxx"
             dir="ltr"
           />
+          {checkoutA11y.errorEl('phone')}
         </label>
-        <label className="safo-field">
+        <label className="safo-field" {...checkoutA11y.labelProps('governorate')}>
           المحافظة
-          <SketchSelect
+          <SketchSelect id={checkoutA11y.fieldId('governorate')} dataAttributes={{ 'data-checkout-field': 'governorate' }}
             value={governorate}
             onChange={(v) => setGovernorate(v)}
             options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
@@ -250,15 +261,16 @@ const SafoCodForm: React.FC<SafoCodFormProps> = ({
             accentColor={accent}
           />
         </label>
-        <label className="safo-field">
+        <label className="safo-field" {...checkoutA11y.labelProps('address')}>
           العنوان بالتفصيل
           <input
             type="text"
             required
-            value={address}
+            value={address} {...checkoutA11y.fieldProps('address')}
             onChange={(e) => setAddress(e.target.value)}
             placeholder="اسم الشارع، رقم المبنى، الشقة"
           />
+          {checkoutA11y.errorEl('address')}
         </label>
       </div>
       <div className="safo-cod-total">
@@ -268,7 +280,7 @@ const SafoCodForm: React.FC<SafoCodFormProps> = ({
       {error && <p className="safo-error">{error}</p>}
       <button
         type="submit"
-        disabled={submitting || lines.length === 0}
+        disabled={submitting || lines.length === 0 || !codTurnstileReady}
         className="safo-cta"
         style={{ backgroundColor: accent || EMERALD, color: onAccText }}
       >
@@ -306,6 +318,7 @@ export const SafoCanvas: React.FC<SafoCanvasProps> = ({
   storeName,
   onBackToHome,
 }) => {
+  const { st } = useStoreLanguage();
   const isMobile = layout === 'mobile';
   const minZoom = isMobile ? 0.75 : 0.65;
   const maxZoom = isMobile ? 1.45 : 1.75;
@@ -1507,7 +1520,7 @@ export const SafoCanvas: React.FC<SafoCanvasProps> = ({
             <button
               type="button"
               className="safo-pill"
-              aria-label="بحث"
+              aria-label={st('بحث')}
               onClick={() => {
                 setSpotQuery('');
                 setSpotlightOpen(true);
@@ -1730,7 +1743,7 @@ export const SafoCanvas: React.FC<SafoCanvasProps> = ({
             <span className="safo-panel-path">
               {active ? `${clusterOf(active, posOf(active.id)).id} // ${clusterOf(active, posOf(active.id)).nameAr}` : 'صَفو // SAFO'}
             </span>
-            <button type="button" className="safo-icon-btn" aria-label="إغلاق" onClick={closePanel}>
+            <button type="button" className="safo-icon-btn" aria-label={st('إغلاق')} onClick={closePanel}>
               <X className="safo-ic" /> إغلاق
             </button>
           </div>
@@ -1788,7 +1801,7 @@ export const SafoCanvas: React.FC<SafoCanvasProps> = ({
             <span className="safo-panel-path">
               {active ? `${clusterOf(active, posOf(active.id)).id} // ${clusterOf(active, posOf(active.id)).nameAr}` : 'صَفو // SAFO'}
             </span>
-            <button type="button" className="safo-icon-btn" aria-label="إغلاق" onClick={closePanel}>
+            <button type="button" className="safo-icon-btn" aria-label={st('إغلاق')} onClick={closePanel}>
               <X className="safo-ic" />
             </button>
           </div>
@@ -1834,7 +1847,7 @@ export const SafoCanvas: React.FC<SafoCanvasProps> = ({
                 }}
                 placeholder="ابحث عن منتج أو انتقل لقسم... (كريم سيراميد، فيتامين C، واقي شمس)"
               />
-              <button type="button" className="safo-icon-btn" aria-label="إغلاق البحث" onClick={() => setSpotlightOpen(false)}>
+              <button type="button" className="safo-icon-btn" aria-label={st('إغلاق البحث')} onClick={() => setSpotlightOpen(false)}>
                 <X className="safo-ic-sm" />
               </button>
             </div>

@@ -51,6 +51,8 @@ import type { CartItem, CustomProduct } from '../../types';
 import type { BundleResult } from '../templateFeatures';
 import { INFERNO_CONFIG } from '../templateFeatures';
 import type { CodFields, CodOrder, CodSubmitResult } from './CodQuickOrder';
+import { useCodTurnstileGate } from './CodQuickOrder';
+import { useCheckoutA11y } from './checkoutFieldA11y';
 import { StoreLanguagePill, useStoreLanguage, type StoreLanguage } from './storeLanguage';
 import { SketchBadge } from '../footer/SketchBadge';
 import { SketchSelect } from '../ui/SketchSelect';
@@ -653,9 +655,16 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
     discountedSubtotal + localShippingFee + safeFiniteNonNeg(codExtraFeeEgp);
   const [error, setError] = useState<string | null>(null);
 
+  // Stage 1 G: COD submit disabled until store_checkout token.
+  const codTurnstileReady = useCodTurnstileGate();
+  const checkoutA11y = useCheckoutA11y();
   const submitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting || cart.length === 0) return;
+    if (!checkoutA11y.validate(
+      { name: fields.name, phone: fields.phone, address: fields.address },
+      { lang },
+    )) return;
     setError(null);
     setSubmitting(true);
     try {
@@ -1603,29 +1612,36 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                     </div>
                   </dl>
 
-                  <form onSubmit={submitOrder} className="mt-6 space-y-3">
+                  <form onSubmit={submitOrder} noValidate className="mt-6 space-y-3">
                     <p className="text-[12px] font-extrabold uppercase tracking-[0.18em] text-white/70">
                       {t.checkout}
                     </p>
+                    <label className="sr-only" {...checkoutA11y.labelProps('name')}>{t.fullName}</label>
                     <input
                       required
-                      value={fields.name}
+                      value={fields.name} {...checkoutA11y.fieldProps('name', undefined, { lang })}
                       onChange={(e) => setFields({ ...fields, name: e.target.value })}
                       placeholder={t.fullName}
                       aria-label={t.fullName}
                       className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-base text-white outline-none placeholder:text-white/40 focus:border-white/40"
                     />
+                    {checkoutA11y.errorEl('name')}
+                    <label className="sr-only" {...checkoutA11y.labelProps('phone')}>{t.phone}</label>
                     <input
                       required
                       type="tel"
                       dir="ltr"
-                      value={fields.phone}
+                      value={fields.phone} {...checkoutA11y.fieldProps('phone', undefined, { lang })}
                       onChange={(e) => setFields({ ...fields, phone: e.target.value })}
                       placeholder="01xxxxxxxxx"
                       aria-label={t.phone}
                       className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-base text-white outline-none placeholder:text-white/40 focus:border-white/40"
                     />
+                    {checkoutA11y.errorEl('phone')}
+                    <label className="sr-only" {...checkoutA11y.labelProps('governorate')}>{t.governorate}</label>
                     <SketchSelect
+                      id={checkoutA11y.fieldId('governorate')}
+                      dataAttributes={{ 'data-checkout-field': 'governorate' }}
                       value={fields.governorate}
                       onChange={(governorate) => setFields({ ...fields, governorate })}
                       options={GOVERNORATES.map((g) => ({
@@ -1641,14 +1657,16 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                       className="rounded-xl border border-white/15 px-4 py-3 text-sm focus:border-white/40"
                       triggerStyle={{ backgroundColor: '#121214', color: '#FFFFFF' }}
                     />
+                    <label className="sr-only" {...checkoutA11y.labelProps('address')}>{t.address}</label>
                     <input
                       required
-                      value={fields.address}
+                      value={fields.address} {...checkoutA11y.fieldProps('address', undefined, { lang })}
                       onChange={(e) => setFields({ ...fields, address: e.target.value })}
                       placeholder={t.address}
                       aria-label={t.address}
                       className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-base text-white outline-none placeholder:text-white/40 focus:border-white/40"
                     />
+                    {checkoutA11y.errorEl('address')}
                     {error && (
                       <p className="text-[13px] font-bold" style={{ color: specialTokens.accentText }}>
                         {error}
@@ -1656,7 +1674,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                     )}
                     <button
                       type="submit"
-                      disabled={submitting}
+                      disabled={submitting || !codTurnstileReady}
                       data-inferno-confirm
                       className="w-full rounded-full py-3.5 text-sm font-extrabold text-white transition-transform active:scale-[0.98] disabled:opacity-50"
                       style={{ backgroundColor: specialTokens.accentStrong, color: specialTokens.accentInk }}

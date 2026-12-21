@@ -141,6 +141,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { useStoreLanguage } from './storeLanguage';
 import type { CSSProperties, ReactNode } from 'react';
 
 // ---------------------------------------------------------------------------
@@ -268,6 +269,7 @@ export const StudioOSShell: React.FC<StudioOSShellProps> = ({
   className,
   style,
 }) => {
+  const { st } = useStoreLanguage();
   const defsById = useMemo(() => {
     const m = new Map<string, OSWindowDef>();
     windows.forEach((w) => m.set(w.id, w));
@@ -635,7 +637,7 @@ export const StudioOSShell: React.FC<StudioOSShellProps> = ({
             <button
               type="button"
               data-os-control
-              aria-label="إغلاق"
+              aria-label={st('إغلاق')}
               className="os-ctl"
               style={{ color: theme.secondary }}
               onClick={(e) => {
@@ -770,7 +772,7 @@ export const StudioOSShell: React.FC<StudioOSShellProps> = ({
             style={{ backgroundColor: theme.surface, border: `1px solid ${theme.border}`, boxShadow: `0 24px 80px rgba(0,0,0,0.6), 0 0 0 1px ${theme.accentGlow}` }}
             onPointerDown={(e) => e.stopPropagation()}
             role="dialog"
-            aria-label="بحث سريع"
+            aria-label={st('بحث سريع')}
           >
             {spotlightContent(handle)}
           </div>

@@ -36,6 +36,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { useStoreLanguage } from './storeLanguage';
 import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
@@ -61,11 +62,14 @@ import type {
   CodOrder,
   CodSubmitResult,
 } from './CodQuickOrder';
+import { useCodTurnstileGate } from './CodQuickOrder';
+import { useCheckoutA11y, validateCheckoutFields } from './checkoutFieldA11y';
 import { CountUp } from './CountUp';
 import { useShippingSettings } from './shippingSettingsContext';
 import { codShipping } from '../templateFeatures';
 
 import { SmartStoreImage } from './SmartStoreImage';
+import { useStoreContactNumbers } from '../../lib/storeContact';
 export interface RashfaDispenserProps {
   products: CustomProduct[];
   currency: string;
@@ -100,9 +104,6 @@ const MOBILE_FILTERS: { label: string; value: string }[] = [
   { label: 'سناكس', value: 'سناكس' },
 ];
 
-const VODAFONE_CASH_NUMBER = '01090678070';
-const INSTAPAY_NUMBER = '01116610361';
-const WHATSAPP_NUMBER = '201090678070';
 
 // Confetti specks for the reward-unlock micro-celebration: 12 GPU
 // specks radiating 48px from the reward badge (matcha / mango / gold).
@@ -421,6 +422,8 @@ function FlightGhost({
 // ---------------------------------------------------------------------------
 
 export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
+  const { st } = useStoreLanguage();
+  const { instapayNumber: INSTAPAY_NUMBER, vodafoneCashNumber: VODAFONE_CASH_NUMBER, whatsappHref } = useStoreContactNumbers(); // M2: merchant own / demo synthetic
   const {
     products,
     accent,
@@ -479,6 +482,7 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
     phone?: string;
     address?: string;
   }>({});
+  const checkoutA11y = useCheckoutA11y();
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<{ orderId: string } | null>(null);
@@ -727,14 +731,21 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
     return `الدفع عند الاستلام${bonus}`;
   }, [payment, prepaidMethod, savePrepaid, isFull, rule, formatPrice]);
 
+  // Stage 1 G: COD submit disabled until store_checkout token.
+  const codTurnstileReady = useCodTurnstileGate();
   const submitOrder = async () => {
     const phone = fields.phone.replace(/\s/g, '');
-    const errs: { name?: string; phone?: string; address?: string } = {};
-    if (!fields.name.trim()) errs.name = 'من فضلك ادخل الاسم الكامل';
+    // L3 shared bounds + Rashfa's stricter Egyptian-mobile rule.
+    const errs: { name?: string; phone?: string; address?: string } =
+      validateCheckoutFields({
+        name: fields.name,
+        phone: fields.phone,
+        address: fields.address,
+      });
     if (!/^01[0-9]{9}$/.test(phone))
       errs.phone = 'رقم موبايل مصري صحيح يبدأ بـ 01 (11 رقم)';
-    if (!fields.address.trim()) errs.address = 'من فضلك ادخل العنوان بالتفصيل';
     setErrors(errs);
+    checkoutA11y.setFieldErrors(errs);
     if (Object.keys(errs).length > 0) return;
     if (packed.length === 0) {
       setFormError('البوكس فاضي — أضف قطعة واحدة على الأقل');
@@ -884,7 +895,7 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
               type="button"
               className="rashfa-pop-close"
               onClick={() => setPopover(null)}
-              aria-label="إغلاق"
+              aria-label={st('إغلاق')}
             >
               <X size={14} />
             </button>
@@ -1095,7 +1106,7 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
             type="button"
             className="rashfa-icon-btn"
             onClick={() => setShowSearch((s) => !s)}
-            aria-label="بحث"
+            aria-label={st('بحث')}
           >
             <Search size={17} />
           </button>
@@ -1118,7 +1129,7 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="ابحث عن نكهة…"
-            aria-label="بحث عن نكهة"
+            aria-label={st('بحث عن نكهة')}
           />
         </div>
       )}
@@ -1306,9 +1317,7 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
     if (receipt) {
       const methodLabel =
         prepaidMethod === 'instapay' ? 'إنستا باي' : 'فودافون كاش';
-      const waText = encodeURIComponent(
-        `تأكيد تحويل بوكس رَشفة — طلب ${receipt.orderId}`,
-      );
+      const waText =         `تأكيد تحويل بوكس رَشفة — طلب ${receipt.orderId}`;
       return (
         <div className="rashfa-receipt">
           <span className="rashfa-receipt-check">
@@ -1334,7 +1343,7 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
           {payment === 'prepaid' && (
             <a
               className="rashfa-wa"
-              href={`https://wa.me/${WHATSAPP_NUMBER}?text=${waText}`}
+              href={whatsappHref(waText)}
               target="_blank"
               rel="noreferrer"
             >
@@ -1476,37 +1485,44 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
         </div>
 
         {/* 1-step order form */}
+        <form
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submitOrder();
+          }}
+        >
         <div className={`rashfa-form ${isMobile ? 'rashfa-form-stack' : ''}`}>
-          <label>
+          <label {...checkoutA11y.labelProps('name')}>
             الاسم الكامل
             <input
               type="text"
-              value={fields.name}
+              value={fields.name} {...checkoutA11y.fieldProps('name', errors.name)} onBlur={(e) => setErrors((p) => ({ ...p, name: checkoutA11y.validateField('name', e.target.value) }))}
               onChange={(e) =>
                 setFields((f) => ({ ...f, name: e.target.value }))
               }
               placeholder="ادخل اسمك بالكامل"
             />
-            {errors.name && <span className="rashfa-err">{errors.name}</span>}
+            {errors.name && <span id={checkoutA11y.errorId('name')} role="alert" className="rashfa-err">{errors.name}</span>}
           </label>
-          <label>
+          <label {...checkoutA11y.labelProps('phone')}>
             رقم الموبايل
             <input
               type="tel"
               dir="ltr"
-              value={fields.phone}
+              value={fields.phone} {...checkoutA11y.fieldProps('phone', errors.phone)} onBlur={(e) => setErrors((p) => ({ ...p, phone: checkoutA11y.validateField('phone', e.target.value) }))}
               onChange={(e) =>
                 setFields((f) => ({ ...f, phone: e.target.value }))
               }
               placeholder="01xxxxxxxxx"
             />
             {errors.phone && (
-              <span className="rashfa-err">{errors.phone}</span>
+              <span id={checkoutA11y.errorId('phone')} role="alert" className="rashfa-err">{errors.phone}</span>
             )}
           </label>
-          <label>
+          <label {...checkoutA11y.labelProps('governorate')}>
             المحافظة
-            <SketchSelect
+            <SketchSelect id={checkoutA11y.fieldId('governorate')} dataAttributes={{ 'data-checkout-field': 'governorate' }}
               value={fields.governorate}
               onChange={(v) => setFields((f) => ({ ...f, governorate: v }))}
               options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
@@ -1516,28 +1532,27 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
               accentColor={accent}
             />
           </label>
-          <label>
+          <label {...checkoutA11y.labelProps('address')}>
             العنوان بالتفصيل
             <input
               type="text"
-              value={fields.address}
+              value={fields.address} {...checkoutA11y.fieldProps('address', errors.address)} onBlur={(e) => setErrors((p) => ({ ...p, address: checkoutA11y.validateField('address', e.target.value) }))}
               onChange={(e) =>
                 setFields((f) => ({ ...f, address: e.target.value }))
               }
               placeholder="اسم الشارع، رقم المبنى، الشقة"
             />
             {errors.address && (
-              <span className="rashfa-err">{errors.address}</span>
+              <span id={checkoutA11y.errorId('address')} role="alert" className="rashfa-err">{errors.address}</span>
             )}
           </label>
         </div>
 
         <button
-          type="button"
+          type="submit"
           className="rashfa-cta rashfa-cta-big"
           style={{ backgroundColor: accent, color: onAccText }}
-          disabled={submitting || packed.length === 0}
-          onClick={submitOrder}
+          disabled={submitting || packed.length === 0 || !codTurnstileReady}
         >
           {submitting ? (
             'جاري إرسال الطلب...'
@@ -1554,6 +1569,7 @@ export const RashfaDispenser: React.FC<RashfaDispenserProps> = (props) => {
         <p className="rashfa-micro-note">
           شحن سريع خلال 24-48 ساعة • {storeName}
         </p>
+        </form>
       </>
     );
   };

@@ -26,6 +26,7 @@
 // ============================================================================
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useStoreLanguage } from './storeLanguage';
 import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import type { CSSProperties } from 'react';
@@ -54,11 +55,14 @@ import type { OSWindowDef, StudioOSHandle, StudioOSTheme } from './StudioOSShell
 import { METER_CONFIG, codShipping, recommendMeterSize } from '../templateFeatures';
 import type { BundleResult, MeterSku } from '../templateFeatures';
 import type { CodFields, CodLineInput, CodOrder, CodSubmitResult } from './CodQuickOrder';
+import { useCodTurnstileGate } from './CodQuickOrder';
+import { useCheckoutA11y, validateCheckoutFields, type CheckoutA11y } from './checkoutFieldA11y';
 import { useShippingSettings } from './shippingSettingsContext';
 import type { CartItem, CustomProduct } from '../../types';
 import { CountUp } from './CountUp';
 
 import { SmartStoreImage } from './SmartStoreImage';
+import { useStoreContactNumbers } from '../../lib/storeContact';
 export interface MeterOSProps {
   products: CustomProduct[];
   currency: string;
@@ -162,6 +166,8 @@ interface MeterCore {
   cod: CodFormState;
   setCodField: (k: keyof CodFormState, v: string) => void;
   codErrors: Partial<Record<keyof CodFormState, string>>;
+  checkoutA11y: CheckoutA11y;
+  blurCodField: (k: 'name' | 'phone' | 'address', v: string) => void;
   execPhase: 'idle' | 'running' | 'done';
   execSteps: string[];
   execError: string | null;
@@ -198,6 +204,7 @@ function useMeterCore(props: MeterOSProps): MeterCore {
   const [cod, setCod] = useState<CodFormState>({ name: '', phone: '', governorate: GOVERNORATES[0], address: '' });
   const { settings: merchantSettings } = useShippingSettings();
   const [codErrors, setCodErrors] = useState<Partial<Record<keyof CodFormState, string>>>({});
+  const checkoutA11y = useCheckoutA11y();
   const [execPhase, setExecPhase] = useState<'idle' | 'running' | 'done'>('idle');
   const [execSteps, setExecSteps] = useState<string[]>([]);
   const [execError, setExecError] = useState<string | null>(null);
@@ -316,6 +323,10 @@ function useMeterCore(props: MeterOSProps): MeterCore {
     setCod((prev) => ({ ...prev, [k]: v }));
     setCodErrors((prev) => (prev[k] ? { ...prev, [k]: undefined } : prev));
   };
+  const blurCodField = (k: 'name' | 'phone' | 'address', v: string) => {
+    const err = checkoutA11y.validateField(k, v);
+    setCodErrors((prev) => ({ ...prev, [k]: err }));
+  };
 
   // -- COD order construction ------------------------------------------------
   // Bundle math (see file header): hoodie 1,190 + cargo 700 = 1,890.
@@ -365,12 +376,13 @@ function useMeterCore(props: MeterOSProps): MeterCore {
   );
 
   const submitCod = async () => {
-    const errors: Partial<Record<keyof CodFormState, string>> = {};
-    if (cod.name.trim().length < 2) errors.name = 'اكتب الاسم الكامل';
+    // L3 shared bounds + stricter Egyptian-mobile rule.
+    const errors: Partial<Record<keyof CodFormState, string>> =
+      validateCheckoutFields({ name: cod.name, phone: cod.phone, address: cod.address });
     if (!PHONE_RE.test(cod.phone.trim())) errors.phone = 'رقم موبايل مصري صحيح يبدأ بـ 01 (11 رقم)';
     if (!cod.governorate) errors.governorate = 'اختار المحافظة';
-    if (cod.address.trim().length < 5) errors.address = 'اكتب العنوان بالتفصيل';
     setCodErrors(errors);
+    checkoutA11y.setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
     const order = buildCodOrder();
     if (order.lines.length === 0) return;
@@ -437,6 +449,8 @@ function useMeterCore(props: MeterOSProps): MeterCore {
     cod,
     setCodField,
     codErrors,
+    checkoutA11y,
+    blurCodField,
     execPhase,
     execSteps,
     execError,
@@ -791,11 +805,15 @@ function OrderBody({
   core: MeterCore;
   formatPrice: (n: number) => string;
 }) {
+  const { whatsappHref } = useStoreContactNumbers(); // M2: merchant own / demo synthetic
   const { activeProduct, hoodieProduct, cargoProduct } = core;
+  // Stage 1 G: COD submit disabled until store_checkout token.
+  const codTurnstileReady = useCodTurnstileGate();
   const outfitAvailable = Boolean(hoodieProduct && cargoProduct);
   const singlePrice = activeProduct?.price ?? 0;
 
   const fieldError = (k: keyof CodFormState) => core.codErrors[k];
+  const checkoutA11y = core.checkoutA11y;
 
   if (core.execPhase === 'done' && core.receiptId) {
     return (
@@ -814,7 +832,7 @@ function OrderBody({
           {core.codNote ? <p className="meter-receipt-note">{core.codNote}</p> : null}
           <a
             className="meter-wa-btn"
-            href={`https://wa.me/201090678070?text=${encodeURIComponent(`تأكيد طلب ${core.receiptId} — ${core.activeSku.nameAr}`)}`}
+            href={whatsappHref(`تأكيد طلب ${core.receiptId} — ${core.activeSku.nameAr}`)}
             target="_blank"
             rel="noreferrer"
           >
@@ -883,6 +901,7 @@ function OrderBody({
         </div>
       ) : (
         <form
+          noValidate
           className="meter-cod-form"
           onSubmit={(e) => {
             e.preventDefault();
@@ -890,32 +909,30 @@ function OrderBody({
           }}
         >
           <div className="meter-cod-grid">
-            <label className="meter-field">
+            <label className="meter-field" {...checkoutA11y.labelProps('name')}>
               الاسم الكامل
               <input
                 type="text"
-                value={core.cod.name}
+                value={core.cod.name} {...checkoutA11y.fieldProps('name', fieldError('name'))} onBlur={(e) => core.blurCodField('name', e.target.value)}
                 onChange={(e) => core.setCodField('name', e.target.value)}
                 placeholder="ادخل اسمك بالكامل"
-                aria-invalid={Boolean(fieldError('name'))}
               />
-              {fieldError('name') ? <span className="meter-field-error">{fieldError('name')}</span> : null}
+              {fieldError('name') ? <span id={checkoutA11y.errorId('name')} role="alert" className="meter-field-error">{fieldError('name')}</span> : null}
             </label>
-            <label className="meter-field">
+            <label className="meter-field" {...checkoutA11y.labelProps('phone')}>
               رقم الموبايل / واتساب
               <input
                 type="tel"
                 dir="ltr"
-                value={core.cod.phone}
+                value={core.cod.phone} {...checkoutA11y.fieldProps('phone', fieldError('phone'))} onBlur={(e) => core.blurCodField('phone', e.target.value)}
                 onChange={(e) => core.setCodField('phone', e.target.value)}
                 placeholder="01xxxxxxxxx"
-                aria-invalid={Boolean(fieldError('phone'))}
               />
-              {fieldError('phone') ? <span className="meter-field-error">{fieldError('phone')}</span> : null}
+              {fieldError('phone') ? <span id={checkoutA11y.errorId('phone')} role="alert" className="meter-field-error">{fieldError('phone')}</span> : null}
             </label>
-            <label className="meter-field">
+            <label className="meter-field" {...checkoutA11y.labelProps('governorate')}>
               المحافظة
-              <SketchSelect
+              <SketchSelect id={checkoutA11y.fieldId('governorate')} dataAttributes={{ 'data-checkout-field': 'governorate' }}
                 value={core.cod.governorate}
                 onChange={(v) => core.setCodField('governorate', v)}
                 options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
@@ -926,20 +943,19 @@ function OrderBody({
               />
               {fieldError('governorate') ? <span className="meter-field-error">{fieldError('governorate')}</span> : null}
             </label>
-            <label className="meter-field">
+            <label className="meter-field" {...checkoutA11y.labelProps('address')}>
               العنوان بالتفصيل
               <input
                 type="text"
-                value={core.cod.address}
+                value={core.cod.address} {...checkoutA11y.fieldProps('address', fieldError('address'))} onBlur={(e) => core.blurCodField('address', e.target.value)}
                 onChange={(e) => core.setCodField('address', e.target.value)}
                 placeholder="اسم الشارع، رقم المبنى، الشقة"
-                aria-invalid={Boolean(fieldError('address'))}
               />
-              {fieldError('address') ? <span className="meter-field-error">{fieldError('address')}</span> : null}
+              {fieldError('address') ? <span id={checkoutA11y.errorId('address')} role="alert" className="meter-field-error">{fieldError('address')}</span> : null}
             </label>
           </div>
           {core.execError ? <p className="meter-form-error" role="alert">{core.execError}</p> : null}
-          <button type="submit" className="meter-cta">
+          <button type="submit" className="meter-cta" disabled={!codTurnstileReady}>
             <Play size={15} fill="currentColor" />
             تأكيد الطلب الآن — {formatPrice(core.codTotal)} (COD)
           </button>
@@ -1114,6 +1130,7 @@ function CartBody({
   onGoTerminal: () => void;
   confirmLabel?: string;
 }) {
+  const { st } = useStoreLanguage();
   const { cart, bundleResult, cartSubtotal, shippingFee, grandTotal, formatPrice, onUpdateQty, onRemoveFromCart, onAddToCart } = props;
   const threshold = props.freeShipThreshold ?? METER_CONFIG.freeShipThreshold;
   const count = cart.reduce((s, l) => s + l.quantity, 0);
@@ -1164,7 +1181,7 @@ function CartBody({
                 <span style={mono}>{line.quantity}</span>
                 <button type="button" aria-label="زيادة الكمية" onClick={() => onUpdateQty(i, 1)}><Plus size={13} /></button>
               </div>
-              <button type="button" className="meter-cart-remove" aria-label="حذف من السلة" onClick={() => onRemoveFromCart(i)}>
+              <button type="button" className="meter-cart-remove" aria-label={st('حذف من السلة')} onClick={() => onRemoveFromCart(i)}>
                 <X size={14} />
               </button>
             </div>
@@ -1242,6 +1259,7 @@ function SpotlightPanel({
   onPickProduct: (productId: string) => void;
   onClose: () => void;
 }) {
+  const { st } = useStoreLanguage();
   const q = core.spotQuery.trim().toLowerCase();
   const productHits = q
     ? core.products.filter((p) => {
@@ -1265,7 +1283,7 @@ function SpotlightPanel({
             if (e.key === 'Escape') onClose();
           }}
           placeholder="بحث سريع بالكود أو القطعة... جرّب MTR-H01 أو 420 GSM أو كارجو"
-          aria-label="بحث سريع"
+          aria-label={st('بحث سريع')}
         />
         <kbd style={mono}>ESC</kbd>
       </div>
@@ -1315,6 +1333,7 @@ function SpotlightPanel({
 // ---------------------------------------------------------------------------
 
 function MeterDesktop({ props, core }: { props: MeterOSProps; core: MeterCore }) {
+  const { st } = useStoreLanguage();
   const { formatPrice, cart } = props;
   const cartCount = cart.reduce((s, l) => s + l.quantity, 0);
   const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -1454,7 +1473,7 @@ function MeterDesktop({ props, core }: { props: MeterOSProps; core: MeterCore })
               type="button"
               className="meter-spot-pill"
               onClick={() => os.setSpotlightOpen(true)}
-              aria-label="بحث سريع"
+              aria-label={st('بحث سريع')}
             >
               <Search size={13} />
               <span>بحث سريع بالكود أو القطعة...</span>
@@ -1542,6 +1561,7 @@ function MeterDesktop({ props, core }: { props: MeterOSProps; core: MeterCore })
 type MobileTab = 'folders' | 'preview' | 'order';
 
 function MeterMobile({ props, core }: { props: MeterOSProps; core: MeterCore }) {
+  const { st } = useStoreLanguage();
   const { formatPrice, cart } = props;
   const [tab, setTab] = useState<MobileTab>('preview');
   const [sheet, setSheet] = useState<'cart' | 'sizeguide' | null>(null);
@@ -1584,7 +1604,7 @@ function MeterMobile({ props, core }: { props: MeterOSProps; core: MeterCore }) 
           <span className="meter-brand-name">{props.storeName && props.storeName !== 'Meter' ? props.storeName : <>STORE OS <span style={mono}>// مِتر</span></>}</span>
         </div>
         <div className="meter-mstatus-end">
-          <button type="button" className="meter-micon-btn" aria-label="بحث سريع" onClick={() => setSpotOpen(true)}>
+          <button type="button" className="meter-micon-btn" aria-label={st('بحث سريع')} onClick={() => setSpotOpen(true)}>
             <Search size={17} />
           </button>
           <button type="button" className="meter-cart-launch" onClick={() => setSheet('cart')}>
@@ -1677,14 +1697,14 @@ function MeterMobile({ props, core }: { props: MeterOSProps; core: MeterCore }) 
           <div
             className="meter-msheet"
             role="dialog"
-            aria-label={sheet === 'cart' ? 'السلة' : 'دليل المقاسات'}
+            aria-label={sheet === 'cart' ? st('السلة') : st('دليل المقاسات')}
             onClick={(e) => e.stopPropagation()}
             style={sheetDy > 0 ? { transform: `translateY(${sheetDy}px)` } : undefined}
           >
             <div className="meter-msheet-grip" onPointerDown={onGripPointerDown} />
             <div className="meter-msheet-head">
               <span style={mono}>{sheet === 'cart' ? 'cart.app // السلة' : 'size-guide.app // دليل المقاسات'}</span>
-              <button type="button" aria-label="إغلاق" onClick={() => setSheet(null)}>
+              <button type="button" aria-label={st('إغلاق')} onClick={() => setSheet(null)}>
                 <X size={16} />
               </button>
             </div>
@@ -1739,7 +1759,7 @@ function MeterMobile({ props, core }: { props: MeterOSProps; core: MeterCore }) 
           <Home size={19} />
           <span>الرئيسية</span>
         </button>
-        <button type="button" onClick={() => setSpotOpen(true)} aria-label="بحث">
+        <button type="button" onClick={() => setSpotOpen(true)} aria-label={st('بحث')}>
           <Search size={19} />
           <span>بحث</span>
         </button>

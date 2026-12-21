@@ -19,6 +19,7 @@ import { Drawer } from 'vaul';
 import NumberFlow from '@number-flow/react';
 import { Banknote, Check, Minus, Plus, Smartphone, Trash2, X, Zap } from 'lucide-react';
 import { useDemoStore } from './DemoStoreContext';
+import { useCheckoutA11y } from './checkoutFieldA11y';
 import { Bdi, storeLangAttrs, useStoreLanguage } from './storeLanguage';
 import { contrastTextOn, hexLuminance } from '../templateCardComposition';
 import { prepaidPrice } from '../templateFeatures';
@@ -64,6 +65,7 @@ export const CartCheckoutSheet: React.FC = () => {
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const checkoutA11y = useCheckoutA11y();
 
   const open = demo?.cartOpen ?? false;
   const lines = demo?.lines ?? [];
@@ -109,7 +111,9 @@ export const CartCheckoutSheet: React.FC = () => {
       setError(st('سلتك فارغة — أضف منتجات أولاً.'));
       return;
     }
-    if (name.trim() === '' || phone.trim() === '') {
+    // L3: address stays optional in the demo sheet (labelled so);
+    // when filled it must still meet the address bounds.
+    if (!checkoutA11y.validate({ name, phone, address }, { lang: storeLang, required: { address: false } })) {
       setError(st('من فضلك اكتب الاسم ورقم الموبايل لإتمام المحاكاة.'));
       return;
     }
@@ -306,10 +310,21 @@ export const CartCheckoutSheet: React.FC = () => {
                 </div>
 
                 {/* Customer fields (demo only). */}
-                <div className="flex flex-col gap-2">
+                <form
+                  noValidate
+                  className="flex flex-col gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    submitDemo();
+                  }}
+                >
+                  <label className="sr-only" {...checkoutA11y.labelProps('name')}>
+                    {st('الاسم بالكامل')}
+                  </label>
                   <input
                     type="text"
                     value={name}
+                    {...checkoutA11y.fieldProps('name')}
                     onChange={(e) => setName(e.target.value)}
                     placeholder={st('الاسم بالكامل')}
                     aria-label={st('الاسم بالكامل')}
@@ -317,9 +332,14 @@ export const CartCheckoutSheet: React.FC = () => {
                     style={{ borderColor: ink(0.18) }}
                     data-demo-field="name"
                   />
+                  {checkoutA11y.errorEl('name')}
+                  <label className="sr-only" {...checkoutA11y.labelProps('phone')}>
+                    {st('رقم الموبايل')}
+                  </label>
                   <input
                     type="tel"
                     value={phone}
+                    {...checkoutA11y.fieldProps('phone')}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder={st('رقم الموبايل')}
                     aria-label={st('رقم الموبايل')}
@@ -328,9 +348,14 @@ export const CartCheckoutSheet: React.FC = () => {
                     style={{ borderColor: ink(0.18) }}
                     data-demo-field="phone"
                   />
+                  {checkoutA11y.errorEl('phone')}
+                  <label className="sr-only" {...checkoutA11y.labelProps('address')}>
+                    {st('العنوان')}
+                  </label>
                   <input
                     type="text"
                     value={address}
+                    {...checkoutA11y.fieldProps('address', undefined, { required: false })}
                     onChange={(e) => setAddress(e.target.value)}
                     placeholder={st('العنوان (اختياري)')}
                     aria-label={st('العنوان')}
@@ -338,15 +363,14 @@ export const CartCheckoutSheet: React.FC = () => {
                     style={{ borderColor: ink(0.18) }}
                     data-demo-field="address"
                   />
-                </div>
+                  {checkoutA11y.errorEl('address')}
                 {error && (
                   <p className={`text-center text-xs font-black ${textColor === '#FFFFFF' ? 'text-red-300' : 'text-red-700'}`} role="alert">
                     {error}
                   </p>
                 )}
                 <button
-                  type="button"
-                  onClick={submitDemo}
+                  type="submit"
                   className="flex h-[52px] items-center justify-center gap-2 rounded-full text-sm font-black shadow-lg"
                   style={{ backgroundColor: accent, color: onAccent }}
                   data-demo-submit
@@ -356,6 +380,7 @@ export const CartCheckoutSheet: React.FC = () => {
                 <p className="text-center text-[11px] leading-relaxed font-bold opacity-70">
                   {st('محاكاة فقط — لن يتم إرسال أي طلب حقيقي أو خصم أي مبلغ.')}
                 </p>
+                </form>
               </>
             )}
           </div>

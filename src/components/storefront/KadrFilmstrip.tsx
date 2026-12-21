@@ -9,9 +9,9 @@
 // jacket + heavy tee, each with a prepaid −5% price via prepaidPrice().
 //
 // PAYMENT (hard rule — read before touching): NEVER use a per-brand
-// handle or any placeholder number. The ONLY numbers in this file
-// are Kareem's real ones — InstaPay 01116610361, Vodafone Cash
-// 01090678070, WhatsApp 201090678070. Prepaid (InstaPay / Vodafone
+// handle. Numbers come from useStoreContactNumbers(): the
+// merchant's own in a live store, synthetic 01000000000 display +
+// WhatsApp intercept in demo (Stage 2 M2). Prepaid (InstaPay / Vodafone
 // Cash) = −5% via prepaidPrice(). The tenant order always records
 // paymentMethod 'cash_on_delivery' (the parent handles it); the prepaid
 // choice + savings are recorded in the order's discountNote, and the
@@ -22,6 +22,7 @@
 // viewed first-hand 2026-12-10 (see /tmp/b16/kadr-data.txt).
 
 import React, { useMemo, useState } from 'react';
+import { useStoreLanguage } from './storeLanguage';
 import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
@@ -52,10 +53,13 @@ import type {
   CodOrder,
   CodSubmitResult,
 } from './CodQuickOrder';
+import { useCodTurnstileGate } from './CodQuickOrder';
+import { useCheckoutA11y } from './checkoutFieldA11y';
 import { CountUp } from './CountUp';
 
 import { SmartStoreImage } from './SmartStoreImage';
 import { webpImageUrl } from '../../utils/smart-image';
+import { useStoreContactNumbers } from '../../lib/storeContact';
 export interface KadrFilmstripProps {
   products: CustomProduct[];
   currency: string;
@@ -79,9 +83,6 @@ export interface KadrFilmstripProps {
 
 const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية', 'الغربية', 'المنوفية', 'البحيرة', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'مطروح', 'الوادي الجديد', 'شمال سيناء', 'جنوب سيناء'];
 
-const VODAFONE_CASH_NUMBER = '01090678070';
-const INSTAPAY_NUMBER = '01116610361';
-const WHATSAPP_NUMBER = '201090678070';
 
 /** Film notes per explicit frame (fallback: the product category). */
 const FRAME_NOTES: Record<string, string> = {
@@ -104,6 +105,8 @@ type OrderTarget =
   | null;
 
 export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
+  const { st } = useStoreLanguage();
+  const { instapayNumber: INSTAPAY_NUMBER, vodafoneCashNumber: VODAFONE_CASH_NUMBER, whatsappHref } = useStoreContactNumbers(); // M2: merchant own / demo synthetic
   const {
     products,
     accent,
@@ -287,10 +290,14 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
     });
   };
 
+  // Stage 1 G: COD submit disabled until store_checkout token.
+  const codTurnstileReady = useCodTurnstileGate();
+  const checkoutA11y = useCheckoutA11y();
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting || !order) return;
     const digits = phone.replace(/\D/g, '');
+    if (!checkoutA11y.validate({ name, phone, address })) return;
     if (!name.trim() || digits.length < 10 || !address.trim()) {
       setError('أكمل الاسم ورقم موبايل صحيح (10 أرقام على الأقل) والعنوان بالتفصيل');
       return;
@@ -621,7 +628,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
                           type="button"
                           onClick={() => onRemoveFromCart(ci)}
                           className="flex h-9 w-9 items-center justify-center rounded-full border border-red-400/50 text-red-400"
-                          aria-label="حذف من السلة"
+                          aria-label={st('حذف من السلة')}
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -897,7 +904,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
         <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="إتمام الطلب">
           <button
             type="button"
-            aria-label="إغلاق"
+            aria-label={st('إغلاق')}
             onClick={closeDrawer}
             className="absolute inset-0 bg-black/60"
           />
@@ -926,7 +933,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
                   </p>
                 )}
                 <a
-                  href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`مرحباً ${storeName}، رقم طلبي ${doneId} — أريد المتابعة وإرسال الإيصال`)}`}
+                  href={whatsappHref(`مرحباً ${storeName}، رقم طلبي ${doneId} — أريد المتابعة وإرسال الإيصال`)}
                   target="_blank"
                   rel="noreferrer"
                   className="flex items-center justify-center gap-2 rounded-full py-3 text-sm font-black text-white transition-transform active:scale-95"
@@ -953,7 +960,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
                     onClick={closeDrawer}
                     className="flex h-8 w-8 items-center justify-center rounded-full"
                     style={{ backgroundColor: 'rgba(242,237,227,0.1)', color: '#F2EDE3' }}
-                    aria-label="إغلاق"
+                    aria-label={st('إغلاق')}
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -1095,32 +1102,34 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
                 </div>
 
                 {/* 1-step form */}
-                <form onSubmit={submit} className="mt-3 space-y-2.5">
-                  <label className="block text-xs font-bold">
+                <form noValidate onSubmit={submit} className="mt-3 space-y-2.5">
+                  <label className="block text-xs font-bold" {...checkoutA11y.labelProps('name')}>
                     الاسم بالكامل
                     <input
                       type="text"
-                      value={name}
+                      value={name} {...checkoutA11y.fieldProps('name')}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="ادخل اسمك بالكامل"
                       className="mt-1 w-full rounded-xl border border-white/20 bg-white/10 p-2.5 font-bold text-white placeholder:text-white/40"
                     />
+                    {checkoutA11y.errorEl('name')}
                   </label>
-                  <label className="block text-xs font-bold">
+                  <label className="block text-xs font-bold" {...checkoutA11y.labelProps('phone')}>
                     رقم الموبايل (واتساب)
                     <input
                       type="tel"
                       dir="ltr"
-                      value={phone}
+                      value={phone} {...checkoutA11y.fieldProps('phone')}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="01xxxxxxxxx"
                       className="mt-1 w-full rounded-xl border border-white/20 bg-white/10 p-2.5 text-left font-bold text-white placeholder:text-white/40"
                     />
+                    {checkoutA11y.errorEl('phone')}
                   </label>
                   <div className="grid grid-cols-2 gap-2">
-                    <label className="block text-xs font-bold">
+                    <label className="block text-xs font-bold" {...checkoutA11y.labelProps('governorate')}>
                       المحافظة
-                      <SketchSelect
+                      <SketchSelect id={checkoutA11y.fieldId('governorate')} dataAttributes={{ 'data-checkout-field': 'governorate' }}
                         value={governorate}
                         onChange={(v) => setGovernorate(v)}
                         options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
@@ -1131,15 +1140,16 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
                         className="mt-1 w-full rounded-xl border border-white/20 bg-white/10 p-2.5 font-bold text-white"
                       />
                     </label>
-                    <label className="block text-xs font-bold">
+                    <label className="block text-xs font-bold" {...checkoutA11y.labelProps('address')}>
                       العنوان بالتفصيل
                       <input
                         type="text"
-                        value={address}
+                        value={address} {...checkoutA11y.fieldProps('address')}
                         onChange={(e) => setAddress(e.target.value)}
                         placeholder="الشارع، المبنى، الشقة"
                         className="mt-1 w-full rounded-xl border border-white/20 bg-white/10 p-2.5 font-bold text-white placeholder:text-white/40"
                       />
+                      {checkoutA11y.errorEl('address')}
                     </label>
                   </div>
                   <div className="flex items-center justify-between px-1 text-xs font-bold">
@@ -1153,7 +1163,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
                   {error && <p className="text-xs font-black text-red-400">{error}</p>}
                   <button
                     type="submit"
-                    disabled={submitting || order.lines.length === 0}
+                    disabled={submitting || order.lines.length === 0 || !codTurnstileReady}
                     className="w-full rounded-full py-3.5 text-sm font-black shadow-lg transition-transform active:scale-95 disabled:opacity-50"
                     style={{ backgroundColor: accent, color: onAccText }}
                   >

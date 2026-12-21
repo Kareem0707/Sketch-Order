@@ -49,6 +49,7 @@ export const ReportAbuseModal: React.FC<ReportAbuseModalProps> = ({
   // Module 1 Turnstile (abuse_report).
   const turnstileTokenRef = useRef<string | null>(null);
   const turnstileResetRef = useRef<(() => void) | null>(null);
+  const [turnstileReady, setTurnstileReady] = useState(false);
 
   const inputCls =
     'w-full px-3 py-2.5 text-sm font-bold rounded-xl border-2 border-black/15 dark:border-white/20 bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white outline-none focus:border-[#D9722B] placeholder:font-normal placeholder:opacity-50';
@@ -84,7 +85,6 @@ export const ReportAbuseModal: React.FC<ReportAbuseModalProps> = ({
         ok?: boolean;
         messageAr?: string;
       } | null;
-      turnstileResetRef.current?.();
       if (!res.ok || data?.ok !== true) {
         setError(
           data?.messageAr ??
@@ -96,6 +96,8 @@ export const ReportAbuseModal: React.FC<ReportAbuseModalProps> = ({
     } catch {
       setError(st('تعذّر إرسال البلاغ — اتأكد من الاتصال وحاول تاني.'));
     } finally {
+      // Single-use token: fresh one for the next attempt.
+      turnstileResetRef.current?.();
       setSending(false);
     }
   };
@@ -229,6 +231,7 @@ export const ReportAbuseModal: React.FC<ReportAbuseModalProps> = ({
             action="abuse_report"
             onToken={(token) => {
               turnstileTokenRef.current = token;
+              setTurnstileReady(Boolean(token));
             }}
             resetRef={turnstileResetRef}
             theme="auto"
@@ -246,7 +249,7 @@ export const ReportAbuseModal: React.FC<ReportAbuseModalProps> = ({
           <button
             type="button"
             onClick={() => void submit()}
-            disabled={sending}
+            disabled={sending || !turnstileReady}
             className="w-full py-3 rounded-xl bg-[#D9722B] text-white text-sm font-black hover:bg-[#C2410C] transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {sending ? (

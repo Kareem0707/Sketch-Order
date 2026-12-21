@@ -8,13 +8,13 @@
 import React from 'react';
 import { Crown, Lock } from 'lucide-react';
 import {
-  MERCHANT_PLAN_LABEL_AR,
   MERCHANT_PLAN_PRICE_EGP,
   UPGRADE_ORDER_LINK,
   type MerchantPlanId,
   type QuotaState,
 } from '../../config/merchant-plans';
 import { effectivePlan, usePricingState } from '../../lib/pricingPlans';
+import { useLanguage } from '../../i18n';
 import { formatNum } from '../../utils/format-numbers';
 
 /** Live upgrade difference (published Pro − Economy), never a
@@ -33,6 +33,7 @@ export const PlanUpgradeButton: React.FC<{
   onUpgrade?: (() => void) | null;
   className?: string;
 }> = ({ onUpgrade, className }) => {
+  const { t } = useLanguage();
   if (onUpgrade === null) return null;
   const cls =
     className ??
@@ -41,14 +42,14 @@ export const PlanUpgradeButton: React.FC<{
     return (
       <a href={UPGRADE_ORDER_LINK} data-upgrade-cta="plan-upgrade" className={cls}>
         <Crown className="h-4 w-4" />
-        ترقية للباقة الاحترافية الآن ←
+        {t('preview.upgradeToPro')}
       </a>
     );
   }
   return (
     <button type="button" onClick={onUpgrade} data-upgrade-cta="plan-upgrade" className={cls}>
       <Crown className="h-4 w-4" />
-      ترقية للباقة الاحترافية الآن ←
+      {t('preview.upgradeToPro')}
     </button>
   );
 };
@@ -62,7 +63,9 @@ export const PlanPreviewSwitcher: React.FC<{
   onChange: (plan: MerchantPlanId) => void;
   realPlan?: MerchantPlanId;
   dark?: boolean;
-}> = ({ value, onChange, realPlan, dark }) => (
+}> = ({ value, onChange, realPlan, dark }) => {
+  const { t } = useLanguage();
+  return (
   <div
     data-plan-preview-switcher
     data-preview-plan={value}
@@ -70,9 +73,9 @@ export const PlanPreviewSwitcher: React.FC<{
       dark ? 'border-[#333333] bg-[#1C1C1C]' : 'border-[#0F0F0F]/20 bg-white'
     }`}
     role="group"
-    aria-label="معاينة الباقة"
+    aria-label={t('preview.planPreview')}
   >
-    <span className="px-2 text-[11px] font-black opacity-60">معاينة الباقة:</span>
+    <span className="px-2 text-[11px] font-black opacity-60">{t('preview.planPreview')}:</span>
     {PLANS.map((plan) => (
       <button
         key={plan}
@@ -86,12 +89,13 @@ export const PlanPreviewSwitcher: React.FC<{
             : 'opacity-70 hover:opacity-100'
         }`}
       >
-        {MERCHANT_PLAN_LABEL_AR[plan]}
+        {t(`preview.plan.${plan}`)}
         {realPlan === plan ? ' •' : ''}
       </button>
     ))}
   </div>
-);
+  );
+};
 
 /** Locked feature with ONE upgrade CTA. No blurred/grey placeholder
  *  preview behind the lock — just the feature name, why Pro helps,
@@ -106,6 +110,7 @@ export const LockedFeature: React.FC<{
   onUpgrade?: (() => void) | null;
   children?: React.ReactNode;
 }> = ({ featureAr, dark, onUpgrade }) => {
+  const { t } = useLanguage();
   const diffEgp = useUpgradeDiffEgp();
   return (
   <div
@@ -118,11 +123,11 @@ export const LockedFeature: React.FC<{
       <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#D9722B]/15 text-[#C2410C] dark:text-[#E88B4D]">
         <Lock className="h-5 w-5" />
       </span>
-      <p className="text-sm font-black">{featureAr} — متاحة في الباقة الاحترافية Pro</p>
+      <p className="text-sm font-black">{t('preview.lockedFeatureTitle', { feature: featureAr })}</p>
       <p className="max-w-sm text-[11px] font-bold opacity-70">
         {onUpgrade === null
-          ? 'الميزة دي بتتفعّل لما صاحب المتجر يرقّي باقته للاحترافية.'
-          : `رقّي متجرك للاحترافية وادفع فرق الباقة بس (${formatNum(diffEgp)} ج.م) عشان تفعّل الميزة دي وكل أدوات الباقة الاحترافية.`}
+          ? t('preview.lockedFeatureOwner')
+          : t('preview.lockedFeatureBody', { diff: formatNum(diffEgp) })}
       </p>
       {onUpgrade !== null && <PlanUpgradeButton onUpgrade={onUpgrade} />}
     </div>

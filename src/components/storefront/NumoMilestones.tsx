@@ -11,13 +11,14 @@
 // TenantLiveStore.tsx). A prepaid choice (InstaPay / Vodafone Cash,
 // −5% via prepaidPrice) is recorded in `discountNote`, and the
 // receipt comes via WhatsApp after confirmation. No new payment path
-// is invented here. Only the real numbers below are ever shown —
-// never a per-brand handle and never a placeholder number.
+// is invented here. Numbers via useStoreContactNumbers() —
+// merchant own live, synthetic demo display (M2).
 //
 // Photos: only product.imageUrl from props.products. Toys only —
 // no photos of girls, no women's photos.
 
 import React, { useMemo, useRef, useState } from 'react';
+import { useStoreLanguage } from './storeLanguage';
 import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
@@ -39,9 +40,12 @@ import {
 import type { CartItem, CustomProduct } from '../../types';
 import { NUMO_CONFIG, prepaidPrice, type BundleResult } from '../templateFeatures';
 import type { CodFields, CodOrder, CodSubmitResult } from './CodQuickOrder';
+import { useCodTurnstileGate } from './CodQuickOrder';
+import { useCheckoutA11y } from './checkoutFieldA11y';
 import { CountUp } from './CountUp';
 
 import { SmartStoreImage } from './SmartStoreImage';
+import { useStoreContactNumbers } from '../../lib/storeContact';
 export interface NumoMilestonesProps {
   products: CustomProduct[];
   currency: string;
@@ -64,9 +68,6 @@ export interface NumoMilestonesProps {
 }
 
 // Real payment numbers only — never a per-brand handle, never a placeholder number.
-const VODAFONE_CASH_NUMBER = '01090678070';
-const INSTAPAY_NUMBER = '01116610361';
-const WHATSAPP_NUMBER = '201090678070';
 
 const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 'القليوبية', 'الشرقية', 'الدقهلية', 'الغربية', 'المنوفية', 'البحيرة', 'كفر الشيخ', 'دمياط', 'بورسعيد', 'الإسماعيلية', 'السويس', 'الفيوم', 'بني سويف', 'المنيا', 'أسيوط', 'سوهاج', 'قنا', 'الأقصر', 'أسوان', 'البحر الأحمر', 'مطروح', 'الوادي الجديد', 'شمال سيناء', 'جنوب سيناء'];
 
@@ -120,6 +121,8 @@ export const NumoMilestones: React.FC<NumoMilestonesProps> = ({
   storeName,
   onBackToHome,
 }) => {
+  const { st } = useStoreLanguage();
+  const { instapayNumber: INSTAPAY_NUMBER, vodafoneCashNumber: VODAFONE_CASH_NUMBER, whatsappHref } = useStoreContactNumbers(); // M2: merchant own / demo synthetic
   const isMobile = layout === 'mobile';
 
   const [activeIdx, setActiveIdx] = useState(1);
@@ -248,10 +251,14 @@ export const NumoMilestones: React.FC<NumoMilestonesProps> = ({
     setAddedIds((prev) => ({ ...prev, [p.id]: true }));
   };
 
+  // Stage 1 G: COD submit disabled until store_checkout token.
+  const codTurnstileReady = useCodTurnstileGate();
+  const checkoutA11y = useCheckoutA11y();
   const submitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting || !box) return;
     const digits = phone.replace(/\D/g, '');
+    if (!checkoutA11y.validate({ name: parentName, phone, address, childName })) return;
     if (!parentName.trim() || digits.length < 10 || !address.trim()) {
       setFormError('من فضلك أكمل الاسم ورقم موبايل صحيح (10 أرقام على الأقل) والعنوان');
       return;
@@ -432,7 +439,7 @@ export const NumoMilestones: React.FC<NumoMilestonesProps> = ({
         {isMobile && (
           <button
             type="button"
-            aria-label="بحث"
+            aria-label={st('بحث')}
             onClick={() => setSearchOpen((v) => !v)}
             style={{
               width: 34,
@@ -513,7 +520,7 @@ export const NumoMilestones: React.FC<NumoMilestonesProps> = ({
         >
           <button
             type="button"
-            aria-label="إغلاق"
+            aria-label={st('إغلاق')}
             onClick={() => setEn71Open(false)}
             style={{ position: 'absolute', top: 8, insetInlineEnd: 8, width: 26, height: 26, borderRadius: '50%', border: 0, background: 'rgba(28,34,45,.08)', color: NAVY, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
           >
@@ -1042,7 +1049,7 @@ export const NumoMilestones: React.FC<NumoMilestonesProps> = ({
                 <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                   <button
                     type="button"
-                    aria-label="إغلاق"
+                    aria-label={st('إغلاق')}
                     onClick={closeCheckout}
                     style={{ width: 32, height: 32, borderRadius: '50%', border: '1px solid rgba(28,34,45,.14)', background: '#fff', color: NAVY, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
                   >
@@ -1098,7 +1105,7 @@ export const NumoMilestones: React.FC<NumoMilestonesProps> = ({
                   </p>
                 )}
                 <a
-                  href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waText)}`}
+                  href={whatsappHref(waText)}
                   target="_blank"
                   rel="noreferrer"
                   style={{
@@ -1129,14 +1136,14 @@ export const NumoMilestones: React.FC<NumoMilestonesProps> = ({
               </div>
             ) : (
               /* ----- Checkout form ----- */
-              <form onSubmit={submitOrder}>
+              <form noValidate onSubmit={submitOrder}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                   <h3 style={{ fontWeight: 900, fontSize: 17, margin: 0 }}>
                     إتمام طلب بوكس المرحلة ({milestone.ageLabelAr})
                   </h3>
                   <button
                     type="button"
-                    aria-label="إغلاق"
+                    aria-label={st('إغلاق')}
                     onClick={closeCheckout}
                     style={{ width: 32, height: 32, borderRadius: '50%', border: '1px solid rgba(28,34,45,.14)', background: '#fff', color: NAVY, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', flexShrink: 0 }}
                   >
@@ -1269,30 +1276,32 @@ export const NumoMilestones: React.FC<NumoMilestonesProps> = ({
 
                 {/* Form fields */}
                 <div style={{ display: 'grid', gap: 10, marginTop: 18 }}>
-                  <label style={{ display: 'block', fontSize: 12.5, fontWeight: 800 }}>
+                  <label style={{ display: 'block', fontSize: 12.5, fontWeight: 800 }} {...checkoutA11y.labelProps('name')}>
                     اسم ولي الأمر
                     <input
                       type="text"
-                      value={parentName}
+                      value={parentName} {...checkoutA11y.fieldProps('name')}
                       onChange={(e) => setParentName(e.target.value)}
                       placeholder="اسم ولي الأمر بالكامل"
                       style={{ marginTop: 5, width: '100%', padding: '11px 13px', borderRadius: 12, border: '1px solid rgba(28,34,45,.2)', background: '#fff', fontWeight: 700, fontSize: 16, color: NAVY, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }}
                     />
+                    {checkoutA11y.errorEl('name')}
                   </label>
-                  <label style={{ display: 'block', fontSize: 12.5, fontWeight: 800 }}>
+                  <label style={{ display: 'block', fontSize: 12.5, fontWeight: 800 }} {...checkoutA11y.labelProps('phone')}>
                     رقم الموبايل (واتساب)
                     <input
                       type="tel"
                       dir="ltr"
-                      value={phone}
+                      value={phone} {...checkoutA11y.fieldProps('phone')}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="01xxxxxxxxx"
                       style={{ marginTop: 5, width: '100%', padding: '11px 13px', borderRadius: 12, border: '1px solid rgba(28,34,45,.2)', background: '#fff', fontWeight: 700, fontSize: 16, color: NAVY, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box', textAlign: 'right' }}
                     />
+                    {checkoutA11y.errorEl('phone')}
                   </label>
-                  <label style={{ display: 'block', fontSize: 12.5, fontWeight: 800 }}>
+                  <label style={{ display: 'block', fontSize: 12.5, fontWeight: 800 }} {...checkoutA11y.labelProps('governorate')}>
                     المحافظة
-                    <SketchSelect
+                    <SketchSelect id={checkoutA11y.fieldId('governorate')} dataAttributes={{ 'data-checkout-field': 'governorate' }}
                       value={governorate}
                       onChange={(v) => setGovernorate(v)}
                       options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
@@ -1303,15 +1312,16 @@ export const NumoMilestones: React.FC<NumoMilestonesProps> = ({
                       triggerStyle={{ marginTop: 5, width: '100%', padding: '11px 13px', borderRadius: 12, border: '1px solid rgba(28,34,45,.2)', background: '#fff', fontWeight: 700, fontSize: 16, color: NAVY, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }}
                     />
                   </label>
-                  <label style={{ display: 'block', fontSize: 12.5, fontWeight: 800 }}>
+                  <label style={{ display: 'block', fontSize: 12.5, fontWeight: 800 }} {...checkoutA11y.labelProps('address')}>
                     العنوان بالتفصيل
                     <input
                       type="text"
-                      value={address}
+                      value={address} {...checkoutA11y.fieldProps('address')}
                       onChange={(e) => setAddress(e.target.value)}
                       placeholder="اسم الشارع، رقم المبنى، الشقة"
                       style={{ marginTop: 5, width: '100%', padding: '11px 13px', borderRadius: 12, border: '1px solid rgba(28,34,45,.2)', background: '#fff', fontWeight: 700, fontSize: 16, color: NAVY, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }}
                     />
+                    {checkoutA11y.errorEl('address')}
                   </label>
                   <label
                     style={{
@@ -1324,15 +1334,16 @@ export const NumoMilestones: React.FC<NumoMilestonesProps> = ({
                       border: gift ? `1.5px dashed ${BUTTER}` : '1.5px dashed rgba(28,34,45,.18)',
                       transition: 'background .25s, border-color .25s',
                     }}
-                  >
+                   {...checkoutA11y.labelProps('childName')}>
                     اكتب اسم الطفل على الكارت (اختياري) 🎁
                     <input
                       type="text"
-                      value={childName}
+                      value={childName} {...checkoutA11y.fieldProps('childName')}
                       onChange={(e) => setChildName(e.target.value)}
                       placeholder="اسم الطفل كما يظهر على كارت الهدية"
                       style={{ marginTop: 5, width: '100%', padding: '11px 13px', borderRadius: 12, border: '1px solid rgba(28,34,45,.2)', background: '#fff', fontWeight: 700, fontSize: 16, color: NAVY, fontFamily: 'inherit', outline: 'none', boxSizing: 'border-box' }}
                     />
+                    {checkoutA11y.errorEl('childName')}
                   </label>
                 </div>
 
@@ -1379,7 +1390,7 @@ export const NumoMilestones: React.FC<NumoMilestonesProps> = ({
                         <button type="button" aria-label="تقليل الكمية" onClick={() => onUpdateQty(i, -1)} style={{ width: 26, height: 26, borderRadius: '50%', border: '1px solid rgba(28,34,45,.2)', background: '#fff', cursor: 'pointer', fontWeight: 900 }}>−</button>
                         <span style={{ fontWeight: 900, fontSize: 12, minWidth: 18, textAlign: 'center' }}>{item.quantity}</span>
                         <button type="button" aria-label="زيادة الكمية" onClick={() => onUpdateQty(i, 1)} style={{ width: 26, height: 26, borderRadius: '50%', border: '1px solid rgba(28,34,45,.2)', background: '#fff', cursor: 'pointer', fontWeight: 900 }}>+</button>
-                        <button type="button" aria-label="حذف من السلة" onClick={() => onRemoveFromCart(i)} style={{ width: 26, height: 26, borderRadius: '50%', border: '1px solid rgba(28,34,45,.2)', background: '#fff', cursor: 'pointer', color: CORAL }}>
+                        <button type="button" aria-label={st('حذف من السلة')} onClick={() => onRemoveFromCart(i)} style={{ width: 26, height: 26, borderRadius: '50%', border: '1px solid rgba(28,34,45,.2)', background: '#fff', cursor: 'pointer', color: CORAL }}>
                           <X size={13} />
                         </button>
                       </div>
@@ -1398,7 +1409,7 @@ export const NumoMilestones: React.FC<NumoMilestonesProps> = ({
                 )}
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || !codTurnstileReady}
                   style={{
                     width: '100%',
                     marginTop: 16,

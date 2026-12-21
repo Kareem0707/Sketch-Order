@@ -9,13 +9,13 @@
 // paymentMethod 'cash_on_delivery' (handleCodSubmit in
 // TenantLiveStore.tsx). A prepaid choice (InstaPay / Vodafone Cash,
 // −5% via prepaidPrice()) is recorded in `notes` via discountNote, and
-// the receipt is sent via WhatsApp after confirmation. No placeholder
-// handles and no placeholder numbers are used anywhere here — only the
-// real numbers below.
+// the receipt is sent via WhatsApp after confirmation. Numbers via
+// useStoreContactNumbers() — merchant own live, synthetic demo (M2).
 //
 // IMAGES: only product.imageUrl from props.products. No external URLs.
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useStoreLanguage } from './storeLanguage';
 import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
@@ -40,9 +40,12 @@ import type {
   CodOrder,
   CodSubmitResult,
 } from './CodQuickOrder';
+import { useCodTurnstileGate } from './CodQuickOrder';
+import { useCheckoutA11y } from './checkoutFieldA11y';
 import { CountUp } from './CountUp';
 
 import { SmartStoreImage } from './SmartStoreImage';
+import { useStoreContactNumbers } from '../../lib/storeContact';
 export interface ChromaDeckProps {
   products: CustomProduct[];
   currency: string;
@@ -70,9 +73,6 @@ const GOVERNORATES = ['القاهرة', 'الجيزة', 'الإسكندرية', 
 const CATEGORIES = ['الكل', 'سماعات', 'ساعات ذكية', 'شواحن وكفرات', 'هدايا الشباب'];
 
 // Real payment numbers only — never a placeholder handle/number.
-const VODAFONE_CASH_NUMBER = '01090678070';
-const INSTAPAY_NUMBER = '01116610361';
-const WHATSAPP_NUMBER = '201090678070';
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
@@ -273,6 +273,8 @@ export const ChromaDeck: React.FC<ChromaDeckProps> = ({
   storeName,
   onBackToHome,
 }) => {
+  const { st } = useStoreLanguage();
+  const { instapayNumber: INSTAPAY_NUMBER, vodafoneCashNumber: VODAFONE_CASH_NUMBER, whatsappHref } = useStoreContactNumbers(); // M2: merchant own / demo synthetic
   const isMobile = layout === 'mobile';
   const freeShipAt = freeShipThreshold ?? CHROMA_CONFIG.freeShippingThreshold;
   const deckTotal = CHROMA_CONFIG.deckItems.length;
@@ -564,10 +566,14 @@ export const ChromaDeck: React.FC<ChromaDeckProps> = ({
         ]
       : [{ product: frontProduct, size: '', color: '', qty: 1, unitPrice: displayTotal }];
 
+  // Stage 1 G: COD submit disabled until store_checkout token.
+  const codTurnstileReady = useCodTurnstileGate();
+  const checkoutA11y = useCheckoutA11y();
   const submitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting || doneId) return;
     const digits = phone.replace(/\D/g, '');
+    if (!checkoutA11y.validate({ name, phone, address })) return;
     if (!name.trim() || digits.length < 10 || !governorate || !address.trim()) {
       setError('من فضلك أكمل البيانات: الاسم ورقم موبايل صحيح (10 أرقام على الأقل) والعنوان');
       return;
@@ -661,9 +667,7 @@ export const ChromaDeck: React.FC<ChromaDeckProps> = ({
   const shipRemaining = Math.max(0, freeShipAt - cartSubtotal);
   const giftUnlocked = cartSubtotal >= freeShipAt;
   const waReceiptLink = doneId
-    ? `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
-        `تأكيد طلب كروما رقم ${doneId} — ${storeName}`,
-      )}`
+    ? whatsappHref(`تأكيد طلب كروما رقم ${doneId} — ${storeName}`)
     : '';
 
   const pillButtons = categoryTabs.map((cat) => (
@@ -683,7 +687,7 @@ export const ChromaDeck: React.FC<ChromaDeckProps> = ({
       type="button"
       className={`chroma-cart-pill${small ? ' chroma-cart-pill-sm' : ''}`}
       onClick={() => setCartOpen(true)}
-      aria-label={`السلة — ${cart.length} منتج`}
+      aria-label={`${st('السلة')} — ${cart.length} ${st('منتج')}`}
     >
       <ShoppingCart />
       السلة [
@@ -1023,30 +1027,32 @@ export const ChromaDeck: React.FC<ChromaDeckProps> = ({
                       </div>
                     )}
 
-                    <form onSubmit={submitOrder}>
+                    <form noValidate onSubmit={submitOrder}>
                       <div className="chroma-form">
-                        <label className="chroma-field">
+                        <label className="chroma-field" {...checkoutA11y.labelProps('name')}>
                           الاسم بالكامل
                           <input
                             type="text"
-                            value={name}
+                            value={name} {...checkoutA11y.fieldProps('name')}
                             onChange={(e) => setName(e.target.value)}
                             placeholder="ادخل اسمك بالكامل"
                           />
+                          {checkoutA11y.errorEl('name')}
                         </label>
-                        <label className="chroma-field">
+                        <label className="chroma-field" {...checkoutA11y.labelProps('phone')}>
                           رقم الموبايل (واتساب)
                           <input
                             type="tel"
                             dir="ltr"
-                            value={phone}
+                            value={phone} {...checkoutA11y.fieldProps('phone')}
                             onChange={(e) => setPhone(e.target.value)}
                             placeholder="01xxxxxxxxx"
                           />
+                          {checkoutA11y.errorEl('phone')}
                         </label>
-                        <label className="chroma-field">
+                        <label className="chroma-field" {...checkoutA11y.labelProps('governorate')}>
                           المحافظة
-                          <SketchSelect
+                          <SketchSelect id={checkoutA11y.fieldId('governorate')} dataAttributes={{ 'data-checkout-field': 'governorate' }}
                             value={governorate}
                             onChange={(v) => setGovernorate(v)}
                             options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
@@ -1056,14 +1062,15 @@ export const ChromaDeck: React.FC<ChromaDeckProps> = ({
                             accentColor={accent}
                           />
                         </label>
-                        <label className="chroma-field">
+                        <label className="chroma-field" {...checkoutA11y.labelProps('address')}>
                           العنوان بالتفصيل
                           <input
                             type="text"
-                            value={address}
+                            value={address} {...checkoutA11y.fieldProps('address')}
                             onChange={(e) => setAddress(e.target.value)}
                             placeholder="اسم الشارع، رقم المبنى، الشقة"
                           />
+                          {checkoutA11y.errorEl('address')}
                         </label>
                       </div>
                       {error && <p className="chroma-error">{error}</p>}
@@ -1071,7 +1078,7 @@ export const ChromaDeck: React.FC<ChromaDeckProps> = ({
                         type="submit"
                         className="chroma-cta"
                         style={{ marginTop: 11 }}
-                        disabled={submitting}
+                        disabled={submitting || !codTurnstileReady}
                       >
                         {submitting
                           ? 'جاري إرسال الطلب...'
@@ -1129,7 +1136,7 @@ export const ChromaDeck: React.FC<ChromaDeckProps> = ({
             type="button"
             className="chroma-backdrop"
             onClick={() => setCartOpen(false)}
-            aria-label="إغلاق السلة"
+            aria-label={st('إغلاق السلة')}
           />
           <aside
             className={`chroma-drawer${isMobile ? ' chroma-drawer-mobile' : ''}`}
@@ -1141,7 +1148,7 @@ export const ChromaDeck: React.FC<ChromaDeckProps> = ({
                 type="button"
                 className="chroma-icon-btn"
                 onClick={() => setCartOpen(false)}
-                aria-label="إغلاق"
+                aria-label={st('إغلاق')}
               >
                 <X />
               </button>
@@ -1214,7 +1221,7 @@ export const ChromaDeck: React.FC<ChromaDeckProps> = ({
                       type="button"
                       className="chroma-remove"
                       onClick={() => onRemoveFromCart(i)}
-                      aria-label="حذف من السلة"
+                      aria-label={st('حذف من السلة')}
                     >
                       <Trash2 />
                     </button>

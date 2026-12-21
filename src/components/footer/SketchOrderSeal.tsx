@@ -15,7 +15,7 @@
 // absent (standalone use) it derives from the nearest ancestor
 // footer[data-theme], defaulting to light.
 //
-// Link: (VITE_SITE_URL || https://sketchorder.vercel.app) +
+// Link: SITE_URL (src/config/siteUrl.ts) +
 // /?utm_source=store_footer&utm_medium=signature_seal&ref=${storeSlug}
 // (ref omitted when no storeSlug — platform variant). NEVER
 // sketchorder.com (not Kareem's domain).
@@ -29,8 +29,11 @@
 // optimized from Kareem's Code_Generated_Image.png). BINARY — it must
 // be uploaded via the GitHub web UI BEFORE the text push that
 // references it; the text push cannot carry it.
+import { SITE_URL } from '../../config/siteUrl';
 import { useEffect, useRef, useState } from 'react';
 import { SmartStoreImage } from '../storefront/SmartStoreImage';
+import { useStoreLanguage } from '../storefront/storeLanguage';
+import { useLanguage } from '../../i18n';
 import type { Transition } from 'motion/react';
 import { ArrowUpLeft } from 'lucide-react';
 
@@ -58,12 +61,18 @@ export interface SketchOrderSealProps {
 const MASCOT_SRC = '/brand/sketch-order-mascot-seal.png';
 
 function sealHref(storeSlug?: string): string {
-  const base = (import.meta.env.VITE_SITE_URL || 'https://sketchorder.vercel.app').replace(/\/+$/, '');
+  const base = SITE_URL;
   const utm = 'utm_source=store_footer&utm_medium=signature_seal';
   return storeSlug ? `${base}/?${utm}&ref=${encodeURIComponent(storeSlug)}` : `${base}/?${utm}`;
 }
 
 export function SketchOrderSeal({ storeSlug, mode, signatureMode, themeMode, className }: SketchOrderSealProps) {
+  // L1: seal chrome follows the store language inside a storefront
+  // and the platform language elsewhere (either EN wins; the seal
+  // text itself stays copy-locked in Arabic stores).
+  const { lang: storeLang, st } = useStoreLanguage();
+  const { lang: platformLang } = useLanguage();
+  const sealEn = storeLang === 'en' || platformLang === 'en';
   const resolvedMode = signatureMode ?? mode ?? 'standard';
   const anchorRef = useRef<HTMLAnchorElement>(null);
   const [derivedTheme, setDerivedTheme] = useState<SketchOrderSealThemeMode>('light');
@@ -84,12 +93,12 @@ export function SketchOrderSeal({ storeSlug, mode, signatureMode, themeMode, cla
 
   return (
     <a
-      dir="rtl"
+      dir={sealEn ? 'ltr' : 'rtl'}
       ref={anchorRef}
       href={sealHref(storeSlug)}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label="مبني بمنصة سكتش أوردر — أنشئ متجرك الآن"
+      aria-label={sealEn ? 'Built with Sketch Order — create your store now' : 'مبني بمنصة سكتش أوردر — أنشئ متجرك الآن'}
       data-copy-locked
       data-seal-mode={resolvedMode}
       data-seal-theme={dark ? 'dark' : 'light'}
@@ -121,7 +130,7 @@ export function SketchOrderSeal({ storeSlug, mode, signatureMode, themeMode, cla
         }`}
       />
 
-      {full && <span className="shrink-0 text-[11px] font-bold opacity-70">مبني بـ</span>}
+      {full && <span className="shrink-0 text-[11px] font-bold opacity-70">{sealEn ? 'Built with' : st('مبني بـ')}</span>}
 
       <span dir="ltr" className="relative shrink-0 text-[12.5px] font-extrabold leading-none">
         Sketch Order
@@ -167,7 +176,7 @@ export function SketchOrderSeal({ storeSlug, mode, signatureMode, themeMode, cla
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#F97316] opacity-60" />
             <span className="relative inline-flex h-2 w-2 rounded-full bg-[#F97316]" />
           </span>
-          <span>عايز متجر زي ده في 15 دقيقة؟</span>
+          <span>{sealEn ? 'Want a store like this in 15 minutes?' : 'عايز متجر زي ده في 15 دقيقة؟'}</span>
           <span aria-hidden="true" className="font-black text-[#F97316]">
             ←
           </span>

@@ -12,6 +12,7 @@
 // is the only matchMedia use, and only to gate fine-pointer hover.
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useStoreLanguage } from './storeLanguage';
 import { MerchantLogoMark } from './BrandLogoMark';
 import {
   ArrowRight,
@@ -114,6 +115,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
   storeName,
   onBackToHome,
 }) => {
+  const { st } = useStoreLanguage();
   const isMobile = layout === 'mobile';
   const fmt = (n: number) => formatPrice(n);
   const shipThreshold = freeShipThreshold ?? ATHAR_CONFIG.freeShipThreshold;
@@ -366,7 +368,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
         <button
           type="button"
           onClick={() => setCartOpen(true)}
-          aria-label={`السلة — ${cartCount} منتج`}
+          aria-label={`${st('السلة')} — ${cartCount} ${st('منتج')}`}
           className="relative flex items-center gap-2 px-4 py-2.5 rounded-full font-black text-xs transition-transform active:scale-95"
           style={{ backgroundColor: GOLD, color: '#141210' }}
         >
@@ -689,7 +691,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
     <div className="fixed inset-0 z-50 flex" style={{ alignItems: isMobile ? 'flex-end' : 'center', justifyContent: 'center' }} role="dialog" aria-modal="true" aria-label={`تفاصيل ${detail.blind.nameAr}`}>
       <button
         type="button"
-        aria-label="إغلاق التفاصيل"
+        aria-label={st('إغلاق التفاصيل')}
         onClick={closeDetail}
         className="athar-fade-in absolute inset-0 cursor-default"
         style={{ backgroundColor: 'rgba(8,7,6,0.72)', backdropFilter: 'blur(8px)' }}
@@ -714,7 +716,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
         <button
           type="button"
           onClick={closeDetail}
-          aria-label="إغلاق"
+          aria-label={st('إغلاق')}
           className="absolute top-4 end-4 z-10 w-9 h-9 rounded-full flex items-center justify-center"
           style={{ backgroundColor: 'rgba(14,13,12,0.8)', border: `1px solid ${BRONZE}`, color: IVORY }}
         >
@@ -901,7 +903,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
     <div className="fixed inset-0 z-50 flex" style={{ alignItems: isMobile ? 'flex-end' : 'stretch', justifyContent: isMobile ? 'center' : 'flex-start' }} role="dialog" aria-modal="true" aria-label="سلة التسوق">
       <button
         type="button"
-        aria-label="إغلاق السلة"
+        aria-label={st('إغلاق السلة')}
         onClick={() => setCartOpen(false)}
         className="athar-fade-in absolute inset-0 cursor-default"
         style={{ backgroundColor: 'rgba(8,7,6,0.72)', backdropFilter: 'blur(8px)' }}
@@ -935,7 +937,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
           <button
             type="button"
             onClick={() => setCartOpen(false)}
-            aria-label="إغلاق السلة"
+            aria-label={st('إغلاق السلة')}
             className="w-9 h-9 rounded-full flex items-center justify-center"
             style={{ border: `1px solid ${BRONZE}`, color: IVORY }}
           >
@@ -1021,7 +1023,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
                       <button
                         type="button"
                         onClick={() => onRemoveFromCart(idx)}
-                        aria-label={`حذف ${line.name} من السلة`}
+                        aria-label={`${st('حذف')} ${line.name} ${st('من السلة')}`}
                         className="self-start w-7 h-7 rounded-full flex items-center justify-center shrink-0"
                         style={{ border: `1px solid ${BRONZE}`, color: 'rgba(244,239,230,0.6)' }}
                       >
@@ -1258,7 +1260,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
         <button
           type="button"
           onClick={() => setCartOpen(true)}
-          aria-label={`عرض السلة — ${cartCount} منتج`}
+          aria-label={`${st('عرض السلة')} — ${cartCount} ${st('منتج')}`}
           className="fixed bottom-5 start-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-5 py-3 rounded-full font-black text-sm shadow-2xl active:scale-95 transition-transform"
           style={{ backgroundColor: GOLD, color: '#141210' }}
         >

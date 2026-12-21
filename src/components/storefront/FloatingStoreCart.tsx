@@ -28,6 +28,7 @@ import React from 'react';
 import { motion } from 'motion/react';
 import NumberFlow from '@number-flow/react';
 import { ArrowLeft, ShoppingBag } from 'lucide-react';
+import { storeCurrencyLabel, useStoreLanguage } from './storeLanguage';
 
 export interface FloatingStoreCartProps {
   cartCount: number;
@@ -60,6 +61,7 @@ export const FloatingStoreCart: React.FC<FloatingStoreCartProps> = ({
   hidden = false,
   className = '',
 }) => {
+  const { st, lang: storeLang } = useStoreLanguage();
   if (hidden) return null;
   const hasItems = cartCount > 0;
   return (
@@ -70,7 +72,7 @@ export const FloatingStoreCart: React.FC<FloatingStoreCartProps> = ({
         buzz();
         onOpenCart?.();
       }}
-      aria-label={hasItems ? `السلة — ${cartCount}` : 'السلة'}
+      aria-label={hasItems ? `${st('السلة')} — ${cartCount}` : st('السلة')}
       initial={false}
       animate={{
         width: hasItems ? 'auto' : 44,
@@ -106,7 +108,7 @@ export const FloatingStoreCart: React.FC<FloatingStoreCartProps> = ({
           </span>
           <span className="whitespace-nowrap text-[13px] font-black tabular-nums" dir="ltr">
             <NumberFlow value={cartTotal} locales="en-US" format={{ useGrouping: true }} />
-            {` ${currency}`}
+            {` ${storeCurrencyLabel(currency, storeLang)}`}
           </span>
           <ArrowLeft className="h-4 w-4 shrink-0" />
         </>

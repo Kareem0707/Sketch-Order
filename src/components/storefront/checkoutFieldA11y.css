@@ -1,0 +1,8 @@
+/* L3 checkout accessibility (Stage 2): every checkout text field
+   computes at >=16px so iOS Safari never auto-zooms on focus.
+   Scoped to fields stamped by checkoutFieldA11y.tsx; !important is
+   deliberate — paradigm forms carry scoped <style> blocks with
+   smaller field sizes that would otherwise win on source order. */
+[data-checkout-field] {
+  font-size: 16px !important;
+}

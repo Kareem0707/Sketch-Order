@@ -24,9 +24,10 @@ import { compressReceiptImage, isImageFile } from '../../utils/compress-receipt'
 import { formatNum } from '../../utils/format-numbers';
 import { useBodyScrollLock } from '../../utils/bodyScrollLock';
 import { AccessibleModal } from '../ui/AccessibleModal';
+import { usePlatformPaymentSettings } from '../../lib/platformPaymentSettings';
 
-export const UPGRADE_INSTAPAY_NUMBER = '01116610361';
-export const UPGRADE_VODAFONE_CASH_NUMBER = '01090678070';
+// M2: platform numbers from GET /api/platform/payment-settings
+// (server env) — never hardcoded in the bundle.
 
 type PaymentMethod = 'instapay' | 'vodafone_cash';
 
@@ -66,6 +67,7 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
   onSubmitted,
 }) => {
   usePricingState(); // re-render when published pricing lands
+  const platformPayment = usePlatformPaymentSettings(open);
   const [method, setMethod] = useState<PaymentMethod>('instapay');
   const [copied, setCopied] = useState<string | null>(null);
   const [receiptDataUrl, setReceiptDataUrl] = useState<string | null>(null);
@@ -163,7 +165,9 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
 
   const pending = latest?.status === 'pending' && !successCode;
   const payNumber =
-    method === 'vodafone_cash' ? UPGRADE_VODAFONE_CASH_NUMBER : UPGRADE_INSTAPAY_NUMBER;
+    method === 'vodafone_cash'
+      ? (platformPayment.settings?.vodafoneCashNumber ?? '')
+      : (platformPayment.settings?.instapayNumber ?? '');
 
   const copyNumber = async (number: string) => {
     try {
@@ -469,11 +473,12 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
                       {method === 'vodafone_cash' ? 'رقم فودافون كاش للتحويل:' : 'رقم إنستاباي للتحويل:'}
                     </div>
                     <div className="text-2xl font-black tracking-wider tabular-nums sm:text-3xl" dir="ltr">
-                      {payNumber}
+                      {payNumber || (platformPayment.status === 'loading' ? '…' : '—')}
                     </div>
                   </div>
                   <button
                     type="button"
+                    disabled={!payNumber}
                     onClick={() => void copyNumber(payNumber)}
                     data-upgrade-copy
                     className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-black transition-colors ${
@@ -495,6 +500,18 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
                     )}
                   </button>
                 </div>
+                {platformPayment.status === 'loading' ? (
+                  <p className={`text-center text-[11px] font-bold ${muted}`} aria-live="polite">
+                    جاري تحميل رقم الدفع…
+                  </p>
+                ) : platformPayment.unavailable ? (
+                  <p className="text-center text-[11px] font-bold text-red-600 dark:text-red-400" aria-live="polite">
+                    رقم الدفع مش متاح دلوقتي —{' '}
+                    <button type="button" onClick={platformPayment.retry} className="font-black underline">
+                      حاول تاني
+                    </button>
+                  </p>
+                ) : null}
                 {method === 'instapay' ? (
                   <a
                     href="https://www.instapay.eg/"

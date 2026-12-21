@@ -35,14 +35,15 @@ export interface DraftingNode {
   id: string;
   num: string;
   label: string;
+  labelEn: string;
 }
 
 export const DRAFTING_NODES: DraftingNode[] = [
-  { id: 'story-chaos', num: '01', label: 'الهيرو' },
-  { id: 'store-playground', num: '02', label: 'القوالب' },
-  { id: 'drafting-steps', num: '03', label: 'الخطوات' },
-  { id: 'split-simulator', num: '04', label: 'المقارنة' },
-  { id: 'pricing-plans', num: '05', label: 'الباقات' },
+  { id: 'story-chaos', num: '01', label: 'الهيرو', labelEn: 'Hero' },
+  { id: 'store-playground', num: '02', label: 'القوالب', labelEn: 'Templates' },
+  { id: 'drafting-steps', num: '03', label: 'الخطوات', labelEn: 'Steps' },
+  { id: 'split-simulator', num: '04', label: 'المقارنة', labelEn: 'Comparison' },
+  { id: 'pricing-plans', num: '05', label: 'الباقات', labelEn: 'Plans' },
 ];
 
 const TRACK_H = 360; // px, spine track height
@@ -182,7 +183,7 @@ export const DraftingScrollEngine: React.FC<DraftingScrollEngineProps> = ({
               key={node.id}
               type="button"
               data-drafting-node={node.id}
-              aria-label={`${node.num} ${node.label}`}
+              aria-label={`${node.num} ${rtl ? node.label : node.labelEn}`}
               onClick={() => jump(node.id)}
               className="group absolute start-1/2 -ms-[13px] flex h-[26px] w-[26px] items-center justify-center"
               style={{ top: fractions[i] * (TRACK_H - 26) }}
@@ -197,7 +198,7 @@ export const DraftingScrollEngine: React.FC<DraftingScrollEngineProps> = ({
                 {node.num}
               </span>
               <span className="pointer-events-none absolute start-full ms-2 whitespace-nowrap rounded-md border border-[#141517]/15 bg-white px-2 py-0.5 text-[11px] font-black text-[#141517] opacity-0 shadow-md transition-opacity duration-200 group-hover:opacity-100 dark:border-white/15 dark:bg-[#262626] dark:text-white">
-                {node.num} · {node.label}
+                {node.num} · {rtl ? node.label : node.labelEn}
               </span>
             </button>
           );

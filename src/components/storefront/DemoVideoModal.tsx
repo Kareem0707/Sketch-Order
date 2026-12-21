@@ -9,6 +9,7 @@
 // a video URL.
 
 import React, { useEffect } from 'react';
+import { useStoreLanguage } from './storeLanguage';
 import { X, Play, Zap } from 'lucide-react';
 
 import { SmartStoreImage } from './SmartStoreImage';
@@ -33,6 +34,7 @@ export const DemoVideoModal: React.FC<DemoVideoModalProps> = ({
   accent,
   durationLabel = '15 ثانية',
 }) => {
+  const { st } = useStoreLanguage();
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -53,7 +55,7 @@ export const DemoVideoModal: React.FC<DemoVideoModalProps> = ({
     >
       <button
         type="button"
-        aria-label="إغلاق"
+        aria-label={st('إغلاق')}
         onClick={onClose}
         className="absolute inset-0 bg-black/75"
       />
@@ -65,7 +67,7 @@ export const DemoVideoModal: React.FC<DemoVideoModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="إغلاق المعاينة"
+            aria-label={st('إغلاق المعاينة')}
             className="p-2 rounded-full hover:bg-slate-100 transition-colors shrink-0"
           >
             <X className="w-5 h-5" />

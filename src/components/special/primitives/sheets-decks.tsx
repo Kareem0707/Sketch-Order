@@ -84,7 +84,7 @@ export const SpecialBottomSheet: React.FC<{
             )}
           </div>
           <Drawer.Close
-            aria-label="إغلاق / Close"
+            aria-label={rtl ? 'إغلاق' : 'Close'}
             className="sp-tap sp-focus"
             style={{
               borderRadius: 999,

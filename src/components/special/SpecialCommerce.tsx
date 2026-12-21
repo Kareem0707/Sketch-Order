@@ -7,7 +7,7 @@ import React, { useState } from 'react';
 import { Check, Minus, Plus, X } from 'lucide-react';
 import type { CartItem, CustomProduct, TextHighlightRule } from '../../types';
 import type { CodFields, CodOrder, CodSubmitResult } from '../storefront/CodQuickOrder';
-import type { StoreLanguage } from '../storefront/storeLanguage';
+import { localizeCurrencyText, storeT, type StoreLanguage } from '../storefront/storeLanguage';
 import { SketchSelect } from '../ui/SketchSelect';
 import { EGYPT_GOVERNORATES } from '../../lib/governorates';
 import type { SpecialAccentTokens } from '../../utils/special-color-tokens';
@@ -15,6 +15,7 @@ import { SpecialBottomSheet } from './primitives/sheets-decks';
 import { variantPolicyFor, sanitizeCartSize, cartSizeLabel } from '../../utils/variantPolicy';
 
 import { SmartStoreImage } from '../storefront/SmartStoreImage';
+import { useCheckoutA11y } from '../storefront/checkoutFieldA11y';
 export interface SpecialCommerceProps {
   products: CustomProduct[];
   currency: string;
@@ -59,8 +60,11 @@ export function useSpecialCommerce(
   ink: string,
 ) {
   const { cart, onAddToCart, onUpdateQty, onRemoveFromCart, cartSubtotal,
-    shippingFee, grandTotal, freeShipThreshold, onCodSubmit, formatPrice,
-    isCover = false } = props;
+    shippingFee, grandTotal, freeShipThreshold, onCodSubmit,
+    formatPrice: formatPriceRaw, isCover = false } = props;
+  // ج.م -> EGP in English stores (formatPrice is built upstream from
+  // storeConfig.currency, which stays Arabic in the config).
+  const formatPrice = (n: number) => localizeCurrencyText(formatPriceRaw(n), lang);
   const [active, setActive] = useState<CustomProduct | null>(null);
   const [variant, setVariant] = useState('');
   const [color, setColor] = useState('');
@@ -72,6 +76,7 @@ export function useSpecialCommerce(
   const [sending, setSending] = useState(false);
   const [doneId, setDoneId] = useState('');
   const [error, setError] = useState('');
+  const checkoutA11y = useCheckoutA11y();
 
   const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
 
@@ -96,6 +101,13 @@ export function useSpecialCommerce(
   };
   const openCart = () => { if (!isCover) setCartOpen(true); };
   const submit = async () => {
+    if (!checkoutA11y.validate(
+      { name: fields.name, phone: fields.phone, address: fields.address },
+      { lang },
+    )) {
+      setError(lang === 'ar' ? 'كمّل الاسم ورقم الموبايل والعنوان.' : 'Complete name, phone and address.');
+      return;
+    }
     if (!fields.name.trim() || !fields.phone.trim() || !fields.address.trim()) {
       setError(lang === 'ar' ? 'كمّل الاسم ورقم الموبايل والعنوان.' : 'Complete name, phone and address.');
       return;
@@ -233,7 +245,7 @@ export function useSpecialCommerce(
                         </button>
                       </div>
                     </div>
-                    <button type="button" aria-label="حذف / Remove"
+                    <button type="button" aria-label={lang === 'ar' ? 'حذف' : 'Remove'}
                       onClick={() => onRemoveFromCart(i)}
                       className="sp-tap sp-focus grid place-items-center rounded-full"
                       style={{ color: tokens.mutedText }}>
@@ -261,30 +273,49 @@ export function useSpecialCommerce(
                   <dt>{t.total}</dt><dd className="tabular-nums">{formatPrice(grandTotal)}</dd>
                 </div>
               </dl>
-              <div className="mt-5 space-y-3">
+              <form
+                noValidate
+                className="mt-5 space-y-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void submit();
+                }}
+              >
+                <label className="sr-only" {...checkoutA11y.labelProps('name')}>{t.name}</label>
                 <input className={inputCls} style={inputStyle} placeholder={t.name}
                   aria-label={t.name} value={fields.name}
+                  {...checkoutA11y.fieldProps('name', undefined, { lang })}
                   onChange={(e) => setFields({ ...fields, name: e.target.value })} />
+                {checkoutA11y.errorEl('name')}
+                <label className="sr-only" {...checkoutA11y.labelProps('phone')}>{t.phone}</label>
                 <input className={inputCls} style={inputStyle} placeholder={t.phone}
-                  aria-label={t.phone} inputMode="tel" dir="ltr" value={fields.phone}
+                  aria-label={t.phone} value={fields.phone}
+                  {...checkoutA11y.fieldProps('phone', undefined, { lang })}
                   onChange={(e) => setFields({ ...fields, phone: e.target.value })} />
-                <SketchSelect aria-label={t.gov} value={fields.governorate}
+                {checkoutA11y.errorEl('phone')}
+                <label className="sr-only" {...checkoutA11y.labelProps('governorate')}>{t.gov}</label>
+                <SketchSelect id={checkoutA11y.fieldId('governorate')}
+                  dataAttributes={{ 'data-checkout-field': 'governorate' }}
+                  aria-label={t.gov} value={fields.governorate}
                   onChange={(v) => setFields({ ...fields, governorate: v })}
-                  options={EGYPT_GOVERNORATES.map((g) => ({ value: g, label: g }))} />
+                  options={EGYPT_GOVERNORATES.map((g) => ({ value: g, label: storeT(lang)(g) }))} />
+                <label className="sr-only" {...checkoutA11y.labelProps('address')}>{t.address}</label>
                 <textarea className={inputCls} style={inputStyle} placeholder={t.address}
                   aria-label={t.address} rows={2} value={fields.address}
+                  {...checkoutA11y.fieldProps('address', undefined, { lang, textarea: true })}
                   onChange={(e) => setFields({ ...fields, address: e.target.value })} />
-              </div>
-              {error ? (
-                <p role="alert" className="mt-3 text-sm font-black" style={{ color: tokens.accentText }}>
-                  {error}
-                </p>
-              ) : null}
-              <button type="button" onClick={submit} disabled={sending}
-                className="sp-tap sp-focus mt-5 w-full rounded-full py-3.5 text-[15px] font-black disabled:opacity-60"
-                style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
-                {sending ? t.sending : `${t.checkout} — ${formatPrice(grandTotal)}`}
-              </button>
+                {checkoutA11y.errorEl('address')}
+                {error ? (
+                  <p role="alert" className="mt-3 text-sm font-black" style={{ color: tokens.accentText }}>
+                    {error}
+                  </p>
+                ) : null}
+                <button type="submit" disabled={sending}
+                  className="sp-tap sp-focus mt-5 w-full rounded-full py-3.5 text-[15px] font-black disabled:opacity-60"
+                  style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
+                  {sending ? t.sending : `${t.checkout} — ${formatPrice(grandTotal)}`}
+                </button>
+              </form>
             </>
           )}
         </div>

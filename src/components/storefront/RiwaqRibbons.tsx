@@ -18,9 +18,9 @@
 // confirmation. The cart drawer checks out the whole cart the same way.
 //
 // PAYMENT (hard rule — read before touching): NEVER use a per-brand
-// handle or any placeholder number. The ONLY numbers in this file
-// are Kareem's real ones — InstaPay 01116610361, Vodafone Cash
-// 01090678070, WhatsApp 201090678070.
+// handle. Numbers come from useStoreContactNumbers(): the
+// merchant's own in a live store, synthetic 01000000000 display +
+// WhatsApp intercept in demo (Stage 2 M2).
 //
 // PHOTOS: only product.imageUrl from props.products — no external URLs.
 // Ribbon grouping: explicit products by their ribbon category; pool
@@ -32,6 +32,7 @@
 // like Hal's duo, the pair math is owned by this component.
 
 import React, { useMemo, useState } from 'react';
+import { useStoreLanguage } from './storeLanguage';
 import { MerchantLogoMark } from './BrandLogoMark';
 import {
   Armchair,
@@ -69,6 +70,7 @@ import {
 import { CountUp } from './CountUp';
 
 import { SmartStoreImage } from './SmartStoreImage';
+import { useStoreContactNumbers } from '../../lib/storeContact';
 export interface RiwaqRibbonsProps {
   products: CustomProduct[];
   currency: string;
@@ -90,9 +92,6 @@ export interface RiwaqRibbonsProps {
   onBackToHome?: () => void;
 }
 
-const VODAFONE_CASH_NUMBER = '01090678070';
-const INSTAPAY_NUMBER = '01116610361';
-const WHATSAPP_NUMBER = '201090678070';
 
 /** Brand palette — matches the 'riwaq' color scheme (bronze on paper). */
 const INK = '#221C15';
@@ -132,6 +131,8 @@ function splitTotal(total: number, weights: number[]): number[] {
 }
 
 export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
+  const { st } = useStoreLanguage();
+  const { instapayNumber: INSTAPAY_NUMBER, vodafoneCashNumber: VODAFONE_CASH_NUMBER, whatsappHref } = useStoreContactNumbers(); // M2: merchant own / demo synthetic
   const {
     products,
     accent,
@@ -765,7 +766,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
                             type="button"
                             onClick={() => onRemoveFromCart(ci)}
                             className="flex h-8 w-8 items-center justify-center rounded-full border border-red-200 text-red-600"
-                            aria-label="حذف من السلة"
+                            aria-label={st('حذف من السلة')}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -835,7 +836,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
         <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="سلة التسوق">
           <button
             type="button"
-            aria-label="إغلاق"
+            aria-label={st('إغلاق')}
             onClick={() => setDrawerOpen(false)}
             className="absolute inset-0 bg-black/45"
           />
@@ -854,7 +855,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
                 onClick={() => setDrawerOpen(false)}
                 className="flex h-8 w-8 items-center justify-center rounded-full bg-white/85"
                 style={{ color: BRONZE }}
-                aria-label="إغلاق"
+                aria-label={st('إغلاق')}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -915,7 +916,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
                           type="button"
                           onClick={() => onRemoveFromCart(i)}
                           className="flex h-7 w-7 items-center justify-center rounded-full border border-red-200 text-red-600"
-                          aria-label="حذف من السلة"
+                          aria-label={st('حذف من السلة')}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -964,7 +965,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
                   />
                 </div>
                 <a
-                  href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`مرحباً ${storeName}، أريد المتابعة بخصوص طلبي`)}`}
+                  href={whatsappHref(`مرحباً ${storeName}، أريد المتابعة بخصوص طلبي`)}
                   target="_blank"
                   rel="noreferrer"
                   className="mt-3 flex items-center justify-center gap-2 rounded-full py-3 text-sm font-black text-white transition-transform active:scale-95"

@@ -12,8 +12,8 @@
 // −5% via prepaidPrice()) is recorded in `notes` via discountNote,
 // and the receipt is sent via WhatsApp after confirmation. No new
 // payment path is invented here, and no per-brand handle or
-// placeholder number is ever used — only INSTAPAY_NUMBER,
-// VODAFONE_CASH_NUMBER and WHATSAPP_NUMBER below.
+// placeholder handle is ever used — numbers via
+// useStoreContactNumbers() (merchant own / synthetic demo, M2).
 //
 // The shared platform cart props are accepted by contract; the runway
 // checkout is a direct 1-step COD / prepaid order (like Rashfa), so
@@ -25,6 +25,7 @@ import React, {
   useRef,
   useState,
 } from 'react';
+import { useStoreLanguage } from './storeLanguage';
 import { MerchantLogoMark } from './BrandLogoMark';
 import { SketchSelect } from '../ui/SketchSelect';
 import {
@@ -50,9 +51,12 @@ import type {
   CodOrder,
   CodSubmitResult,
 } from './CodQuickOrder';
+import { useCodTurnstileGate } from './CodQuickOrder';
+import { useCheckoutA11y } from './checkoutFieldA11y';
 import { CountUp } from './CountUp';
 
 import { SmartStoreImage } from './SmartStoreImage';
+import { useStoreContactNumbers } from '../../lib/storeContact';
 export interface NaseejRunwayProps {
   products: CustomProduct[];
   currency: string;
@@ -95,9 +99,6 @@ const COLLECTION_FABRICS: Record<Collection, number[]> = {
 
 const LENGTH_PILLS = [138, 140, 142, 145, 148];
 
-const VODAFONE_CASH_NUMBER = '01090678070';
-const INSTAPAY_NUMBER = '01116610361';
-const WHATSAPP_NUMBER = '201090678070';
 
 // ---------------------------------------------------------------------------
 // Component-scoped CSS (naseej- prefixed; no shared-file edits).
@@ -258,6 +259,8 @@ export const NaseejRunway: React.FC<NaseejRunwayProps> = ({
   storeName,
   onBackToHome,
 }) => {
+  const { st } = useStoreLanguage();
+  const { instapayNumber: INSTAPAY_NUMBER, vodafoneCashNumber: VODAFONE_CASH_NUMBER, whatsappHref } = useStoreContactNumbers(); // M2: merchant own / demo synthetic
   const isMobile = layout === 'mobile';
   const fabrics = NASEEJ_CONFIG.fabrics;
 
@@ -368,10 +371,14 @@ export const NaseejRunway: React.FC<NaseejRunwayProps> = ({
     window.setTimeout(() => setCopied((cur) => (cur === num ? null : cur)), 1600);
   };
 
+  // Stage 1 G: COD submit disabled until store_checkout token.
+  const codTurnstileReady = useCodTurnstileGate();
+  const checkoutA11y = useCheckoutA11y();
   const submitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
     const digits = phone.replace(/\D/g, '');
+    if (!checkoutA11y.validate({ name, phone, address })) return;
     if (!name.trim()) return setFormError('من فضلك اكتب الاسم بالكامل');
     if (digits.length < 10) return setFormError('رقم الموبايل غير صحيح — لازم 10 أرقام على الأقل');
     if (!address.trim()) return setFormError('من فضلك اكتب العنوان بالتفصيل');
@@ -401,9 +408,7 @@ export const NaseejRunway: React.FC<NaseejRunwayProps> = ({
 
   const prepaidNumber = prepaidMethod === 'instapay' ? INSTAPAY_NUMBER : VODAFONE_CASH_NUMBER;
   const waText = receipt
-    ? encodeURIComponent(
-        `تأكيد طلب نَسِيج — طلب ${receipt.orderId}\nالقماش: ${receipt.fabric}\nالطول المخصص: ${receipt.length} سم\nالإجمالي: ${formatPrice(finalTotal)}`,
-      )
+    ? `تأكيد طلب نَسِيج — طلب ${receipt.orderId}\nالقماش: ${receipt.fabric}\nالطول المخصص: ${receipt.length} سم\nالإجمالي: ${formatPrice(finalTotal)}`
     : '';
 
   if (products.length === 0) return null;
@@ -466,7 +471,7 @@ export const NaseejRunway: React.FC<NaseejRunwayProps> = ({
       </p>
       <a
         className="naseej-wa-btn"
-        href={`https://wa.me/${WHATSAPP_NUMBER}?text=${waText}`}
+        href={whatsappHref(waText)}
         target="_blank"
         rel="noreferrer"
       >
@@ -638,21 +643,23 @@ export const NaseejRunway: React.FC<NaseejRunwayProps> = ({
         )}
       </section>
 
-      <form className="naseej-form" onSubmit={submitOrder}>
+      <form noValidate className="naseej-form" onSubmit={submitOrder}>
         <div className="naseej-form-grid">
-          <label className="naseej-field">
+          <label className="naseej-field" {...checkoutA11y.labelProps('name')}>
             الاسم بالكامل
-            <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="اكتبي اسمك بالكامل" />
+            <input type="text" value={name} {...checkoutA11y.fieldProps('name')} onChange={(e) => setName(e.target.value)} placeholder="اكتبي اسمك بالكامل" />
+            {checkoutA11y.errorEl('name')}
           </label>
-          <label className="naseej-field">
+          <label className="naseej-field" {...checkoutA11y.labelProps('phone')}>
             رقم الموبايل (واتساب)
-            <input type="tel" dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="01xxxxxxxxx" />
+            <input type="tel" dir="ltr" value={phone} {...checkoutA11y.fieldProps('phone')} onChange={(e) => setPhone(e.target.value)} placeholder="01xxxxxxxxx" />
+            {checkoutA11y.errorEl('phone')}
           </label>
         </div>
         <div className="naseej-form-grid">
-          <label className="naseej-field">
+          <label className="naseej-field" {...checkoutA11y.labelProps('governorate')}>
             المحافظة
-            <SketchSelect
+            <SketchSelect id={checkoutA11y.fieldId('governorate')} dataAttributes={{ 'data-checkout-field': 'governorate' }}
               value={governorate}
               onChange={(v) => setGovernorate(v)}
               options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
@@ -662,13 +669,14 @@ export const NaseejRunway: React.FC<NaseejRunwayProps> = ({
               accentColor={accent}
             />
           </label>
-          <label className="naseej-field">
+          <label className="naseej-field" {...checkoutA11y.labelProps('address')}>
             العنوان بالتفصيل
-            <input type="text" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="اسم الشارع، رقم المبنى، الشقة" />
+            <input type="text" value={address} {...checkoutA11y.fieldProps('address')} onChange={(e) => setAddress(e.target.value)} placeholder="اسم الشارع، رقم المبنى، الشقة" />
+            {checkoutA11y.errorEl('address')}
           </label>
         </div>
         {formError && <p className="naseej-error">{formError}</p>}
-        <button type="submit" className="naseej-cta" disabled={submitting}>
+        <button type="submit" className="naseej-cta" disabled={submitting || !codTurnstileReady}>
           {submitting ? 'جاري إرسال الطلب...' : `تأكيد التفصيل والطلب — ${formatPrice(finalTotal)} ←`}
         </button>
         <p style={{ fontSize: 11, fontWeight: 700, color: 'rgba(232,218,203,.6)', margin: 0, textAlign: 'center' }}>
@@ -808,7 +816,7 @@ export const NaseejRunway: React.FC<NaseejRunwayProps> = ({
       {/* Tailoring & checkout drawer */}
       {drawerOpen && (
         <>
-          <button type="button" className="naseej-backdrop" onClick={closeDrawer} aria-label="إغلاق" />
+          <button type="button" className="naseej-backdrop" onClick={closeDrawer} aria-label={st('إغلاق')} />
           <aside className={`naseej-drawer${isMobile ? ' naseej-drawer-mobile' : ''}`} aria-label="تخصيص الطول وإتمام الطلب">
             <div className="naseej-drawer-inner">
               <div className="naseej-drawer-head">
@@ -818,7 +826,7 @@ export const NaseejRunway: React.FC<NaseejRunwayProps> = ({
                     {fabric.code} // {fabric.fabricFullAr} • {fabric.gsmWeight}
                   </p>
                 </div>
-                <button type="button" className="naseej-close-btn" onClick={closeDrawer} aria-label="إغلاق">
+                <button type="button" className="naseej-close-btn" onClick={closeDrawer} aria-label={st('إغلاق')}>
                   <X size={17} />
                 </button>
               </div>

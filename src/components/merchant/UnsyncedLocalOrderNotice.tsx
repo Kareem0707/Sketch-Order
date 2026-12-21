@@ -37,6 +37,7 @@ export const UnsyncedLocalOrderNotice: React.FC<{
   // notice is opened, so the script stays lazy.
   const turnstileTokenRef = useRef<string | null>(null);
   const turnstileResetRef = useRef<(() => void) | null>(null);
+  const [turnstileReady, setTurnstileReady] = useState(false);
 
   const handleUpload = async () => {
     if (busy) return;
@@ -115,6 +116,7 @@ export const UnsyncedLocalOrderNotice: React.FC<{
             action="order_resend"
             onToken={(token) => {
               turnstileTokenRef.current = token;
+              setTurnstileReady(Boolean(token));
             }}
             resetRef={turnstileResetRef}
             theme={isDarkMode ? 'dark' : 'light'}
@@ -124,7 +126,7 @@ export const UnsyncedLocalOrderNotice: React.FC<{
           <div className="grid grid-cols-2 gap-1.5">
             <button
               type="button"
-              disabled={busy !== null}
+              disabled={busy !== null || !turnstileReady}
               onClick={() => void handleUpload()}
               className="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-xl text-[11px] font-black bg-[#C2410C] hover:bg-[#9A3412] text-white disabled:opacity-60 cursor-pointer"
             >

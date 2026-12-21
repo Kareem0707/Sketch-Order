@@ -11,8 +11,14 @@ import React, { useMemo, useState } from 'react';
 import { SketchSelect } from '../ui/SketchSelect';
 import { CheckCircle2 } from 'lucide-react';
 import type { CustomProduct } from '../../types';
-import { codShipping, qtyOptionTotal, type QtyOption } from '../templateFeatures';
+// Stage 1 K: helpers from lib/codShipping, NOT templateFeatures —
+// this component is statically imported by TenantLiveStore, and
+// templateFeatures is the whole per-template config table
+// (dynamic-imported by the store on purpose, Pass B).
+import { codShipping, qtyOptionTotal, type QtyOption } from '../../lib/codShipping';
 import { useShippingSettings } from './shippingSettingsContext';
+import { useCheckoutA11y } from './checkoutFieldA11y';
+import { localizeCurrencyText, storeCurrencyLabel, useStoreLanguage } from './storeLanguage';
 import { safeFiniteNonNeg } from '../../lib/safe';
 
 export interface CodLineInput {
@@ -39,6 +45,18 @@ export interface CodOrder {
 }
 
 export type CodSubmitResult = { ok: boolean; orderId?: string; error?: string };
+
+// Stage 1 G/K: the store_checkout Turnstile gate lives in
+// ./codTurnstileGate (tiny module) so TenantLiveStore can provide
+// it without statically importing this whole form into the store
+// closure. Re-exported here so paradigm importers are unchanged.
+import { useCodTurnstileGate } from './codTurnstileGate';
+export {
+  CodTurnstileGateContext,
+  CodTurnstileGateProvider,
+  useCodTurnstileGate,
+  type CodTurnstileGate,
+} from './codTurnstileGate';
 
 interface CodQuickOrderProps {
   /** Lines to order (single product or outfit pieces). */
@@ -72,6 +90,9 @@ export const CodQuickOrder: React.FC<CodQuickOrderProps> = ({
   onSubmit,
   onDone,
 }) => {
+  const { st, lang: storeLang } = useStoreLanguage();
+  const codTurnstileReady = useCodTurnstileGate();
+  const checkoutA11y = useCheckoutA11y();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [governorate, setGovernorate] = useState(GOVERNORATES[0]);
@@ -81,7 +102,8 @@ export const CodQuickOrder: React.FC<CodQuickOrderProps> = ({
   const [doneId, setDoneId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const fmt = (n: number) => (formatPrice ? formatPrice(n) : `${n} ${currency}`);
+  const fmt = (n: number) =>
+    formatPrice ? localizeCurrencyText(formatPrice(n), storeLang) : `${n} ${storeCurrencyLabel(currency, storeLang)}`;
   // FLOW-41: merchant shipping fees (shipping_rates_json) + COD fee.
   const { settings: merchantSettings, codExtraFeeEgp } = useShippingSettings();
   const shipOpts = { governorate, settings: merchantSettings };
@@ -117,22 +139,22 @@ export const CodQuickOrder: React.FC<CodQuickOrderProps> = ({
           ];
     const shipping = codShipping(total, freeShippingThreshold, option.freeShip ?? false, shipOpts);
     const note = option.thirdHalf
-      ? 'الثالثة بنصف الثمن'
+      ? st('الثالثة بنصف الثمن')
       : option.percent
-        ? `خصم كمية ${option.percent}%`
+        ? storeLang === 'en' ? `Quantity discount ${option.percent}%` : `خصم كمية ${option.percent}%`
         : option.saveAmount
-          ? `خصم كمية ${option.saveAmount} ج.م`
+          ? storeLang === 'en' ? `Quantity discount ${option.saveAmount} EGP` : `خصم كمية ${option.saveAmount} ج.م`
           : undefined;
     return { linesOut, subtotal: total, shipping, total: total + shipping + codFee, note };
-  }, [lines, qtyOptions, qtyIdx, totalOverride, freeShippingThreshold, discountNote, governorate, merchantSettings, codFee]);
+  }, [lines, qtyOptions, qtyIdx, totalOverride, freeShippingThreshold, discountNote, governorate, merchantSettings, codFee, st, storeLang]);
 
   if (doneId) {
     return (
       <div className="rounded-2xl border border-black/10 p-4 text-center space-y-2">
         <CheckCircle2 className="w-10 h-10 mx-auto" style={{ color: accent }} />
-        <p className="font-black text-base">تم استلام طلبك بنجاح</p>
-        <p className="text-xs font-bold opacity-70">رقم الطلب: {doneId}</p>
-        <p className="text-xs font-bold opacity-70">هنتواصل معاك للتأكيد، والدفع عند الاستلام</p>
+        <p className="font-black text-base">{st('تم استلام طلبك بنجاح')}</p>
+        <p className="text-xs font-bold opacity-70">{st('رقم الطلب:')} {doneId}</p>
+        <p className="text-xs font-bold opacity-70">{st('هنتواصل معاك للتأكيد، والدفع عند الاستلام')}</p>
         {onDone && (
           <button
             type="button"
@@ -140,7 +162,7 @@ export const CodQuickOrder: React.FC<CodQuickOrderProps> = ({
             className="px-5 py-2.5 rounded-full text-white font-black text-xs"
             style={{ backgroundColor: accent }}
           >
-            متابعة التسوق
+            {st('متابعة التسوق')}
           </button>
         )}
       </div>
@@ -149,7 +171,8 @@ export const CodQuickOrder: React.FC<CodQuickOrderProps> = ({
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting) return;
+    if (submitting || !codTurnstileReady) return;
+    if (!checkoutA11y.validate({ name, phone, address }, { lang: storeLang })) return;
     setError(null);
     setSubmitting(true);
     try {
@@ -158,17 +181,17 @@ export const CodQuickOrder: React.FC<CodQuickOrderProps> = ({
         { lines: computed.linesOut, total: computed.total, discountNote: computed.note, codFeeIncluded: true },
       );
       if (res.ok && res.orderId) setDoneId(res.orderId);
-      else setError(res.error ?? 'تعذر إرسال الطلب — حاول مرة أخرى');
+      else setError(res.error ?? st('تعذر إرسال الطلب — حاول مرة أخرى'));
     } catch {
-      setError('تعذر إرسال الطلب — حاول مرة أخرى');
+      setError(st('تعذر إرسال الطلب — حاول مرة أخرى'));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <form onSubmit={submit} className="rounded-2xl border border-black/10 p-3 space-y-2.5">
-      <p className="font-black text-sm">اطلب فوراً — الدفع عند الاستلام</p>
+    <form onSubmit={submit} noValidate className="rounded-2xl border border-black/10 p-3 space-y-2.5">
+      <p className="font-black text-sm">{st('اطلب فوراً — الدفع عند الاستلام')}</p>
       {qtyOptions && qtyOptions.length > 1 && lines[0] && (
         <div className="space-y-1.5">
           {qtyOptions.map((opt, i) => {
@@ -185,11 +208,11 @@ export const CodQuickOrder: React.FC<CodQuickOrderProps> = ({
                 style={qtyIdx === i ? { backgroundColor: accent, color: onAccText } : undefined}
               >
                 <span>
-                  {opt.qty === 1 ? 'قطعة واحدة' : opt.qty === 2 ? 'قطعتين' : `${opt.qty} قطع`}
-                  {opt.thirdHalf ? ' — الثالثة بنصف الثمن' : ''}
-                  {opt.percent ? ` — وفر ${opt.percent}%` : ''}
-                  {opt.saveAmount ? ` — وفر ${opt.saveAmount} ج.م` : ''}
-                  {opt.freeShip ? ' + شحن مجاني' : ''}
+                  {opt.qty === 1 ? st('قطعة واحدة') : opt.qty === 2 ? st('قطعتين') : storeLang === 'en' ? `${opt.qty} pieces` : `${opt.qty} قطع`}
+                  {opt.thirdHalf ? st(' — الثالثة بنصف الثمن') : ''}
+                  {opt.percent ? (storeLang === 'en' ? ` — save ${opt.percent}%` : ` — وفر ${opt.percent}%`) : ''}
+                  {opt.saveAmount ? (storeLang === 'en' ? ` — save ${opt.saveAmount} EGP` : ` — وفر ${opt.saveAmount} ج.م`) : ''}
+                  {opt.freeShip ? st(' + شحن مجاني') : ''}
                 </span>
                 <span>
                   {fmt(total)}
@@ -201,72 +224,79 @@ export const CodQuickOrder: React.FC<CodQuickOrderProps> = ({
         </div>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <label className="block text-xs font-bold">
-          الاسم الكامل
+        <label className="block text-xs font-bold" {...checkoutA11y.labelProps('name')}>
+          {st('الاسم الكامل')}
           <input
             type="text"
             required
             value={name}
+            {...checkoutA11y.fieldProps('name')}
             onChange={(e) => setName(e.target.value)}
-            placeholder="ادخل اسمك بالكامل"
+            placeholder={st('ادخل اسمك بالكامل')}
             className="mt-1 w-full p-2.5 rounded-xl border border-black/20 bg-inherit font-bold text-base"
           />
+          {checkoutA11y.errorEl('name')}
         </label>
-        <label className="block text-xs font-bold">
-          رقم الموبايل
+        <label className="block text-xs font-bold" {...checkoutA11y.labelProps('phone')}>
+          {st('رقم الموبايل')}
           <input
             type="tel"
             required
             value={phone}
+            {...checkoutA11y.fieldProps('phone')}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="01xxxxxxxxx"
-            dir="ltr"
             className="mt-1 w-full p-2.5 rounded-xl border border-black/20 bg-inherit font-bold text-base"
           />
+          {checkoutA11y.errorEl('phone')}
         </label>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <label className="block text-xs font-bold">
-          المحافظة
+        <label className="block text-xs font-bold" {...checkoutA11y.labelProps('governorate')}>
+          {st('المحافظة')}
           <SketchSelect
+            id={checkoutA11y.fieldId('governorate')}
+            dataAttributes={{ 'data-checkout-field': 'governorate' }}
             value={governorate}
             onChange={(v) => setGovernorate(v)}
-            options={GOVERNORATES.map((g) => ({ value: g, label: g }))}
+            options={GOVERNORATES.map((g) => ({ value: g, label: st(g) }))}
             theme="auto"
-            aria-label="المحافظة"
+            aria-label={st('المحافظة')}
             menuFontFamily="var(--store-font-family, inherit)"
             accentColor={accent}
             className="mt-1 w-full p-2.5 rounded-xl border border-black/20 bg-inherit font-bold text-base"
           />
         </label>
-        <label className="block text-xs font-bold">
-          العنوان بالتفصيل
+        <label className="block text-xs font-bold" {...checkoutA11y.labelProps('address')}>
+          {st('العنوان بالتفصيل')}
           <input
             type="text"
             required
             value={address}
+            {...checkoutA11y.fieldProps('address')}
             onChange={(e) => setAddress(e.target.value)}
-            placeholder="اسم الشارع، رقم المبنى، الشقة"
+            placeholder={st('اسم الشارع، رقم المبنى، الشقة')}
             className="mt-1 w-full p-2.5 rounded-xl border border-black/20 bg-inherit font-bold text-base"
           />
+          {checkoutA11y.errorEl('address')}
         </label>
       </div>
       <div className="flex items-center justify-between text-xs font-bold px-1">
-        <span className="opacity-70">الإجمالي {computed.shipping === 0 ? '— شحن مجاني' : ''}:</span>
+        <span className="opacity-70">{st('الإجمالي')} {computed.shipping === 0 ? st('— شحن مجاني') : ''}:</span>
         <span className="font-black text-base">{fmt(computed.total)}</span>
       </div>
       {error && <p className="text-xs font-black text-red-600">{error}</p>}
       <button
         type="submit"
         data-primary-cta
-        disabled={submitting || computed.linesOut.length === 0}
+        disabled={submitting || computed.linesOut.length === 0 || !codTurnstileReady}
         className="w-full py-3.5 rounded-full text-white font-black text-sm shadow-lg transition-transform active:scale-95 disabled:opacity-50"
         style={{ backgroundColor: accent }}
       >
-        {submitting ? 'جاري إرسال الطلب...' : `تأكيد الطلب الآن — ${fmt(computed.total)}`}
+        {submitting ? st('جاري إرسال الطلب...') : `${st('تأكيد الطلب الآن')} — ${fmt(computed.total)}`}
       </button>
       <p className="text-[11px] font-bold opacity-60 text-center">
-        شحن سريع خلال 24-48 ساعة • استبدال مجاني للمقاس
+        {st('شحن سريع خلال 24-48 ساعة • استبدال مجاني للمقاس')}
       </p>
     </form>
   );
