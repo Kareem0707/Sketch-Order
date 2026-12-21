@@ -25,6 +25,10 @@ interface UploadTicket {
 }
 
 const FAIL_AR = 'رفع صور البراند فشل — اتأكد من النت وحاول تاني.';
+const TURNSTILE_FAIL_AR =
+  'تعذّر إتمام التحقق الأمني — اضغط «إعادة المحاولة» أو حدّث الصفحة للمتابعة';
+/** Mints a fresh single-use brand_preview_upload token per chunk. */
+export type BrandUploadTokenProvider = () => Promise<string | null>;
 
 /** Blob mime normalized to the server allowlist ('' = WebP preview). */
 function blobMime(blob: Blob): string {
@@ -34,6 +38,7 @@ function blobMime(blob: Blob): string {
 
 async function requestTickets(
   items: { blob: Blob; mime: string }[],
+  turnstileToken: string,
 ): Promise<UploadTicket[]> {
   let res: Response;
   try {
@@ -41,6 +46,7 @@ async function requestTickets(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        turnstileToken,
         files: items.map((item, i) => ({
           name: `brand-preview-${i + 1}.${EXT_BY_MIME[item.mime]}`,
           mime: item.mime,
@@ -95,6 +101,7 @@ async function putBlob(ticket: UploadTicket, blob: Blob, mime: string): Promise<
  */
 export async function uploadBrandPreviewBlobs(
   items: { id: string; blob: Blob }[],
+  getTurnstileToken?: BrandUploadTokenProvider,
 ): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   if (!items.length) return out;
@@ -118,7 +125,13 @@ export async function uploadBrandPreviewBlobs(
 
   for (let start = 0; start < unique.length; start += MAX_FILES_PER_REQUEST) {
     const chunk = unique.slice(start, start + MAX_FILES_PER_REQUEST);
-    const tickets = await requestTickets(chunk);
+    // Stage 1 fail-closed: every mint chunk needs a fresh
+    // brand_preview_upload token; no provider/token, no mint call.
+    const turnstileToken = getTurnstileToken
+      ? await getTurnstileToken()
+      : null;
+    if (!turnstileToken) throw new Error(TURNSTILE_FAIL_AR);
+    const tickets = await requestTickets(chunk, turnstileToken);
     await Promise.all(
       chunk.map(async (item, i) => {
         const ticket = tickets[i] as UploadTicket;
@@ -145,7 +158,10 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * Throws an Arabic Error if a blob URL can no longer be read or an
  * upload fails.
  */
-export async function replaceBlobUrlsInConfig<T>(config: T): Promise<T> {
+export async function replaceBlobUrlsInConfig<T>(
+  config: T,
+  getTurnstileToken?: BrandUploadTokenProvider,
+): Promise<T> {
   const blobUrls = new Set<string>();
   const seen = new WeakSet<object>();
   const collect = (value: unknown): void => {
@@ -181,7 +197,7 @@ export async function replaceBlobUrlsInConfig<T>(config: T): Promise<T> {
       }
       items.push({ id: url, blob });
     }
-    const uploaded = await uploadBrandPreviewBlobs(items);
+    const uploaded = await uploadBrandPreviewBlobs(items, getTurnstileToken);
     for (const [url, publicUrl] of Object.entries(uploaded)) {
       replacements.set(url, publicUrl);
     }

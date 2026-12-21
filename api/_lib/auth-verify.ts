@@ -1,133 +1,82 @@
-// Sketch Order — admin request verification (M3+M4, 2026-12-13).
+// Sketch Order — admin request verification (Stage 1 M5,
+// 2026-12-21). COOKIE ONLY.
 //
-// SINGLE-ADMIN LOCK: the only platform admin is
-// kelshafie8743@gmail.com (config/admin-auth.ts). Every other
-// authenticated email — karimo07zsc@gmail.com included — is
-// 'not_admin' here and gets 403 from /api/admin/*.
+// The single proof of platform-admin identity on /api/admin/* is
+// the HttpOnly `sketch_admin_session` cookie minted by
+// POST /api/admin/login (api/_lib/admin-session.ts): HMAC-SHA256
+// signature, 4h absolute expiry, and LIVE session_version
+// equality against admin_settings on every call.
 //
-// verifyAdminRequest(req) accepts exactly three proofs, fail-closed:
+// Removed proofs (do not re-add):
+//   - `x-admin-session` header / Bearer v1 token (localStorage era)
+//   - Supabase JWT for the owner email (a merchant-portal session
+//     must never double as platform-admin access)
+//   - Google credential presented directly to admin endpoints
+//     (Google is a LOGIN method only; it mints the cookie)
+//   - the ADMIN_SESSION_SECRET itself as a shared secret
+// A request carrying only those is simply unauthenticated here.
 //
-//   1. HMAC session token — minted by POST /api/admin/login after
-//      the cloud-credential check (api/_lib/admin-session.ts).
-//      Sent as `x-admin-session: v1.…` or `Authorization: Bearer v1.…`.
-//      Signature + expiry + admin email are all verified.
-//
-//   2. Supabase JWT — `Authorization: Bearer <access_token>` whose
-//      verified user email IS the platform admin. Verified against
-//      Supabase Auth (auth.getUser), never decoded and trusted.
-//
-//   The ADMIN_SESSION_SECRET itself is NEVER a credential (F3):
-//   it only signs tokens. A raw secret in any header grants
-//   nothing. The HttpOnly sk_admin_session cookie set at login is
-//   accepted as the same v1 token proof as the headers.
-import { PLATFORM_ADMIN_EMAIL, isPlatformAdminEmail } from '../../config/admin-auth.ts';
-import { header, type ApiRequest } from './server.ts';
+// The owner email comes from the server env ADMIN_OWNER_EMAIL
+// (api/_lib/admin-owner.ts) — never hardcoded, never returned to
+// the client by this module. `email` in the ok result is for
+// server-side actor/audit use only; handlers must not serialize
+// it into a response body (Stage 1 S3: no admin email in any API).
+import type { ApiRequest } from './server.ts';
 import {
-  ADMIN_SESSION_COOKIE,
+  adminSessionCookieValue,
   isAdminSessionTokenShape,
   verifyAdminSessionTokenCurrent,
+  type AdminSessionClaims,
 } from './admin-session.ts';
-import {
-  createSupabaseAdminClient,
-  createSupabaseAnonClient,
-} from './supabase-admin.ts';
+import { adminOwnerEmail, isAdminOwnerEmail } from './admin-owner.ts';
 
-export { PLATFORM_ADMIN_EMAIL, isPlatformAdminEmail };
-/** Compat: the admin list now has exactly one member. */
-export const ADMIN_EMAILS = [PLATFORM_ADMIN_EMAIL];
+export { isAdminOwnerEmail };
+/** Compat alias for older imports; same env-based owner check. */
+export const isAdminEmail = isAdminOwnerEmail;
 
-export type AdminAuthVia = 'admin-session-token' | 'supabase-jwt' | 'x-admin-session';
+export type AdminAuthVia = 'admin-session-cookie';
 
 export type VerifyAdminResult =
-  | { ok: true; email: string; via: AdminAuthVia }
+  | {
+      ok: true;
+      /** Owner email (server-side actor/audit only — never serialize). */
+      email: string;
+      via: AdminAuthVia;
+      claims: AdminSessionClaims;
+    }
   | {
       ok: false;
       email: null;
       via: null;
-      /** Machine-readable reason; safe to return in a 401/403 body. */
+      claims: null;
+      /** Machine-readable reason; safe to log, generic to clients. */
       reason:
         | 'no_credentials'
-        | 'invalid_jwt'
-        | 'not_admin'
-        | 'invalid_admin_session_token'
-        | 'admin_session_not_configured'
         | 'invalid_admin_session'
-        | 'supabase_not_configured';
+        | 'admin_not_configured';
     };
 
-export const isAdminEmail = isPlatformAdminEmail;
-
-async function verifySupabaseJwt(token: string): Promise<VerifyAdminResult> {
-  // Prefer the anon client for token verification (least privilege);
-  // the service client is the fallback when only it is configured.
-  const client = createSupabaseAnonClient() ?? createSupabaseAdminClient();
-  if (!client) {
-    return { ok: false, email: null, via: null, reason: 'supabase_not_configured' };
-  }
-  try {
-    const { data, error } = await client.auth.getUser(token);
-    const email = (data?.user?.email ?? '').trim().toLowerCase();
-    if (error || !email) {
-      return { ok: false, email: null, via: null, reason: 'invalid_jwt' };
-    }
-    if (!isPlatformAdminEmail(email)) {
-      return { ok: false, email: null, via: null, reason: 'not_admin' };
-    }
-    return { ok: true, email: PLATFORM_ADMIN_EMAIL, via: 'supabase-jwt' };
-  } catch {
-    return { ok: false, email: null, via: null, reason: 'invalid_jwt' };
-  }
-}
-
 /**
- * Verify an admin API request. Signature:
- *   verifyAdminRequest(req: ApiRequest): Promise<VerifyAdminResult>
+ * Verify an admin API request from its session cookie.
  * Never throws; every failure is `{ ok: false, reason }`.
+ * Fail closed when ADMIN_OWNER_EMAIL is unset: even a perfectly
+ * signed cookie grants nothing until the owner env exists.
  */
 export async function verifyAdminRequest(req: ApiRequest): Promise<VerifyAdminResult> {
-  const auth = header(req, 'authorization').trim();
-  const bearer = auth.toLowerCase().startsWith('bearer ') ? auth.slice(7).trim() : '';
-  const sessionHeader = header(req, 'x-admin-session').trim();
-  const cookieToken =
-    header(req, 'cookie')
-      .split(';')
-      .map((part) => part.trim())
-      .find((part) => part.startsWith(`${ADMIN_SESSION_COOKIE}=`))
-      ?.slice(ADMIN_SESSION_COOKIE.length + 1)
-      .trim() ?? '';
-
-  // 1) HMAC session token (login-minted), header or HttpOnly cookie.
-  // Phase 1.5: an INVALID/stale session token (e.g. minted before a
-  // password change bumped session_version) must not short-circuit
-  // a request that ALSO carries a valid Supabase JWT for the admin
-  // — fall through to JWT verification, fail only if that fails too.
-  let sawInvalidSessionToken = false;
-  for (const candidate of [sessionHeader, bearer, cookieToken]) {
-    if (candidate && isAdminSessionTokenShape(candidate)) {
-      // SEC-7/29: sv must equal admin_settings session_version
-      // (password change / logout revoke every outstanding token).
-      const claims = await verifyAdminSessionTokenCurrent(candidate);
-      if (!claims) {
-        sawInvalidSessionToken = true;
-        continue;
-      }
-      return { ok: true, email: PLATFORM_ADMIN_EMAIL, via: 'admin-session-token' };
-    }
+  const owner = adminOwnerEmail();
+  if (!owner) {
+    return { ok: false, email: null, via: null, claims: null, reason: 'admin_not_configured' };
   }
-
-  // 2) Supabase JWT (browser admin session).
-  if (bearer.length > 20 && !isAdminSessionTokenShape(bearer)) {
-    return verifySupabaseJwt(bearer);
+  const cookieToken = adminSessionCookieValue(req);
+  if (!cookieToken) {
+    return { ok: false, email: null, via: null, claims: null, reason: 'no_credentials' };
   }
-  if (sawInvalidSessionToken) {
-    return { ok: false, email: null, via: null, reason: 'invalid_admin_session_token' };
+  if (!isAdminSessionTokenShape(cookieToken)) {
+    return { ok: false, email: null, via: null, claims: null, reason: 'invalid_admin_session' };
   }
-
-  // F3: a non-token x-admin-session value (e.g. the raw signing
-  // secret) is not a credential — fail closed, grant nothing.
-  if (sessionHeader || cookieToken) {
-    return { ok: false, email: null, via: null, reason: 'invalid_admin_session' };
+  const claims = await verifyAdminSessionTokenCurrent(cookieToken);
+  if (!claims) {
+    return { ok: false, email: null, via: null, claims: null, reason: 'invalid_admin_session' };
   }
-
-  return { ok: false, email: null, via: null, reason: 'no_credentials' };
+  return { ok: true, email: owner, via: 'admin-session-cookie', claims };
 }

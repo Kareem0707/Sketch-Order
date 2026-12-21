@@ -18,7 +18,7 @@ import {
 // Pass B bundle: config constants live in supabaseConfig.ts (no
 // client library) so light routes can import them without pulling
 // supabase-js; re-exported here for existing callers.
-export { ADMIN_WHATSAPP_NUMBER, isSupabaseConfigured } from './supabaseConfig';
+export { isSupabaseConfigured } from './supabaseConfig';
 
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(SUPABASE_URL as string, SUPABASE_ANON_KEY as string)

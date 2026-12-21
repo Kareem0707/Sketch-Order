@@ -11,6 +11,12 @@
 // website orders, ORD-XXXX for tenant orders) are NOT uuids, so they are
 // stored in the `display_id` column while `id` stays the uuid primary key.
 import { supabase, isSupabaseConfigured } from './supabase';
+// Stage 1 K bundle: the admin gateway client is admin-only code.
+// Dynamic-import it inside the async admin paths below so shared
+// public closures (store/home/templates via this module) never
+// carry adminDataApi statically.
+const loadAdminDb = async () =>
+  (await import('./admin/adminDataApi')).adminDb;
 // Pass B bundle (BUN-01): bleed sanitize + hydration live in
 // storeSanitize.ts over a compact hashed index — this module no
 // longer statically imports the 144-template catalog, so the
@@ -43,9 +49,9 @@ import { effectiveSectionOrder, normalizeStoreSections } from '../types';
 import { isEmptyOverwrite } from './dataLossGuards';
 import { normalizeHeroArchetype } from './heroArchetypes';
 import {
+  fetchPortalOwnerStores,
   fetchPublicStoreBySlug,
   queryOwnerTenantStores,
-  queryPublicTenantStores,
   type TenantStoreQueryBuilder,
 } from './tenantStoreReads';
 import { safeLocalSet, safeJsonParse } from './safe';
@@ -293,6 +299,7 @@ function saveWebsiteOrderLocal(order: ClientOrderRequest): void {
 export async function submitWebsiteOrder(
   order: ClientOrderRequest,
   receiptFile: File | null,
+  turnstileToken?: string,
 ): Promise<SaveResult> {
   if (!isSupabaseConfigured || !supabase) {
     saveWebsiteOrderLocal(order);
@@ -313,7 +320,7 @@ export async function submitWebsiteOrder(
   let insertedRowId: string | null = null;
   try {
     if (receiptFile) {
-      receiptPath = await uploadWebsiteOrderReceipt(order.id, receiptFile);
+      receiptPath = await uploadWebsiteOrderReceipt(order.id, receiptFile, turnstileToken);
       if (!receiptPath) {
         throw new Error('receipt upload failed (server upload-receipt endpoint)');
       }
@@ -378,9 +385,12 @@ export function receiptBucketForPath(receiptPath: string): 'receipts' | 'order-r
 
 /** Load website orders, newest first. Falls back to localStorage on error. */
 export async function loadWebsiteOrders(): Promise<ClientOrderRequest[]> {
-  if (!isSupabaseConfigured || !supabase) return readLocalOrders();
+  // Stage 1 G: admin-only read via POST /api/admin/data (cookie
+  // gateway) + gateway signed URLs. Gateway failure falls back
+  // to the local mirror only — never a direct PII table read.
   try {
-    const client = supabase;
+    const adminDb = await loadAdminDb();
+    const client = adminDb;
     const read = await fetchAllPaginated<WebsiteOrderRow>((from, to, signal) =>
       client
         .from('website_orders')
@@ -398,9 +408,11 @@ export async function loadWebsiteOrders(): Promise<ClientOrderRequest[]> {
     for (const row of rows) {
       let receiptUrl: string | undefined;
       if (row.receipt_path) {
-        const { data: signed, error: signError } = await supabase.storage
-          .from(receiptBucketForPath(row.receipt_path))
-          .createSignedUrl(row.receipt_path, 3600);
+        const { data: signed, error: signError } = await adminDb.signedUrl(
+          receiptBucketForPath(row.receipt_path),
+          row.receipt_path,
+          3600,
+        );
         if (!signError && signed?.signedUrl) receiptUrl = signed.signedUrl;
       }
       orders.push(websiteOrderRowToClientOrder(row, receiptUrl));
@@ -417,11 +429,14 @@ export async function loadWebsiteOrders(): Promise<ClientOrderRequest[]> {
  * of trusting the URL stored at load time. Returns null when Supabase
  * is unconfigured or the signing fails. */
 export async function getFreshReceiptSignedUrl(receiptPath: string): Promise<string | null> {
-  if (!isSupabaseConfigured || !supabase) return null;
+  // Stage 1 G: admin receipt signing via the cookie gateway.
   try {
-    const { data: signed, error } = await supabase.storage
-      .from(receiptBucketForPath(receiptPath))
-      .createSignedUrl(receiptPath, 3600);
+    const adminDb = await loadAdminDb();
+    const { data: signed, error } = await adminDb.signedUrl(
+      receiptBucketForPath(receiptPath),
+      receiptPath,
+      3600,
+    );
     if (error || !signed?.signedUrl) return null;
     return signed.signedUrl;
   } catch (err) {
@@ -446,7 +461,7 @@ export async function getFreshReceiptSignedUrl(receiptPath: string): Promise<str
  * (see supabase/schema.sql) — a direct status UPDATE is denied. Status
  * updates go through the SECURITY DEFINER function
  * `admin_update_website_order_status`, which checks the caller's JWT
- * email against the platform admin email (kelshafie8743 only). Until that migration is applied to
+ * email against the platform admin email (owner only). Until that migration is applied to
  * the live DB the RPC fails with PGRST202 (function not found) and we
  * fall back to the direct update, which still works under the old broad
  * grant — so either apply order (migration first, code second, or the
@@ -457,10 +472,10 @@ export async function updateWebsiteOrderStatus(
   status: ClientOrderRequest['status'],
   approvedAtIso?: string,
 ): Promise<boolean> {
-  if (!isSupabaseConfigured || !supabase) return false;
   try {
+    const adminDb = await loadAdminDb();
     if (order.uuid) {
-      const { data: rpcOk, error: rpcError } = await supabase.rpc(
+      const { data: rpcOk, error: rpcError } = await adminDb.rpc(
         'admin_update_website_order_status',
         {
           p_order_id: order.uuid,
@@ -478,7 +493,7 @@ export async function updateWebsiteOrderStatus(
     }
     const patch: Record<string, unknown> = { status };
     if (approvedAtIso) patch.approved_at = approvedAtIso;
-    const query = supabase.from('website_orders').update(patch);
+    const query = adminDb.from('website_orders').update(patch);
     const { error } = order.uuid
       ? await query.eq('id', order.uuid)
       : await query.eq('display_id', order.id);
@@ -498,11 +513,11 @@ export async function updateWebsiteOrderStatus(
 export async function deleteWebsiteOrder(
   order: Pick<ClientOrderRequest, 'id' | 'uuid'>,
 ): Promise<boolean> {
-  if (!isSupabaseConfigured || !supabase) return false;
   // Zero-data-loss: never issue a delete without a concrete identity.
   if (!order.uuid && !order.id?.trim()) return false;
   try {
-    const query = supabase.from('website_orders').delete();
+    const adminDb = await loadAdminDb();
+    const query = adminDb.from('website_orders').delete();
     const { error } = order.uuid
       ? await query.eq('id', order.uuid)
       : await query.eq('display_id', order.id);
@@ -542,23 +557,64 @@ export function saveWebsiteOrdersLocal(
  *  merchant dashboard must never display local store records; a
  *  cloud failure yields {} and the gate stays closed). */
 export async function loadTenantStores(
-  opts?: { cloudOnly?: boolean },
+  opts?: { cloudOnly?: boolean; viaAdminGateway?: boolean },
 ): Promise<Record<string, TenantStoreAccount>> {
   await ensureSanitizeIndex();
+  if (opts?.viaAdminGateway) {
+    // Stage 1 G: admin list via POST /api/admin/data
+    // owner_tenant_stores (select-only allowlist). No public-view
+    // or direct-table fallback; failure = {} (cloudOnly) / local.
+    try {
+      const adminDb = await loadAdminDb();
+      const read = await fetchAllPaginated<TenantStoreRow>((from, to, signal) =>
+        adminDb
+          .from('owner_tenant_stores')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .order('tenant_id', { ascending: false })
+          .range(from, to)
+          .abortSignal(signal),
+      );
+      if (!read.complete && read.rows.length === 0) {
+        throw new Error(read.error?.message ?? 'owner_tenant_stores read failed');
+      }
+      const stores: Record<string, TenantStoreAccount> = {};
+      for (const row of read.rows) {
+        stores[row.subdomain] = await hydrateStore(tenantStoreRowToAccount(row));
+      }
+      return stores;
+    } catch (err) {
+      console.error('Admin gateway stores load failed:', err);
+      return opts.cloudOnly ? {} : readLocalStores();
+    }
+  }
   if (!isSupabaseConfigured || !supabase) return readLocalStores();
   try {
-    // Owner/admin list (SEC-18): owner view first (admin sees all,
-    // a merchant their own), base-table fallback pre-Wave-0 SQL;
-    // an anon caller ends on the public columns (active stores,
-    // no owner fields) instead of an error.
+    // L7: this list is the merchant portal's own stores — never a
+    // public/anon enumeration. Primary: POST /api/portal/stores
+    // (verified JWT, owner match server-side). No session = no
+    // network read at all ({} cloud-only; the portal gate then
+    // shows sign-in). API unavailable (local dev / deploy order)
+    // falls back to the authenticated owner view (RLS own rows)
+    // only — no public-view list, no base table.
+    const portal = await fetchPortalOwnerStores();
+    if (portal.ok) {
+      const stores: Record<string, TenantStoreAccount> = {};
+      for (const row of portal.rows as TenantStoreRow[]) {
+        stores[row.subdomain] = await hydrateStore(tenantStoreRowToAccount(row));
+      }
+      return stores;
+    }
+    if (portal.reason === 'no_session') {
+      return opts?.cloudOnly ? {} : readLocalStores();
+    }
     const read = await fetchAllPaginated<TenantStoreRow>(async (from, to) => {
       const build = (q: TenantStoreQueryBuilder) =>
         q
           .order('created_at', { ascending: false })
           .order('tenant_id', { ascending: false })
           .range(from, to);
-      let result = await queryOwnerTenantStores(build);
-      if (result.error) result = await queryPublicTenantStores(build);
+      const result = await queryOwnerTenantStores(build);
       return {
         data: (result.data ?? null) as TenantStoreRow[] | null,
         error: result.error,
@@ -585,7 +641,8 @@ export async function loadTenantStores(
 
 /**
  * Load the tenant stores owned by one client email, keyed by subdomain.
- * Supabase path queries tenant_stores by owner_email; the localStorage
+ * Supabase path: /api/portal/stores (verified JWT) with the
+ * authenticated owner view as fallback; the localStorage
  * fallback filters the local stores record by the mapped ownerEmail.
  * Never throws — returns an empty record on any failure.
  */
@@ -600,6 +657,25 @@ export async function loadTenantStoresByOwnerEmail(
   const canonicalEmail = canonicalizeEmail(cleanEmail) || cleanEmail;
   if (isSupabaseConfigured && supabase) {
     try {
+      // L7 primary: POST /api/portal/stores — the server derives
+      // the owner from the verified JWT, never from `email`. The
+      // response identity must canonical-match the requested
+      // email or the rows are discarded (account-switch race must
+      // never surface another account's stores). API unavailable
+      // falls through to the authenticated owner-view query
+      // below; no session = that query issues no request.
+      const portal = await fetchPortalOwnerStores();
+      if (portal.ok) {
+        if (canonicalizeEmail(portal.email) !== canonicalEmail) return {};
+        const stores: Record<string, TenantStoreAccount> = {};
+        for (const row of portal.rows as TenantStoreRow[]) {
+          const before = sanitizeStoreCatalog(tenantStoreRowToAccount(row));
+          const after = await hydrateStore(before);
+          persistTopUpOnce(before, after);
+          stores[row.subdomain] = after;
+        }
+        return stores;
+      }
       const read = await fetchAllPaginated<TenantStoreRow>(async (from, to) => {
         const result = await queryOwnerTenantStores((q) =>
           q
@@ -675,10 +751,21 @@ export async function loadTenantStore(
     return local ? await hydrateStore(local) : null;
   }
   try {
-    // Owner view first: a signed-in owner/admin gets the full row
-    // (owner_email/owner_phone for the portal gate + save merge,
-    // pending stores included). Everyone else falls through to
-    // the sanitized public RPC (active stores, DB-01).
+    // L7 owner read primary: POST /api/portal/stores bySlug
+    // (verified JWT, owner match server-side; a non-owner slug
+    // answers empty, same as missing). Then the authenticated
+    // owner view (admin support entry / API unavailable; no
+    // session = no request). Everyone else falls through to the
+    // sanitized public RPC (active stores, DB-01).
+    const portal = await fetchPortalOwnerStores(subdomain);
+    if (portal.ok && portal.rows.length > 0) {
+      const before = sanitizeStoreCatalog(
+        tenantStoreRowToAccount(portal.rows[0] as TenantStoreRow),
+      );
+      const after = await hydrateStore(before);
+      persistTopUpOnce(before, after);
+      return after;
+    }
     const owner = await queryOwnerTenantStores((q) =>
       q.eq('subdomain', subdomain).maybeSingle(),
     );
@@ -1278,13 +1365,42 @@ export async function saveTenantStore(
   return (await saveTenantStoreDetailed(store, opts)).ok;
 }
 
-/** Delete a tenant store. Returns false when unconfigured or on error. */
+/**
+ * Admin restore save: tenant_stores upsert via POST
+ * /api/admin/data (cookie gateway). Merchant saves keep
+ * saveTenantStoreDetailed (owner JWT/RLS + CAS). Returns false
+ * on gateway failure — no direct-table fallback.
+ */
+export async function saveTenantStoreViaAdminGateway(
+  store: TenantStoreAccount,
+): Promise<boolean> {
+  const stamped = sanitizeStoreCatalog({
+    ...store,
+    storeConfig: { ...store.storeConfig, configUpdatedAt: new Date().toISOString() },
+  });
+  const adminDb = await loadAdminDb().catch(() => null);
+  if (!adminDb) return false;
+  const { error } = await adminDb
+    .from('tenant_stores')
+    .upsert(tenantStoreAccountToRow(stamped), { onConflict: 'subdomain' });
+  if (!error) return true;
+  if (/payment_settings_json|PGRST204|42703/.test(`${error.message ?? ''} ${error.code ?? ''}`)) {
+    const retry = await adminDb
+      .from('tenant_stores')
+      .upsert(tenantStoreAccountToRow(stamped, false), { onConflict: 'subdomain' });
+    return !retry.error;
+  }
+  return false;
+}
+
+/** Delete a tenant store (admin gateway). Returns false on error. */
 export async function deleteTenantStore(subdomain: string): Promise<boolean> {
-  if (!isSupabaseConfigured || !supabase) return false;
+  // Stage 1 G: admin delete via POST /api/admin/data.
   // Zero-data-loss: never issue a delete without a concrete slug.
   if (!subdomain?.trim()) return false;
   try {
-    const { error } = await supabase
+    const adminDb = await loadAdminDb();
+    const { error } = await adminDb
       .from('tenant_stores')
       .delete()
       .eq('subdomain', subdomain);
@@ -1383,10 +1499,12 @@ export async function submitTenantOrder(
 export async function uploadWebsiteOrderReceipt(
   orderCode: string,
   blob: Blob,
+  turnstileToken?: string,
 ): Promise<string | null> {
   return uploadReceiptViaServer(
     { kind: 'website', orderCode: orderCode.trim().toUpperCase() },
     blob,
+    turnstileToken,
   );
 }
 

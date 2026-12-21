@@ -30,14 +30,15 @@ import { useSyncExternalStore } from 'react';
 // order, pagination and RLS (restClient forwards the stored
 // session token for admin writes, anon key otherwise).
 import { isSupabaseConfigured } from './supabaseConfig';
-import {
-  restDelete,
-  restInsert,
-  restRpc,
-  restSelect,
-  restUpdate,
-  restUpsert,
-} from './restClient';
+import { restRpc, restSelect } from './restClient';
+// Stage 1 G: admin publish/CRUD + admin loads (incl. inactive
+// plans / all promos) go through POST /api/admin/data; public
+// reads above (active plans, promo validation) stay on the
+// public REST path. Stage 1 K bundle: the gateway client is
+// dynamic-imported inside those async admin paths only, so
+// public closures importing this module never carry adminDataApi.
+const loadAdminDb = async () =>
+  (await import('./admin/adminDataApi')).adminDb;
 import type { PricingPlan } from '../types';
 import { formatCurrencyEGP } from '../utils/format-numbers';
 import {
@@ -591,15 +592,11 @@ export async function publishPlan(plan: PublishedPlan): Promise<PersistResult> {
   state = { ...state, plans: { ...state.plans, [clean.id]: clean } };
   persistPlans();
   emit();
-  if (!isSupabaseConfigured) {
-    return { cloud: false, errorAr: 'Supabase مش متوصّل — النشر محلي على الجهاز ده بس.' };
-  }
   try {
-    const { error } = await restUpsert(
-      'admin_pricing_plans',
-      planToRow(clean),
-      'id',
-    );
+    const adminDb = await loadAdminDb();
+    const { error } = await adminDb
+      .from('admin_pricing_plans')
+      .upsert(planToRow(clean), { onConflict: 'id' });
     if (error) throw new Error(error.message ?? 'upsert failed');
     state = { ...state, source: 'cloud' };
     emit();
@@ -607,7 +604,7 @@ export async function publishPlan(plan: PublishedPlan): Promise<PersistResult> {
   } catch (err) {
     return {
       cloud: false,
-      errorAr: `النشر على السحابة فشل (${err instanceof Error ? err.message : 'خطأ غير معروف'}) — محفوظ محلياً، شغّل كود SQL وسجّل دخول الأدمن وبعدين انشر تاني.`,
+      errorAr: `النشر على السحابة فشل (${err instanceof Error ? err.message : 'خطأ غير معروف'}) — محفوظ محلياً، اتأكد من جلسة الأدمن وبعدين انشر تاني.`,
     };
   }
 }
@@ -618,18 +615,17 @@ export async function loadPlansForAdmin(): Promise<{
   source: 'cloud' | 'local' | 'defaults';
   errorAr?: string;
 }> {
-  if (isSupabaseConfigured) {
+  {
     try {
+      const adminDb = await loadAdminDb();
       const read = await fetchAllPaginated<Record<string, unknown>>((from, to, signal) =>
-        restSelect('admin_pricing_plans', '*')
+        adminDb
+          .from('admin_pricing_plans')
+          .select('*')
           .order('sort_order', { ascending: true })
           .order('id', { ascending: true })
           .range(from, to)
-          .abortSignal(signal)
-          .then((r) => ({
-            data: (r.data ?? null) as Record<string, unknown>[] | null,
-            error: r.error,
-          })),
+          .abortSignal(signal),
       );
       if (!read.complete && read.rows.length === 0) {
         throw new Error(read.error?.message ?? 'plans read failed');
@@ -662,18 +658,17 @@ export async function loadPromosForAdmin(): Promise<{
   source: 'cloud' | 'local';
   errorAr?: string;
 }> {
-  if (isSupabaseConfigured) {
+  {
     try {
+      const adminDb = await loadAdminDb();
       const read = await fetchAllPaginated<Record<string, unknown>>((from, to, signal) =>
-        restSelect('admin_promo_codes', '*')
+        adminDb
+          .from('admin_promo_codes')
+          .select('*')
           .order('created_at', { ascending: false })
           .order('id', { ascending: false })
           .range(from, to)
-          .abortSignal(signal)
-          .then((r) => ({
-            data: (r.data ?? null) as Record<string, unknown>[] | null,
-            error: r.error,
-          })),
+          .abortSignal(signal),
       );
       if (!read.complete && read.rows.length === 0) {
         throw new Error(read.error?.message ?? 'promo read failed');
@@ -698,12 +693,12 @@ export async function loadPromosForAdmin(): Promise<{
           // in the cloud yet, so their local used_count is the
           // historical count; an existing cloud row is never
           // overwritten from a stale local mirror (FLOW-54).
-          await restUpsert(
-            'admin_promo_codes',
-            promoToRow(promo, { includeUsedCount: true }),
-            'code',
-            { ignoreDuplicates: true },
-          );
+          await adminDb
+            .from('admin_promo_codes')
+            .upsert(promoToRow(promo, { includeUsedCount: true }), {
+              onConflict: 'code',
+              ignoreDuplicates: true,
+            });
         } catch {
           // Keep it local; the next load retries.
         }
@@ -731,28 +726,26 @@ export async function savePromo(promo: PromoCode): Promise<PersistResult> {
   state = { ...state, promos: [clean, ...rest] };
   persistPromos();
   emit();
-  if (!isSupabaseConfigured) {
-    return { cloud: false, errorAr: 'Supabase مش متوصّل — الكود محلي على الجهاز ده بس.' };
-  }
   try {
     // FLOW-54: UPDATE first with a payload that excludes used_count
     // (server-owned); only a genuinely new code INSERTs, carrying
     // its initial used_count. A plain upsert cannot tell the two
     // apart and used to rewind the count from stale drafts.
-    const updated = await restUpdate('admin_promo_codes', promoToRow(clean), {
-      filters: { code: clean.code },
-      select: 'id, used_count',
-    });
+    const adminDb = await loadAdminDb();
+    const updated = await adminDb
+      .from('admin_promo_codes')
+      .update(promoToRow(clean))
+      .eq('code', clean.code)
+      .select('id, used_count');
     if (updated.error) throw new Error(updated.error.message ?? 'update failed');
     let row = (Array.isArray(updated.data) ? updated.data[0] : null) as
       | { id?: string | null; used_count?: number }
       | null;
     if (!row) {
-      const inserted = await restInsert(
-        'admin_promo_codes',
-        promoToRow(clean, { includeUsedCount: true }),
-        { select: 'id, used_count' },
-      );
+      const inserted = await adminDb
+        .from('admin_promo_codes')
+        .insert(promoToRow(clean, { includeUsedCount: true }))
+        .select('id, used_count');
       if (inserted.error) throw new Error(inserted.error.message ?? 'insert failed');
       row = (Array.isArray(inserted.data) ? inserted.data[0] : null) as
         | { id?: string | null; used_count?: number }
@@ -787,13 +780,12 @@ export async function deletePromo(code: string): Promise<PersistResult> {
   state = { ...state, promos: state.promos.filter((p) => p.code !== normalized) };
   persistPromos();
   emit();
-  if (!isSupabaseConfigured) {
-    return { cloud: false, errorAr: 'Supabase مش متوصّل — اتمسح محلياً بس.' };
-  }
   try {
-    const { error } = await restDelete('admin_promo_codes', {
-      filters: { code: normalized },
-    });
+    const adminDb = await loadAdminDb();
+    const { error } = await adminDb
+      .from('admin_promo_codes')
+      .delete()
+      .eq('code', normalized);
     if (error) throw new Error(error.message ?? 'delete failed');
     return { cloud: true };
   } catch (err) {

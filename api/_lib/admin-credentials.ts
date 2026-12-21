@@ -9,12 +9,12 @@
 // caller answers 500 with the exact stage/code — never a fake
 // "password changed".
 //
-// The Supabase Auth user for PLATFORM_ADMIN_EMAIL is kept in sync
+// The Supabase Auth user for the ADMIN_OWNER_EMAIL owner is kept in sync
 // (update, or create with email_confirm when absent) so the admin
 // panel's RLS session signs in with the same password. Auth sync
 // failure is reported honestly as degraded — the cloud hash above
 // remains the login truth either way.
-import { PLATFORM_ADMIN_EMAIL } from '../../config/admin-auth.ts';
+import { adminOwnerEmail } from './admin-owner.ts';
 import {
   dbError,
   fetchWithTimeout,
@@ -57,8 +57,8 @@ export async function readAdminCredentials(
   if (!record) {
     return { state: 'corrupt', detail: 'admin_credentials value is not {email,password_hash,updated_at}' };
   }
-  if (record.email !== PLATFORM_ADMIN_EMAIL) {
-    return { state: 'corrupt', detail: `admin_credentials email is not ${PLATFORM_ADMIN_EMAIL}` };
+  if (!adminOwnerEmail() || record.email !== adminOwnerEmail()) {
+    return { state: 'corrupt', detail: 'admin_credentials email does not match ADMIN_OWNER_EMAIL' };
   }
   return { state: 'present', record };
 }
@@ -77,7 +77,7 @@ export async function writeAdminCredentials(
   password: string,
 ): Promise<CredentialsWrite> {
   const record: AdminCredentialsRecord = {
-    email: PLATFORM_ADMIN_EMAIL,
+    email: adminOwnerEmail(),
     password_hash: hashAdminPassword(password),
     updated_at: new Date().toISOString(),
   };
@@ -139,7 +139,7 @@ export interface AuthSyncResult {
 }
 
 /**
- * Update (or create) the Supabase Auth user for PLATFORM_ADMIN_EMAIL
+ * Update (or create) the Supabase Auth user for the owner email
  * with `password`, via the Auth admin API + service-role key.
  * Never throws; failure is degraded, not fatal (cloud hash rules).
  */
@@ -147,6 +147,9 @@ export async function syncSupabaseAuthAdminUser(
   cfg: SupabaseConfig,
   password: string,
 ): Promise<AuthSyncResult> {
+  if (!adminOwnerEmail()) {
+    return { ok: false, action: 'failed', status: 0, reason: 'owner_not_configured' };
+  }
   const headers = {
     apikey: cfg.serviceKey,
     Authorization: `Bearer ${cfg.serviceKey}`,
@@ -172,7 +175,7 @@ export async function syncSupabaseAuthAdminUser(
     for (const user of users) {
       if (
         typeof user.email === 'string' &&
-        user.email.trim().toLowerCase() === PLATFORM_ADMIN_EMAIL &&
+        user.email.trim().toLowerCase() === adminOwnerEmail() &&
         typeof user.id === 'string'
       ) {
         userId = user.id;
@@ -197,7 +200,7 @@ export async function syncSupabaseAuthAdminUser(
       method: 'POST',
       headers,
       body: JSON.stringify({
-        email: PLATFORM_ADMIN_EMAIL,
+        email: adminOwnerEmail(),
         password,
         email_confirm: true,
       }),
@@ -226,7 +229,7 @@ export async function supabaseAdminPasswordSignIn(
       {
         method: 'POST',
         headers: { apikey, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: PLATFORM_ADMIN_EMAIL, password }),
+        body: JSON.stringify({ email: adminOwnerEmail(), password }),
       },
       8000,
     );
@@ -234,7 +237,7 @@ export async function supabaseAdminPasswordSignIn(
     const data = (await res.json().catch(() => null)) as {
       user?: { email?: unknown };
     } | null;
-    return str(data?.user?.email, 200).toLowerCase() === PLATFORM_ADMIN_EMAIL;
+    return adminOwnerEmail() !== '' && str(data?.user?.email, 200).toLowerCase() === adminOwnerEmail();
   } catch {
     return false;
   }

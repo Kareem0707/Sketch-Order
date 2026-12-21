@@ -10,15 +10,20 @@
 //     variantStock, no promoCodes, enabled payment methods only)
 //   public.public_tenant_stores       — same sanitizer, list reads
 // Owner/admin reads keep public.owner_tenant_stores (full row,
-// own stores / admin all). Every path keeps a pre-SQL fallback
-// (view -> base public columns) so deploy order never breaks the
-// storefront; the fallbacks simply stop being reachable once the
-// Pass A revoke lands.
+// own stores / admin all) and ONLY with a Supabase session —
+// Stage 4 L7 removed every anon base-table fallback: an
+// anonymous caller never issues a tenant_stores request at all,
+// let alone one asking for owner_email/owner_phone (the old
+// fallthrough 401'd on every public storefront visit post-revoke
+// and, pre-revoke, enumerated owner PII). Portal owner list/by-
+// slug reads go through POST /api/portal/stores (verified JWT,
+// owner match server-side); the owner view remains the
+// authenticated RLS fallback for admin support / local dev.
 
 // Pass B bundle: PostgREST via fetch (restClient) instead of
 // supabase-js — this module is on the storefront load path and must
 // not drag the ~54KB-gz client library into every store visit.
-import { hasRestSession, restRpc, restSelect } from './restClient';
+import { getRestAccessToken, hasRestSession, restRpc, restSelect } from './restClient';
 import { isSupabaseConfigured } from './supabaseConfig';
 
 /** Columns the sanitized public view/RPC expose. */
@@ -102,12 +107,16 @@ async function runSelect(
 }
 
 /**
- * Owner/admin read: owner_tenant_stores view first (the only place
- * owner_email is readable post-Wave-0), base table as the pre-SQL
- * fallback, sanitized public view last (anon storefront loads and
- * post-Pass-A base-revoke both land there with public columns).
- * `build` adds filters/order/limit and may end in
- * .single()/.maybeSingle() — it must be safe to run more than once.
+ * Owner/admin read: owner_tenant_stores view ONLY, and only with
+ * a Supabase session (RLS: own stores / admin all). L7: no
+ * session = NO request (auth_required error, callers fall to the
+ * sanitized public RPC/view explicitly); a view failure is
+ * returned as-is — never a base-table retry asking for
+ * owner_email/owner_phone, and never a public row masquerading
+ * as an owner row (loadTenantStore's owner branch persists
+ * top-ups, so that distinction is load-bearing). `build` adds
+ * filters/order/limit and may end in .single()/.maybeSingle() —
+ * it must be safe to run more than once (core-column retry).
  */
 export async function queryOwnerTenantStores(
   build: QueryBuild,
@@ -121,38 +130,104 @@ export async function queryOwnerTenantStores(
   } catch {
     hasSession = false;
   }
-  if (hasSession) {
-    const fromView = await runSelect('owner_tenant_stores', columns, build);
-    if (!fromView.error) return fromView;
-    // Stale-view guard (2026-12-16 My Stores bug): owner_tenant_stores
-    // was created with `select *` in Wave 0, so columns added later
-    // (shipping_rates_json, owner_canonical_email) are NOT in the view
-    // until it is recreated — every owner read then 42703s and falls
-    // through to public rows without owner_email, so "متاجرك" renders
-    // empty for the real owner. Retry the view with core columns
-    // (owner_email included) before any base/public fallback.
-    if (isMissingColumnError(fromView.error) && coreColumns !== columns) {
-      const fromViewCore = await runSelect(
-        'owner_tenant_stores',
-        coreColumns,
-        build,
-      );
-      if (!fromViewCore.error) return fromViewCore;
+  if (!hasSession) {
+    return {
+      data: null,
+      error: { code: 'auth_required', message: 'owner read requires a session' },
+    };
+  }
+  const fromView = await runSelect('owner_tenant_stores', columns, build);
+  if (!fromView.error) return fromView;
+  // Stale-view guard (2026-12-16 My Stores bug): owner_tenant_stores
+  // was created with `select *` in Wave 0, so columns added later
+  // (shipping_rates_json, owner_canonical_email) are NOT in the view
+  // until it is recreated — every owner read then 42703s. Retry the
+  // view with core columns (owner_email included); still
+  // session-only, still never the base table.
+  if (isMissingColumnError(fromView.error) && coreColumns !== columns) {
+    const fromViewCore = await runSelect(
+      'owner_tenant_stores',
+      coreColumns,
+      build,
+    );
+    if (!fromViewCore.error) return fromViewCore;
+    return fromViewCore;
+  }
+  return fromView;
+}
+
+export type PortalOwnerStoresResult =
+  | { ok: true; email: string; rows: unknown[] }
+  | { ok: false; reason: 'no_session' | 'unavailable' };
+
+/**
+ * Stage 4 L7 portal owner read: POST /api/portal/stores with the
+ * Supabase session Bearer. The server verifies the JWT
+ * (verifyUser) and matches owner_email/owner_canonical_email
+ * server-side — the client never sends an email to trust, and
+ * owner PII only ever returns for the verified owner's own
+ * stores. `subdomain` narrows to one store (rows = 0 or 1; a
+ * non-owner slug answers the same empty rows as a missing one).
+ * Any failure (no session, local dev without the API, 5xx) is
+ * { ok:false } and the caller falls back to the authenticated
+ * owner-view read above — never to an anon/base read.
+ */
+export async function fetchPortalOwnerStores(
+  subdomain?: string,
+): Promise<PortalOwnerStoresResult> {
+  let token: string | null = null;
+  try {
+    token = await getRestAccessToken();
+  } catch {
+    token = null;
+  }
+  if (!token) return { ok: false, reason: 'no_session' };
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10_000);
+    try {
+      const res = await fetch('/api/portal/stores', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(
+          subdomain ? { action: 'bySlug', subdomain } : { action: 'list' },
+        ),
+        signal: controller.signal,
+      });
+      if (!res.ok) return { ok: false, reason: 'unavailable' };
+      const data = (await res.json().catch(() => null)) as {
+        ok?: unknown;
+        email?: unknown;
+        stores?: unknown;
+        store?: unknown;
+      } | null;
+      if (!data || data.ok !== true || typeof data.email !== 'string') {
+        return { ok: false, reason: 'unavailable' };
+      }
+      const rows = subdomain
+        ? data.store
+          ? [data.store]
+          : []
+        : Array.isArray(data.stores)
+          ? data.stores
+          : null;
+      if (!rows) return { ok: false, reason: 'unavailable' };
+      return { ok: true, email: data.email, rows };
+    } finally {
+      clearTimeout(timer);
     }
+  } catch {
+    return { ok: false, reason: 'unavailable' };
   }
-  const fromBase = await runSelect('tenant_stores', columns, build);
-  if (!fromBase.error) return fromBase;
-  if (isMissingColumnError(fromBase.error) && coreColumns !== columns) {
-    const fromCore = await runSelect('tenant_stores', coreColumns, build);
-    if (!fromCore.error) return fromCore;
-  }
-  // DB-01: base SELECT revoked (or anon) — sanitized public view.
-  return queryPublicTenantStores(build);
 }
 
 /**
- * Public/storefront list read: sanitized public_tenant_stores view
- * first (DB-01), base public columns only as the pre-SQL fallback.
+ * Public/storefront list read: sanitized public_tenant_stores
+ * view ONLY (L7 — no base-table fallback, public columns or
+ * otherwise). A view failure is returned to the caller.
  */
 export async function queryPublicTenantStores(
   build: QueryBuild,
@@ -164,25 +239,19 @@ export async function queryPublicTenantStores(
   );
   if (!fromView.error) return fromView;
   if (isMissingColumnError(fromView.error)) {
-    const core = await runSelect(
+    return runSelect(
       'public_tenant_stores',
       TENANT_STORE_PUBLIC_CORE_COLUMNS,
       build,
     );
-    if (!core.error) return core;
   }
-  const fromBase = await runSelect('tenant_stores', TENANT_STORE_PUBLIC_COLUMNS, build);
-  if (!fromBase.error) return fromBase;
-  if (isMissingColumnError(fromBase.error)) {
-    return runSelect('tenant_stores', TENANT_STORE_PUBLIC_CORE_COLUMNS, build);
-  }
-  return fromBase;
+  return fromView;
 }
 
 /**
  * DB-01: one active store by slug through the sanitized
- * get_public_store_by_slug RPC. Pre-Pass-A (RPC absent) falls back
- * to the public view, then base public columns. data = row | null.
+ * get_public_store_by_slug RPC, public view as the only fallback
+ * (L7: never the base table). data = row | null.
  */
 export async function fetchPublicStoreBySlug(
   slug: string,
@@ -203,10 +272,11 @@ export async function fetchPublicStoreBySlug(
 }
 
 /**
- * Slug availability without base-table SELECT (DB-01): true =
- * held by an active/pending store, false = free, null = unknown
- * (offline / pre-SQL fallback also failed; the server submit
- * re-checks occupancy authoritatively either way).
+ * Slug availability without base-table SELECT (DB-01/L7):
+ * get_store_slug_status RPC only — true = held by an
+ * active/pending store, false = free, null = unknown (offline /
+ * RPC absent; the server submit re-checks occupancy
+ * authoritatively either way). No tenant_stores fallback read.
  */
 export async function fetchStoreSlugTaken(
   slug: string,
@@ -219,18 +289,7 @@ export async function fetchStoreSlugTaken(
     });
     if (!error && typeof data === 'string') return data === 'taken';
   } catch {
-    // RPC absent pre-Pass-A — base fallback below.
+    // RPC absent / offline — unknown, server re-checks at submit.
   }
-  try {
-    const { data, error } = await restSelect('tenant_stores', 'subdomain,status')
-      .eq('subdomain', clean)
-      .maybeSingle();
-    if (error) return null;
-    const row = data as { status?: string } | null;
-    return Boolean(
-      row && ['active', 'pending'].includes(String(row.status ?? 'active')),
-    );
-  } catch {
-    return null;
-  }
+  return null;
 }

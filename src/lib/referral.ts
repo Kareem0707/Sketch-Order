@@ -20,7 +20,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { isSupabaseConfigured } from './supabaseConfig';
 import { getRestAccessToken, restRpc } from './restClient';
 import { fetchPublicStoreBySlug } from './tenantStoreReads';
-import { isPlatformAdminEmail } from '../../config/admin-auth';
+import { isDeviceAdminAuthenticated } from './adminSession';
 import {
   REFERRAL_DISCOUNT_PCT,
   REFERRAL_MILESTONE_SIZE,
@@ -546,7 +546,9 @@ export function useReferralStatus(emailHint?: string | null): {
     };
   }, [emailHint, tick, refresh]);
 
+  // Stage 1 S3: no client owner-email comparison — the admin
+  // bypass comes from the server-confirmed cookie session only.
   const unlocked =
-    isPlatformAdminEmail(emailHint) || status?.unlocked === true;
+    isDeviceAdminAuthenticated() || status?.unlocked === true;
   return { status, loading, unlocked, refresh };
 }

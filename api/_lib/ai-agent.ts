@@ -27,10 +27,23 @@
 //                    cost, no hidden, no promo data ever).
 //   adminAi          GET  -> config + quota + telemetry
 //                    POST { config } -> save kill/quota/features
-//                    Platform admin only (kelshafie8743@gmail.com,
+//                    Platform admin only (the ADMIN_OWNER_EMAIL owner,
 //                    via admin-guard verifyAdminDefensive).
 //
 // Cross-cutting contract for the five AI surfaces:
+//   - Turnstile (Stage 1, 2026-12-21): the public surfaces
+//     (vision, studio, platform, concierge,
+//     template-recommendations) enforce action 'brand_preview_ai'
+//     for unauthenticated callers via guardPublicAi below. The
+//     ONLY skips are a verified user JWT (verifyUser: Supabase
+//     bearer or Google credential) or a verified admin session
+//     cookie (auth-verify verifyAdminRequest). Guests mint
+//     brand_preview_ai and send it as x-turnstile-token + body
+//     turnstileToken; signed-in callers skip the widget.
+//     merchantAdvisor is NOT public — it already 401s without a
+//     verified owner JWT (its client sends no Turnstile token),
+//     so it keeps that contract unchanged. adminAi stays
+//     cookie-only, no Turnstile.
 //   - Same-origin, durable rate limit (existing enforceRateLimit),
 //     admin_settings `ai_config` kill-switch/feature/quota gate,
 //     best-effort ai_usage_logs telemetry. ALL of it works before
@@ -68,6 +81,9 @@ import {
   type SupabaseConfig,
 } from './server.ts';
 import { enforceRateLimit } from './rate-limit.ts';
+import { platformPaymentSettings } from './platform-payment-settings.ts';
+import { enforceTurnstile } from './turnstile.ts';
+import { verifyAdminRequest } from './auth-verify.ts';
 import { safeApiError } from './safe-error.ts';
 import {
   adminAuthFailure,
@@ -200,7 +216,13 @@ export function sanitizeAiConfig(raw: unknown, base: AiConfig = DEFAULT_AI_CONFI
         ? clampInt(r.globalDailyQuota, 0, 1_000_000, base.globalDailyQuota)
         : base.globalDailyQuota,
     updatedAt: str(r.updatedAt, 40) || base.updatedAt,
-    updatedBy: str(r.updatedBy, 200) || base.updatedBy,
+    // Never an email: legacy stored values (the owner address)
+    // normalize to the fixed actor label on read.
+    updatedBy: (() => {
+      const raw = str(r.updatedBy, 200);
+      if (!raw) return base.updatedBy;
+      return raw.includes('@') ? 'platform-admin' : raw;
+    })(),
   };
 }
 
@@ -485,15 +507,34 @@ function answer(res: ApiResponse, data: Row, meta: AnswerMeta): void {
 const sourceOf = (result: GeminiResult | null): AiSource =>
   result?.ok ? (result.source === 'cache' ? 'cache' : 'gemini') : 'local';
 
-/** Optional verified identity for quota keying (never required
- *  where the surface is guest-facing). */
-async function optionalIdentity(
+/**
+ * Shared entry guard for the public AI surfaces (vision, studio,
+ * platform, concierge, template-recommendations). Unauthenticated
+ * callers must pass Turnstile action 'brand_preview_ai' (exact
+ * 403 { ok:false, code:'turnstile_failed', messageAr } shape via
+ * enforceTurnstile, reading body turnstileToken /
+ * cf-turnstile-response or the x-turnstile-token header from the
+ * already-parsed body — no re-parse). The only skips: a verified
+ * user JWT (verifyUser) or a verified admin session cookie
+ * (verifyAdminRequest). A present-but-invalid credential/cookie
+ * grants nothing and falls through to Turnstile. Returns the
+ * verified user email (quota/rate-limit identity) or null for
+ * admin-cookie and Turnstile callers — the admin address is
+ * never used as an identity or serialized.
+ */
+async function guardPublicAi(
   req: ApiRequest,
+  res: ApiResponse,
   body: Row,
-  fallback: string,
-): Promise<string> {
-  const user = await verifyUser(req, body).catch(() => null);
-  return user?.email ?? fallback;
+): Promise<{ ok: boolean; email: string | null }> {
+  const [user, admin] = await Promise.all([
+    verifyUser(req, body).catch(() => null),
+    verifyAdminRequest(req).catch(() => null),
+  ]);
+  if (user?.email) return { ok: true, email: user.email };
+  if (admin?.ok) return { ok: true, email: null };
+  const ok = await enforceTurnstile(req, res, body, 'brand_preview_ai');
+  return { ok, email: null };
 }
 
 const clientBucketIp = (req: ApiRequest): string => {
@@ -919,11 +960,9 @@ export async function visionAnalyze(
     ) === 'general' && !str(body.niche, 40)
       ? ''
       : nicheFromText(`${str(body.niche, 40)} ${hint}`);
-    const identity = await optionalIdentity(
-      req,
-      body,
-      `ip:${clientBucketIp(req)}`,
-    );
+    const guard = await guardPublicAi(req, res, body);
+    if (!guard.ok) return;
+    const identity = guard.email ?? `ip:${clientBucketIp(req)}`;
     if (
       !(await enforceRateLimit(req, res, {
         bucket: 'ai-vision',
@@ -1414,11 +1453,9 @@ export async function studioCopilot(
       return;
     }
     const context = parseStudioContext(body.context);
-    const identity = await optionalIdentity(
-      req,
-      body,
-      `ip:${clientBucketIp(req)}`,
-    );
+    const guard = await guardPublicAi(req, res, body);
+    if (!guard.ok) return;
+    const identity = guard.email ?? `ip:${clientBucketIp(req)}`;
     if (
       !(await enforceRateLimit(req, res, {
         bucket: 'ai-studio',
@@ -1890,16 +1927,19 @@ export async function merchantAdvisor(
 // platformAssistant — live pricing / template count / payment / referral
 // ---------------------------------------------------------------------------
 
-// Public platform payment handles, exactly as published in the
-// checkout UI (src/components/OrderModal.tsx INSTAPAY_NUMBER /
-// VODAFONE_CASH_NUMBER). Not secrets: shoppers are shown them to pay.
-const PLATFORM_PAYMENT = {
-  methods: ['InstaPay', 'Vodafone Cash'],
-  instapayNumber: '01116610361',
-  vodafoneCashNumber: '01090678070',
-  noteAr:
-    'الدفع مرة واحدة، وبترفع صورة التحويل في طلبك عشان يتفعّل متجرك.',
-} as const;
+// Public platform payment handles from server env (Stage 2 M2 —
+// no hardcoded fallback; empty when env unset). Not secrets:
+// shoppers are shown them to pay.
+const platformPayment = () => {
+  const s = platformPaymentSettings();
+  return {
+    methods: ['InstaPay', 'Vodafone Cash'],
+    instapayNumber: s.instapayNumber,
+    vodafoneCashNumber: s.vodafoneCashNumber,
+    noteAr:
+      'الدفع مرة واحدة، وبترفع صورة التحويل في طلبك عشان يتفعّل متجرك.',
+  };
+};
 
 interface PlatformFacts {
   templateCount: number;
@@ -1914,7 +1954,7 @@ interface PlatformFacts {
     features: string[];
   }[];
   pricingLive: boolean;
-  payment: typeof PLATFORM_PAYMENT;
+  payment: ReturnType<typeof platformPayment>;
   referral: {
     discountPct: number;
     unlockThreshold: number;
@@ -1942,7 +1982,7 @@ async function platformFacts(): Promise<PlatformFacts> {
       features: sanitizeAiList(row.features_json, 10, 160),
     })),
     pricingLive: rows !== null && rows.length > 0,
-    payment: PLATFORM_PAYMENT,
+    payment: platformPayment(),
     referral: {
       discountPct: REFERRAL_DISCOUNT_PCT,
       unlockThreshold: REFERRAL_UNLOCK_THRESHOLD,
@@ -2006,11 +2046,9 @@ export async function platformAssistant(
       fail(res, 400, 'validation', 'اكتب سؤالك عن Sketch Order.');
       return;
     }
-    const identity = await optionalIdentity(
-      req,
-      body,
-      `ip:${clientBucketIp(req)}`,
-    );
+    const guard = await guardPublicAi(req, res, body);
+    if (!guard.ok) return;
+    const identity = guard.email ?? `ip:${clientBucketIp(req)}`;
     if (
       !(await enforceRateLimit(req, res, {
         bucket: 'ai-platform',
@@ -2183,6 +2221,8 @@ export async function storeConcierge(
       fail(res, 400, 'validation', 'حدّد المتجر واكتب رسالتك.');
       return;
     }
+    const guard = await guardPublicAi(req, res, body);
+    if (!guard.ok) return;
     const cfg = supabaseServiceConfig();
     if (!cfg) {
       fail(res, 503, 'env_not_configured', 'مساعد المتجر مش متاح دلوقتي — كلّم المتجر واتساب.');
@@ -2444,8 +2484,8 @@ export async function adminAi(
       fail(res, 405, 'method_not_allowed', 'الطريقة دي مش مدعومة.');
       return;
     }
-    // Platform admin only — kelshafie8743@gmail.com, via the shared
-    // admin guard (HMAC session token or verified Supabase JWT).
+    // Platform admin only — the ADMIN_OWNER_EMAIL owner, via the
+    // shared admin guard (HttpOnly session cookie only).
     const adminEmail = await verifyAdminDefensive(req);
     if (!adminEmail || !isPlatformAdminEmail(adminEmail)) {
       const failure = adminAuthFailure(req);
@@ -2479,7 +2519,7 @@ export async function adminAi(
       current,
     );
     next.updatedAt = new Date().toISOString();
-    next.updatedBy = adminEmail;
+    next.updatedBy = 'platform-admin';
     const write = await upsertAdminSettings(req, [
       { key: AI_CONFIG_KEY, value: next },
     ]);
@@ -2540,7 +2580,10 @@ export async function adminAi(
 
 
 export async function templateRecommendations(req: ApiRequest, res: ApiResponse): Promise<void> {
-  const body = (req.body ?? {}) as Record<string, unknown>;
+  const body = postBody(req, res);
+  if (!body) return;
+  const guard = await guardPublicAi(req, res, body);
+  if (!guard.ok) return;
   const brief = String(body.brief ?? body.niche ?? body.storeName ?? '').slice(0, 600);
   const items = matchTemplatesTop5({ niche: nicheFromText(brief), tone: 'editorial', colors: [], layoutKeywords: brief.split(/\s+/).slice(0,8), summary: brief });
   res.status(200).json({ ok: true, source: 'deterministic', items, recommendations: items });

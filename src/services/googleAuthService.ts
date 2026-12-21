@@ -1,6 +1,7 @@
 import type { GoogleUserProfile } from '../types';
 import type { User } from '@supabase/supabase-js';
 import { ADMIN_SESSION_STORAGE_KEYS } from '../../config/admin-auth';
+import { adminLogoutViaApi } from '../lib/adminSession';
 import { safeLocalSet, safeSessionSet, safeJsonParse } from '../lib/safe';
 
 declare global {
@@ -199,18 +200,18 @@ export const revokeGoogleGrant = (email?: string): void => {
 };
 
 /**
- * Wipe the platform-admin device session (the /api/admin/login
- * HMAC token + its flags — key names mirror SecretAdminGateModal,
- * which owns minting them). Account switch MUST clear these: the
- * token alone re-opens #secret-admin while no Google account (or
- * the next, non-admin account) is signed in. Plain client
- * sign-out deliberately keeps them (the admin panel has its own
+ * End the platform-admin session on account switch (Stage 1 M5):
+ * the credential is the HttpOnly cookie, so wiping web storage
+ * alone would leave it alive for the next Google account on this
+ * browser. POST /api/admin/logout clears the cookie server-side
+ * (keepalive, so it survives the account-chooser redirect), the
+ * in-memory session cache drops, and the legacy token-era keys
+ * are wiped from BOTH storages. Plain client sign-out
+ * deliberately keeps the admin session (the panel has its own
  * logout); switching identity does not.
  */
 export const clearAdminSessionStorage = (): void => {
-  // CODE-1: shared key list (config/admin-auth.ts) — the real HMAC
-  // token key + flags + the legacy spelling, from BOTH storages, so
-  // no copy can survive an account switch and revive the panel.
+  void adminLogoutViaApi().catch(() => undefined);
   for (const key of ADMIN_SESSION_STORAGE_KEYS) {
     try { localStorage.removeItem(key); } catch {}
     try { sessionStorage.removeItem(key); } catch {}
@@ -240,7 +241,13 @@ let gsiScriptPromise: Promise<boolean> | null = null;
 const isStoreRoute = (): boolean => {
   try {
     const hash = window.location.hash.toLowerCase();
-    return hash.startsWith('#/store/') || hash.startsWith('#/demo/');
+    const path = window.location.pathname.toLowerCase();
+    return (
+      hash.startsWith('#/store/') ||
+      hash.startsWith('#/demo/') ||
+      path.startsWith('/store/') ||
+      path.startsWith('/demo/')
+    );
   } catch {
     return false;
   }

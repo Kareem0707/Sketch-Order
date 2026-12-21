@@ -1,157 +1,362 @@
 // ---------------------------------------------------------------------------
-// Admin session helpers (Task A code splitting, 2026-12-16).
+// Admin session helpers (Stage 1 M5, 2026-12-21) — cookie-only.
 //
-// Moved verbatim out of SecretAdminGateModal.tsx so the App shell can
-// check device admin auth / log out WITHOUT statically importing the
-// gate modal UI (which is now lazy, loaded only when the gate opens).
-// SecretAdminGateModal re-exports these names, so existing imports
-// from '../SecretAdminGateModal' (admin modules) keep working.
+// The admin credential is the HttpOnly `sketch_admin_session`
+// cookie minted by POST /api/admin/login. JS never reads, stores,
+// or sends an admin token: there is NO localStorage/sessionStorage
+// admin token any more (the legacy keys below are wiped on boot),
+// no Authorization / x-admin-session header on admin calls, and no
+// client-side email comparison (the owner email is server-env only;
+// config/admin-auth.ts is client-safe naming only).
+//
+// Auth state comes exclusively from GET /api/admin/session
+// (credentials:'include'), cached in memory only (30s TTL, deduped
+// in-flight request) so the Navbar entry can render without a
+// hardcoded email and without flashing for non-owners: the entry
+// appears only after the server confirms the cookie session.
+// A Google-signed-in owner WITHOUT an admin cookie therefore sees
+// no Navbar admin entry yet — first entry is via #secret-admin
+// (gate login mints the cookie), after which the entry shows.
 // ---------------------------------------------------------------------------
 
-import {
-  ADMIN_AUTH_EXPIRES_STORAGE_KEY,
-  ADMIN_AUTH_FLAG_STORAGE_KEY,
-  ADMIN_EMAIL_STORAGE_KEY,
-  ADMIN_SESSION_STORAGE_KEY,
-  LEGACY_ADMIN_SESSION_STORAGE_KEYS,
-  PLATFORM_ADMIN_EMAIL,
-  isPlatformAdminEmail,
-} from '../../config/admin-auth';
-import { safeLocalSet, safeJsonParse } from './safe';
+import { ADMIN_SESSION_STORAGE_KEYS } from '../../config/admin-auth';
 
-const STORAGE_ADMIN_AUTH = ADMIN_AUTH_FLAG_STORAGE_KEY;
-const STORAGE_ADMIN_EMAIL = ADMIN_EMAIL_STORAGE_KEY;
-// M4: the HMAC session token minted by POST /api/admin/login. The
-// password itself is NEVER stored or checked in the browser —
-// login is an API call only, against the cloud credential.
-const STORAGE_ADMIN_TOKEN = ADMIN_SESSION_STORAGE_KEY;
-const STORAGE_ADMIN_AUTH_EXPIRES = ADMIN_AUTH_EXPIRES_STORAGE_KEY;
+/** Fired (window) whenever the cached session state changes. */
+export const ADMIN_SESSION_CHANGE_EVENT = 'sketch-admin-session-change';
+/** Fired (window) when an admin API call answers 401 — back to gate. */
+export const ADMIN_UNAUTHORIZED_EVENT = 'sketch-admin-unauthorized';
 
-/** M3 single-admin lock (config/admin-auth.ts). Compat alias. */
-export const AUTHORIZED_OWNER_EMAIL = PLATFORM_ADMIN_EMAIL;
+export interface AdminSessionState {
+  authenticated: boolean;
+  isOwner: boolean;
+  /** Alias of isOwner: the cookie-session admin flag (Stage 1 G).
+   *  This — never a client-side email comparison — is how UI
+   *  surfaces recognise the platform admin. */
+  isAdmin: boolean;
+  /** Owner email ONLY if the server session payload carries it
+   *  (B contract: session returns no email — normally null). */
+  email: string | null;
+  expiresAt: string | null;
+  checkedAt: number;
+}
 
-/** Decode (NOT verify — the server verifies) the token payload. */
-const decodeAdminTokenClaims = (
-  token: string,
-): { email: string; exp: number } | null => {
-  try {
-    const parts = token.split('.');
-    if (parts.length !== 3 || parts[0] !== 'v1') return null;
-    const json = atob(parts[1].replace(/-/g, '+').replace(/_/g, '/'));
-    const claims = safeJsonParse(json) as { email?: unknown; exp?: unknown };
-    if (typeof claims.email !== 'string' || typeof claims.exp !== 'number') return null;
-    return { email: claims.email.trim().toLowerCase(), exp: claims.exp };
-  } catch {
-    return null;
-  }
+const UNAUTHENTICATED: AdminSessionState = {
+  authenticated: false,
+  isOwner: false,
+  isAdmin: false,
+  email: null,
+  expiresAt: null,
+  checkedAt: 0,
 };
 
-/** Email of the Google account currently signed in on this device. */
-const currentGoogleEmail = (): string => {
-  try {
-    const raw = localStorage.getItem('sketch_customer_google_account');
-    if (!raw) return '';
-    const profile = safeJsonParse(raw) as { email?: unknown };
-    return typeof profile.email === 'string' ? profile.email.trim().toLowerCase() : '';
-  } catch {
-    return '';
-  }
-};
-
-/** The stored HMAC admin session token ('' when none/expired). */
-export const getAdminSessionToken = (): string => {
-  try {
-    const token =
-      localStorage.getItem(STORAGE_ADMIN_TOKEN) ||
-      sessionStorage.getItem(STORAGE_ADMIN_TOKEN) ||
-      '';
-    if (!token) return '';
-    const claims = decodeAdminTokenClaims(token);
-    if (!claims || !isPlatformAdminEmail(claims.email) || Date.now() > claims.exp) {
-      return '';
-    }
-    return token;
-  } catch {
-    return '';
-  }
-};
+const SESSION_CACHE_TTL_MS = 30_000;
+let cachedSession: AdminSessionState | null = null;
+let inflightSession: Promise<AdminSessionState> | null = null;
 
 /**
- * Device admin session check (M3+M4): true ONLY with a live
- * /api/admin/login token for kelshafie8743@gmail.com, and never
- * while a DIFFERENT Google account is signed in on this device
- * (no auto access for other Google emails — the لوحة تحكم المنصة
- * entry stays out of the DOM for them). A legacy remembered flag
- * without a token grants nothing.
+ * Wipe every legacy admin-token storage key from BOTH storages.
+ * Runs on module load (boot) and on account switch / logout.
+ * Nothing reads these keys any more; this only deletes them so a
+ * pre-Stage-1 token can never revive anything.
  */
-export const isDeviceAdminAuthenticated = (): boolean => {
-  try {
-    if (!getAdminSessionToken()) {
-      // Legacy flag / expired token: clear so it can never revive.
-      localStorage.removeItem(STORAGE_ADMIN_AUTH);
-      localStorage.removeItem(STORAGE_ADMIN_AUTH_EXPIRES);
-      localStorage.removeItem(STORAGE_ADMIN_TOKEN);
-      sessionStorage.removeItem(STORAGE_ADMIN_TOKEN);
-      return false;
-    }
-    const googleEmail = currentGoogleEmail();
-    if (googleEmail && !isPlatformAdminEmail(googleEmail)) return false;
-    return true;
-  } catch {
-    return false;
+export const wipeLegacyAdminStorage = (): void => {
+  if (typeof window === 'undefined') return;
+  for (const key of [...ADMIN_SESSION_STORAGE_KEYS, 'sketch_admin_session']) {
+    try {
+      window.localStorage.removeItem(key);
+    } catch {}
+    try {
+      window.sessionStorage.removeItem(key);
+    } catch {}
   }
 };
 
-/** Persist a login-minted token (remember = local, else session). */
-export const storeAdminSession = (
-  token: string,
-  expiresAt: string,
-  rememberDevice = true,
-): void => {
+wipeLegacyAdminStorage();
+
+const dispatchSessionChange = (): void => {
+  if (typeof window === 'undefined') return;
   try {
-    const claims = decodeAdminTokenClaims(token);
-    if (!claims || !isPlatformAdminEmail(claims.email)) return;
-    const store = rememberDevice ? localStorage : sessionStorage;
-    const other = rememberDevice ? sessionStorage : localStorage;
-    other.removeItem(STORAGE_ADMIN_TOKEN);
-    store.setItem(STORAGE_ADMIN_TOKEN, token);
-    safeLocalSet(STORAGE_ADMIN_AUTH, 'true');
-    safeLocalSet(STORAGE_ADMIN_EMAIL, PLATFORM_ADMIN_EMAIL);
-    safeLocalSet(
-      STORAGE_ADMIN_AUTH_EXPIRES,
-      String(Date.parse(expiresAt) || claims.exp),
+    window.dispatchEvent(
+      new CustomEvent(ADMIN_SESSION_CHANGE_EVENT, {
+        detail: cachedSession ?? UNAUTHENTICATED,
+      }),
     );
   } catch {}
 };
 
-export const setDeviceAdminAuthenticated = (auth: boolean): void => {
-  if (auth) return; // access is granted only via storeAdminSession()
-  try {
-    for (const key of [
-      STORAGE_ADMIN_AUTH,
-      STORAGE_ADMIN_AUTH_EXPIRES,
-      STORAGE_ADMIN_EMAIL,
-      STORAGE_ADMIN_TOKEN,
-      ...LEGACY_ADMIN_SESSION_STORAGE_KEYS,
-    ]) {
-      try { localStorage.removeItem(key); } catch {}
-      try { sessionStorage.removeItem(key); } catch {}
+const setCachedSession = (next: AdminSessionState): AdminSessionState => {
+  const prev = cachedSession;
+  cachedSession = next;
+  if (
+    !prev ||
+    prev.authenticated !== next.authenticated ||
+    prev.isOwner !== next.isOwner ||
+    prev.email !== next.email
+  ) {
+    dispatchSessionChange();
+  }
+  return next;
+};
+
+/** Last known session state (null = never checked this page load). */
+export const getCachedAdminSession = (): AdminSessionState | null =>
+  cachedSession;
+
+const boolField = (
+  data: Record<string, unknown> | null,
+  keys: string[],
+): boolean | null => {
+  for (const key of keys) {
+    if (typeof data?.[key] === 'boolean') return data[key] as boolean;
+  }
+  return null;
+};
+
+/**
+ * GET /api/admin/session — the ONLY client auth-state source.
+ * Accepts the contract shapes defensively (authenticated/isOwner,
+ * with common aliases) but fails closed: anything unparseable or
+ * non-2xx is unauthenticated. Cached 30s; concurrent callers share
+ * one request. `force` bypasses the TTL (gate open, after login,
+ * after change-password).
+ */
+export const fetchAdminSession = (
+  force = false,
+): Promise<AdminSessionState> => {
+  if (
+    !force &&
+    cachedSession &&
+    Date.now() - cachedSession.checkedAt < SESSION_CACHE_TTL_MS
+  ) {
+    return Promise.resolve(cachedSession);
+  }
+  if (inflightSession) return inflightSession;
+  inflightSession = (async (): Promise<AdminSessionState> => {
+    try {
+      const res = await fetch('/api/admin/session', {
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+        headers: { Accept: 'application/json' },
+      });
+      const data = (await res.json().catch(() => null)) as Record<
+        string,
+        unknown
+      > | null;
+      if (!res.ok || !data) {
+        return setCachedSession({ ...UNAUTHENTICATED, checkedAt: Date.now() });
+      }
+      const authenticated =
+        boolField(data, ['authenticated', 'isAuthenticated', 'auth', 'signedIn']) ??
+        // Last resort: an explicit ok:true with an owner flag.
+        (data.ok === true &&
+        boolField(data, ['isOwner', 'owner', 'isAdmin', 'admin']) === true);
+      const isOwner =
+        boolField(data, ['isOwner', 'owner', 'isAdmin', 'admin']) ??
+        authenticated;
+      const email =
+        typeof data.email === 'string' && data.email.trim()
+          ? data.email.trim().toLowerCase()
+          : null;
+      return setCachedSession({
+        authenticated: authenticated === true,
+        // B contract: { authenticated, isAdmin, expiresAt }.
+        isOwner: authenticated === true && isOwner === true,
+        isAdmin: authenticated === true && isOwner === true,
+        email: authenticated === true ? email : null,
+        expiresAt:
+          authenticated === true && typeof data.expiresAt === 'string'
+            ? data.expiresAt
+            : null,
+        checkedAt: Date.now(),
+      });
+    } catch {
+      // Network failure: fail closed for entry visibility, but keep
+      // the TTL short via checkedAt so the next mount retries.
+      return setCachedSession({ ...UNAUTHENTICATED, checkedAt: Date.now() });
+    } finally {
+      inflightSession = null;
     }
+  })();
+  return inflightSession;
+};
+
+/**
+ * Synchronous compat check for the App shell route guard: true
+ * only when the server-confirmed cookie session is already cached
+ * as authenticated. Unknown/stale triggers a background session
+ * check (the gate modal also checks on open and auto-enters when
+ * the cookie is valid, so Kareem is never locked out by the
+ * async check). Never reads web storage.
+ */
+export const isDeviceAdminAuthenticated = (): boolean => {
+  if (
+    !cachedSession ||
+    Date.now() - cachedSession.checkedAt >= SESSION_CACHE_TTL_MS
+  ) {
+    void fetchAdminSession().catch(() => undefined);
+  }
+  return cachedSession?.authenticated === true;
+};
+
+/** Record a just-completed gate login (cookie already set by API). */
+export const markAdminSessionAuthenticated = (
+  email?: string | null,
+): void => {
+  wipeLegacyAdminStorage();
+  setCachedSession({
+    authenticated: true,
+    isOwner: true,
+    isAdmin: true,
+    email: email?.trim().toLowerCase() || cachedSession?.email || null,
+    expiresAt: cachedSession?.expiresAt ?? null,
+    checkedAt: Date.now(),
+  });
+};
+
+/** Clear the in-memory cache + legacy keys (logout / 401 / switch). */
+export const clearAdminSessionCache = (): void => {
+  wipeLegacyAdminStorage();
+  setCachedSession({ ...UNAUTHENTICATED, checkedAt: Date.now() });
+};
+
+/**
+ * Compat shim for existing callers: `false` clears cache + legacy
+ * keys; `true` only records the server-confirmed state (it grants
+ * nothing by itself — every admin API call still needs the cookie).
+ */
+export const setDeviceAdminAuthenticated = (auth: boolean): void => {
+  if (auth) {
+    markAdminSessionAuthenticated();
+    return;
+  }
+  clearAdminSessionCache();
+};
+
+/**
+ * An admin API call answered 401: the cookie is gone/expired/
+ * revoked. Drop the cache and tell the shell/panel to return to
+ * the gate. No localStorage lockout counters are kept anywhere —
+ * rate limiting/lockout is server-side only.
+ */
+export const notifyAdminUnauthorized = (messageAr?: string): void => {
+  clearAdminSessionCache();
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(
+      new CustomEvent(ADMIN_UNAUTHORIZED_EVENT, {
+        detail: messageAr ? { messageAr } : undefined,
+      }),
+    );
   } catch {}
 };
 
 /**
- * POST /api/admin/login — the ONLY frontend login path. The server
- * enforces the single admin email and verifies the password
- * against the cloud credential (admin_settings.admin_credentials);
- * no password is stored or compared in the browser.
+ * @deprecated The admin token is HttpOnly-cookie-only; JS has no
+ * token to return. Kept returning '' so any stale caller sends no
+ * header instead of breaking. New code must not call this.
+ */
+export const getAdminSessionToken = (): string => '';
+
+/**
+ * @deprecated Login no longer returns a token to store. Kept as a
+ * no-storage shim: it only marks the server-confirmed state.
+ */
+export const storeAdminSession = (
+  _token?: string,
+  _expiresAt?: string,
+  _rememberDevice?: boolean,
+): void => {
+  markAdminSessionAuthenticated();
+};
+
+/**
+ * Shared admin API fetch: cookie credentials only. Any
+ * Authorization / x-admin-session header a stale caller passes is
+ * stripped — the HttpOnly cookie is the sole admin credential.
+ * A 401 drops the cached session and fires ADMIN_UNAUTHORIZED_EVENT
+ * so the UI returns to the gate.
+ */
+export const adminApiFetch = async (
+  path: string,
+  init: RequestInit = {},
+): Promise<Response> => {
+  const headers = new Headers(init.headers);
+  headers.delete('Authorization');
+  headers.delete('x-admin-session');
+  const res = await fetch(path, {
+    ...init,
+    credentials: 'include',
+    cache: 'no-store',
+    headers,
+  });
+  if (res.status === 401) {
+    // Uniform admin_session_required.
+    notifyAdminUnauthorized();
+  } else if (res.status === 403) {
+    // admin-orders / plan-upgrades legacy shape: 403
+    // admin_required also means the cookie session is gone.
+    try {
+      const data = (await res.clone().json().catch(() => null)) as {
+        code?: string;
+        errorCode?: string;
+      } | null;
+      if (data?.code === 'admin_required' || data?.errorCode === 'admin_required') {
+        notifyAdminUnauthorized();
+      }
+    } catch {}
+  }
+  return res;
+};
+
+/** adminApiFetch + JSON body/response convenience for admin modules. */
+export const adminApiJson = async (
+  path: string,
+  init: { method?: string; body?: Record<string, unknown> } = {},
+): Promise<{ status: number; data: Record<string, unknown> | null }> => {
+  const res = await adminApiFetch(path, {
+    method: init.method ?? (init.body ? 'POST' : 'GET'),
+    headers: init.body ? { 'Content-Type': 'application/json' } : undefined,
+    ...(init.body ? { body: JSON.stringify(init.body) } : {}),
+  });
+  const data = (await res.json().catch(() => null)) as Record<
+    string,
+    unknown
+  > | null;
+  return { status: res.status, data };
+};
+
+/**
+ * POST /api/admin/login — the ONLY frontend login path (Google
+ * credential or email+password, each with a fresh admin_login
+ * Turnstile token). The server sets the HttpOnly cookie and
+ * returns NO token. Credential failures are a generic 401
+ * (invalid_credentials): the UI shows one neutral message and
+ * never reveals whether the email or the password was wrong.
  */
 export interface AdminLoginResult {
   ok: boolean;
+  status: number;
   messageAr: string;
-  token?: string;
-  expiresAt?: string;
+  code?: string;
+  /** Seconds from Retry-After on 429 (rate_limited / locked). */
+  retryAfterSec?: number;
 }
+
+const GENERIC_LOGIN_FAIL_AR = 'بيانات الدخول غير صحيحة.';
+
+const parseRetryAfterSec = (res: Response): number | undefined => {
+  const raw = res.headers.get('Retry-After');
+  if (!raw) return undefined;
+  const secs = Number(raw);
+  if (Number.isFinite(secs) && secs > 0) return Math.ceil(secs);
+  const at = Date.parse(raw);
+  if (Number.isFinite(at)) {
+    const diff = Math.ceil((at - Date.now()) / 1000);
+    return diff > 0 ? diff : undefined;
+  }
+  return undefined;
+};
 
 export const adminLoginViaApi = async (
   payload:
@@ -161,56 +366,76 @@ export const adminLoginViaApi = async (
   try {
     const res = await fetch('/api/admin/login', {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       cache: 'no-store',
       body: JSON.stringify(payload),
     });
+    // 200 { ok, authenticated, isAdmin, method, expiresAt } —
+    // no token, no email. 401 { code:'invalid_credentials',
+    // messageAr } generic. 429 rate_limited|admin_login_locked
+    // with Retry-After.
     const data = (await res.json().catch(() => null)) as {
       ok?: boolean;
-      token?: string;
-      expiresAt?: string;
+      authenticated?: boolean;
+      isAdmin?: boolean;
+      code?: string;
+      errorCode?: string;
       messageAr?: string;
     } | null;
-    if (!res.ok || !data?.ok || !data.token) {
-      return {
-        ok: false,
-        messageAr: data?.messageAr || 'تسجيل دخول الأدمن فشل — حاول تاني.',
-      };
+    if (res.ok && data?.ok !== false && data?.authenticated !== false) {
+      markAdminSessionAuthenticated(null);
+      void fetchAdminSession(true).catch(() => undefined);
+      return { ok: true, status: res.status, messageAr: '' };
     }
-    return { ok: true, messageAr: '', token: data.token, expiresAt: data.expiresAt || '' };
+    return {
+      ok: false,
+      status: res.status,
+      code: data?.code || data?.errorCode,
+      retryAfterSec: res.status === 429 ? parseRetryAfterSec(res) : undefined,
+      // Server message verbatim (401 generic copy included).
+      messageAr:
+        (typeof data?.messageAr === 'string' && data.messageAr) ||
+        GENERIC_LOGIN_FAIL_AR,
+    };
   } catch {
     return {
       ok: false,
-      messageAr: 'خدمة تسجيل دخول الأدمن مش متاحة دلوقتي — اتأكد من الاتصال وحاول تاني.',
+      status: 0,
+      messageAr:
+        'خدمة تسجيل دخول الأدمن مش متاحة دلوقتي — اتأكد من الاتصال وحاول تاني.',
     };
   }
 };
 
 /**
- * SEC-7/29 (Wave 2): server logout — bumps admin session_version so
- * EVERY outstanding admin token (this device + any other) is revoked,
- * then clears the local keys. Best-effort network: local keys are
- * cleared even when the call fails, and the result says whether the
- * server revocation landed.
+ * POST /api/admin/logout — sign-out-all: clears the cookie and
+ * bumps the server session version so every device's cookie is
+ * revoked. Local cache/legacy keys are cleared either way; the
+ * result says whether the server call landed. (`signOutAll` opt
+ * kept for caller compatibility; the endpoint always does it.)
  */
-export const adminLogoutViaApi = async (): Promise<{ serverRevoked: boolean }> => {
-  const token = getAdminSessionToken();
+export const adminLogoutViaApi = async (
+  _opts: { signOutAll?: boolean } = {},
+): Promise<{ serverRevoked: boolean }> => {
   let serverRevoked = false;
-  if (token) {
-    try {
-      const res = await fetch('/api/admin/logout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-admin-session': token },
-        cache: 'no-store',
-        body: '{}',
-      });
-      const data = (await res.json().catch(() => null)) as { ok?: boolean } | null;
-      serverRevoked = res.ok && data?.ok === true;
-    } catch {
-      serverRevoked = false;
-    }
+  try {
+    const res = await fetch('/api/admin/logout', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      cache: 'no-store',
+      body: JSON.stringify({}),
+      // Survive the account-switch redirect that may follow.
+      keepalive: true,
+    });
+    const data = (await res.json().catch(() => null)) as {
+      ok?: boolean;
+    } | null;
+    serverRevoked = res.ok && data?.ok !== false;
+  } catch {
+    serverRevoked = false;
   }
-  setDeviceAdminAuthenticated(false);
+  clearAdminSessionCache();
   return { serverRevoked };
 };
-

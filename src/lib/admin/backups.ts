@@ -23,7 +23,8 @@
 // restore); orders/customers/stores/plans absent from the snapshot
 // are NOT mass-deleted from the cloud — the safety modal says so.
 // The caller takes an automatic pre-restore backup first.
-import { supabase, isSupabaseConfigured } from '../supabase';
+import { adminDb } from './adminDataApi';
+import { getCachedAdminSession } from '../adminSession';
 import type { ClientOrderRequest, TenantStoreAccount } from '../../types';
 import {
   adminCustomerToRow,
@@ -61,7 +62,7 @@ import {
   readLocalNotificationSettings,
   writeLocalNotificationSettings,
 } from '../adminOrderNotify';
-import { saveTenantStore, saveWebsiteOrdersLocal } from '../storePersistence';
+import { saveTenantStoreViaAdminGateway, saveWebsiteOrdersLocal } from '../storePersistence';
 import {
   BUILD_VERSION,
   markBuildVersionSeen,
@@ -451,8 +452,8 @@ async function collectSettings(
   signal?: AbortSignal,
 ): Promise<CollectSettingsResult> {
   let partialError: BackupPartialError | null = null;
-  if (isSupabaseConfigured && supabase) {
-    const client = supabase;
+  {
+    const client = adminDb;
     const read = await fetchAllPaginated<{ key: string; value: unknown }>(
       (from, to, pageSignal) =>
         client
@@ -669,18 +670,14 @@ interface CollectRawResult {
 async function collectRawTables(signal?: AbortSignal): Promise<CollectRawResult> {
   const out: Record<string, Record<string, unknown>[]> = {};
   const partial_error: BackupPartialError[] = [];
-  if (!isSupabaseConfigured || !supabase) {
-    return {
-      rawTables: out,
-      partial_error: [{ table: '*', code: 'not_configured', message: 'Supabase مش متوصّل — النسخة محلية بس.' }],
-      storageManifest: [],
-    };
-  }
-  const client = supabase;
+  // Stage 1 G: raw tables via POST /api/admin/data only. A
+  // gateway failure is a named partial_error per table — never a
+  // direct anon/authenticated read fallback.
+  const client = adminDb;
   await Promise.all(BACKUP_RAW_TABLES.map(async (table) => {
     // SEC-18: tenant_stores full rows (owner_email included) are
     // readable only through owner_tenant_stores after Wave 0.
-    let source: string = table === 'tenant_stores' ? 'owner_tenant_stores' : table;
+    const source: string = table === 'tenant_stores' ? 'owner_tenant_stores' : table;
     const orderKey = RAW_TABLE_ORDER_KEYS[table] ?? 'id';
     const readTable = (src: string) =>
       fetchAllPaginated<Record<string, unknown>>(
@@ -693,11 +690,7 @@ async function collectRawTables(signal?: AbortSignal): Promise<CollectRawResult>
             .abortSignal(pageSignal),
         { signal },
       );
-    let result = await readTable(source);
-    if (!result.complete && source === 'owner_tenant_stores' && result.rows.length === 0) {
-      source = 'tenant_stores';
-      result = await readTable(source);
-    }
+    const result = await readTable(source);
     const rows = result.rows;
     if (!result.complete) {
       // FLOW-55: NEVER silent — a failed table is named, with the
@@ -718,73 +711,110 @@ async function collectRawTables(signal?: AbortSignal): Promise<CollectRawResult>
     out[table] = rows;
   }));
 
-  // Storage manifest: BFS list of every private bucket. Listing
-  // failures are partial errors too (manifest may be incomplete).
+  // Storage manifest BFS via POST /api/admin/data op
+  // 'storage-list' (Stage 1 K) — never direct anon/authenticated
+  // storage listing. Folder entries (id/metadata null) enqueue
+  // their prefix; files land in the manifest. A bucket that
+  // lists cleanly contributes NO partial_error; any failed
+  // page/prefix (or the collect deadline aborting) names the
+  // bucket in partial_error and keeps whatever entries were
+  // already collected — honestly partial, never fake-complete.
   const storageManifest: StorageManifestEntry[] = [];
-  for (const bucket of BACKUP_STORAGE_BUCKETS) {
-    const queue: string[] = [''];
-    let guard = 0;
-    while (queue.length) {
-      // BAK-4/5: deadline + BFS guard are PARTIAL errors, never a
-      // silently truncated manifest labelled complete.
-      if (signal?.aborted) {
-        partial_error.push({
-          table: `storage:${bucket}`,
-          code: 'deadline_exceeded',
-          message: 'انتهت مهلة جمع قائمة ملفات التخزين — القائمة جزئية.',
-        });
-        break;
-      }
-      if (guard >= 500) {
-        partial_error.push({
-          table: `storage:${bucket}`,
-          code: 'storage_guard_exceeded',
-          message: `قائمة ملفات ${bucket} عدّت حد 500 مجلد — القائمة جزئية ومش كاملة.`,
-        });
-        break;
-      }
-      guard += 1;
-      const prefix = queue.shift() as string;
-      let listed: { name: string; id: string | null; updated_at?: string | null; metadata?: Record<string, unknown> | null }[] = [];
-      let listError: { message?: string } | null = null;
-      for (let offset = 0; ; offset += 1000) {
-        const { data, error } = await client.storage
-          .from(bucket)
-          .list(
-            prefix,
-            { limit: 1000, offset, sortBy: { column: 'name', order: 'asc' } },
-            signal ? { signal } : undefined,
-          );
-        if (error) { listError = error; break; }
-        const page = (data ?? []) as typeof listed;
-        listed.push(...page);
-        if (page.length < 1000) break;
-      }
-      if (listError) {
-        partial_error.push({
-          table: `storage:${bucket}${prefix ? `/${prefix}` : ''}`,
-          code: 'storage_list_failed',
-          message: listError.message ?? 'قائمة ملفات التخزين فشلت',
-        });
-        continue;
-      }
-      for (const entry of listed) {
-        const path = prefix ? `${prefix}/${entry.name}` : entry.name;
-        if (!entry.id) {
-          queue.push(path); // folder placeholder
-        } else {
-          const meta = entry.metadata ?? {};
-          storageManifest.push({
+  const STORAGE_LIST_PAGE = 1000;
+  // Runaway guards: a pathological bucket must end as a named
+  // partial, not an unbounded collect.
+  const STORAGE_MANIFEST_MAX_ENTRIES = 50_000;
+  const STORAGE_MANIFEST_MAX_PREFIXES = 10_000;
+  await Promise.all(
+    BACKUP_STORAGE_BUCKETS.map(async (bucket) => {
+      const queue: string[] = [''];
+      const seenPrefixes = new Set<string>(queue);
+      let failure: { code: string; message: string } | null = null;
+      while (queue.length > 0 && !failure) {
+        const prefix = queue.shift() as string;
+        let offset = 0;
+        for (;;) {
+          const { data: entries, error } = await client.storageList(
             bucket,
-            path,
-            size: typeof meta.size === 'number' ? meta.size : null,
-            updatedAt: entry.updated_at ?? null,
-            contentType: typeof meta.mimetype === 'string' ? meta.mimetype : null,
-          });
+            prefix,
+            STORAGE_LIST_PAGE,
+            offset,
+            signal,
+          );
+          if (error || !entries) {
+            failure = {
+              code: error?.code ?? 'storage_list_failed',
+              message:
+                error?.message ??
+                `قائمة ملفات ${bucket} فشلت — قائمة التخزين في النسخة دي ناقصة والنسخة جزئية.`,
+            };
+            break;
+          }
+          for (const entry of entries) {
+            if (entry.name === '.emptyFolderPlaceholder') continue;
+            const path = prefix ? `${prefix}/${entry.name}` : entry.name;
+            if (entry.id === null && entry.metadata === null) {
+              if (!seenPrefixes.has(path)) {
+                if (seenPrefixes.size >= STORAGE_MANIFEST_MAX_PREFIXES) {
+                  failure = {
+                    code: 'storage_list_truncated',
+                    message: `قائمة ملفات ${bucket} عدّت حد الفحص (${STORAGE_MANIFEST_MAX_PREFIXES} مجلد) — قائمة التخزين ناقصة والنسخة جزئية.`,
+                  };
+                  break;
+                }
+                seenPrefixes.add(path);
+                queue.push(path);
+              }
+              continue;
+            }
+            if (storageManifest.length >= STORAGE_MANIFEST_MAX_ENTRIES) {
+              failure = {
+                code: 'storage_list_truncated',
+                message: `قائمة ملفات ${bucket} عدّت حد الفحص (${STORAGE_MANIFEST_MAX_ENTRIES} ملف) — قائمة التخزين ناقصة والنسخة جزئية.`,
+              };
+              break;
+            }
+            const meta = entry.metadata ?? {};
+            storageManifest.push({
+              bucket,
+              path,
+              size:
+                typeof meta.size === 'number' && Number.isFinite(meta.size)
+                  ? meta.size
+                  : null,
+              updatedAt: entry.updated_at,
+              contentType:
+                typeof meta.mimetype === 'string' ? meta.mimetype : null,
+            });
+          }
+          // Page until an empty page (not "short page"): if the
+          // gateway caps limit below what we asked, a short page
+          // is not the end. Offset runaway (gateway ignoring
+          // offset) ends as a named truncation partial.
+          if (failure || entries.length === 0) break;
+          offset += entries.length;
+          if (offset > STORAGE_MANIFEST_MAX_ENTRIES + STORAGE_LIST_PAGE) {
+            failure = {
+              code: 'storage_list_truncated',
+              message: `قائمة ملفات ${bucket} عدّت حد الفحص (${STORAGE_MANIFEST_MAX_ENTRIES} ملف) — قائمة التخزين ناقصة والنسخة جزئية.`,
+            };
+            break;
+          }
         }
       }
-    }
-  }
+      if (failure) {
+        partial_error.push({
+          table: `storage:${bucket}`,
+          code: failure.code,
+          message: failure.message,
+        });
+      }
+    }),
+  );
+  storageManifest.sort(
+    (a, b) =>
+      a.bucket.localeCompare(b.bucket) || a.path.localeCompare(b.path),
+  );
   partial_error.sort((a, b) => a.table.localeCompare(b.table));
   return { rawTables: out, partial_error, storageManifest };
 }
@@ -917,21 +947,8 @@ export function downloadBackupSnapshot(snapshot: AdminBackupSnapshot): boolean {
 }
 
 async function actorEmail(): Promise<string | null> {
-  if (supabase) {
-    try {
-      const { data } = await supabase.auth.getSession();
-      if (data.session?.user?.email) return data.session.user.email;
-    } catch {
-      // Fall through.
-    }
-  }
-  try {
-    return typeof localStorage === 'undefined'
-      ? null
-      : localStorage.getItem('sketch_admin_email');
-  } catch {
-    return null;
-  }
+  // Stage 1 G: server-confirmed cookie-session cache only.
+  return getCachedAdminSession()?.email ?? null;
 }
 
 export interface CreateBackupResult {
@@ -985,9 +1002,9 @@ async function createBackupLocked(input: CollectInput = {}): Promise<CreateBacku
     warningAr = `حجم النسخة ${(sizeBytes / 1_000_000).toFixed(1)}MB عدّى حد الحفظ السحابي/المحلي (8MB) — النسخة هتنزل كملف JSON بس، احتفظ بيه.`;
   }
 
-  if (!oversized && isSupabaseConfigured && supabase) {
+  if (!oversized) {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await adminDb
         .from('admin_backups')
         .insert({
           label: snapshot.label,
@@ -1016,10 +1033,8 @@ async function createBackupLocked(input: CollectInput = {}): Promise<CreateBacku
       };
       persistedCloud = true;
     } catch (err) {
-      warningAr = `الحفظ على السحابة فشل (${err instanceof Error ? err.message : 'خطأ غير معروف'}) — النسخة اتحفظت محلياً على الجهاز ده، وشغّل كود SQL عشان النسخ تتخزن في admin_backups.`;
+      warningAr = `الحفظ على السحابة فشل (${err instanceof Error ? err.message : 'خطأ غير معروف'}) — النسخة اتحفظت محلياً على الجهاز ده، واتأكد من جلسة الأدمن عشان النسخ تتخزن في admin_backups.`;
     }
-  } else if (!oversized) {
-    warningAr = 'Supabase مش متوصّل — النسخة اتحفظت محلياً على الجهاز ده بس.';
   }
 
   if (!oversized && entry.source === 'local') {
@@ -1070,9 +1085,9 @@ async function createBackupLocked(input: CollectInput = {}): Promise<CreateBacku
 /** History: cloud rows merged with local-only entries, newest first. */
 export async function listBackups(): Promise<{ entries: BackupEntry[]; errorAr?: string }> {
   const local = readLocalBackups().map((r) => r.entry);
-  if (isSupabaseConfigured && supabase) {
+  {
     try {
-      const client = supabase;
+      const client = adminDb;
       const read = await fetchAllPaginated<Record<string, unknown>>(
         (from, to, signal) =>
           client
@@ -1106,11 +1121,10 @@ export async function listBackups(): Promise<{ entries: BackupEntry[]; errorAr?:
     } catch (err) {
       return {
         entries: local,
-        errorAr: `تحميل النسخ من السحابة فشل (${err instanceof Error ? err.message : 'خطأ غير معروف'}) — المعروض النسخ المحلية على الجهاز ده. شغّل كود SQL وسجّل دخول الأدمن.`,
+        errorAr: `تحميل النسخ من السحابة فشل (${err instanceof Error ? err.message : 'خطأ غير معروف'}) — المعروض النسخ المحلية على الجهاز ده. اتأكد من جلسة الأدمن.`,
       };
     }
   }
-  return { entries: local, errorAr: 'Supabase مش متوصّل — المعروض النسخ المحلية على الجهاز ده بس.' };
 }
 
 /** Fetch one backup's snapshot (cloud row or local mirror). */
@@ -1123,11 +1137,8 @@ export async function getBackupSnapshot(
       ? { snapshot: record.snapshot }
       : { snapshot: null, errorAr: 'النسخة المحلية دي مش موجودة على الجهاز ده — ممكن تكون اتمسحت أو التخزين اتصفّر.' };
   }
-  if (!isSupabaseConfigured || !supabase) {
-    return { snapshot: null, errorAr: 'Supabase مش متوصّل — مش قادر أجيب النسخة من السحابة.' };
-  }
   try {
-    const { data, error } = await supabase
+    const { data, error } = await adminDb
       .from('admin_backups')
       .select('snapshot_data')
       .eq('id', entry.id)
@@ -1154,16 +1165,12 @@ export async function deleteBackup(
   let cloudOk = entry.source === 'local';
   let errorAr: string | undefined;
   if (entry.source === 'cloud') {
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { error } = await supabase.from('admin_backups').delete().eq('id', entry.id).abortSignal(AbortSignal.timeout(15_000));
-        if (error) throw error;
-        cloudOk = true;
-      } catch (err) {
-        errorAr = `حذف النسخة من السحابة فشل (${err instanceof Error ? err.message : 'خطأ غير معروف'}).`;
-      }
-    } else {
-      errorAr = 'Supabase مش متوصّل — مش قادر أمسح النسخة من السحابة.';
+    try {
+      const { error } = await adminDb.from('admin_backups').delete().eq('id', entry.id).abortSignal(AbortSignal.timeout(15_000));
+      if (error) throw error;
+      cloudOk = true;
+    } catch (err) {
+      errorAr = `حذف النسخة من السحابة فشل (${err instanceof Error ? err.message : 'خطأ غير معروف'}).`;
     }
   }
   if (cloudOk) {
@@ -1214,11 +1221,11 @@ async function upsertChunks(
   onConflict: string,
   signal?: AbortSignal,
 ): Promise<boolean> {
-  if (!isSupabaseConfigured || !supabase || rows.length === 0) return rows.length === 0;
+  if (rows.length === 0) return true;
   try {
     for (let i = 0; i < rows.length; i += 100) {
       if (signal?.aborted) return false;
-      const query = supabase
+      const query = adminDb
         .from(table)
         .upsert(rows.slice(i, i + 100), { onConflict });
       const { error } = await (signal ? query.abortSignal(signal) : query);
@@ -1370,12 +1377,11 @@ async function restoreSnapshotStaged(
   // replace last (VER-03).
   const storesRecord: Record<string, TenantStoreAccount> = {};
   for (const store of snapshot.stores) storesRecord[store.subdomain] = store;
-  // saveTenantStore also returns true for a local-only save when
-  // Supabase is unconfigured — only claim cloud when configured.
-  let storesCloud = snapshot.stores.length > 0 && isSupabaseConfigured;
+  // Gateway save: only a landed tenant_stores upsert claims cloud.
+  let storesCloud = snapshot.stores.length > 0;
   for (const store of snapshot.stores) {
     if (deadlineHit()) return deadlineResult();
-    if (!(await saveTenantStore(store).catch(() => false))) storesCloud = false;
+    if (!(await saveTenantStoreViaAdminGateway(store).catch(() => false))) storesCloud = false;
   }
   try {
     if (typeof localStorage !== 'undefined') {
@@ -1555,15 +1561,16 @@ async function restoreSnapshotLocked(
 
   let serverRpc = false;
   let skipRawTables = false;
-  if (isSupabaseConfigured && supabase && Object.keys(valid.rawTables).length) {
+  if (Object.keys(valid.rawTables).length) {
     try {
       opts.onProgress?.('الاستعادة الخادمية الذرية…');
-      const { data, error } = await supabase
-        .rpc('restore_backup_snapshot', {
-          p_snapshot: valid,
-          p_allow_partial: Boolean(opts.allowPartial),
-        })
-        .abortSignal(signal);
+      // Stage 1 G: RPC via POST /api/admin/data (allowlisted
+      // restore_backup_snapshot p_snapshot/p_allow_partial).
+      const { data, error } = await adminDb.rpc(
+        'restore_backup_snapshot',
+        { p_snapshot: valid, p_allow_partial: Boolean(opts.allowPartial) },
+        signal,
+      );
       if (!error && isRecord(data) && data.ok === true) {
         serverRpc = true;
         skipRawTables = true;

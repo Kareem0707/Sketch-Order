@@ -15,11 +15,12 @@
 // CUSTOMER_CREATED, CUSTOMER_UPDATED, BACKUP_CREATED, BACKUP_RESTORED,
 // BACKUP_DELETED, CLOUD_SYNC_COMPLETED, SETTINGS_UPDATED,
 // PASSWORD_CHANGED, ADMIN_LOGIN.
-import { supabase, isSupabaseConfigured } from '../supabase';
+import { adminDb } from './adminDataApi';
 import { buildCsv } from './adminData';
 import type { AdminAuditLog, AdminAuditLogRow } from './adminTypes';
 import { safeLocalSet, safeJsonParse } from '../safe';
 import { cairoDateKey, parseOrderTimestamp } from '../cairoTime';
+import { getCachedAdminSession } from '../adminSession';
 
 export const AUDIT_STORAGE_KEY = 'sketch_admin_audit_v1';
 const AUDIT_LOCAL_CAP = 500;
@@ -63,24 +64,12 @@ function writeLocalAudit(entries: AdminAuditLog[]): void {
   }
 }
 
-/** Best-effort actor email: Supabase session, else the device gate email. */
+/** Best-effort actor email: Supabase session, else admin session cache. */
 async function currentActorEmail(): Promise<string | null> {
-  if (supabase) {
-    try {
-      const { data } = await supabase.auth.getSession();
-      if (data.session?.user?.email) return data.session.user.email;
-    } catch {
-      // Fall through to the device email.
-    }
-  }
-  try {
-    if (typeof localStorage !== 'undefined') {
-      return localStorage.getItem('sketch_admin_email');
-    }
-  } catch {
-    // Ignore.
-  }
-  return null;
+  // Stage 1 G: actor email comes only from the server-confirmed
+  // cookie-session cache (usually null — session payload carries
+  // no email); no Supabase-auth read on the admin path.
+  return getCachedAdminSession()?.email ?? null;
 }
 
 function newClientId(): string {
@@ -124,11 +113,11 @@ export async function logAdminAction(
   // Local mirror first — the audit trail survives pre-SQL/offline.
   writeLocalAudit([entry, ...readLocalAudit()]);
 
-  if (!isSupabaseConfigured || !supabase) {
-    return { logged: true, cloud: false, errorAr: 'Supabase مش متوصّل — النشاط اتسجل محلياً بس.' };
-  }
   try {
-    const { error } = await supabase.from('admin_audit_logs').insert({
+    // Stage 1 G: insert via POST /api/admin/data (cookie gateway);
+    // on failure the local mirror stands and the error surfaces —
+    // never a direct table insert fallback.
+    const { error } = await adminDb.from('admin_audit_logs').insert({
       actor_email: actorEmail,
       action_type: actionType,
       entity_type: entityType,
@@ -194,9 +183,9 @@ export function mergeAuditLogs(cloud: AdminAuditLog[], local: AdminAuditLog[]): 
 
 export async function loadAuditLogs(limit = 500): Promise<LoadAuditResult> {
   const local = readLocalAudit();
-  if (isSupabaseConfigured && supabase) {
+  {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await adminDb
         .from('admin_audit_logs')
         .select('*')
         .order('created_at', { ascending: false })
@@ -209,15 +198,10 @@ export async function loadAuditLogs(limit = 500): Promise<LoadAuditResult> {
       return {
         logs: mergeAuditLogs([], local),
         source: 'local',
-        errorAr: `تحميل سجل النشاط من السحابة فشل (${err instanceof Error ? err.message : 'خطأ غير معروف'}) — المعروض من النسخة المحلية على الجهاز ده. شغّل كود SQL وسجّل دخول الأدمن للسجل الكامل.`,
+        errorAr: `تحميل سجل النشاط من السحابة فشل (${err instanceof Error ? err.message : 'خطأ غير معروف'}) — المعروض من النسخة المحلية على الجهاز ده. اتأكد من جلسة الأدمن للسجل الكامل.`,
       };
     }
   }
-  return {
-    logs: mergeAuditLogs([], local),
-    source: 'local',
-    errorAr: 'Supabase مش متوصّل — المعروض سجل النشاط المحلي على الجهاز ده بس.',
-  };
 }
 
 // ---------------------------------------------------------------------------

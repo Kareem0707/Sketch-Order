@@ -27,7 +27,9 @@
 //     searches, semantic cache (below). Cache is consulted only
 //     after rate-limit + Turnstile pass, so a spent Turnstile token
 //     cannot be replayed into a cached answer.
-//   - Filters: relevance token overlap (required for the noisy
+//   - Filters: CSP img-src host allowlist (SEC3 — every variant URL
+//     https on CUSTOM_NICHE_ALLOWED_IMAGE_HOSTS, bank included),
+//     relevance token overlap (required for the noisy
 //     zero-key providers; curated providers keep a rank floor),
 //     no-women / non-photo term rejects, commercial-use license
 //     allowlist (Openverse/Wikimedia: CC0/PDM/CC-BY/CC-BY-SA only —
@@ -70,6 +72,7 @@ import {
 } from './server.ts';
 import { checkDurableRateLimit, safeApiError } from './rate-limit.ts';
 import { enforceTurnstile } from './turnstile.ts';
+import { siteUrl } from './siteUrl.ts';
 import {
   analyzeNicheLocally,
   isBrandPreviewNiche,
@@ -172,7 +175,7 @@ const BREAKER_MIN_MS = 30 * 1000;
 const BREAKER_MAX_MS = 5 * 60 * 1000;
 const BREAKER_DEFAULT_MS = 60 * 1000;
 const SRCSET_WIDTHS = [400, 640, 800, 1200, 1600] as const;
-const USER_AGENT = 'SketchOrder/1.0 (https://sketchorder.vercel.app)';
+const USER_AGENT = `SketchOrder/1.0 (${siteUrl()})`;
 
 const INVISIBLE_RE =
   /[\u00AD\u061C\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
@@ -435,6 +438,44 @@ const asStr = (v: unknown): string => (typeof v === 'string' ? v : '');
 function httpsUrl(raw: string): string {
   const url = raw.trim();
   return url.startsWith('https://') ? url : '';
+}
+
+// Stage 4 SEC3: image-host allowlist — the SAME explicit host set
+// enumerated in vercel.json CSP img-src. Provider payloads are
+// untrusted (Openverse in particular returns arbitrary foreign
+// hosts), so a candidate is dropped unless EVERY variant URL is
+// https on an allowlisted host (no credentials, no non-default
+// port). This keeps returned images renderable under a future
+// exact-only img-src even though today's policy still carries the
+// documented merchant-arbitrary-URL `https:` tradeoff. Keep this
+// list and the CSP img-src host list in sync.
+export const CUSTOM_NICHE_ALLOWED_IMAGE_HOSTS: readonly string[] = [
+  'images.pexels.com',
+  'images.unsplash.com',
+  'cdn.pixabay.com',
+  'thumb.wikimedia.org',
+  'upload.wikimedia.org',
+  'live.staticflickr.com',
+  'res.cloudinary.com',
+  'api.dicebear.com',
+  'lh3.googleusercontent.com',
+  'lztlwvpkenouovafsvzq.supabase.co',
+];
+const ALLOWED_IMAGE_HOST_SET = new Set(CUSTOM_NICHE_ALLOWED_IMAGE_HOSTS);
+
+export function isAllowedCustomNicheImageUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw.trim());
+    return (
+      parsed.protocol === 'https:' &&
+      !parsed.username &&
+      !parsed.password &&
+      !parsed.port &&
+      ALLOWED_IMAGE_HOST_SET.has(parsed.hostname.toLowerCase())
+    );
+  } catch {
+    return false;
+  }
 }
 
 const stripHtml = (html: string): string =>
@@ -875,6 +916,11 @@ function scoreCandidate(
     return null;
   }
   if (candidate.variants.length === 0) return null;
+  // SEC3 host allowlist: every srcset variant must be renderable
+  // under the CSP img-src explicit host list.
+  if (!candidate.variants.every((v) => isAllowedCustomNicheImageUrl(v.url))) {
+    return null;
+  }
 
   const textTokens = new Set(latinTokensOf(`${candidate.alt} ${candidate.tags}`));
   for (const token of textTokens) {
@@ -934,7 +980,8 @@ function toImage(candidate: RawCandidate, score: number): CustomNicheImage {
 
 function bankBackfillImage(url: string, index: number): CustomNicheImage | null {
   const clean = httpsUrl(url);
-  if (!clean) return null;
+  // SEC3: bank backfill obeys the same host allowlist as providers.
+  if (!clean || !isAllowedCustomNicheImageUrl(clean)) return null;
   const base = clean.split('?')[0] ?? clean;
   const isPexels = base.includes('images.pexels.com');
   const variants = isPexels

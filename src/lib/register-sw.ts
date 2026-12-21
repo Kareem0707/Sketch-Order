@@ -12,7 +12,15 @@ export const registerServiceWorker = (): void => {
     if (!import.meta.env.PROD) return;
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
     const hash = window.location.hash.toLowerCase();
-    if (hash.startsWith('#/store/') || hash.startsWith('#/demo/')) return;
+    const path = window.location.pathname.toLowerCase();
+    if (
+      hash.startsWith('#/store/') ||
+      hash.startsWith('#/demo/') ||
+      path.startsWith('/store/') ||
+      path.startsWith('/demo/')
+    ) {
+      return;
+    }
 
     const register = () => {
       navigator.serviceWorker

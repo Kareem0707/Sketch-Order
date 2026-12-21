@@ -7,12 +7,10 @@
 // denial, or an unconfigured client all come back as data the admin
 // UI can render (with the copy-SQL button fed by ADMIN_SCHEMA_SQL).
 //
-// ADMIN_SCHEMA_SQL is the verbatim supabase/admin-schema.sql via a
-// Vite ?raw import, so the copy button can never drift from the file
-// that is the source of truth. Trade-off: importing this module
-// bundles the SQL text (~23KB) — acceptable for an admin-only module;
-// do not import it from public pages.
-import { supabase, isSupabaseConfigured } from '../supabase';
+// Stage 1 G: ADMIN_SCHEMA_SQL is placeholder instructions only —
+// the SQL file is NOT bundled into the client (a ?raw import
+// leaked owner-email literals into dist).
+import { adminDb } from './adminDataApi';
 import {
   ADMIN_TABLES,
   ADMIN_TABLE_LABELS_AR,
@@ -22,13 +20,16 @@ import {
 } from './adminTypes';
 
 export { isMissingTableError, isPermissionError };
-// eslint-disable-next-line import/no-unresolved -- Vite ?raw asset import
-import adminSchemaSql from '../../../supabase/admin-schema.sql?raw';
 
-export const ADMIN_SCHEMA_SQL: string = adminSchemaSql;
+export const ADMIN_SCHEMA_SQL: string =
+  '-- تعليمات فقط (الكود نفسه مش مضمّن في الموقع):\n' +
+  '-- 1) افتح ملف supabase/admin-schema.sql من نسخة المشروع عندك.\n' +
+  '-- 2) انسخ محتواه كامل والصقه في Supabase Dashboard ← SQL Editor ← New query.\n' +
+  '-- 3) اضغط Run (الكود آمن للتكرار)، وبعدين ارجع هنا واضغط إعادة الفحص.';
 
 export const ADMIN_SCHEMA_INSTRUCTIONS_AR =
-  'افتح Supabase Dashboard ← SQL Editor ← New query، الصق كود SQL كامل واضغط Run. ' +
+  'افتح ملف supabase/admin-schema.sql من نسخة المشروع عندك، انسخ محتواه كامل ' +
+  'والصقه في Supabase Dashboard ← SQL Editor ← New query واضغط Run. ' +
   'الكود آمن للتكرار (idempotent) ومش هيأثر على أي جدول أو طلبات موجودة. ' +
   'بعدها ارجع هنا واضغط إعادة الفحص.';
 
@@ -62,24 +63,13 @@ export interface AdminSchemaHealth {
 
 async function probeTable(table: AdminTableName): Promise<AdminTableHealth> {
   const labelAr = ADMIN_TABLE_LABELS_AR[table];
-  if (!isSupabaseConfigured || !supabase) {
-    return {
-      table,
-      labelAr,
-      status: 'error',
-      count: null,
-      messageAr: 'Supabase مش متوصّل أصلاً (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY) — الفحص مستحيل دلوقتي.',
-    };
-  }
   try {
-    // FIX2: never head:true — a HEAD response has no body, so the
-    // exact PostgREST code/message/hint/details were hidden behind
-    // a generic failure (same fix as api/health.ts). Exact count +
-    // limit(1) keeps the row count for the UI and returns the full
-    // error body; the single row itself is discarded.
-    const { count, error } = await supabase
+    // Stage 1 G: probe via POST /api/admin/data head:true
+    // count-only (backend F) — no direct table read, no row data
+    // crosses to the client for a health check.
+    const { count, error } = await adminDb
       .from(table)
-      .select('*', { count: 'exact' })
+      .select('*', { count: 'exact', head: true })
       .limit(1);
     if (!error) {
       return {
@@ -93,8 +83,8 @@ async function probeTable(table: AdminTableName): Promise<AdminTableHealth> {
             : `جدول ${labelAr} (${table}) موجود — ${count} صف.`,
       };
     }
-    const errorHint = error.hint || undefined;
-    const errorDetails = error.details || undefined;
+    const errorHint = (error as { hint?: string }).hint || undefined;
+    const errorDetails = (error as { details?: string }).details || undefined;
     if (isMissingTableError(error)) {
       return {
         table,
@@ -167,7 +157,7 @@ export async function checkAdminSchema(): Promise<AdminSchemaHealth> {
       : `في ${errors.length} جدول الفحص بتاعه فشل — راجع الرسالة تحت كل جدول.`;
   return {
     ready,
-    configured: isSupabaseConfigured,
+    configured: true, // gateway probe itself is the configuration check
     checkedAt: new Date().toISOString(),
     tables,
     summaryAr,

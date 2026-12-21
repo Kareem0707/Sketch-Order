@@ -12,7 +12,7 @@
 // Everything below the loaders is PURE (no supabase, no localStorage,
 // no Date.now() unless a default parameter) and fixture-testable:
 // analytics, range filtering, timeline buckets, CSV building.
-import { supabase, isSupabaseConfigured } from '../supabase';
+import { adminDb } from './adminDataApi';
 import {
   toAdminOrderStatus,
   toAdminPlanId,
@@ -371,22 +371,18 @@ function readLocalOrders(): AdminOrder[] {
  * Load admin orders from website_orders (newest first), merging in
  * local-only orders by order code (cloud wins). Falls back to local
  * orders entirely when Supabase is unconfigured or errors. Never
- * throws. Note: website_orders reads need the admin session (RLS) —
+ * throws. Note: reads go through the admin cookie gateway —
  * signed out, this returns the local fallback with an Arabic error.
  */
 export async function loadAdminOrders(): Promise<AdminOrdersLoadResult> {
   const local = readLocalOrders();
-  if (!isSupabaseConfigured || !supabase) {
-    return {
-      orders: local,
-      source: local.length ? 'local' : 'empty',
-      errorAr: 'Supabase مش متوصّل — الطلبات المعروضة من التخزين المحلي بس.',
-    };
-  }
   try {
+    // Stage 1 G: website_orders/admin_orders via POST
+    // /api/admin/data (cookie gateway). Gateway failure surfaces
+    // in errorAr with the local mirror only — no direct read.
     // CODE-27: paginated — a bare select truncates at 1000 rows and
     // analytics/customers silently under-counted beyond that.
-    const client = supabase;
+    const client = adminDb;
     const read = await fetchAllPaginated<WebsiteOrderSourceRow>((from, to, signal) =>
       client
         .from('website_orders')

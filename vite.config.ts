@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { createHash } from 'node:crypto'
@@ -61,12 +61,46 @@ const group = (name: string, test: RegExp, entriesAware = false) => ({
   entriesAwareMergeThreshold: entriesAware ? 20000 : 0,
 })
 
+// Stage 3 M3: index.html carries __SITE_URL__ placeholders
+// (canonical/hreflang/og/twitter/JSON-LD). Replace them at build
+// AND dev time with VITE_SITE_URL, defaulting to the live origin
+// when unset — dist must never contain a literal placeholder (the
+// %VITE_…% HTML syntax would leak exactly that when unset, so it
+// is deliberately not used). Mirrors normalizeSiteUrl in
+// src/config/siteUrl.ts (kept dependency-free here: the config
+// runs in Node, the client module reads import.meta.env).
+const DEFAULT_SITE_URL = 'https://sketchorder.vercel.app';
+const normalizeSiteUrl = (raw: string | undefined): string => {
+  const value = (raw ?? '').trim().replace(/\/+$/, '');
+  if (!value) return DEFAULT_SITE_URL;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:'
+      ? url.origin
+      : DEFAULT_SITE_URL;
+  } catch {
+    return DEFAULT_SITE_URL;
+  }
+};
+const siteUrlHtmlTransform = (siteUrl: string): Plugin => ({
+  name: 'site-url-html-transform',
+  transformIndexHtml(html) {
+    return html.replaceAll('__SITE_URL__', siteUrl);
+  },
+});
+
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_');
+  const siteUrl = normalizeSiteUrl(
+    process.env.VITE_SITE_URL ?? env.VITE_SITE_URL,
+  );
+  return {
   plugins: [
     tailwindcss(),
     react(),
-    stampServiceWorkerVersion()
+    stampServiceWorkerVersion(),
+    siteUrlHtmlTransform(siteUrl)
   ],
   build: {
     rolldownOptions: {
@@ -105,4 +139,5 @@ export default defineConfig({
       },
     },
   },
+  }
 })

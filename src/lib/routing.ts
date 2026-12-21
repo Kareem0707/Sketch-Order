@@ -84,6 +84,8 @@ export function parseRoute(
         return { kind: 'templates', favoritesOnly: false };
       case '/templates/favorites':
       case 'templates/favorites':
+      case '/favorites':
+      case 'favorites':
         return { kind: 'templates', favoritesOnly: true };
       case '/studio':
       case 'studio':
@@ -106,6 +108,8 @@ export function parseRoute(
       case '/admin-vault':
       case 'admin':
       case '/admin':
+      case '/secret-admin':
+      case '/admin-vault':
         return { kind: 'admin' };
       default:
         break;
@@ -132,6 +136,14 @@ export function parseRoute(
     switch (realPath.toLowerCase()) {
       case '/templates':
         return { kind: 'templates', favoritesOnly: false };
+      // Stage 3 M3/D1-02: favorites + secret-admin are first-class
+      // clean routes (hash twins already normalized); bare /demo
+      // lands on templates exactly like '#/demo'.
+      case '/templates/favorites':
+      case '/favorites':
+        return { kind: 'templates', favoritesOnly: true };
+      case '/demo':
+        return { kind: 'templates', favoritesOnly: false };
       case '/studio':
         return { kind: 'studio' };
       case '/track':
@@ -141,6 +153,8 @@ export function parseRoute(
       case '/terms':
         return { kind: 'terms' };
       case '/admin':
+      case '/secret-admin':
+      case '/admin-vault':
         return { kind: 'admin' };
       default:
         return { kind: 'not_found', path: realPath };

@@ -15,7 +15,7 @@
 //      to the admin notification email, reply_to = customer.
 //      Template variables carry order + receipt link/details
 //      (EmailJS cannot attach the receipt file).
-//   2. SECONDARY COPY — Resend to karimo07zsc@gmail.com ONLY,
+//   2. SECONDARY COPY — Resend to the OWNER_COPY_EMAIL recipient ONLY,
 //      from 'Sketch Order <onboarding@resend.dev>' (or RESEND_FROM),
 //      receipt as CID inline attachment, reply_to = customer.
 //      Until a domain is verified in Resend (RESEND_FROM set to a
@@ -34,9 +34,23 @@ export const DEFAULT_NOTIFICATION_EMAIL = 'sketchorder.eg@gmail.com';
 /** Primary sender account (EmailJS service) + default recipient. */
 export const PRIMARY_SENDER_EMAIL = 'sketchorder.eg@gmail.com';
 export const SENDER_FROM_NAME = 'Sketch Order';
-/** Resend account owner — secondary copy recipient ONLY until a
- *  domain is verified; not a platform admin (M3 lock). */
-export const OWNER_COPY_EMAIL = 'karimo07zsc@gmail.com';
+/**
+ * Resend secondary-copy recipient, from env ONLY (Stage 1 S3):
+ * OWNER_COPY_EMAIL first (set it in Vercel to the Resend account
+ * owner's address — the sandbox sender only delivers there),
+ * else ADMIN_OWNER_EMAIL. No hardcoded fallback: both unset =
+ * '' and the copy is skipped (primary delivery unaffected).
+ * ⚠️ ENV FLAG: set OWNER_COPY_EMAIL in Vercel before/with this
+ * deploy to keep the Resend owner copy flowing.
+ */
+export function ownerCopyEmail(): string {
+  const e = env();
+  for (const raw of [e.OWNER_COPY_EMAIL, e.ADMIN_OWNER_EMAIL]) {
+    const value = str(raw, 200).toLowerCase();
+    if (EMAIL_RE.test(value)) return value;
+  }
+  return '';
+}
 const DEFAULT_RESEND_FROM = 'Sketch Order <onboarding@resend.dev>';
 // Existing EmailJS account (see src/lib/emailNotifications.ts).
 const DEFAULT_EMAILJS_SERVICE_ID = 'service_2a9qka8';
@@ -95,7 +109,7 @@ export function senderPath(primaryTo: string, replyTo = ''): SenderPath {
     secondary: {
       provider: 'resend',
       from: resendFrom(),
-      copyTo: OWNER_COPY_EMAIL,
+      copyTo: ownerCopyEmail(),
       domainVerified: resendDomainVerified(),
       receipt: 'cid-attachment',
     },
@@ -241,7 +255,7 @@ export interface SendEmailOptions {
   to?: string;
   /**
    * Also send a Resend copy to the account owner
-   * (karimo07zsc@gmail.com). True for admin notifications; false for
+   * (the OWNER_COPY_EMAIL recipient). True for admin notifications; false for
    * customer-facing mail (confirmations, explicit test recipients).
    */
   copyToOwner?: boolean;
@@ -251,7 +265,7 @@ export interface SendEmailOptions {
   /**
    * Sender path. Default AND 'emailjs-primary' (Kareem 23:03):
    * EmailJS primary from sketchorder.eg@gmail.com, Resend ONLY as
-   * the secondary copy to karimo07zsc@gmail.com (plus primary
+   * the secondary copy to the OWNER_COPY_EMAIL recipient (plus primary
    * fallback after Resend domain verification). 'default' is the
    * legacy Resend-first chain, kept only if explicitly requested.
    */
@@ -278,6 +292,7 @@ export interface SendEmailOptions {
 export async function sendNotificationEmail(opts: SendEmailOptions): Promise<EmailResult> {
   const primary = (opts.to && EMAIL_RE.test(opts.to) ? opts.to : adminNotificationEmail())
     .toLowerCase();
+  const ownerCopy = ownerCopyEmail();
   const copyToOwner = opts.copyToOwner ?? primary === adminNotificationEmail().toLowerCase();
   const replyTo = opts.replyTo && EMAIL_RE.test(opts.replyTo) ? opts.replyTo : '';
   const deliveredTo: string[] = [];
@@ -318,13 +333,13 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
       primaryDelivered = true;
       note('emailjs', primary);
     }
-    // 2. SECONDARY: Resend copy to karimo07zsc@gmail.com ONLY —
+    // 2. SECONDARY: Resend copy to the OWNER_COPY_EMAIL recipient ONLY —
     //    no Resend attempt to the primary recipient.
     let ownerCopyDelivered = false;
-    if (copyToOwner && primary !== OWNER_COPY_EMAIL) {
+    if (copyToOwner && ownerCopy !== '' && primary !== ownerCopy) {
       if (
         await sendViaResend(
-          OWNER_COPY_EMAIL,
+          ownerCopy,
           opts.subject,
           opts.html,
           opts.text,
@@ -335,7 +350,7 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
         )
       ) {
         ownerCopyDelivered = true;
-        note('resend', OWNER_COPY_EMAIL);
+        note('resend', ownerCopy);
       }
     }
     // Domain verified + EmailJS missed: Resend may reach primary.
@@ -378,11 +393,11 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
     primaryDelivered = true;
     note('resend', primary);
   }
-  let ownerCopyDelivered = primaryDelivered && primary === OWNER_COPY_EMAIL;
-  if (copyToOwner && primary !== OWNER_COPY_EMAIL) {
+  let ownerCopyDelivered = primaryDelivered && ownerCopy !== '' && primary === ownerCopy;
+  if (copyToOwner && ownerCopy !== '' && primary !== ownerCopy) {
     if (
       await sendViaResend(
-        OWNER_COPY_EMAIL,
+        ownerCopy,
         opts.subject,
         opts.html,
         opts.text,
@@ -393,7 +408,7 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
       )
     ) {
       ownerCopyDelivered = true;
-      note('resend', OWNER_COPY_EMAIL);
+      note('resend', ownerCopy);
     }
   }
 

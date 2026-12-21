@@ -466,7 +466,7 @@ try {
   });
   check('restore takes a persisted pre_restore rollback copy first', () => {
     const pre = locked.indexOf("trigger: 'pre_restore'");
-    const rpc = locked.indexOf("rpc('restore_backup_snapshot'");
+    const rpc = locked.search(/rpc\(\s*'restore_backup_snapshot'/);
     assert.ok(pre !== -1 && rpc !== -1 && pre < rpc);
     assert.ok(locked.includes('preRestorePersisted'));
     assert.ok(locked.includes('الاستعادة اتلغت من غير أي تغيير'));

@@ -23,10 +23,11 @@
 //      explicitly rejected (script-bearing XML is never sent to the
 //      model and never echoed back).
 //
-// Pure functions only — no env, no network — so they are trivially
-// fixture-testable and safe to import from any handler.
+// No network. The admin-address redaction reads the owner env
+// names at call time (values never hardcoded here).
 import { createHash, randomUUID } from 'node:crypto';
 import { decodeBase64Upload, sniffReceiptType } from './upload-validation.ts';
+import { transitionSiteHosts } from './siteUrl.ts';
 
 // ---------------------------------------------------------------------------
 // Text hygiene
@@ -49,7 +50,10 @@ const BANNED_LABEL_REPLACEMENT = 'عبايات وفساتين';
  * the term itself never reaches the client.
  */
 const ADMIN_JARGON: readonly (readonly [RegExp, string])[] = [
-  [/kelshafie8743@gmail\.com/gi, 'إدارة Sketch Order'],
+  // Any personal Gmail address (the admin owner's included) is
+  // redacted generically; env-named owner addresses on other
+  // domains are redacted by redactOwnerEmails() below.
+  [/\b[^\s@]+@(?:gmail|googlemail)\.com\b/gi, 'إدارة Sketch Order'],
   [/\bservice[_ ]?role\b/gi, 'السيرفر'],
   [/\bSUPABASE_[A-Z_]+\b/g, 'إعدادات السيرفر'],
   [/\bGEMINI_API_KEY\b/g, 'إعدادات الذكاء الاصطناعي'],
@@ -76,8 +80,7 @@ const ADMIN_JARGON: readonly (readonly [RegExp, string])[] = [
 
 /** Hosts an AI answer may link to. Everything else is removed. */
 const ALLOWED_URL_HOSTS = new Set([
-  'sketchorder.vercel.app',
-  'www.sketchorder.vercel.app',
+  ...transitionSiteHosts(),
   'wa.me',
   'www.instapay.eg',
   'instapay.eg',
@@ -102,6 +105,26 @@ function stripDisallowedUrls(text: string): string {
 }
 
 /**
+ * Redact the env-configured owner addresses (ADMIN_OWNER_EMAIL /
+ * OWNER_COPY_EMAIL) wherever they appear, without any literal
+ * address in source. Unset env = nothing extra to redact (the
+ * generic Gmail pattern above still applies).
+ */
+function redactOwnerEmails(text: string): string {
+  const e =
+    (globalThis as { process?: { env?: Record<string, string | undefined> } })
+      .process?.env ?? {};
+  let out = text;
+  for (const raw of [e.ADMIN_OWNER_EMAIL, e.OWNER_COPY_EMAIL]) {
+    const email = (raw ?? '').trim().toLowerCase();
+    if (!email || !email.includes('@')) continue;
+    const escaped = email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    out = out.replace(new RegExp(escaped, 'gi'), 'إدارة Sketch Order');
+  }
+  return out;
+}
+
+/**
  * Sanitize model/user copy before it reaches a client or a store.
  * Strips HTML, bidi/control chars, disallowed URLs, the banned
  * label and admin jargon; collapses whitespace; hard-caps length.
@@ -117,8 +140,9 @@ export function sanitizeAiText(value: unknown, max = 2000): string {
     .replace(/\r\n?/g, '\n')
     .replace(/<[^>]*>/g, ' ')
     .replace(BANNED_LABEL_RE, BANNED_LABEL_REPLACEMENT);
+  text = redactOwnerEmails(text);
   // Protect allowlisted URLs from the jargon pass — /\bvercel\b/
-  // would otherwise mangle sketchorder.vercel.app. Jargon runs
+  // would otherwise mangle the site host. Jargon runs
   // BEFORE URL stripping so the admin-email pattern still sees the
   // intact address (bare-domain stripping would eat gmail.com and
   // leave the local part behind).

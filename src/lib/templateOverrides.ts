@@ -42,13 +42,14 @@ import { isSupabaseConfigured } from './supabaseConfig';
 // Pass B bundle: overrides ride the minimal REST client so neither
 // the storefront nor the platform entry downloads supabase-js for
 // this registry. Same tables, CAS semantics and error codes.
-import {
-  restDelete,
-  restInsert,
-  restSelect,
-  restUpdate,
-  restUpsert,
-} from './restClient';
+import { restSelect } from './restClient';
+// Stage 1 G: publish/reset (admin writes) via POST /api/admin/data;
+// public override fetch stays on the public REST read. Stage 1 K
+// bundle: the gateway client is dynamic-imported inside those
+// async admin paths only, so public closures importing this
+// registry never carry adminDataApi.
+const loadAdminDb = async () =>
+  (await import('./admin/adminDataApi')).adminDb;
 import {
   sanitizeMotionEffects,
   type MotionEffectId,
@@ -503,11 +504,12 @@ export async function publishTemplateOverride(
     updated_by: clean.updatedBy,
   };
   let result: OverridePersistResult = { ok: true, source: 'local' };
-  if (isSupabaseConfigured) {
+  {
     try {
+      const adminDb = await loadAdminDb();
       const cas = !opts.force && opts.expectedUpdatedAt !== undefined;
       if (cas && opts.expectedUpdatedAt === null) {
-        const { error } = await restInsert('admin_template_overrides', row);
+        const { error } = await adminDb.from('admin_template_overrides').insert(row);
         if (error?.code === '23505') {
           await fetchTemplateOverrides(true);
           return { ok: false, conflict: true, source: 'cloud', warningAr: CONFLICT_WARNING_AR };
@@ -515,13 +517,12 @@ export async function publishTemplateOverride(
         if (error) throw error;
         result = { ok: true, source: 'cloud' };
       } else if (cas) {
-        const { data, error } = await restUpdate('admin_template_overrides', row, {
-          filters: {
-            template_slug: clean.templateSlug,
-            updated_at: opts.expectedUpdatedAt as string,
-          },
-          select: 'template_slug, updated_at',
-        });
+        const { data, error } = await adminDb
+          .from('admin_template_overrides')
+          .update(row)
+          .eq('template_slug', clean.templateSlug)
+          .eq('updated_at', opts.expectedUpdatedAt as string)
+          .select('template_slug, updated_at');
         if (error) throw error;
         const rows = (data as Array<Record<string, unknown>> | null) ?? [];
         if (!rows.length) {
@@ -531,7 +532,9 @@ export async function publishTemplateOverride(
         clean.updatedAt = String(rows[0].updated_at ?? clean.updatedAt);
         result = { ok: true, source: 'cloud' };
       } else {
-        const { error } = await restUpsert('admin_template_overrides', row, 'template_slug');
+        const { error } = await adminDb
+          .from('admin_template_overrides')
+          .upsert(row, { onConflict: 'template_slug' });
         if (error) throw error;
         result = { ok: true, source: 'cloud' };
       }
@@ -540,15 +543,9 @@ export async function publishTemplateOverride(
       result = {
         ok: true,
         source: 'local',
-        warningAr: `النشر السحابي فشل (${e.code ?? 'خطأ'}: ${e.message ?? 'خطأ شبكة'}) — اتحفظ محلياً على الجهاز ده بس. شغّل SQL الأدمن أو سجّل دخول Supabase.`,
+        warningAr: `النشر السحابي فشل (${e.code ?? 'خطأ'}: ${e.message ?? 'خطأ شبكة'}) — اتحفظ محلياً على الجهاز ده بس. اتأكد من جلسة الأدمن.`,
       };
     }
-  } else {
-    result = {
-      ok: true,
-      source: 'local',
-      warningAr: 'Supabase مش متوصّل — التعديل اتحفظ محلياً على الجهاز ده بس.',
-    };
   }
   registry.set(clean.templateSlug, { ...clean, source: result.source });
   result = { ...result, updatedAt: clean.updatedAt };
@@ -564,22 +561,24 @@ export async function resetTemplateOverride(
 ): Promise<OverridePersistResult> {
   ensureLoadedFlagOnly();
   let result: OverridePersistResult = { ok: true, source: 'local' };
-  if (isSupabaseConfigured) {
+  {
     try {
+      const adminDb = await loadAdminDb();
       const cas = !opts.force && opts.expectedUpdatedAt !== undefined;
-      const { data, error } = await restDelete('admin_template_overrides', {
-        filters: {
-          template_slug: slug,
-          ...(cas && opts.expectedUpdatedAt
-            ? { updated_at: opts.expectedUpdatedAt }
-            : {}),
-        },
-        select: 'template_slug',
-      });
+      let deleteQuery = adminDb
+        .from('admin_template_overrides')
+        .delete()
+        .eq('template_slug', slug);
+      if (cas && opts.expectedUpdatedAt) {
+        deleteQuery = deleteQuery.eq('updated_at', opts.expectedUpdatedAt);
+      }
+      const { data, error } = await deleteQuery.select('template_slug');
       if (error) throw error;
       if (cas && opts.expectedUpdatedAt && !(data as unknown[] | null)?.length) {
         // Row may already be gone (fine) or newer (conflict).
-        const { data: existing } = await restSelect('admin_template_overrides', 'template_slug')
+        const { data: existing } = await adminDb
+          .from('admin_template_overrides')
+          .select('template_slug')
           .eq('template_slug', slug)
           .maybeSingle();
         if (existing) {

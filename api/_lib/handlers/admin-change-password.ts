@@ -1,30 +1,34 @@
-// Sketch Order — M4 admin password change (2026-12-13).
-//   POST /api/admin/change-password { newPassword, confirmPassword }
+// Sketch Order — admin password change (Stage 1 I4, 2026-12-21).
+//   POST /api/admin/change-password
+//        { currentPassword, newPassword, confirmPassword,
+//          turnstileToken }
 //        -> 200 { ok, method:'cloud_credentials', degraded,
-//                 targetEmail, hashStored, authSynced, authAction,
-//                 auditLogged, messageAr, warnings }
-//        -> 400 validation (Arabic) / 401 no credential / 403
-//           non-admin or cross-origin / 405 / 429 / 500 exact
-//           (stage/code/message/details/hint) when the cloud write
-//           or its readback fails — mandatory, never fake success.
+//                 hashStored, sessionsRevoked, reauthRequired,
+//                 authSynced, authAction, auditLogged,
+//                 warnings, messageAr } + cleared session cookie
+//        -> 400 validation (Arabic) / 401 no cookie session or
+//           wrong current password / 403 cross-origin or
+//           turnstile_failed / 405 / 429 / 500 / 503 exact
+//
+// Requirements: live sketch_admin_session cookie (cookie-only
+// auth) + current-password re-auth (scrypt) + Turnstile. The
+// Turnstile action is 'admin_login' (the existing enforced
+// action; a dedicated action is worker A's call — frontend must
+// mint the widget token with action admin_login for this form).
+// New password policy: >= 16 chars, <= 72 bytes, >= 3 of
+// {lower, upper, digit, symbol} (validateAdminPassword).
 //
 // CLOUD SINGLE SOURCE: the new password is written to
-// admin_settings.admin_credentials { email: kelshafie8743@gmail.com,
-// password_hash: '<saltHex>:<scryptHex>', updated_at } with upsert
-// + READBACK verification. Only after that lands is the Supabase
-// Auth user for the same email updated (or created) so the panel
-// session uses the same password; Auth sync failure is degraded
-// (login still follows the cloud hash). Audit: PASSWORD_CHANGED
-// (metadata carries method/target only — never password or hash).
-// Caller must be THE platform admin (HMAC login token or Supabase
-// JWT for kelshafie8743@gmail.com — M3 lock).
-// Cache-Control: no-store on everything.
-import { PLATFORM_ADMIN_EMAIL } from '../../../config/admin-auth.ts';
+// admin_settings.admin_credentials (scrypt hash, upsert +
+// READBACK), the Supabase Auth owner user is synced, then
+// session_version is bumped — every admin cookie everywhere
+// (including this one) dies and the owner logs in again.
+// Audit: ADMIN_PASSWORD_CHANGED (never password/hash/email in
+// metadata or response). Cache-Control: no-store.
 import {
   dbErrorBody,
   env,
   envNotConfiguredBody,
-  header,
   isSameOrigin,
   parseBody,
   supabaseServiceConfig,
@@ -32,16 +36,20 @@ import {
   type ApiResponse,
 } from '../server.ts';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { bumpAdminSessionVersion } from '../admin-session.ts';
-import { checkDurableRateLimit } from '../durable-rate-limit.ts';
+import {
+  adminSessionClearCookieHeaders,
+  bumpAdminSessionVersion,
+} from '../admin-session.ts';
+import { checkDurableRateLimitStrict } from '../durable-rate-limit.ts';
+import { trustedClientIp } from '../rate-limit.ts';
+import { TURNSTILE_FAILED_AR, verifyTurnstileToken } from '../turnstile.ts';
 import {
   adminAuthFailure,
   logAdminAudit,
   verifyAdminDefensive,
 } from '../admin-guard.ts';
 import {
-  ADMIN_PASSWORD_MAX_BYTES,
-  ADMIN_PASSWORD_MIN_LENGTH,
+  validateAdminPassword,
   verifyAdminPasswordHash,
 } from '../admin-password.ts';
 import {
@@ -51,17 +59,11 @@ import {
   writeAdminCredentials,
 } from '../admin-credentials.ts';
 
-// SEC-22/29 (Wave 2): durable cross-instance throttle, checked
-// BEFORE the current-password scrypt verify. Trusted IP only
-// (x-vercel-forwarded-for); fail-closed when
-// DURABLE_RATE_LIMIT_REQUIRED=1 and the RPC is unreachable.
+// Durable cross-instance throttle, checked BEFORE the
+// current-password scrypt verify; strict (fail closed 503 when
+// the durable store is unreachable, same as admin login).
 const RATE_LIMIT_MAX = 10;
 const RATE_LIMIT_WINDOW_SEC = 15 * 60;
-
-function trustedIp(req: ApiRequest): string {
-  const raw = header(req, 'x-vercel-forwarded-for').split(',')[0]?.trim() ?? '';
-  return /^[0-9a-fA-F:.]{3,45}$/.test(raw) ? raw.toLowerCase() : 'unknown';
-}
 
 /** Length-hiding constant-time compare for the bootstrap secret. */
 function secretEquals(presented: string, expected: string): boolean {
@@ -99,19 +101,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       : typeof body.confirm_password === 'string'
         ? body.confirm_password
         : null;
-  if (newPassword.length < ADMIN_PASSWORD_MIN_LENGTH) {
+  const policy = validateAdminPassword(newPassword);
+  if (!policy.ok) {
     res.status(400).json({
       ok: false,
-      errorCode: 'password_too_short',
-      messageAr: 'كلمة السر الجديدة لازم تكون 8 حروف على الأقل.',
-    });
-    return;
-  }
-  if (Buffer.byteLength(newPassword, 'utf8') > ADMIN_PASSWORD_MAX_BYTES) {
-    res.status(400).json({
-      ok: false,
-      errorCode: 'password_too_long',
-      messageAr: 'كلمة السر طويلة زيادة — الحد الأقصى 72 بايت (Supabase بيقصّ اللي بعد كده).',
+      errorCode: policy.errorCode,
+      messageAr: policy.messageAr,
     });
     return;
   }
@@ -156,15 +151,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     res.status(failure.status).json(failure.body);
     return;
   }
-  const throttle = await checkDurableRateLimit(
-    `admin-change-password:${trustedIp(req)}:${adminEmail}`,
+  const strictThrottle = await checkDurableRateLimitStrict(
+    `admin-change-password:${trustedClientIp(req)}`,
     RATE_LIMIT_MAX,
     RATE_LIMIT_WINDOW_SEC,
   );
-  if (
-    throttle.backend === 'memory' &&
-    (env().DURABLE_RATE_LIMIT_REQUIRED ?? '').trim() === '1'
-  ) {
+  const throttle = strictThrottle.result;
+  if (!strictThrottle.ok) {
     res.status(503).json({
       ok: false,
       errorCode: 'rate_limit_unavailable',
@@ -178,6 +171,19 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       ok: false,
       errorCode: 'rate_limited',
       messageAr: 'محاولات تغيير كلمة السر كتير في وقت قصير — استنى شوية وحاول تاني.',
+    });
+    return;
+  }
+
+  // Stage 1 I4: Turnstile (action admin_login — see header)
+  // before the current-password scrypt verify.
+  const turnstile = await verifyTurnstileToken(req, body, 'admin_login');
+  if (!turnstile.ok) {
+    res.status(403).json({
+      ok: false,
+      code: 'turnstile_failed',
+      errorCode: 'turnstile_failed',
+      messageAr: TURNSTILE_FAILED_AR,
     });
     return;
   }
@@ -254,7 +260,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     const auditLogged = await logAdminAudit(
       req,
       adminEmail,
-      'PASSWORD_CHANGED',
+      'ADMIN_PASSWORD_CHANGED',
       'settings',
       'admin_credentials',
       degraded
@@ -262,7 +268,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         : 'تغيير كلمة سر حساب الأدمن',
       {
         method: 'cloud_credentials',
-        targetEmail: PLATFORM_ADMIN_EMAIL,
         hashStored: true,
         sessionsRevoked: bumped.ok,
         authSynced: authSync.ok,
@@ -274,13 +279,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       warnings.push('كلمة السر اتغيّرت، بس تسجيل العملية في سجل التدقيق (admin_audit_logs) فشل.');
     }
 
+    // session_version bumped: this cookie is dead too — clear it
+    // and send the owner back through the gate.
+    res.setHeader('Set-Cookie', adminSessionClearCookieHeaders(req));
     res.status(200).json({
       ok: true,
       method: 'cloud_credentials',
       degraded,
-      targetEmail: PLATFORM_ADMIN_EMAIL,
       hashStored: true,
       sessionsRevoked: bumped.ok,
+      reauthRequired: true,
       authSynced: authSync.ok,
       authAction: authSync.action,
       auditLogged,

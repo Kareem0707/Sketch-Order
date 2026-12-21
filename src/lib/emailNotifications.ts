@@ -16,13 +16,14 @@
 //      body using {{client_name}}, {{store_name}}, {{store_link}},
 //      {{portal_link}}, {{plan_name}} and {{order_id}}.
 //      {{portal_link}} is the merchant control panel link
-//      (https://sketchorder.vercel.app/#/portal/<subdomain>) — the
+//      (<SITE_URL>/portal/<subdomain>) — the
 //      template must include the "افتح لوحة تحكم متجرك" button for it.
 //   3. Paste the Service ID, Template ID and Public Key into the Vercel
 //      env vars VITE_EMAILJS_SERVICE_ID / VITE_EMAILJS_TEMPLATE_ID /
 //      VITE_EMAILJS_PUBLIC_KEY (and into .env for local dev), then redeploy.
 import emailjs from '@emailjs/browser';
 import type { TenantCustomerOrder, TenantStoreAccount } from '../types';
+import { getPortalUrl, getStoreUrl } from '../config/siteUrl';
 
 /** True only when all three EmailJS env vars are present. */
 export function isEmailConfigured(): boolean {
@@ -107,9 +108,9 @@ function formatTenantOrderItems(order: TenantCustomerOrder): string {
  *                     "طريقة الدفع: …" line
  *   total           — the order total, pre-formatted as "<amount> ج.م"
  *   order_link      — the live store link
- *                     (https://sketchorder.vercel.app/#/store/<subdomain>)
+ *                     (<SITE_URL>/store/<subdomain>)
  *   portal_link     — the merchant control panel link
- *                     (https://sketchorder.vercel.app/#/portal/<subdomain>)
+ *                     (<SITE_URL>/portal/<subdomain>)
  * After creating the template, paste its Template ID into
  * EMAILJS_NEW_ORDER_TEMPLATE_ID above.
  */
@@ -136,8 +137,8 @@ export async function sendNewOrderEmailToOwner(
         customer_address: addressParts.length > 0 ? addressParts.join(' — ') : '—',
         items: formatTenantOrderItems(order),
         total: `${order.totalAmount} ج.م`,
-        order_link: `https://sketchorder.vercel.app/#/store/${store.subdomain}`,
-        portal_link: `https://sketchorder.vercel.app/#/portal/${store.subdomain}`,
+        order_link: getStoreUrl(store.subdomain),
+        portal_link: getPortalUrl(store.subdomain),
       },
       { publicKey: import.meta.env.VITE_EMAILJS_PUBLIC_KEY as string },
     );

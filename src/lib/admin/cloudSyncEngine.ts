@@ -20,8 +20,7 @@
 //     browser `online` event (and on demand via flushOfflineQueue).
 //   * On completion a BroadcastChannel('sketch-order-sync') message
 //     lets other admin tabs refresh.
-import { supabase, isSupabaseConfigured } from '../supabase';
-import { queryOwnerTenantStores } from '../tenantStoreReads';
+import { adminDb } from './adminDataApi';
 import {
   adminCustomerToRow,
   adminOrderToRow,
@@ -120,14 +119,12 @@ interface SyncContext {
   ordersErrorAr?: string;
 }
 
-function requireSupabase(domain: SyncDomain) {
-  if (!isSupabaseConfigured || !supabase) {
-    throw new DomainSkip(
-      'skipped',
-      `مزامنة ${SYNC_DOMAIN_LABELS_AR[domain]} اتخطّت: Supabase مش متوصّل (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY).`,
-    );
-  }
-  return supabase;
+function requireAdminDb(_domain: SyncDomain) {
+  // Stage 1 G: every sync domain reads/writes through
+  // POST /api/admin/data (cookie gateway); gateway failure is a
+  // domain error/skip with the server message — never a direct
+  // anon/authenticated table fallback.
+  return adminDb;
 }
 
 /** Translate a PostgREST error into a skipped/error domain outcome. */
@@ -168,7 +165,7 @@ async function upsertChunks(
   // Zero-data-loss: an empty row set is a no-op, never a signal to
   // clear or shrink the cloud table (Module 5 guard, explicit).
   if (rows.length === 0) return 0;
-  const client = requireSupabase(domain);
+  const client = requireAdminDb(domain);
   let written = 0;
   for (let i = 0; i < rows.length; i += CHUNK_SIZE) {
     const chunk = rows.slice(i, i + CHUNK_SIZE);
@@ -185,7 +182,7 @@ async function upsertChunks(
 
 /** 1. Orders: mirror website_orders (+ local-only) into admin_orders. */
 async function syncOrders(ctx: SyncContext): Promise<DomainOutcome> {
-  const client = requireSupabase('orders');
+  const client = requireAdminDb('orders');
   const orders = await loadOrdersOnce(ctx);
   if (orders.length === 0) {
     // Empty source: nothing to mirror, and NEVER a reason to touch
@@ -252,19 +249,18 @@ async function syncOrders(ctx: SyncContext): Promise<DomainOutcome> {
 
 /** 2. Stores: read tenant_stores (source of truth; sync never writes it). */
 async function syncStores(): Promise<DomainOutcome> {
-  requireSupabase('stores');
-  // SEC-18: owner_email is owner-view-only after Wave 0 (admin sees
-  // every store through the view); base-table fallback pre-SQL.
-  const read = await fetchAllPaginated<{ status: string }>(async (from, to) => {
-    const { data, error } = await queryOwnerTenantStores(
-      (q) => q.order('subdomain', { ascending: true }).range(from, to),
-      {
-        columns: 'subdomain,status,plan_tier,owner_email,created_at',
-        coreColumns: 'subdomain,status,plan_tier,owner_email,created_at',
-      },
-    );
-    return { data: (data ?? null) as { status: string }[] | null, error };
-  });
+  const client = requireAdminDb('stores');
+  // Stage 1 G: owner_tenant_stores is select-only allowlisted on
+  // the admin gateway — owner_email never crosses via anon/JWT
+  // direct reads or the public-view fallback on the admin path.
+  const read = await fetchAllPaginated<{ status: string }>((from, to, signal) =>
+    client
+      .from('owner_tenant_stores')
+      .select('subdomain,status,plan_tier,owner_email,created_at')
+      .order('subdomain', { ascending: true })
+      .range(from, to)
+      .abortSignal(signal),
+  );
   if (!read.complete) throw domainError('stores', 'tenant_stores', read.error ?? { message: 'قراءة جزئية' });
   const rows = read.rows;
   return {
@@ -275,7 +271,7 @@ async function syncStores(): Promise<DomainOutcome> {
 
 /** 3. Customers: rebuild from orders, merge with admin_customers. */
 async function syncCustomers(ctx: SyncContext): Promise<DomainOutcome> {
-  const client = requireSupabase('customers');
+  const client = requireAdminDb('customers');
   const orders = await loadOrdersOnce(ctx);
   const derived = loadCustomersDerived(orders);
   if (derived.length === 0) {
@@ -320,7 +316,7 @@ async function syncCustomers(ctx: SyncContext): Promise<DomainOutcome> {
 
 /** 4. Pricing: pull admin_pricing_plans into the local cache. */
 async function syncPricing(): Promise<DomainOutcome> {
-  const client = requireSupabase('pricing');
+  const client = requireAdminDb('pricing');
   const read = await fetchAllPaginated<Record<string, unknown>>((from, to, signal) =>
     client.from('admin_pricing_plans').select('*').order('sort_order', { ascending: true }).order('id', { ascending: true }).range(from, to).abortSignal(signal),
   );
@@ -344,7 +340,7 @@ async function syncPricing(): Promise<DomainOutcome> {
 
 /** 5. Template overrides: pull into the local cache (admin sees hidden too). */
 async function syncTemplateOverrides(): Promise<DomainOutcome> {
-  const client = requireSupabase('template_overrides');
+  const client = requireAdminDb('template_overrides');
   const read = await fetchAllPaginated<Record<string, unknown>>((from, to, signal) =>
     client.from('admin_template_overrides').select('*').order('template_slug', { ascending: true }).range(from, to).abortSignal(signal),
   );
@@ -377,7 +373,7 @@ async function syncTemplateOverrides(): Promise<DomainOutcome> {
 
 /** 6. Settings: pull admin_settings into the local cache as a map. */
 async function syncSettings(): Promise<DomainOutcome> {
-  const client = requireSupabase('settings');
+  const client = requireAdminDb('settings');
   const read = await fetchAllPaginated<{ key: string; value: unknown }>((from, to, signal) =>
     client.from('admin_settings').select('key, value, updated_at').order('key', { ascending: true }).range(from, to).abortSignal(signal),
   );
@@ -418,7 +414,7 @@ async function syncSettings(): Promise<DomainOutcome> {
 
 /** 7. Audit + backups: counts only (rows stay server-side). */
 async function syncAuditBackups(): Promise<DomainOutcome> {
-  const client = requireSupabase('audit_backups');
+  const client = requireAdminDb('audit_backups');
   const audit = await client
     .from('admin_audit_logs')
     .select('*', { count: 'exact', head: true });
@@ -532,7 +528,6 @@ export function queueBackoffMs(attempts: number): number {
 }
 
 async function executeMutation(mutation: QueuedMutation): Promise<{ error?: { code?: string; message?: string } }> {
-  if (!supabase) return { error: { message: 'Supabase not configured' } };
   if (
     (mutation.op === 'update' || mutation.op === 'delete') &&
     (!mutation.match || Object.keys(mutation.match).length === 0)
@@ -545,7 +540,7 @@ async function executeMutation(mutation: QueuedMutation): Promise<{ error?: { co
   ) {
     return { error: { message: 'Refused empty-payload mutation' } };
   }
-  const table = supabase.from(mutation.table);
+  const table = adminDb.from(mutation.table);
   switch (mutation.op) {
     case 'upsert': {
       const { error } = await table.upsert(mutation.payload ?? {}, {
@@ -614,9 +609,6 @@ async function flushOfflineQueueLocked(): Promise<{
     try {
       const queue = getQueuedMutations();
       if (queue.length === 0) return { flushed: 0, remaining: 0, deadLettered: 0 };
-      if (!isSupabaseConfigured || !supabase) {
-        return { flushed: 0, remaining: queue.length, deadLettered: 0 };
-      }
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         return { flushed: 0, remaining: queue.length, deadLettered: 0 };
       }

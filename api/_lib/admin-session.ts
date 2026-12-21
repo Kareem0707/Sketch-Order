@@ -1,41 +1,57 @@
-// Sketch Order — HMAC-SHA256 admin session token (M4, 2026-12-13).
+// Sketch Order — HMAC-SHA256 admin session cookie (Stage 1 M5,
+// 2026-12-21; supersedes the M4 localStorage token).
 //
-// POST /api/admin/login mints this token after the cloud credential
-// check; api/_lib/auth-verify.ts verifyAdminRequest() (and
-// server.ts verifyAdmin()) verify it on every /api/admin/* call.
-// Format: v1.<base64url(JSON {email,iat,exp,sv})>.<base64url(HMAC)>
-// SEC-7/29 (Wave 2): TTL is 12h (was 30 days) and `sv` is the admin
-// session_version (admin_settings key 'admin_session_version').
-// Password change and logout bump the version, instantly revoking
-// every outstanding token. Legacy tokens without sv are rejected.
-// The signature covers "v1.<payload>" so no field can be edited.
+// POST /api/admin/login mints this token after the credential
+// check and returns it ONLY as an HttpOnly cookie — never in the
+// JSON body, never readable by JS:
+//   sketch_admin_session=<token>; HttpOnly; Secure;
+//   SameSite=Strict; Path=/api; Max-Age=14400   (4h absolute)
+// Secure is omitted ONLY for a localhost/127.0.0.1 Host outside
+// production over plain http (local dev); every other request —
+// production included, whatever Host claims — gets Secure.
 //
-// Signing secret (F3, server env only, never returned):
+// Format: v2.<base64url(JSON claims)>.<base64url(HMAC-SHA256)>
+// Claims are exactly { sub, session_version, iat, exp } with
+// iat/exp in epoch SECONDS and sub the fixed string
+// 'platform-admin' (no email in the token). Legacy v1 tokens
+// ({email,iat,exp,sv}, localStorage/header era) are REJECTED by
+// shape: old copies die with this deploy, by design.
+// session_version mirrors admin_settings 'admin_session_version';
+// logout (sign-out-all) and password change bump it, instantly
+// revoking every outstanding cookie. The signature covers
+// "v2.<payload>" so no field can be edited.
+//
+// Signing secret (server env only, never returned):
 // ADMIN_SESSION_SECRET (or legacy ADMIN_API_SECRET) ONLY, >= 32
-// chars. There is deliberately NO service-role-derived fallback:
-// a leaked/rotated DB key must never double as the session signer,
-// and the secret itself is never accepted as a bearer credential
-// (auth-verify.ts). Unset/short => minting/verifying fail closed.
-// ⚠️ ENV FLAG: set ADMIN_SESSION_SECRET in Vercel (Production)
-// before/with this deploy or admin login mints nothing.
+// chars. No service-role-derived fallback, and the secret itself
+// is never accepted as a credential. Unset/short => minting and
+// verifying fail closed.
+// ⚠️ ENV FLAG: ADMIN_SESSION_SECRET (>=32 chars) must be set in
+// Vercel before/with this deploy or admin login mints nothing.
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { isPlatformAdminEmail } from '../../config/admin-auth.ts';
 import {
   env,
+  header,
   supabaseRest,
   supabaseServiceConfig,
+  type ApiRequest,
   type SupabaseConfig,
 } from './server.ts';
+import { isProductionEnv } from './admin-owner.ts';
 
-export const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+export const ADMIN_SESSION_TTL_SEC = 4 * 60 * 60; // 14400, absolute
+export const ADMIN_SESSION_TTL_MS = ADMIN_SESSION_TTL_SEC * 1000;
 export const ADMIN_SESSION_VERSION_KEY = 'admin_session_version';
+export const ADMIN_SESSION_SUBJECT = 'platform-admin';
 
 export interface AdminSessionClaims {
-  email: string;
-  iat: number;
-  exp: number;
+  sub: typeof ADMIN_SESSION_SUBJECT;
   /** Session version at mint time; must equal the stored version. */
-  sv: number;
+  session_version: number;
+  /** Issued-at, epoch seconds. */
+  iat: number;
+  /** Expiry, epoch seconds (iat + 14400 at mint). */
+  exp: number;
 }
 
 function signingSecret(): string {
@@ -49,53 +65,115 @@ function signingSecret(): string {
 export const adminSessionSecretConfigured = (): boolean =>
   signingSecret().length >= 32;
 
-/** HttpOnly session cookie (F3): login sets it, logout clears it,
- *  verifyAdminRequest accepts it. The localStorage token remains
- *  only as the UI gate copy until the gate reads cookie state. */
-export const ADMIN_SESSION_COOKIE = 'sk_admin_session';
-export const adminSessionCookieHeader = (token: string): string =>
-  `${ADMIN_SESSION_COOKIE}=${token}; HttpOnly; Secure; SameSite=Lax; Path=/api; Max-Age=${ADMIN_SESSION_TTL_MS / 1000}`;
-export const adminSessionClearCookieHeader = (): string =>
-  `${ADMIN_SESSION_COOKIE}=; HttpOnly; Secure; SameSite=Lax; Path=/api; Max-Age=0`;
+// ---------------------------------------------------------------------------
+// Cookie headers
+// ---------------------------------------------------------------------------
+
+export const ADMIN_SESSION_COOKIE = 'sketch_admin_session';
+/** Pre-Stage-1 cookie spelling, expired alongside every set/clear. */
+export const LEGACY_ADMIN_SESSION_COOKIE = 'sk_admin_session';
+
+/**
+ * Secure is dropped only when ALL of: non-production env, Host is
+ * localhost/127.0.0.1/[::1] (any port), and the request did not
+ * arrive over https (x-forwarded-proto). A spoofed localhost Host
+ * in production therefore still gets Secure.
+ */
+function cookieSecureAttr(req: ApiRequest): string {
+  if (isProductionEnv()) return '; Secure';
+  const proto = header(req, 'x-forwarded-proto').split(',')[0]?.trim().toLowerCase();
+  if (proto === 'https') return '; Secure';
+  const host = header(req, 'host').trim().toLowerCase();
+  const hostname = host.startsWith('[')
+    ? host.slice(0, host.indexOf(']') + 1)
+    : host.split(':')[0] ?? '';
+  const isLocal =
+    hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
+  return isLocal ? '' : '; Secure';
+}
+
+const cookieAttrs = (req: ApiRequest, maxAgeSec: number): string =>
+  `; HttpOnly${cookieSecureAttr(req)}; SameSite=Strict; Path=/api; Max-Age=${maxAgeSec}`;
+
+/**
+ * Set-Cookie values for a fresh login: the new session cookie plus
+ * an expiry for the legacy cookie name. Pass the ARRAY to
+ * res.setHeader('Set-Cookie', [...]) — never comma-join.
+ */
+export function adminSessionCookieHeaders(req: ApiRequest, token: string): string[] {
+  return [
+    `${ADMIN_SESSION_COOKIE}=${token}${cookieAttrs(req, ADMIN_SESSION_TTL_SEC)}`,
+    `${LEGACY_ADMIN_SESSION_COOKIE}=${cookieAttrs(req, 0)}`,
+  ];
+}
+
+/** Set-Cookie values expiring both cookie spellings (logout). */
+export function adminSessionClearCookieHeaders(req: ApiRequest): string[] {
+  return [
+    `${ADMIN_SESSION_COOKIE}=${cookieAttrs(req, 0)}`,
+    `${LEGACY_ADMIN_SESSION_COOKIE}=${cookieAttrs(req, 0)}`,
+  ];
+}
+
+/** The session cookie value riding on a request, or ''. */
+export function adminSessionCookieValue(req: ApiRequest): string {
+  const raw = header(req, 'cookie');
+  if (!raw) return '';
+  for (const part of raw.split(';')) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(`${ADMIN_SESSION_COOKIE}=`)) {
+      return trimmed.slice(ADMIN_SESSION_COOKIE.length + 1).trim();
+    }
+  }
+  return '';
+}
+
+// ---------------------------------------------------------------------------
+// Mint / verify
+// ---------------------------------------------------------------------------
 
 const b64url = (buf: Buffer): string =>
   buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 function sign(payloadSegment: string, secret: string): string {
-  return b64url(createHmac('sha256', secret).update(`v1.${payloadSegment}`).digest());
+  return b64url(createHmac('sha256', secret).update(`v2.${payloadSegment}`).digest());
 }
 
-/** Mint a token for the platform admin, or null when unconfigured. */
+/**
+ * Mint a session token for the platform admin, or null when the
+ * signing secret is unconfigured. The caller has already proven
+ * the credential (password/Google) against ADMIN_OWNER_EMAIL.
+ */
 export function mintAdminSessionToken(
-  email: string,
   sessionVersion: number,
   now: number = Date.now(),
   secretOverride?: string,
 ): { token: string; expiresAt: string } | null {
-  if (!isPlatformAdminEmail(email)) return null;
   if (!Number.isInteger(sessionVersion) || sessionVersion < 0) return null;
   const secret = secretOverride ?? signingSecret();
   if (!secret) return null;
+  const iat = Math.floor(now / 1000);
   const claims: AdminSessionClaims = {
-    email: email.trim().toLowerCase(),
-    iat: now,
-    exp: now + ADMIN_SESSION_TTL_MS,
-    sv: sessionVersion,
+    sub: ADMIN_SESSION_SUBJECT,
+    session_version: sessionVersion,
+    iat,
+    exp: iat + ADMIN_SESSION_TTL_SEC,
   };
   const payload = b64url(Buffer.from(JSON.stringify(claims), 'utf8'));
   return {
-    token: `v1.${payload}.${sign(payload, secret)}`,
-    expiresAt: new Date(claims.exp).toISOString(),
+    token: `v2.${payload}.${sign(payload, secret)}`,
+    expiresAt: new Date(claims.exp * 1000).toISOString(),
   };
 }
 
 export const isAdminSessionTokenShape = (value: string): boolean =>
-  /^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(value.trim());
+  /^v2\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(value.trim());
 
 /**
- * Verify signature (constant-time), expiry and the single-admin
- * email lock. Returns the claims or null — never throws, never
- * trusts the payload before the HMAC checks out.
+ * Verify signature (constant-time), claim shape and expiry.
+ * Returns the claims or null — never throws, never trusts the
+ * payload before the HMAC checks out. Legacy v1/{email,sv}
+ * tokens fail the shape/sub checks and are dead.
  */
 export function verifyAdminSessionToken(
   token: string,
@@ -104,7 +182,7 @@ export function verifyAdminSessionToken(
 ): AdminSessionClaims | null {
   try {
     const parts = token.trim().split('.');
-    if (parts.length !== 3 || parts[0] !== 'v1') return null;
+    if (parts.length !== 3 || parts[0] !== 'v2') return null;
     const secret = secretOverride ?? signingSecret();
     if (!secret) return null;
     const payloadPart = parts[1] ?? '';
@@ -117,16 +195,25 @@ export function verifyAdminSessionToken(
       'base64',
     ).toString('utf8');
     const claims = JSON.parse(payloadJson) as Partial<AdminSessionClaims>;
-    if (!isPlatformAdminEmail(claims.email)) return null;
-    if (typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) || claims.exp <= now) return null;
-    if (typeof claims.iat !== 'number' || !Number.isFinite(claims.iat) || claims.iat > now + 5 * 60 * 1000) return null;
-    // Legacy (pre-Wave-2) tokens carry no sv: revoked by design.
-    if (typeof claims.sv !== 'number' || !Number.isInteger(claims.sv) || claims.sv < 0) return null;
+    if (claims.sub !== ADMIN_SESSION_SUBJECT) return null;
+    const nowSec = Math.floor(now / 1000);
+    if (typeof claims.exp !== 'number' || !Number.isFinite(claims.exp) || claims.exp <= nowSec) return null;
+    if (typeof claims.iat !== 'number' || !Number.isFinite(claims.iat) || claims.iat > nowSec + 5 * 60) return null;
+    // Absolute 4h cap: a token claiming a longer life than the TTL
+    // (even correctly signed by a future bug) is not honoured.
+    if (claims.exp - claims.iat > ADMIN_SESSION_TTL_SEC) return null;
+    if (
+      typeof claims.session_version !== 'number' ||
+      !Number.isInteger(claims.session_version) ||
+      claims.session_version < 0
+    ) {
+      return null;
+    }
     return {
-      email: (claims.email as string).trim().toLowerCase(),
+      sub: ADMIN_SESSION_SUBJECT,
+      session_version: claims.session_version,
       iat: claims.iat,
       exp: claims.exp,
-      sv: claims.sv,
     };
   } catch {
     return null;
@@ -245,10 +332,10 @@ export async function bumpAdminSessionVersion(
 
 /**
  * Full token verification for admin API calls: HMAC + expiry +
- * session_version equality against admin_settings. Fail closed:
- * unreadable version, mismatch, or legacy token all answer null.
- * (Supabase-JWT admin auth remains available in auth-verify when
- * the service config needed for this read is missing.)
+ * LIVE session_version equality against admin_settings (read on
+ * every call — no caching, so a bump revokes instantly). Fail
+ * closed: unreadable version, mismatch, or legacy token all
+ * answer null. There is no second admin proof to fall back to.
  */
 export async function verifyAdminSessionTokenCurrent(
   token: string,
@@ -256,6 +343,6 @@ export async function verifyAdminSessionTokenCurrent(
   const claims = verifyAdminSessionToken(token);
   if (!claims) return null;
   const current = await readAdminSessionVersion();
-  if (!current.ok || current.version !== claims.sv) return null;
+  if (!current.ok || current.version !== claims.session_version) return null;
   return claims;
 }

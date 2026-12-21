@@ -116,27 +116,27 @@
    keeps Tailwind, base tokens, the native-mobile lock and the
    global touch/reduced-motion/focus rules below. */
 /* ==========================================================================
-   NATIVE MOBILE LOCK (Module 4, 2026-12-14 — Kareem's explicit spec)
-   The phone must feel like a native app: no pinch zoom, no double-tap
-   zoom, no sideways page movement, no iOS focus-zoom on inputs, no
-   long-press callouts / text selection on controls. Companion pieces:
-   viewport meta (index.html: maximum-scale=1, user-scalable=no,
-   viewport-fit=cover) + useNativeMobileLock hook (iOS gesturestart /
-   gesturechange preventDefault, mounted in App).
-   Accessibility tradeoff (zoom disabled) is intentional per spec.
+   MOBILE TOUCH RULES (Module 4 native-mobile lock, REVERSED for pinch
+   by L5 Stage 2, 2026-12-21 — Kareem's order: pinch-zoom restored).
+   Kept from Module 4: no double-tap zoom, no sideways page movement,
+   no iOS focus-zoom on inputs, no long-press callouts / text
+   selection on controls. Removed: the viewport zoom ban (index.html
+   is now exactly width=device-width, initial-scale=1.0,
+   viewport-fit=cover) and the old iOS gesture-event blockers
+   (hook deleted, App call site removed).
    This block is unlayered author CSS, so it beats Tailwind's layered
    utilities where they overlap — that is relied on for the input
    font-size and the vh -> dvh remaps below.
    ========================================================================== */
 
-/* Page-level lock: vertical pan only (no horizontal pan, no pinch —
-   pinch-zoom is absent from pan-y), no sideways overscroll chaining /
-   swipe-back rubber-banding, no iOS auto text inflation on rotate.
-   overflow-x: clip is restated here so the whole lock reads in one
+/* Page-level: vertical pan + pinch-zoom (L5), still no horizontal pan
+   (sideways stability), no sideways overscroll chaining / swipe-back
+   rubber-banding, no iOS auto text inflation on rotate.
+   overflow-x: clip is restated here so the whole block reads in one
    place (it also lives in @layer base above; clip, not hidden, so
    sticky headers keep working). */
 html {
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
@@ -151,10 +151,11 @@ body {
    only inherits html's pan-y could never be swiped sideways. Every
    overflow-x-auto/scroll rail (56 usages: category pills, product
    rails, template filters) plus the named rails that scroll via their
-   own classes get pan-x pan-y — the browser then picks the axis by
-   gesture direction, so vertical page scroll starting on a rail still
-   scrolls the page. overscroll contain stops a rail swipe at its end
-   from chaining into browser back-navigation. */
+   own classes get pan-x pan-y pinch-zoom (L5: pinch must survive the
+   touch-action intersection up to html) — the browser then picks the
+   axis by gesture direction, so vertical page scroll starting on a
+   rail still scrolls the page. overscroll contain stops a rail swipe
+   at its end from chaining into browser back-navigation. */
 .overflow-x-auto,
 .overflow-x-scroll,
 .storefront-carousel,
@@ -162,23 +163,32 @@ body {
 .sv-categories-scroll-cards .store-categories > div,
 .sv-products-carousel .store-products:not(.storefront-carousel),
 .touch-scroll-x {
-  touch-action: pan-x pan-y;
+  touch-action: pan-x pan-y pinch-zoom;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
 }
 
 /* Controls feel native: no double-tap zoom delay/zoom (manipulation =
-   pan + pinch handled by browser, no double-tap), no long-press
-   callout bubble, no accidental text selection while tapping.
-   Inputs / textareas / contenteditable are deliberately NOT included —
-   their text must stay selectable and editable. */
+   pan-x pan-y pinch-zoom, no double-tap), no long-press callout
+   bubble, no accidental text selection while tapping.
+   L5: every interactive element gets touch-action: manipulation.
+   Form fields get manipulation ONLY (second rule) — their text must
+   stay selectable/editable, so no callout/user-select ban on them. */
 button,
 a,
-[role='button'] {
+[role='button'],
+summary,
+label {
   touch-action: manipulation;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
+}
+input,
+select,
+textarea,
+[contenteditable='true'] {
+  touch-action: manipulation;
 }
 
 /* Inline preview long-press (Studio, child C): the whole editable

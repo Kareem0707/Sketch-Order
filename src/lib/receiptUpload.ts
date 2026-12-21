@@ -14,7 +14,10 @@ import { isSupabaseConfigured } from './supabaseConfig';
 export async function uploadReceiptViaServer(
   payload: Record<string, unknown>,
   blob: Blob,
+  turnstileToken?: string,
 ): Promise<string | null> {
+  // Stage 1 fail-closed: no receipt_upload token, no mint call.
+  if (!turnstileToken) return null;
   if (!isSupabaseConfigured) return null;
   try {
     const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -27,7 +30,7 @@ export async function uploadReceiptViaServer(
       method: 'POST',
       cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...payload, dataUrl }),
+      body: JSON.stringify({ ...payload, dataUrl, turnstileToken }),
     });
     const data = (await res.json().catch(() => null)) as {
       ok?: boolean;
@@ -48,6 +51,7 @@ export async function uploadReceiptViaServer(
 export async function uploadTenantOrderReceipt(
   subdomain: string,
   blob: Blob,
+  turnstileToken?: string,
 ): Promise<string | null> {
-  return uploadReceiptViaServer({ kind: 'tenant', subdomain }, blob);
+  return uploadReceiptViaServer({ kind: 'tenant', subdomain }, blob, turnstileToken);
 }

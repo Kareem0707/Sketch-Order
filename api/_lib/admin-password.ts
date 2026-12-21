@@ -3,7 +3,7 @@
 //
 // The ONE credential record lives in admin_settings under key
 // 'admin_credentials' with value:
-//   { email: 'kelshafie8743@gmail.com',
+//   { email: '<ADMIN_OWNER_EMAIL>',
 //     password_hash: '<saltHex>:<scryptHex>',
 //     updated_at: '<ISO>' }
 // POST /api/admin/change-password writes it (upsert + mandatory
@@ -31,7 +31,52 @@ export const ADMIN_CREDENTIALS_KEY = 'admin_credentials';
 export const ADMIN_PASSWORD_HASH_KEY = 'admin_password_hash';
 /** Supabase Auth (bcrypt) silently truncates past 72 bytes. */
 export const ADMIN_PASSWORD_MAX_BYTES = 72;
-export const ADMIN_PASSWORD_MIN_LENGTH = 8;
+/** Stage 1 I4: new admin passwords are at least 16 characters. */
+export const ADMIN_PASSWORD_MIN_LENGTH = 16;
+
+export type AdminPasswordValidation =
+  | { ok: true }
+  | { ok: false; errorCode: string; messageAr: string };
+
+/**
+ * Stage 1 I4 password policy for change-password (the frontend
+ * mirrors exactly this): >= 16 characters, <= 72 UTF-8 bytes
+ * (Supabase Auth sync truncates beyond that), and at least 3 of
+ * the 4 character classes {lowercase, uppercase, digit, symbol}.
+ * Applies to NEW passwords only — login never re-validates the
+ * stored credential against today's policy.
+ */
+export function validateAdminPassword(password: string): AdminPasswordValidation {
+  if (password.length < ADMIN_PASSWORD_MIN_LENGTH) {
+    return {
+      ok: false,
+      errorCode: 'password_too_short',
+      messageAr: 'كلمة السر الجديدة لازم تكون 16 حرف على الأقل.',
+    };
+  }
+  if (Buffer.byteLength(password, 'utf8') > ADMIN_PASSWORD_MAX_BYTES) {
+    return {
+      ok: false,
+      errorCode: 'password_too_long',
+      messageAr: 'كلمة السر طويلة زيادة — الحد الأقصى 72 بايت.',
+    };
+  }
+  const classes = [
+    /[a-z]/.test(password),
+    /[A-Z]/.test(password),
+    /[0-9]/.test(password),
+    /[^A-Za-z0-9]/.test(password),
+  ].filter(Boolean).length;
+  if (classes < 3) {
+    return {
+      ok: false,
+      errorCode: 'password_too_weak',
+      messageAr:
+        'كلمة السر ضعيفة — لازم تجمع 3 أنواع على الأقل من: حروف صغيرة، حروف كبيرة، أرقام، رموز.',
+    };
+  }
+  return { ok: true };
+}
 
 export interface AdminCredentialsRecord {
   email: string;

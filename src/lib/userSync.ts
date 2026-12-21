@@ -56,6 +56,7 @@ import {
 import { isEmptyOverwrite } from './dataLossGuards';
 import { stampLocalStateOwner } from './cloudQueue';
 import { safeLocalSet, safeSessionSet, safeJsonParse } from './safe';
+import { TURNSTILE_FAILED_AR } from '../utils/turnstile-loader';
 
 export type { UnsyncedLocalOrder } from './userScope';
 
@@ -1043,6 +1044,9 @@ export async function uploadUnsyncedLocalOrder(
   orderCode: string,
   turnstileToken?: string,
 ): Promise<UploadUnsyncedResult> {
+  if (!turnstileToken) {
+    return { ok: false, messageAr: TURNSTILE_FAILED_AR };
+  }
   const code = orderCode.trim().toUpperCase();
   const entry = unsyncedMemory?.orders.find((o) => o.orderCode === code);
   if (!entry) {

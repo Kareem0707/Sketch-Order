@@ -6,13 +6,16 @@
 //
 // Contract with the server (api/router.ts, single function):
 //   POST /api/ai/<surface>   JSON body, JSON reply
-//   Authorization: Bearer <supabase access token>  (merchant/admin)
+//   Authorization: Bearer <supabase access token>  (merchant)
+//   /api/ai/admin-ops is cookie-only (Stage 1 M5): credentials
+//   include, no Authorization header, 401 returns panel to gate.
 //   x-turnstile-token: <token>                     (public surfaces)
 // Replies may carry { error: string } / { messageAr: string } on
 // failure; every failure path here resolves to an Arabic message the
 // UI can show verbatim — never a raw status code or a stack.
 
 import { blobToDataUrl, processImageForSlot } from '../utils/high-res-uploader';
+import { notifyAdminUnauthorized } from './adminSession';
 
 /** Longest side (px) any image sent to an AI endpoint may have. */
 export const AI_IMAGE_MAX_DIMENSION = 800;
@@ -112,16 +115,32 @@ async function aiFetch<T>(
     else options.signal.addEventListener('abort', onExternalAbort, { once: true });
   }
   try {
+    const isAdminOps = path.includes('/api/ai/admin-ops');
     const res = await fetch(path, {
       method: init.method,
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
-        ...(options.authToken ? { Authorization: `Bearer ${options.authToken}` } : {}),
+        ...(!isAdminOps && options.authToken
+          ? { Authorization: `Bearer ${options.authToken}` }
+          : {}),
         ...(options.turnstileToken ? { 'x-turnstile-token': options.turnstileToken } : {}),
       },
-      ...(init.method === 'POST' ? { body: JSON.stringify(init.body ?? {}) } : {}),
+      ...(init.method === 'POST'
+        ? {
+            body: JSON.stringify(
+              options.turnstileToken &&
+                init.body &&
+                typeof init.body === 'object' &&
+                !Array.isArray(init.body)
+                ? { ...(init.body as Record<string, unknown>), turnstileToken: options.turnstileToken }
+                : (init.body ?? {}),
+            ),
+          }
+        : {}),
       signal: controller.signal,
     });
+    if (isAdminOps && res.status === 401) notifyAdminUnauthorized();
     const payload = (await res.json().catch(() => null)) as unknown;
     if (!res.ok) {
       const record = asRecord(payload);

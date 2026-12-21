@@ -13,6 +13,7 @@ import { getRestAccessToken } from './restClient';
 import { getStoredGoogleProfile } from '../services/googleAuthService';
 import { GOOGLE_CREDENTIAL_KEY } from './userScope';
 import { safeLocalSet, safeJsonParse } from './safe';
+import { notifyAdminUnauthorized } from './adminSession';
 // Bundle trim (2026-12-19): high-res-uploader is dynamic-imported
 // inside uploadSupportFiles only when an image is actually attached,
 // so the support widget on home/templates no longer downloads the
@@ -193,17 +194,36 @@ export interface SupportApiError extends Error {
 }
 
 async function apiJson<T>(url: string, init: RequestInit = {}): Promise<T> {
+  // Stage 1 M5: admin inbox calls are cookie-only
+  // (credentials:'include', NO Authorization/x-admin-session/
+  // Google-credential headers); customer calls keep their proof
+  // headers. A 401 on an admin call returns the panel to the gate.
+  const isAdminCall = url.startsWith('/api/admin/');
   const res = await fetch(url, {
     ...init,
+    ...(isAdminCall ? { credentials: 'include' as const } : {}),
     headers: {
       'Content-Type': 'application/json',
-      ...(await authHeaders()),
+      ...(isAdminCall ? {} : await authHeaders()),
       ...(init.headers as Record<string, string> | undefined),
     },
   });
+  if (isAdminCall && res.status === 401) notifyAdminUnauthorized();
   const data = (await res.json().catch(() => null)) as
-    | (T & { ok?: boolean; messageAr?: string; errorCode?: string })
+    | (T & {
+        ok?: boolean;
+        messageAr?: string;
+        errorCode?: string;
+        code?: string;
+      })
     | null;
+  if (
+    isAdminCall &&
+    res.status === 403 &&
+    (data?.code === 'admin_required' || data?.errorCode === 'admin_required')
+  ) {
+    notifyAdminUnauthorized();
+  }
   if (!res.ok || !data || data.ok === false) {
     const err = new Error(
       data?.messageAr ?? 'حصلت مشكلة في الاتصال — حاول تاني بعد شوية.',
@@ -234,8 +254,9 @@ export function sendSupportMessage(input: {
   attachments: { path: string; name: string; mime: string; size: number }[];
   /** Honeypot value from the hidden sk_hp_website field (SEC10). */
   honeypot?: string;
-  /** Module 1 Turnstile token (support_guest_send); guests only —
-   *  verified identities skip verification server-side. */
+  /** Turnstile token (support_guest_send). Fail-closed: guests
+   *  must present a fresh token; the server accepts either a
+   *  verified identity or a valid token, never neither. */
   turnstileToken?: string;
   signal?: AbortSignal;
 }): Promise<SendResult> {
@@ -308,7 +329,15 @@ export async function uploadSupportFiles(
   owner: { visitorId: string } | { conversationId: string },
   pickedFiles: File[],
   onProgress?: (fileIndex: number, percent: number) => void,
+  turnstileToken?: string,
 ): Promise<UploadedAttachment[]> {
+  // Stage 1 fail-closed: support_upload token required on BOTH the
+  // guest (visitorId) and admin-conversation paths.
+  if (!turnstileToken) {
+    throw new Error(
+      'تعذّر إتمام التحقق الأمني — اضغط «إعادة المحاولة» أو حدّث الصفحة للمتابعة',
+    );
+  }
   // Pass B: every image attachment is converted to WebP client-side
   // (q0.82, <=1920px) BEFORE the upload ticket is minted, so the
   // ticket, storage key, name and MIME are all `.webp`/`image/webp`
@@ -337,6 +366,7 @@ export async function uploadSupportFiles(
     body: JSON.stringify({
       ...owner,
       files: files.map((f) => ({ name: f.name, mime: f.type, size: f.size })),
+      turnstileToken,
     }),
   });
   const done: UploadedAttachment[] = [];
@@ -410,7 +440,7 @@ export const formatFileSize = (bytes: number): string => {
 };
 
 // ---------------------------------------------------------------------------
-// Admin API (kelshafie8743@gmail.com only, enforced server-side)
+// Admin API (owner-cookie only, enforced server-side)
 // ---------------------------------------------------------------------------
 export interface AdminConversationsResult {
   conversations: SupportConversationView[];

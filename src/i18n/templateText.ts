@@ -20,7 +20,9 @@ import { getTemplateOverride } from '../lib/templateOverrides';
  */
 function pick(t: TFunction, key: string, fallback: string): string {
   const v = t(key);
-  return v === key ? fallback : v;
+  // M1: t() returns '' for a missing key (never the raw dot-key);
+  // the v === key arm stays for any legacy t implementation.
+  return v === '' || v === key ? fallback : v;
 }
 
 export interface TemplateMetaLike {

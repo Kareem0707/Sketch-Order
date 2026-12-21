@@ -1,20 +1,22 @@
 // Sketch Order — cloud diagnostics client (M1, 2026-12-13).
 //
 // Mirrors the GET /api/health contract (api/health.ts) for the admin
-// integrations diagnostics bar, and carries the verbatim
-// supabase/master-cloud-sync.sql via a Vite ?raw import so the
-// copy-SQL button can never drift from the file that is the source
-// of truth (same pattern as schemaHealth.ts / ADMIN_SCHEMA_SQL).
-// Admin-only module: do not import from public pages — it bundles
-// the SQL text.
-import masterCloudSyncSql from '../../../supabase/master-cloud-sync.sql?raw';
-import { ADMIN_SESSION_STORAGE_KEY } from '../../../config/admin-auth';
-import { supabase } from '../supabase';
+// integrations diagnostics bar.
+// Stage 1 G: the SQL file is NOT bundled into the client (a ?raw
+// import leaked owner-email literals into dist). The copy button
+// copies placeholder instructions only; the SQL itself is taken
+// from the repo file by the operator, never shipped to browsers.
+import { adminApiFetch } from '../adminSession';
 
-export const MASTER_CLOUD_SYNC_SQL: string = masterCloudSyncSql;
+export const MASTER_CLOUD_SYNC_SQL: string =
+  '-- تعليمات فقط (الكود نفسه مش مضمّن في الموقع):\n' +
+  '-- 1) افتح ملف supabase/master-cloud-sync.sql من نسخة المشروع عندك.\n' +
+  '-- 2) انسخ محتواه كامل والصقه في Supabase Dashboard ← SQL Editor ← New query.\n' +
+  '-- 3) اضغط Run (الكود آمن للتكرار)، وبعدين ارجع هنا واضغط إعادة الفحص.';
 
 export const MASTER_CLOUD_SYNC_INSTRUCTIONS_AR =
-  'افتح Supabase Dashboard ← SQL Editor ← New query، الصق كود SQL كامل واضغط Run. ' +
+  'افتح ملف supabase/master-cloud-sync.sql من نسخة المشروع عندك، انسخ محتواه كامل ' +
+  'والصقه في Supabase Dashboard ← SQL Editor ← New query واضغط Run. ' +
   'الكود آمن للتكرار (idempotent) ومش هيأثر على أي طلبات أو متاجر موجودة، ' +
   'وبيخلي باكتات الإيصالات private دايماً. بعدها ارجع هنا واضغط إعادة الفحص.';
 
@@ -111,33 +113,14 @@ export const CLOUD_HEALTH_BUCKETS = ['receipts', 'order-receipts'] as const;
  */
 export async function fetchCloudHealth(): Promise<CloudHealthReport | null> {
   try {
-    // WAVE 3 (SEC12): /api/health returns the full diagnostics
-    // report only to the platform admin — send every admin proof
-    // available on this device (HMAC session token and/or Supabase
-    // JWT — the proofs verifyAdminRequest accepts). Without them
-    // the server answers only
-    // { ok, status } and this returns null (red unavailable state).
-    const headers: Record<string, string> = {};
-    try {
-      const token =
-        localStorage.getItem(ADMIN_SESSION_STORAGE_KEY) ||
-        sessionStorage.getItem(ADMIN_SESSION_STORAGE_KEY) ||
-        '';
-      if (token) headers['x-admin-session'] = token;
-    } catch {
-      // storage unavailable — other proofs may still work
-    }
-    if (supabase) {
-      try {
-        const { data } = await supabase.auth.getSession();
-        if (data.session?.access_token) {
-          headers.Authorization = `Bearer ${data.session.access_token}`;
-        }
-      } catch {
-        // session probe is best-effort
-      }
-    }
-    const res = await fetch('/api/health', { cache: 'no-store', headers });
+    // Stage 1 M5: /api/health returns the full diagnostics report
+    // only to the platform admin — the HttpOnly admin cookie
+    // (credentials:'include' via adminApiFetch) is the sole proof.
+    // No localStorage token and no Supabase JWT header any more.
+    // Without the cookie the server answers only { ok, status }
+    // and this returns null (red unavailable state); a 401 drops
+    // the cached session back to the gate.
+    const res = await adminApiFetch('/api/health', { method: 'GET' });
     const data = (await res.json().catch(() => null)) as CloudHealthReport | null;
     if (!data || typeof data !== 'object' || !('tables' in data)) return null;
     return data;

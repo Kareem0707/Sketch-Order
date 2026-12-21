@@ -20,7 +20,7 @@
 // Fallback contract (same as M6/M8): cloud first, local mirror
 // always, honest source reporting. Pre-SQL / signed-out, everything
 // still works on this device.
-import { supabase, isSupabaseConfigured } from '../supabase';
+import { adminDb } from './adminDataApi';
 import {
   adminCustomerToRow,
   customerKey,
@@ -228,11 +228,10 @@ export function customerIdentity(customer: AdminCustomer): string {
 // ---------------------------------------------------------------------------
 
 async function writeCustomersToCloud(customers: AdminCustomer[]): Promise<boolean> {
-  if (!isSupabaseConfigured || !supabase) return false;
   const withEmail = customers.filter((c) => c.email).map(adminCustomerToRow);
   const phoneOnly = customers.filter((c) => !c.email);
   if (withEmail.length > 0) {
-    const { error } = await supabase
+    const { error } = await adminDb
       .from('admin_customers')
       .upsert(withEmail, { onConflict: 'email' });
     if (error) throw error;
@@ -240,13 +239,13 @@ async function writeCustomersToCloud(customers: AdminCustomer[]): Promise<boolea
   for (const customer of phoneOnly) {
     const row = adminCustomerToRow(customer);
     if (customer.id) {
-      const { error } = await supabase
+      const { error } = await adminDb
         .from('admin_customers')
         .update(row)
         .eq('id', customer.id);
       if (error) throw error;
     } else if (customer.phoneWhatsapp) {
-      const { error } = await supabase.from('admin_customers').insert(row);
+      const { error } = await adminDb.from('admin_customers').insert(row);
       if (error) throw error;
     }
   }
@@ -262,9 +261,9 @@ export async function loadCustomers(orders: AdminOrder[]): Promise<LoadCustomers
   const derived = loadCustomersDerived(orders);
   const local = readLocalCustomers();
 
-  if (isSupabaseConfigured && supabase) {
+  {
     try {
-      const client = supabase;
+      const client = adminDb;
       const read = await fetchAllPaginated<AdminCustomerRow>((from, to, signal) =>
         client.from('admin_customers').select('*').order('id', { ascending: true }).range(from, to).abortSignal(signal),
       );
@@ -307,19 +306,11 @@ export async function loadCustomers(orders: AdminOrder[]): Promise<LoadCustomers
         customers: merged,
         source: 'local',
         syncedToCloud: false,
-        errorAr: `مزامنة العملاء مع السحابة مش شغالة (${err instanceof Error ? err.message : 'خطأ غير معروف'}) — العملاء متجمعين من الطلبات ومحفوظين محلياً على الجهاز ده. شغّل كود SQL وسجّل دخول الأدمن للمزامنة الكاملة.`,
+        errorAr: `مزامنة العملاء مع السحابة مش شغالة (${err instanceof Error ? err.message : 'خطأ غير معروف'}) — العملاء متجمعين من الطلبات ومحفوظين محلياً على الجهاز ده. اتأكد من جلسة الأدمن للمزامنة الكاملة.`,
       };
     }
   }
 
-  const merged = mergeCustomers(local, derived);
-  writeLocalCustomers(merged);
-  return {
-    customers: merged,
-    source: 'local',
-    syncedToCloud: false,
-    errorAr: 'Supabase مش متوصّل — العملاء متجمعين من الطلبات ومحفوظين محلياً على الجهاز ده بس.',
-  };
 }
 
 export interface SaveCustomerResult {
@@ -344,17 +335,11 @@ export async function saveCustomer(
     : [customer, ...allCustomers];
   writeLocalCustomers(next);
 
-  if (!isSupabaseConfigured || !supabase) {
-    return {
-      customer,
-      cloud: false,
-      errorAr: 'اتحفظ محلياً — Supabase مش متوصّل.',
-    };
-  }
   try {
+    // Stage 1 G: cloud save via /api/admin/data gateway only.
     const row = adminCustomerToRow(customer);
     if (customer.email) {
-      const { data, error } = await supabase
+      const { data, error } = await adminDb
         .from('admin_customers')
         .upsert(row, { onConflict: 'email' })
         .select('id')
@@ -367,14 +352,14 @@ export async function saveCustomer(
       return { customer: saved, cloud: true };
     }
     if (customer.id) {
-      const { error } = await supabase
+      const { error } = await adminDb
         .from('admin_customers')
         .update(row)
         .eq('id', customer.id);
       if (error) throw error;
       return { customer, cloud: true };
     }
-    const { data, error } = await supabase
+    const { data, error } = await adminDb
       .from('admin_customers')
       .insert(row)
       .select('id')

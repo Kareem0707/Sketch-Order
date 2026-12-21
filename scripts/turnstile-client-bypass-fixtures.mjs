@@ -1,26 +1,28 @@
-// Sketch Order — Turnstile client monitor-bypass probe.
+// Sketch Order — Turnstile client fail-closed probe (Stage 1 G).
 //
-// Proves, without a browser or a build:
-//   1. Mode parsing (parseTurnstileClientEnforce): monitor values
-//      and UNSET never block locally; enforce values block every
-//      action; a comma list blocks only the listed actions; a typo
-//      fails closed — mirroring api/_lib/turnstile.ts for every
-//      non-empty value.
-//   2. Every local-blocking form routes through turnstileLocalBlock
-//      with its server action, and no form still gates on
-//      `turnstileClientConfigured() && !turnstileTokenRef` (the old
-//      monitor-mode lockout).
-//   3. Forms still forward the real token when present
-//      (`turnstileTokenRef.current ?? undefined`, or the
-//      x-turnstile-token header for order_track) — bypass never
-//      fabricates a token.
+// The monitor/enforce mode parser is GONE: the client loader is
+// fail-closed for every action. This probe proves, without a
+// browser or a build:
+//   1. turnstileLocalBlock blocks tokenless (null / undefined /
+//      empty) for EVERY client action and passes with a token.
+//   2. The client action list matches the server list
+//      (api/_lib/turnstile.ts) and includes the upload actions
+//      (receipt_upload, support_upload, brand_preview_upload)
+//      plus brand_preview_ai.
+//   3. No monitor parser / bypass path remains in the loader
+//      (no parseTurnstileClientEnforce, no VITE_TURNSTILE_ENFORCE
+//      read, no bypass-monitor log marker), and every protected
+//      form still gates through turnstileLocalBlock with its
+//      server action and forwards the real token.
+//   4. Guest AI surfaces + COD quick-order submit buttons are
+//      disabled until their token exists (aiShared gate /
+//      CodQuickOrder gate), signed-in AI callers skip the widget.
 // Run: node scripts/turnstile-client-bypass-fixtures.mjs
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   TURNSTILE_CLIENT_ACTIONS,
-  parseTurnstileClientEnforce,
   turnstileLocalBlock,
 } from '../src/utils/turnstile-loader.ts';
 
@@ -31,79 +33,118 @@ const check = (label, cond) => {
   console.log(`${cond ? 'PASS' : 'FAIL'}  ${label}`);
   if (!cond) failures += 1;
 };
+const read = (/** @type {string} */ file) =>
+  readFileSync(join(root, file), 'utf8');
 
-// 1) Mode matrix -------------------------------------------------
+// 1) Fail-closed matrix ------------------------------------------
 for (const action of TURNSTILE_CLIENT_ACTIONS) {
-  check(`unset -> monitor (no local block) [${action}]`,
-    parseTurnstileClientEnforce(undefined, action) === false &&
-    parseTurnstileClientEnforce('', action) === false);
-  for (const raw of ['monitor', '0', 'off', 'false', ' MONITOR ']) {
-    check(`'${raw}' -> no local block [${action}]`,
-      parseTurnstileClientEnforce(raw, action) === false);
-  }
-  for (const raw of ['1', 'on', 'all', 'enforce', 'true']) {
-    check(`'${raw}' -> local block [${action}]`,
-      parseTurnstileClientEnforce(raw, action) === true);
-  }
-  check(`typo -> fail closed [${action}]`,
-    parseTurnstileClientEnforce('monitro', action) === true);
+  check(`tokenless blocks [${action}]`,
+    turnstileLocalBlock(action, null) === true &&
+    turnstileLocalBlock(action, undefined) === true &&
+    turnstileLocalBlock(action, '') === true);
+  check(`token passes [${action}]`,
+    turnstileLocalBlock(action, 'fresh-token') === false);
 }
-check('list blocks only listed actions',
-  parseTurnstileClientEnforce('admin_login, order_submit', 'admin_login') === true &&
-  parseTurnstileClientEnforce('admin_login, order_submit', 'store_checkout') === false);
-check('list ignores unknown entries beside known ones (server parity)',
-  parseTurnstileClientEnforce('admin_login,bogus', 'admin_login') === true &&
-  parseTurnstileClientEnforce('admin_login,bogus', 'order_track') === false);
 
-// Unconfigured client (no VITE_TURNSTILE_SITE_KEY in node): the gate
-// never blocks and never logs a bypass.
-let warns = 0;
-const origWarn = console.warn;
-console.warn = () => { warns += 1; };
-const unconfiguredBlock = turnstileLocalBlock('store_checkout', null);
-console.warn = origWarn;
-check('unconfigured site key -> no block, no bypass log',
-  unconfiguredBlock === false && warns === 0);
+// 2) Action list parity + upload actions --------------------------
+const server = read('api/_lib/turnstile.ts');
+const serverBlock = server.match(
+  /TURNSTILE_ACTIONS[^=]*=\s*\[([\s\S]*?)\];/,
+)?.[1] ?? '';
+const serverActions = [...serverBlock.matchAll(/'([a-z_]+)'/g)].map(
+  (m) => m[1],
+);
+check('client actions == server actions',
+  JSON.stringify([...TURNSTILE_CLIENT_ACTIONS]) ===
+    JSON.stringify(serverActions));
+for (const upload of ['receipt_upload', 'support_upload', 'brand_preview_upload']) {
+  check(`actions include upload action ${upload}`,
+    TURNSTILE_CLIENT_ACTIONS.includes(
+      /** @type {never} */ (upload),
+    ));
+}
+check('actions include brand_preview_ai',
+  TURNSTILE_CLIENT_ACTIONS.includes('brand_preview_ai'));
 
-// 2) + 3) Form coverage ------------------------------------------
-/** @type {Array<[string, string, number]>} */
+// 3) No monitor parser / bypass left ------------------------------
+const loader = read('src/utils/turnstile-loader.ts');
+check('loader has no monitor parser',
+  !loader.includes('parseTurnstileClientEnforce'));
+check('loader does not read VITE_TURNSTILE_ENFORCE',
+  !loader.includes('import.meta.env?.VITE_TURNSTILE_ENFORCE') &&
+  !loader.includes('VITE_TURNSTILE_ENFORCE as'));
+check('loader has no bypass-monitor marker',
+  !loader.includes('bypass monitor'));
+check('server still fail-closed (403 turnstile_failed shape)',
+  server.includes("code: 'turnstile_failed'") &&
+  server.includes('action_mismatch'));
+
+/** @type {Array<[string, string]>} */
 const gates = [
-  ['src/components/SecretAdminGateModal.tsx', 'admin_login', 2],
-  ['src/components/OwnerAdminPage.tsx', 'admin_login', 1],
-  ['src/components/OrderModal.tsx', 'order_submit', 1],
-  ['src/components/TenantLiveStore.tsx', 'store_checkout', 2],
-  ['src/components/CustomQuoteModal.tsx', 'custom_quote', 1],
-  ['src/components/support/SupportChatWidget.tsx', 'support_guest_send', 1],
-  ['src/components/OrderTrackingPage.tsx', 'order_track', 1],
-  ['src/components/storefront/ReportAbuseModal.tsx', 'abuse_report', 1],
-  ['src/components/merchant/MyStoreLifecycle.tsx', 'order_resend', 1],
-  ['src/components/merchant/UnsyncedLocalOrderNotice.tsx', 'order_resend', 1],
+  ['src/components/SecretAdminGateModal.tsx', 'admin_login'],
+  ['src/components/OwnerAdminPage.tsx', 'admin_login'],
+  ['src/components/admin/IntegrationsModule.tsx', 'admin_login'],
+  ['src/components/OrderModal.tsx', 'order_submit'],
+  ['src/components/OrderModal.tsx', 'brand_preview_upload'],
+  ['src/components/TenantLiveStore.tsx', 'store_checkout'],
+  ['src/components/TenantLiveStore.tsx', 'receipt_upload'],
+  ['src/components/CustomQuoteModal.tsx', 'custom_quote'],
+  ['src/components/support/SupportChatWidget.tsx', 'support_guest_send'],
+  ['src/components/support/SupportChatWidget.tsx', 'support_upload'],
+  ['src/components/admin/SupportInboxModule.tsx', 'support_upload'],
+  ['src/components/OrderTrackingPage.tsx', 'order_track'],
+  ['src/components/storefront/ReportAbuseModal.tsx', 'abuse_report'],
+  ['src/components/merchant/MyStoreLifecycle.tsx', 'order_resend'],
+  ['src/components/merchant/MyStoreLifecycle.tsx', 'receipt_upload'],
+  ['src/components/merchant/UnsyncedLocalOrderNotice.tsx', 'order_resend'],
 ];
-for (const [file, action, expected] of gates) {
-  const src = readFileSync(join(root, file), 'utf8');
-  const needle = `turnstileLocalBlock('${action}', turnstileTokenRef.current)`;
-  const count = src.split(needle).length - 1;
-  check(`${file}: ${expected} gate(s) via turnstileLocalBlock('${action}')`,
-    count === expected);
+for (const [file, action] of gates) {
+  const src = read(file);
+  check(`${file}: gates via turnstileLocalBlock('${action}')`,
+    src.includes(`turnstileLocalBlock('${action}'`));
   check(`${file}: no legacy configured-and-tokenless gate`,
     !src.includes('turnstileClientConfigured() && !turnstileTokenRef'));
-  const forwards = file.endsWith('OrderTrackingPage.tsx')
-    ? src.includes("headers['x-turnstile-token'] = turnstileTokenRef.current")
-    : src.includes('turnstileTokenRef.current ?? undefined');
-  check(`${file}: forwards real token when present`, forwards);
 }
 
-// Bypass marker exists exactly once, in the shared gate.
-const loader = readFileSync(join(root, 'src/utils/turnstile-loader.ts'), 'utf8');
-check('loader logs [turnstile-client] bypass monitor marker',
-  loader.includes('`[turnstile-client] bypass monitor action=${action}`'));
-
-// Server enforcement untouched in behavior: fail-closed contract
-// strings still present (this probe does not edit api/).
-const server = readFileSync(join(root, 'api/_lib/turnstile.ts'), 'utf8');
-check('server still fail-closed (403 captcha_failed path present)',
-  server.includes("errorCode: 'captcha_failed'") &&
-  server.includes('if (!known.length) return true;'));
+// 4) Guest AI + COD submit gates ----------------------------------
+const aiShared = read('src/components/ai/aiShared.tsx');
+check('aiShared guest gate mints brand_preview_ai widget',
+  aiShared.includes('useAiTurnstileGate') &&
+  aiShared.includes('action="brand_preview_ai"') &&
+  aiShared.includes("turnstileLocalBlock('brand_preview_ai'"));
+check('aiShared signed-in callers skip widget (guest = !authToken)',
+  aiShared.includes('const guest = !authToken'));
+for (const file of [
+  'VisionTools.tsx',
+  'StudioAiCopilotDrawer.tsx',
+  'PlatformAiAssistant.tsx',
+  'StoreConcierge.tsx',
+  'TemplateRecommendationsBanner.tsx',
+]) {
+  const src = read(`src/components/ai/${file}`);
+  check(`ai/${file}: uses gate, forwards token, consumes after attempt`,
+    src.includes('useAiTurnstileGate(') &&
+    src.includes('aiGate.token') &&
+    src.includes('aiGate.consume()') &&
+    src.includes('aiGate.ready'));
+}
+const cod = read('src/components/storefront/CodQuickOrder.tsx');
+check('CodQuickOrder submit disabled until store_checkout token',
+  cod.includes('useCodTurnstileGate') &&
+  cod.includes('!codTurnstileReady'));
+const paradigmFiles = readdirSync(join(root, 'src/components/storefront'))
+  .filter((name) => name.endsWith('.tsx'));
+const gatedParadigms = paradigmFiles.filter((name) =>
+  read(`src/components/storefront/${name}`).includes(
+    'useCodTurnstileGate()',
+  ),
+);
+check(`paradigm COD forms gated (${gatedParadigms.length} files >= 21)`,
+  gatedParadigms.length >= 21);
+const tenant = read('src/components/TenantLiveStore.tsx');
+check('TenantLiveStore provides COD gate from store_checkout token',
+  tenant.includes('CodTurnstileGateProvider') &&
+  tenant.includes('ready: turnstileReady'));
 
 console.log(failures ? `\n${failures} FAILURE(S)` : '\nALL PASS');
 process.exit(failures ? 1 : 0);

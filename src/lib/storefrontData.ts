@@ -2,7 +2,8 @@
 // shopper's store visit needs, without supabase-js, the catalog, or
 // the platform persistence layer in the store chunk.
 //
-//   loadTenantStoreLite   — owner view (REST, session token) ->
+//   loadTenantStoreLite   — owner view (REST, session token only;
+//     anon issues no owner request, L7) ->
 //     sanitized public RPC, bleed-sanitized via storeSanitize;
 //     public shoppers get DB products only (DB-13, no top-up) and
 //     Phase 1.5 bleed verdicts from POST /api/sanitize-lookup
@@ -49,7 +50,10 @@ import {
   type TenantStoreQueryBuilder,
 } from './tenantStoreReads';
 
-export { uploadTenantOrderReceipt } from './receiptUpload';
+// Stage 1 K bundle: uploadTenantOrderReceipt is NOT re-exported
+// here — the re-export statically pulled receiptUpload into the
+// store closure. TenantLiveStore dynamic-imports it on the
+// checkout-submit receipt path only.
 export { foreignTemplateHeroFallback } from './storeSanitize';
 
 export async function loadTenantStoreLite(
@@ -295,11 +299,15 @@ export async function fetchPendingStoreBySlugLite(
         q
           .ilike(spec.slugCol, slug.replace(/[%_\\]/g, (c) => `\\${c}`))
           .limit(5);
+      // L7: anon touches ONLY the sanitized public view; the
+      // owner view (owner_email columns) is session-only.
       let { data, error } =
         spec.table === 'tenant_stores'
-          ? await queryOwnerTenantStores(build)
+          ? authenticated
+            ? await queryOwnerTenantStores(build)
+            : await queryPublicTenantStores(build)
           : await build(restSelect(spec.table, '*'));
-      if (spec.table === 'tenant_stores' && error) {
+      if (spec.table === 'tenant_stores' && authenticated && error) {
         ({ data, error } = await queryPublicTenantStores(build));
       }
       if (error || !data) continue;
