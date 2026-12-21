@@ -78,6 +78,21 @@ export const STORE_EN: Record<string, string> = {
   'مسح البحث': 'Clear search',
   'إغلاق البحث': 'Close search',
   'إغلاق': 'Close',
+  'السلة وإتمام الطلب': 'Cart and checkout',
+  'عرض السلة': 'View cart',
+  'إغلاق السلة': 'Close cart',
+  'إغلاق التفاصيل': 'Close details',
+  'إغلاق المعاينة': 'Close preview',
+  'حذف من السلة': 'Remove from cart',
+  'من السلة': 'from cart',
+  'قطعة': 'items',
+  'بحث سريع': 'Quick search',
+  'بحث في القطع': 'Search pieces',
+  'ابحث في القطع': 'Search pieces',
+  'بحث سريع في الأرشيف': 'Quick archive search',
+  'بحث في الأرشيف': 'Search the archive',
+  'بحث (Cmd+K)': 'Search (Cmd+K)',
+  'بحث عن نكهة': 'Search for a flavour',
   'القائمة': 'Menu',
   'قائمة المتجر': 'Store menu',
   'إغلاق القائمة': 'Close menu',
@@ -480,9 +495,52 @@ export const STORE_EN: Record<string, string> = {
   'لا توجد منتجات مطابقة': 'No matching products',
   'جرّب تصنيفاً آخر أو امسح البحث.': 'Try another category or clear the search.',
   'عرض كل المنتجات': 'Show all products',
+  // CodQuickOrder (1-step COD) chrome
+  'تم استلام طلبك بنجاح': 'Your order was received successfully',
+  'هنتواصل معاك للتأكيد، والدفع عند الاستلام':
+    'We will contact you to confirm; payment is on delivery',
+  'اطلب فوراً — الدفع عند الاستلام': 'Order now — cash on delivery',
+  'قطعة واحدة': '1 piece',
+  'قطعتين': '2 pieces',
+  ' — الثالثة بنصف الثمن': ' — third at half price',
+  ' + شحن مجاني': ' + free shipping',
+  'الاسم الكامل': 'Full name',
+  'ادخل اسمك بالكامل': 'Enter your full name',
+  'العنوان بالتفصيل': 'Full address',
+  'اسم الشارع، رقم المبنى، الشقة': 'Street name, building number, apartment',
+  '— شحن مجاني': '— free shipping',
+  'جاري إرسال الطلب...': 'Sending your order...',
+  'شحن سريع خلال 24-48 ساعة • استبدال مجاني للمقاس':
+    'Fast shipping in 24–48 hours • Free size exchange',
+  'الثالثة بنصف الثمن': 'Third at half price',
+  'مبني بـ': 'Built with',
+  'الأسعار اتحدثت من آخر زيارة — الإجمالي المعروض هو السعر الحالي:':
+    'Prices changed since your last visit — the total shown is the current price:',
+  'المتجر متوقف مؤقتاً ومش بيستقبل طلبات دلوقتي':
+    'This store is paused and is not taking orders right now',
+  'تعذر إرسال الطلب — اتأكد من النت وحاول مرة أخرى':
+    'Could not send the order — check your connection and try again',
+  'فهمت': 'Got it',
+  'لم يعد متاحاً واتشال من السلة': 'is no longer available and was removed from your cart',
+  'مبني بمنصة سكتش أوردر — أنشئ متجرك الآن':
+    'Built with Sketch Order — create your store now',
 };
 
 export type StoreTFunction = (arabicSource: string) => string;
+
+/** Currency label for the store language: ج.م <-> EGP, anything else
+ *  (merchant-set currency text) passes through untouched. */
+export function storeCurrencyLabel(currency: string, lang: StoreLanguage): string {
+  if (lang === 'en' && currency.trim() === 'ج.م') return 'EGP';
+  if (lang === 'ar' && currency.trim() === 'EGP') return 'ج.م';
+  return currency;
+}
+
+/** Localize the currency token inside an already-formatted price
+ *  string (formatPrice props built from storeConfig.currency). */
+export function localizeCurrencyText(text: string, lang: StoreLanguage): string {
+  return lang === 'en' ? text.split('ج.م').join('EGP') : text;
+}
 
 /** st() for a known language, for components that own the config and
  *  render the provider around their children (TenantLiveStore). */

@@ -16,6 +16,7 @@ import {
   useGlobalBrandPreview,
   type GlobalBrandPreviewData,
 } from '../../context/GlobalBrandPreviewContext';
+import { useBrandPreviewT } from './brandPreviewI18n';
 
 /** Module 3 niche labels (ids align with the modal's 15 niches). */
 const NICHE_LABELS: Record<string, string> = {
@@ -83,6 +84,7 @@ export const BrandPreviewTriggerBar: React.FC<BrandPreviewTriggerBarProps> = ({
   templateCount,
   className = '',
 }) => {
+  const { bt, dir } = useBrandPreviewT();
   const { data, paused, generation, urls, filledCount, active, update, setPaused, clearAll } =
     useGlobalBrandPreview();
   const [modalOpen, setModalOpen] = useState(false);
@@ -92,7 +94,7 @@ export const BrandPreviewTriggerBar: React.FC<BrandPreviewTriggerBarProps> = ({
 
   const hasData = active || filledCount > 0;
   const storeName =
-    typeof data?.storeName === 'string' && data.storeName.trim() ? data.storeName.trim() : 'متجرك';
+    typeof data?.storeName === 'string' && data.storeName.trim() ? data.storeName.trim() : bt('متجرك');
   // Niche fields land with the parallel context worker; read them
   // defensively so this bar works before and after that merge.
   const nicheRaw = (data ?? {}) as unknown as Record<string, unknown>;
@@ -107,8 +109,8 @@ export const BrandPreviewTriggerBar: React.FC<BrandPreviewTriggerBarProps> = ({
     if (applied) {
       showToast(
         nicheMatchImages
-          ? 'تم إيقاف توحيد الصور — رجعت صور كل قالب الأصلية.'
-          : 'تم تشغيل توحيد الصور حسب مجالك على كل القوالب.',
+          ? bt('تم إيقاف توحيد الصور — رجعت صور كل قالب الأصلية.')
+          : bt('تم تشغيل توحيد الصور حسب مجالك على كل القوالب.'),
       );
     }
   };
@@ -145,11 +147,11 @@ export const BrandPreviewTriggerBar: React.FC<BrandPreviewTriggerBarProps> = ({
     }
     clearAll();
     setConfirmClear(false);
-    showToast('تم مسح بيانات متجرك، ورجعت القوالب لشكلها الأصلي.');
+    showToast(bt('تم مسح بيانات متجرك، ورجعت القوالب لشكلها الأصلي.'));
   };
 
   return (
-    <div dir="rtl" className={className}>
+    <div dir={dir} className={className}>
       {!hasData ? (
         <button
           type="button"
@@ -157,7 +159,7 @@ export const BrandPreviewTriggerBar: React.FC<BrandPreviewTriggerBarProps> = ({
           className="inline-flex h-11 min-h-11 items-center gap-2 rounded-full bg-[#141517] px-5 text-sm font-bold text-white shadow-md transition hover:bg-black active:scale-[0.98] dark:bg-white dark:text-[#141517] dark:hover:bg-white/90"
         >
           <SlidersHorizontal size={18} className="text-[#F97316]" aria-hidden />
-          جرّب بيانات متجرك على كل القوالب
+          {bt('جرّب بيانات متجرك على كل القوالب')}
         </button>
       ) : (
         <div
@@ -186,15 +188,15 @@ export const BrandPreviewTriggerBar: React.FC<BrandPreviewTriggerBarProps> = ({
               </span>
               <span className="block text-xs font-semibold leading-4 text-[#5A5E68] dark:text-white/60">
                 {paused
-                  ? 'متوقف مؤقتًا — القوالب بشكلها الأصلي'
-                  : `مُطبّق على ${templateCount} قالب (${filledCount} حقول)`}
+                  ? bt('متوقف مؤقتًا — القوالب بشكلها الأصلي')
+                  : bt('مُطبّق على {count} قالب ({filled} حقول)', { count: templateCount, filled: filledCount })}
               </span>
               {niche && (
                 <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#F97316]/15 px-2.5 py-0.5 text-xs font-black leading-5 text-[#C2410C] dark:text-[#FDBA74]">
                   {/* Custom niche pill wins over the taxonomy label. */}
                   {data.customNiche?.pillAr ??
-                    `${NICHE_LABELS[niche] ?? niche}${subStyle ? ` — ${SUBSTYLE_LABELS[subStyle] ?? subStyle}` : ''}`}
-                  {!nicheMatchImages ? ' (توحيد الصور متوقف)' : ''}
+                    `${bt(NICHE_LABELS[niche] ?? niche)}${subStyle ? ` — ${bt(SUBSTYLE_LABELS[subStyle] ?? subStyle)}` : ''}`}
+                  {!nicheMatchImages ? bt(' (توحيد الصور متوقف)') : ''}
                 </span>
               )}
             </span>
@@ -204,21 +206,21 @@ export const BrandPreviewTriggerBar: React.FC<BrandPreviewTriggerBarProps> = ({
             {confirmClear ? (
               <>
                 <span className="text-sm font-bold text-[#141517] dark:text-white">
-                  هيتمسح {clearCounts.products} منتج و{clearCounts.images} صورة وكل البيانات؟
+                  {bt('هيتمسح {products} منتج و{images} صورة وكل البيانات؟', { products: clearCounts.products, images: clearCounts.images })}
                 </span>
                 <button
                   type="button"
                   onClick={handleClear}
                   className="inline-flex min-h-11 items-center rounded-full bg-red-600 px-3.5 text-sm font-bold text-white transition hover:bg-red-700"
                 >
-                  أيوه، مسح الكل
+                  {bt('أيوه، مسح الكل')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmClear(false)}
                   className="inline-flex min-h-11 items-center rounded-full border border-black/15 px-3.5 text-sm font-bold text-[#141517] transition hover:border-black/30 dark:border-white/20 dark:text-white"
                 >
-                  إلغاء
+                  {bt('إلغاء')}
                 </button>
               </>
             ) : (
@@ -229,7 +231,7 @@ export const BrandPreviewTriggerBar: React.FC<BrandPreviewTriggerBarProps> = ({
                   className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#C2410C] px-4 text-sm font-bold text-white transition hover:bg-[#9A3412] active:scale-[0.98]"
                 >
                   <Pencil size={15} aria-hidden />
-                  تعديل البيانات
+                  {bt('تعديل البيانات')}
                 </button>
                 {niche && (
                   <>
@@ -239,7 +241,7 @@ export const BrandPreviewTriggerBar: React.FC<BrandPreviewTriggerBarProps> = ({
                       className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#F97316]/50 px-4 text-sm font-bold text-[#C2410C] transition hover:bg-[#F97316]/10 dark:text-[#FDBA74]"
                     >
                       <RefreshCw size={15} aria-hidden />
-                      تبديل المجال
+                      {bt('تبديل المجال')}
                     </button>
                     <button
                       type="button"
@@ -248,7 +250,7 @@ export const BrandPreviewTriggerBar: React.FC<BrandPreviewTriggerBarProps> = ({
                       className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-black/15 px-4 text-sm font-bold text-[#141517] transition hover:border-[#F97316] hover:text-[#F97316] dark:border-white/20 dark:text-white"
                     >
                       <ImageOff size={15} aria-hidden />
-                      {nicheMatchImages ? 'إيقاف توحيد الصور' : 'تشغيل توحيد الصور'}
+                      {nicheMatchImages ? bt('إيقاف توحيد الصور') : bt('تشغيل توحيد الصور')}
                     </button>
                   </>
                 )}
@@ -259,16 +261,16 @@ export const BrandPreviewTriggerBar: React.FC<BrandPreviewTriggerBarProps> = ({
                   className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-black/15 px-4 text-sm font-bold text-[#141517] transition hover:border-[#F97316] hover:text-[#F97316] dark:border-white/20 dark:text-white"
                 >
                   {paused ? <Play size={15} aria-hidden /> : <Pause size={15} aria-hidden />}
-                  {paused ? 'تشغيل' : 'إيقاف مؤقت'}
+                  {paused ? bt('تشغيل') : bt('إيقاف مؤقت')}
                 </button>
                 <button
                   type="button"
                   onClick={handleClear}
-                  aria-label="مسح الكل"
+                  aria-label={bt('مسح الكل')}
                   className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-bold text-[#5A5E68] transition hover:text-red-600 dark:text-white/60"
                 >
                   <Trash size={15} aria-hidden />
-                  مسح الكل
+                  {bt('مسح الكل')}
                 </button>
               </>
             )}
@@ -284,7 +286,7 @@ export const BrandPreviewTriggerBar: React.FC<BrandPreviewTriggerBarProps> = ({
             onApplied={(message) =>
               showToast(
                 message ??
-                  `تم تطبيق بيانات متجرك على الـ${templateCount} قالب.`,
+                  bt('تم تطبيق بيانات متجرك على الـ{count} قالب.', { count: templateCount }),
               )
             }
           />

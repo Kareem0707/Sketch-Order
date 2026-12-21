@@ -25,6 +25,27 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { ImagePlus, Loader2, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { sniffImageMime } from '../../utils/imageSniff';
+import { useLanguage } from '../../i18n';
+
+// L1 EN parity: platform surfaces only (Brand Preview + Studio), so
+// chrome follows the platform language. Validator errors stay
+// Arabic-keyed and are translated at display (dzError below).
+const DZ_EN: Record<string, string> = {
+  'حذف': 'Delete',
+  'تغيير': 'Change',
+  'اسحب الصورة هنا أو اضغط للاختيار': 'Drop an image here or tap to choose',
+  'في ملفات اترفضت لأن صيغتها مش مدعومة (JPG أو PNG أو WebP أو AVIF بس).':
+    'Some files were rejected because their format is not supported (JPG, PNG, WebP or AVIF only).',
+  'مفيش مكان لصور زيادة دلوقتي — امسح صورة الأول.':
+    'No room for more images right now — delete one first.',
+  'أو الصق صورة من الحافظة (Ctrl+V) — JPG أو PNG أو WebP أو AVIF':
+    'Or paste an image from the clipboard (Ctrl+V) — JPG, PNG, WebP or AVIF',
+  'افلت الصورة هنا للرفع الفوري': 'Drop the image here to upload instantly',
+  'جارٍ الرفع والضغط…': 'Uploading and compressing…',
+  'اختيار صور': 'Choose images',
+  'الصيغة دي مش مدعومة — ارفع صورة JPG أو PNG أو WebP أو AVIF. ملفات SVG وHTML ممنوعة.':
+    'That format is not supported — upload a JPG, PNG, WebP or AVIF image. SVG and HTML files are not allowed.',
+};
 
 export const DRAG_DROP_ALLOWED_MIME = [
   'image/jpeg',
@@ -174,9 +195,9 @@ export const DragDropImageZone: React.FC<DragDropImageZoneProps> = ({
   onFile,
   onFiles,
   onRemove,
-  removeLabel = 'حذف',
-  changeLabel = 'تغيير',
-  emptyLabel = 'اسحب الصورة هنا أو اضغط للاختيار',
+  removeLabel,
+  changeLabel,
+  emptyLabel,
   hint,
   error,
   onError,
@@ -186,13 +207,25 @@ export const DragDropImageZone: React.FC<DragDropImageZoneProps> = ({
   allowSvg = false,
   maxBytes = DRAG_DROP_DEFAULT_MAX_BYTES,
 }) => {
+  const { lang } = useLanguage();
+  const dz = (ar: string) => (lang === 'en' ? DZ_EN[ar] ?? ar : ar);
+  const dzError = (msg: string | null): string | null => {
+    if (!msg || lang !== 'en') return msg;
+    const size = /الصورة أكبر من الحد المسموح \((\d+)MB\)/.exec(msg);
+    if (size) return `That image is over the allowed limit (${size[1]}MB) — choose a smaller image.`;
+    const cap = /أخدنا أول (\d+) صور بس.*و(\d+) زيادة/.exec(msg);
+    if (cap) return `We took only the first ${cap[1]} images — that is the current maximum, and ${cap[2]} extra were not taken.`;
+    const one = /أخدنا أول صورة بس — (\d+) صورة زيادة/.exec(msg);
+    if (one) return `We took only the first image — ${one[1]} extra images were not taken.`;
+    return DZ_EN[msg] ?? msg;
+  };
   const [dragging, setDragging] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const dragCounterRef = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const inputId = `ddz-${uid}`;
-  const shownError = error ?? localError;
+  const shownError = dzError(error ?? localError);
   const accept = allowSvg
     ? 'image/jpeg,image/png,image/webp,image/avif,image/svg+xml'
     : 'image/jpeg,image/png,image/webp,image/avif';
@@ -257,10 +290,10 @@ export const DragDropImageZone: React.FC<DragDropImageZoneProps> = ({
     }
     if (taken.length === 0) {
       // maxFiles = 0 (no room): report, never call onFiles([]).
-      reportError('مفيش مكان لصور زيادة دلوقتي — امسح صورة الأول.');
+      reportError(dz('مفيش مكان لصور زيادة دلوقتي — امسح صورة الأول.'));
       return;
     }
-    reportError(notes.length ? notes.join(' ') : null);
+    reportError(notes.length ? notes.map((n) => dzError(n) ?? n).join(' ') : null);
     if (multiple && onFilesRef.current) onFilesRef.current(taken);
     else if (taken[0]) onFileRef.current?.(taken[0]);
   };
@@ -315,14 +348,14 @@ export const DragDropImageZone: React.FC<DragDropImageZoneProps> = ({
 
   return (
     <div
-      dir="rtl"
+      dir={lang === 'en' ? 'ltr' : 'rtl'}
       className={className}
       style={{ fontFamily: "'Cairo', sans-serif" }}
     >
       <div
         role="button"
         tabIndex={disabled ? -1 : 0}
-        aria-label={`${label} — اسحب صورة هنا أو اضغط للاختيار، أو الصق صورة من الحافظة`}
+        aria-label={`${label} — ${lang === 'en' ? 'drop an image here or tap to choose, or paste an image from the clipboard' : 'اسحب صورة هنا أو اضغط للاختيار، أو الصق صورة من الحافظة'}`}
         aria-disabled={disabled || busy}
         onFocus={() => onActivate?.()}
         onClick={openPicker}
@@ -382,11 +415,11 @@ export const DragDropImageZone: React.FC<DragDropImageZoneProps> = ({
           >
             <ImagePlus size={compact ? 22 : 30} aria-hidden />
             <span className={`${compact ? 'text-[11px] leading-4' : 'text-sm'} font-bold`}>
-              {emptyLabel}
+              {emptyLabel ?? dz('اسحب الصورة هنا أو اضغط للاختيار')}
             </span>
             {!compact && (
               <span className="text-xs font-semibold text-[#5A5E68]/80 dark:text-white/45">
-                أو الصق صورة من الحافظة (Ctrl+V) — JPG أو PNG أو WebP أو AVIF
+                {dz('أو الصق صورة من الحافظة (Ctrl+V) — JPG أو PNG أو WebP أو AVIF')}
               </span>
             )}
           </div>
@@ -396,7 +429,7 @@ export const DragDropImageZone: React.FC<DragDropImageZoneProps> = ({
           <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-[#F97316]/15 px-3 text-center">
             <Upload size={compact ? 22 : 30} className="text-[#EA580C]" aria-hidden />
             <span className={`${compact ? 'text-xs' : 'text-base'} font-black text-[#C2410C] dark:text-[#FDBA74]`}>
-              افلت الصورة هنا للرفع الفوري
+              {dz('افلت الصورة هنا للرفع الفوري')}
             </span>
           </div>
         )}
@@ -404,7 +437,7 @@ export const DragDropImageZone: React.FC<DragDropImageZoneProps> = ({
         {busy && (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-black/45 text-sm font-bold text-white">
             <Loader2 size={26} className="animate-spin" aria-hidden />
-            جارٍ الرفع والضغط…
+            {dz('جارٍ الرفع والضغط…')}
           </div>
         )}
       </div>
@@ -434,7 +467,7 @@ export const DragDropImageZone: React.FC<DragDropImageZoneProps> = ({
             className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-[#141517] px-4 text-sm font-bold text-white transition enabled:hover:bg-black disabled:opacity-40 dark:bg-white dark:text-[#141517]"
           >
             <RefreshCw size={15} aria-hidden />
-            {previewUrl ? changeLabel : 'اختيار صور'}
+            {previewUrl ? (changeLabel ?? dz('تغيير')) : dz('اختيار صور')}
           </button>
           {previewUrl && onRemove && (
             <button
@@ -447,7 +480,7 @@ export const DragDropImageZone: React.FC<DragDropImageZoneProps> = ({
               className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-black/15 px-4 text-sm font-bold text-[#141517] transition enabled:hover:border-red-500 enabled:hover:text-red-600 disabled:opacity-40 dark:border-white/20 dark:text-white"
             >
               <Trash2 size={15} aria-hidden />
-              {removeLabel}
+              {removeLabel ?? dz('حذف')}
             </button>
           )}
         </div>

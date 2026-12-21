@@ -26,7 +26,8 @@
 // immediate refresh on visibility/focus return, and Supabase
 // realtime postgres_changes as a refresh trigger when available.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { supabase, isSupabaseConfigured, ADMIN_WHATSAPP_NUMBER } from '../lib/supabase';
+import { supabase, isSupabaseConfigured } from '../lib/supabase';
+import { whatsappDigitsOf } from '../lib/storeContact';
 import { notifyAdminNewOrder } from '../lib/adminOrderNotify';
 import { isImageFile, processImageForSlot } from '../utils/high-res-uploader';
 import { getStoredGoogleProfile } from '../services/googleAuthService';
@@ -49,6 +50,7 @@ interface UpdateQueryBuilder
   eq: (column: string, value: string) => UpdateQueryBuilder;
 }
 import { safeJsonParse } from '../lib/safe';
+import { getStoreUrl } from '../config/siteUrl';
 
 export type { UnsyncedLocalOrder } from '../lib/userSync';
 
@@ -281,18 +283,22 @@ export function pendingTrackerSteps(): { label: string; state: 'done' | 'current
 }
 
 /** WhatsApp reminder link to the platform admin for one entry. */
-export function whatsappReminderLink(entry: MyStoreEntry): string {
+export function whatsappReminderLink(
+  entry: MyStoreEntry,
+  platformWhatsappNumber?: string | null,
+): string {
   const code = entry.orderCode ? `#${entry.orderCode}` : entry.slug;
   const text =
     entry.status === 'rejected'
       ? `أهلاً Sketch Order، أنا صاحب متجر «${entry.brandName}» (طلب ${code}). رفعت صورة إيصال جديدة وأعدت الإرسال، ممكن مراجعة التحويل؟`
       : `أهلاً Sketch Order، أنا صاحب متجر «${entry.brandName}» (طلب ${code}). الطلب قيد المراجعة، ممكن تأكيد حالة التفعيل؟`;
-  return `https://wa.me/${ADMIN_WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+  const digits = whatsappDigitsOf(platformWhatsappNumber);
+  return digits ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}` : '#';
 }
 
 /** Live store URL for an approved entry. */
 export function liveStoreLink(slug: string): string {
-  return `https://sketchorder.vercel.app/#/store/${slug}`;
+  return getStoreUrl(slug);
 }
 
 // ---------------------------------------------------------------------------
@@ -516,13 +522,17 @@ export async function fetchPendingStoreBySlug(
         // never select('*') on the base table.
         const build = (q: TenantStoreQueryBuilder) =>
           q.ilike(col, slug.replace(/[%_\\]/g, (c) => `\\${c}`)).limit(5);
+        // L7: anon touches ONLY the sanitized public view; the
+        // owner view (owner_email columns) is session-only.
         let { data, error } =
           spec.table === 'tenant_stores'
-            ? await queryOwnerTenantStores(build)
+            ? authenticated
+              ? await queryOwnerTenantStores(build)
+              : await queryPublicTenantStores(build)
             : await build(
                 supabase.from(spec.table).select('*') as unknown as TenantStoreQueryBuilder,
               );
-        if (spec.table === 'tenant_stores' && error) {
+        if (spec.table === 'tenant_stores' && authenticated && error) {
           ({ data, error } = await queryPublicTenantStores(build));
         }
         if (error || !data) continue;
@@ -561,6 +571,7 @@ export async function resubmitReceipt(
   entry: MyStoreEntry,
   file: File,
   templateNameEn: string,
+  turnstileToken?: string,
 ): Promise<ResubmitResult> {
   if (!isSupabaseConfigured || !supabase) {
     return { ok: false, errorAr: 'الخدمة مش متاحة دلوقتي — ابعت الإيصال واتساب للإدارة.' };
@@ -585,7 +596,7 @@ export async function resubmitReceipt(
     // on demand — this hook also feeds the Navbar on the landing route.
     const { uploadWebsiteOrderReceipt } = await import('../lib/storePersistence');
     const orderCode = entry.orderCode;
-    const receiptPath = await uploadWebsiteOrderReceipt(orderCode, processed.blob);
+    const receiptPath = await uploadWebsiteOrderReceipt(orderCode, processed.blob, turnstileToken);
     if (!receiptPath) {
       return {
         ok: false,

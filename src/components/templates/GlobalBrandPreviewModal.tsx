@@ -44,6 +44,7 @@ import {
   type TurnstileWidgetProps,
 } from '../security/TurnstileWidget';
 import {
+  TURNSTILE_FAILED_AR,
   TURNSTILE_WAIT_AR,
   turnstileLocalBlock,
 } from '../../utils/turnstile-loader';
@@ -69,6 +70,7 @@ import {
   type CustomMediaImage,
   type CustomMediaMeta,
 } from '../../lib/brandPreviewPlan';
+import { useBrandPreviewT } from './brandPreviewI18n';
 
 export interface GlobalBrandPreviewModalProps {
   /** Live catalogue size (dynamic — never hardcode). */
@@ -237,7 +239,11 @@ interface NicheAnalysis {
 
 /** Defensive plan extraction: shape-check the counts the summary
  *  pill and apply patch rely on; anything else is dropped, never
- *  trusted blindly from the wire. */
+ *  trusted blindly from the wire. The analyze endpoint sends plan
+ *  fields FLAT inside data, exactly once (Stage 4 L6 slim
+ *  contract — no nested duplicate plan, no top-level spread);
+ *  the plan object is reconstructed here from those fields.
+ *  Legacy nested plan/brandPreviewPlan shapes still parse. */
 function extractPlan(raw: unknown): BrandPreviewPlan | null {
   if (!raw || typeof raw !== 'object') return null;
   const root = raw as Record<string, unknown>;
@@ -262,7 +268,37 @@ function extractPlan(raw: unknown): BrandPreviewPlan | null {
   ) {
     return null;
   }
-  return candidate as unknown as BrandPreviewPlan;
+  return {
+    variantDecision: candidate.variantDecision,
+    mediaDirective: candidate.mediaDirective,
+    customNiche: candidate.customNiche,
+    imageSearchQueries: Array.isArray(candidate.imageSearchQueries)
+      ? candidate.imageSearchQueries
+      : [],
+    specialTemplatePlans: specials,
+    archetypeCopyVariants: variants,
+    categories: Array.isArray(candidate.categories)
+      ? candidate.categories
+      : [],
+    products,
+  } as unknown as BrandPreviewPlan;
+}
+
+/** Stable visitor id for the analyze identity rate bucket — same
+ *  localStorage key templateLikes/support use, read directly so
+ *  this lazy modal does not pull those modules in. */
+function analyzeVisitorId(): string {
+  try {
+    const existing = localStorage.getItem('sketch-visitor-id');
+    if (existing && /^[A-Za-z0-9_-]{8,64}$/.test(existing)) {
+      return existing;
+    }
+    const id = crypto.randomUUID();
+    localStorage.setItem('sketch-visitor-id', id);
+    return id;
+  } catch {
+    return `v-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`;
+  }
 }
 
 const ANALYZE_STEPS_AR = [
@@ -684,6 +720,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
   onClose,
   onApplied,
 }) => {
+  const { bt, lang: bpLang, dir: bpDir } = useBrandPreviewT();
   const { data, urls, paused, generation, update, setPaused, clearAll, setImage, setProductImage } =
     useGlobalBrandPreview();
   const [tab, setTab] = useState<TabId>('identity');
@@ -708,6 +745,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
   const categoryInputRef = useRef<HTMLInputElement>(null);
   const turnstileTokenRef = useRef<string | null>(null);
   const turnstileResetRef = useRef<(() => void) | null>(null);
+  const [turnstileReady, setTurnstileReady] = useState(false);
   // Pending-analysis race guard: a clear / pause / account switch /
   // unmount while Gemini is in flight must win over the late
   // response. cancelPendingAnalysis bumps the sequence and aborts
@@ -762,7 +800,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
     mediaResultRef.current = null;
     setSuggestedAccent(null);
     setErrors({
-      form: 'البيانات اتغيّرت أو اتبدّل الحساب — راجع البيانات قبل التطبيق.',
+      form: bt('البيانات اتغيّرت أو اتبدّل الحساب — راجع البيانات قبل التطبيق.'),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [generation]);
@@ -822,11 +860,11 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
 
   const validateFile = (slot: string, file: File): boolean => {
     if (!['image/jpeg', 'image/png', 'image/webp', 'image/avif'].includes(file.type.toLowerCase())) {
-      setSlotError(slot, 'الصيغة دي مش مدعومة — ارفع صورة JPG أو PNG أو WebP أو AVIF. ملفات SVG وHTML ممنوعة.');
+      setSlotError(slot, bt('الصيغة دي مش مدعومة — ارفع صورة JPG أو PNG أو WebP أو AVIF. ملفات SVG وHTML ممنوعة.'));
       return false;
     }
     if (file.size > MAX_IMAGE_BYTES) {
-      setSlotError(slot, 'الصورة كبيرة أوي (أكتر من 10 ميجا). جرّب صورة أصغر.');
+      setSlotError(slot, bt('الصورة كبيرة أوي (أكتر من 10 ميجا). جرّب صورة أصغر.'));
       return false;
     }
     setSlotError(slot, null);
@@ -844,7 +882,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
         kind,
         err instanceof Error && err.message
           ? err.message
-          : 'معرفناش نرفع الصورة. جرّب تاني، ولو المشكلة فضلت جرّب صورة تانية.',
+          : bt('معرفناش نرفع الصورة. جرّب تاني، ولو المشكلة فضلت جرّب صورة تانية.'),
       );
     } finally {
       setBusySlot(null);
@@ -869,7 +907,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
     } catch (err) {
       setSlotError(
         slot,
-        err instanceof Error && err.message ? err.message : 'معرفناش نرفع صورة المنتج. جرّب تاني.',
+        err instanceof Error && err.message ? err.message : bt('معرفناش نرفع صورة المنتج. جرّب تاني.'),
       );
     } finally {
       setBusySlot(null);
@@ -880,34 +918,21 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
 
   /** Wait for a FRESH Turnstile token (tokens are single-use: the
    *  analyze call consumed the previous one). Resets the widget
-   *  and polls; in monitor mode (no local block) a tokenless
-   *  request may proceed after a short grace period. Returns
-   *  undefined when proceeding tokenless, null when blocked. */
+   *  and polls. FAIL-CLOSED: returns null when no fresh token
+   *  arrives — the caller must not call the protected endpoint. */
   const waitFreshTurnstileToken = async (
     usedToken: string | null,
     timeoutMs = 10000,
-  ): Promise<string | undefined | null> => {
+  ): Promise<string | null> => {
     turnstileResetRef.current?.();
     const deadline = Date.now() + timeoutMs;
-    const graceDeadline = Date.now() + 2500;
     while (Date.now() < deadline) {
       const token = turnstileTokenRef.current;
       if (token && token !== usedToken) return token;
-      if (
-        Date.now() > graceDeadline &&
-        !turnstileLocalBlock(BRAND_PREVIEW_AI_LOCAL_ACTION, token)
-      ) {
-        return token && token !== usedToken ? token : undefined;
-      }
       // eslint-disable-next-line no-await-in-loop
       await new Promise((resolve) => window.setTimeout(resolve, 200));
     }
-    return turnstileLocalBlock(
-      BRAND_PREVIEW_AI_LOCAL_ACTION,
-      turnstileTokenRef.current,
-    )
-      ? null
-      : undefined;
+    return null;
   };
 
   /**
@@ -960,7 +985,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       return applyResult(
         cached.images,
         cached.meta,
-        `صور مجالك جاهزة من الكاش: ${cached.images.length} صورة هتتوزع على كل القوالب.`,
+        bt('صور مجالك جاهزة من الكاش: {count} صورة هتتوزع على كل القوالب.', { count: cached.images.length }),
       );
     }
     if (
@@ -970,17 +995,18 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       return applyResult(
         draft.customMediaImages,
         draft.customMediaMeta,
-        `صور مجالك محفوظة: ${draft.customMediaImages.length} صورة هتتوزع على كل القوالب.`,
+        bt('صور مجالك محفوظة: {count} صورة هتتوزع على كل القوالب.', { count: draft.customMediaImages.length }),
       );
     }
     const seq = ++mediaSeqRef.current;
-    setMediaStatus('جارٍ تجهيز صور مجالك المخصص…');
+    setMediaStatus(bt('جارٍ تجهيز صور مجالك المخصص…'));
     try {
       const token = await waitFreshTurnstileToken(input.usedToken);
       if (!input.isCurrent() || seq !== mediaSeqRef.current) return null;
       if (token === null) {
-        const feedback =
-          'التحقق الأمني لسه بيجهّز، فصور المجال هتيجي من بنك الصور الموثّق دلوقتي — تقدر تعيد التحليل بعد لحظة.';
+        // No token = no protected call (fail-closed); the local
+        // niche bank carries images, nothing is submitted.
+        const feedback = bt(TURNSTILE_FAILED_AR);
         setMediaStatus(feedback);
         return feedback;
       }
@@ -994,7 +1020,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            ...(token ? { 'x-turnstile-token': token } : {}),
+            'x-turnstile-token': token,
           },
           body: JSON.stringify({
             storeName: draft.storeName.trim().slice(0, 80),
@@ -1038,8 +1064,8 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
         customMediaSessionCache.set(cacheKey, { images, meta });
         const feedback =
           meta.source === 'niche-bank'
-            ? `جهّزنا ${images.length} صورة من بنك صور مجالك الموثّق، هتتوزع على كل القوالب.`
-            : `جهّزنا ${images.length} صورة لمجالك المخصص${meta.backfilled > 0 ? ` (منها ${meta.backfilled} من بنك الصور الموثّق)` : ''}، هتتوزع على كل القوالب.`;
+            ? bt('جهّزنا {count} صورة من بنك صور مجالك الموثّق، هتتوزع على كل القوالب.', { count: images.length })
+            : bt('جهّزنا {count} صورة لمجالك المخصص{extra}، هتتوزع على كل القوالب.', { count: images.length, extra: meta.backfilled > 0 ? bt(' (منها {count} من بنك الصور الموثّق)', { count: meta.backfilled }) : '' });
         return applyResult(images, meta, feedback);
       } finally {
         window.clearTimeout(timer);
@@ -1048,8 +1074,9 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       }
     } catch {
       if (!input.isCurrent() || seq !== mediaSeqRef.current) return null;
-      const feedback =
-        'معرفناش نجيب صور مخصصة دلوقتي، فصور مجالك هتيجي من بنك الصور الموثّق — القوالب هتتكيّف عادي.';
+      const feedback = bt(
+        'معرفناش نجيب صور مخصصة دلوقتي، فصور مجالك هتيجي من بنك الصور الموثّق — القوالب هتتكيّف عادي.',
+      );
       setMediaStatus(feedback);
       return feedback;
     }
@@ -1132,16 +1159,16 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
     setSuggestedAccent(
       result.accentColor && result.accentColor !== draft.accentColor ? result.accentColor : null,
     );
-    const sub = result.subStyle ? ` — ${subStyleLabel(result.niche, result.subStyle)}` : '';
+    const sub = result.subStyle ? ` — ${bt(subStyleLabel(result.niche, result.subStyle))}` : '';
     const custom = result.plan?.customNiche;
     const customNote = custom
-      ? ` مجالك المخصص: «${custom.labelAr}»${custom.briefOverrodeSelection ? ' — وصفك تقدّم على اختيار المجال اليدوي.' : '.'}`
+      ? bt(' مجالك المخصص: «{label}»{note}', { label: custom.labelAr, note: custom.briefOverrodeSelection ? bt(' — وصفك تقدّم على اختيار المجال اليدوي.') : '.' })
       : '';
-    const displayLabel = custom?.isCustom ? custom.labelAr : `${nicheLabel(result.niche)}${sub}`;
+    const displayLabel = custom?.isCustom ? custom.labelAr : `${bt(nicheLabel(result.niche))}${sub}`;
     setNicheStatus(
       result.source === 'ai'
-        ? `تم تحليل نشاطك: ${displayLabel}.${customNote} راجع البيانات واضغط تطبيق.`
-        : `التحليل الذكي مش متاح دلوقتي، فطبّقنا وصفك محليًا: ${displayLabel}.${customNote} تقدر تغيّر المجال يدويًا.`,
+        ? bt('تم تحليل نشاطك: {label}.{note} راجع البيانات واضغط تطبيق.', { label: displayLabel, note: customNote })
+        : bt('التحليل الذكي مش متاح دلوقتي، فطبّقنا وصفك محليًا: {label}.{note} تقدر تغيّر المجال يدويًا.', { label: displayLabel, note: customNote }),
     );
   };
 
@@ -1154,8 +1181,11 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       seq === analyzeSeqRef.current &&
       latestGenerationRef.current === startGeneration &&
       latestPausedRef.current === startPaused;
-    const storeName = draft.storeName.trim().slice(0, 80);
-    const brief = (draft.nicheBrief.trim() || draft.description.trim()).slice(0, 300);
+    // Endpoint bounds (Stage 4 L6 strict validation): storeName
+    // <=60, brief <=280 — clamp here so a legitimate draft never
+    // 400s on length.
+    const storeName = draft.storeName.trim().slice(0, 60);
+    const brief = (draft.nicheBrief.trim() || draft.description.trim()).slice(0, 280);
 
     // Local analysis through the shared engine (dynamic import —
     // lazy chunk), with the inline classifier as last resort.
@@ -1188,16 +1218,14 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
         if (isCurrent()) applyNicheAnalysis(local);
         return;
       }
-      // Existing protected-form pattern: in enforce mode a missing
-      // token blocks locally with the wait copy; in monitor mode
-      // the request proceeds and the server verifies + logs.
+      // Fail-closed: a missing token blocks the analyze call.
       if (
         turnstileLocalBlock(
           BRAND_PREVIEW_AI_LOCAL_ACTION,
           turnstileTokenRef.current,
         )
       ) {
-        if (isCurrent()) setNicheStatus(TURNSTILE_WAIT_AR);
+        if (isCurrent()) setNicheStatus(bt(TURNSTILE_WAIT_AR));
         return;
       }
       const controller = new AbortController();
@@ -1207,36 +1235,61 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
         ANALYZE_TIMEOUT_MS,
       );
       try {
-        const token = turnstileTokenRef.current ?? undefined;
+        const token = turnstileTokenRef.current as string;
         const res = await fetch('/api/brand-preview/analyze-niche', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             // Server reads body turnstileToken first, then this
             // header (api/_lib/turnstile.ts extractToken).
-            ...(token ? { 'x-turnstile-token': token } : {}),
+            'x-turnstile-token': token,
           },
           body: JSON.stringify({
             storeName,
             // Brief is PRIMARY; selected niche is only a hint.
             brief,
-            description: brief,
             selectedNiche: draft.niche || undefined,
-            selectedSubStyle: draft.subStyle || undefined,
-            categories: draft.categories,
+            // Only a subStyle valid for the selected niche — a
+            // stale chip value must not 400 the whole analysis.
+            selectedSubStyle:
+              draft.niche &&
+              (NICHE_SUBSTYLES[draft.niche] ?? []).some(
+                (x) => x.id === draft.subStyle,
+              )
+                ? draft.subStyle
+                : undefined,
+            categories: draft.categories
+              .map((cat) => cat.trim().slice(0, 40))
+              .filter(Boolean)
+              .slice(0, 4),
             productTitles: draft.products
-              .map((prod) => prod.title.trim())
+              .map((prod) => prod.title.trim().slice(0, 80))
               .filter(Boolean)
               .slice(0, 12),
             variantsOverride: draft.variantsOverride,
+            visitorId: analyzeVisitorId(),
             turnstileToken: token,
             lang: 'ar',
-            customize: true,
           }),
           signal: controller.signal,
         });
-        if (!res.ok) throw new Error(`analyze-niche ${res.status}`);
         const payload = await res.json().catch(() => null);
+        if (!res.ok) {
+          const err = new Error(
+            `analyze-niche ${res.status}`,
+          ) as Error & { status?: number; messageAr?: string };
+          err.status = res.status;
+          if (
+            payload &&
+            typeof payload === 'object' &&
+            typeof (payload as Record<string, unknown>).messageAr ===
+              'string'
+          ) {
+            err.messageAr = (payload as Record<string, unknown>)
+              .messageAr as string;
+          }
+          throw err;
+        }
         const engine = await import('../../utils/nicheMediaEngine');
         const parsed = parseNicheAnalysis(
           engine,
@@ -1261,17 +1314,44 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
               plan: parsed.plan,
               niche: parsed.niche,
               subStyle: parsed.subStyle,
-              usedToken: token ?? null,
+              usedToken: token,
               isCurrent,
             });
           }
         }
-      } catch {
+      } catch (err) {
         // Cancelled by clear/pause/unmount: stay silent — falling
         // back to local here would resurrect the cleared draft.
         if (!isCurrent()) return;
-        // Endpoint down / captcha rejected / 15s abort: the local
-        // classifier always answers, so analysis never dead-ends.
+        // Captcha rejected (403): fail closed with the exact retry
+        // prompt, no local-fallback bypass of the security check.
+        // The finally below resets the widget, minting a fresh
+        // single-use token for the retry.
+        const status =
+          err instanceof Error
+            ? (err as Error & { status?: number }).status
+            : undefined;
+        const serverMessageAr =
+          err instanceof Error
+            ? (err as Error & { messageAr?: string }).messageAr
+            : undefined;
+        if (status === 403 || (err instanceof Error && / 403$/.test(err.message))) {
+          setNicheStatus(bt(TURNSTILE_FAILED_AR));
+          return;
+        }
+        // Validation (400) / rate limit (429) are deterministic:
+        // show the server's Arabic guidance and stop — a silent
+        // local fallback would hide the limit and the fix.
+        if (status === 400 || status === 429) {
+          setNicheStatus(
+            serverMessageAr
+              ? bt(serverMessageAr)
+              : bt('طلبات تحليل كتير في وقت قصير — استنى شوية وحاول تاني.'),
+          );
+          return;
+        }
+        // Endpoint down / 15s abort: local classifier answers
+        // (no protected endpoint call is made or retried).
         const local = await localAnalysis();
         if (isCurrent()) applyNicheAnalysis(local);
       } finally {
@@ -1291,7 +1371,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
   const handleProductFiles = async (files: File[]) => {
     const capacity = MAX_PRODUCTS - draft.products.length;
     if (capacity <= 0) {
-      setSlotError('product-strip', `وصلت للحد الأقصى ${MAX_PRODUCTS} منتج.`);
+      setSlotError('product-strip', bt('وصلت للحد الأقصى {count} منتج.', { count: MAX_PRODUCTS }));
       return;
     }
     const taken = files.slice(0, capacity);
@@ -1300,7 +1380,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       const generic = /^(img|dsc|photo|image|screenshot|whatsapp|pxl|mvimg)\b/i.test(cleaned) || /^\d+$/.test(cleaned);
       return {
         id: newProductId(),
-        title: !generic && cleaned ? cleaned.slice(0, 60) : `منتج ${draft.products.length + i + 1}`,
+        title: !generic && cleaned ? cleaned.slice(0, 60) : bt('منتج {n}', { n: draft.products.length + i + 1 }),
         price: 0,
         category: draft.categories[0] ?? '',
         description: '',
@@ -1310,7 +1390,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
     setBusySlot('product-strip');
     setSlotError(
       'product-strip',
-      files.length > capacity ? `أخدنا أول ${capacity} صور بس — ده الحد الأقصى المتاح.` : null,
+      files.length > capacity ? bt('أخدنا أول {count} صور بس — ده الحد الأقصى المتاح.', { count: capacity }) : null,
     );
     let failed = 0;
     for (let i = 0; i < rows.length; i += 1) {
@@ -1321,7 +1401,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       }
     }
     if (failed > 0) {
-      setSlotError('product-strip', `${failed} صورة معرفناش نرفعها — جرّب ترفعها لوحدها من صف المنتج.`);
+      setSlotError('product-strip', bt('{count} صورة معرفناش نرفعها — جرّب ترفعها لوحدها من صف المنتج.', { count: failed }));
     }
     setBusySlot(null);
   };
@@ -1330,11 +1410,11 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
     const value = categoryInput.trim();
     if (!value) return;
     if (draft.categories.length >= MAX_CATEGORIES) {
-      setSlotError('categories', `الحد الأقصى ${MAX_CATEGORIES} تصنيفات.`);
+      setSlotError('categories', bt('الحد الأقصى {count} تصنيفات.', { count: MAX_CATEGORIES }));
       return;
     }
     if (draft.categories.includes(value)) {
-      setSlotError('categories', 'التصنيف ده مضاف بالفعل.');
+      setSlotError('categories', bt('التصنيف ده مضاف بالفعل.'));
       return;
     }
     setSlotError('categories', null);
@@ -1370,11 +1450,19 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
     ] as const;
     const nextErrors: Record<string, string> = {};
     for (const [field, result] of socialChecks) {
-      if (result.errorAr) nextErrors[field] = result.errorAr;
+      if (result.errorAr) {
+        // Context returns Arabic errorAr; in EN rebuild the same
+        // sentence from the network/domain it names.
+        const m = /الرابط ده مش رابط (.+?) — حط رابط (\S+) أو/.exec(result.errorAr);
+        nextErrors[field] =
+          bpLang === 'en' && m
+            ? `That link is not a ${m[1]} link — enter a ${m[2]} link or just the account name (e.g. @yourstore).`
+            : result.errorAr;
+      }
     }
     const email = draft.contactEmail.trim();
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      nextErrors.contactEmail = 'الإيميل ده شكله مش مظبوط — راجعه وحاول تاني.';
+      nextErrors.contactEmail = bt('الإيميل ده شكله مش مظبوط — راجعه وحاول تاني.');
     }
     if (Object.keys(nextErrors).length > 0) {
       setErrors((prev) => ({ ...prev, ...nextErrors }));
@@ -1491,7 +1579,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       setApplyStep(null);
       setErrors((prev) => ({
         ...prev,
-        form: 'البيانات اتغيّرت أو اتبدّل الحساب — راجع البيانات قبل التطبيق.',
+        form: bt('البيانات اتغيّرت أو اتبدّل الحساب — راجع البيانات قبل التطبيق.'),
       }));
       return;
     }
@@ -1500,7 +1588,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
     if (paused) setPaused(false);
     onApplied?.(
       mediaFeedback
-        ? `تم تطبيق بيانات متجرك على الـ${templateCount} قالب. ${mediaFeedback}`
+        ? bt('تم تطبيق بيانات متجرك على الـ{count} قالب. {media}', { count: templateCount, media: mediaFeedback })
         : undefined,
     );
     onClose();
@@ -1561,7 +1649,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
         {title}
         {derived && previewUrl && (
           <span className="ms-2 rounded-full bg-[#F97316]/15 px-2 py-0.5 text-xs font-bold text-[#9A3412] dark:text-[#FDBA74]">
-            صورة مقترحة حسب المجال
+            {bt('صورة مقترحة حسب المجال')}
           </span>
         )}
       </span>
@@ -1573,7 +1661,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
         busy={busySlot === kind}
         hint={
           derived && previewUrl
-            ? 'دي صورة مقترحة حسب مجال نشاطك، مش من رفعك — ارفع صورتك أو أوقف الصور المقترحة.'
+            ? bt('دي صورة مقترحة حسب مجال نشاطك، مش من رفعك — ارفع صورتك أو أوقف الصور المقترحة.')
             : hint
         }
         error={errors[kind] ?? null}
@@ -1588,8 +1676,8 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
               : () => void handleImage(kind, null)
             : undefined
         }
-        changeLabel="تغيير"
-        removeLabel={derived ? 'إيقاف المقترحة' : 'حذف'}
+        changeLabel={bt('تغيير')}
+        removeLabel={derived ? bt('إيقاف المقترحة') : bt('حذف')}
       />
     </div>
   );
@@ -1626,23 +1714,22 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
 
   return (
     <AccessibleModal
-      label="جرّب بيانات متجرك على كل القوالب"
+      label={bt('جرّب بيانات متجرك على كل القوالب')}
       onClose={onClose}
-      dir="rtl"
+      dir={bpDir}
       className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 backdrop-blur-[2px] sm:items-center sm:p-4"
       panelClassName="flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-white text-[#141517] shadow-2xl dark:bg-[#141517] dark:text-white sm:max-w-[680px] sm:rounded-3xl"
     >
       {/* Header */}
       <div className="flex shrink-0 items-start gap-3 px-5 pb-3 pt-5 sm:px-6">
         <div className="min-w-0 flex-1">
-          <h2 className="text-xl font-black leading-7">جرّب بيانات متجرك على كل القوالب</h2>
+          <h2 className="text-xl font-black leading-7">{bt('جرّب بيانات متجرك على كل القوالب')}</h2>
           <p className="mt-1 text-sm leading-6 text-[#5A5E68] dark:text-white/60">
-            كل الحقول اختيارية — املأ اللي تحب تشوفه بس، والباقي يفضل زي ما هو في كل قالب من الـ
-            {templateCount} قالب.
+            {bt('كل الحقول اختيارية — املأ اللي تحب تشوفه بس، والباقي يفضل زي ما هو في كل قالب من الـ{count} قالب.', { count: templateCount })}
           </p>
           {paused && (
             <p className="mt-2 rounded-xl bg-amber-500/15 px-3 py-2 text-sm font-bold leading-6 text-amber-700 dark:text-amber-300">
-              المعاينة متوقفة مؤقتًا دلوقتي — أول ما تضغط «تطبيق» هتشتغل وتظهر على القوالب.
+              {bt('المعاينة متوقفة مؤقتًا دلوقتي — أول ما تضغط «تطبيق» هتشتغل وتظهر على القوالب.')}
             </p>
           )}
           {errors.form && (
@@ -1654,7 +1741,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
         <button
           type="button"
           onClick={onClose}
-          aria-label="إغلاق"
+          aria-label={bt('إغلاق')}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-black/10 text-[#141517] transition hover:border-[#F97316] hover:text-[#F97316] dark:border-white/15 dark:text-white"
         >
           <X size={20} aria-hidden />
@@ -1664,7 +1751,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       {/* Tabs */}
       <div
         role="tablist"
-        aria-label="أقسام بيانات المتجر"
+        aria-label={bt('أقسام بيانات المتجر')}
         className="flex shrink-0 gap-1.5 overflow-x-auto px-5 pb-3 sm:px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {TABS.map((item) => {
@@ -1683,7 +1770,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
               }`}
             >
               {item.icon}
-              {item.label}
+              {bt(item.label)}
             </button>
           );
         })}
@@ -1699,7 +1786,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
           <div role="tabpanel" className="space-y-5">
             {/* Module 3 — niche */}
             <fieldset>
-              <legend className={labelClass}>مجال نشاطك</legend>
+              <legend className={labelClass}>{bt('مجال نشاطك')}</legend>
               <div className="grid grid-cols-3 gap-2">
                 {NICHES.map((niche) => {
                   const selected = draft.niche === niche.id;
@@ -1729,8 +1816,8 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                           selected
                             ? null
                             : draft.nicheMatchImages
-                              ? `اخترت مجال ${niche.label} — الصور هتتوحد حسب مجالك على كل القوالب.`
-                              : `اخترت مجال ${niche.label} — وتوحيد الصور متوقف زي ما اخترت.`,
+                              ? bt('اخترت مجال {label} — الصور هتتوحد حسب مجالك على كل القوالب.', { label: bt(niche.label) })
+                              : bt('اخترت مجال {label} — وتوحيد الصور متوقف زي ما اخترت.', { label: bt(niche.label) }),
                         );
                       }}
                       className={`flex min-h-11 items-center justify-center rounded-full border px-2 py-2 text-center text-[13px] font-bold leading-5 transition ${
@@ -1739,14 +1826,14 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                           : 'border-black/12 hover:border-[#F97316]/70 dark:border-white/15'
                       }`}
                     >
-                      {niche.label}
+                      {bt(niche.label)}
                     </button>
                   );
                 })}
               </div>
               {draft.niche && (NICHE_SUBSTYLES[draft.niche] ?? []).length > 0 && (
                 <div className="mt-3">
-                  <span className="mb-1.5 block text-sm font-bold">الستايل الأقرب لنشاطك</span>
+                  <span className="mb-1.5 block text-sm font-bold">{bt('الستايل الأقرب لنشاطك')}</span>
                   <div className="flex flex-wrap gap-2">
                     {NICHE_SUBSTYLES[draft.niche].map((sub) => {
                       const selected = draft.subStyle === sub.id;
@@ -1771,7 +1858,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                               : 'border-black/12 hover:border-[#F97316]/70 dark:border-white/15'
                           }`}
                         >
-                          {sub.label}
+                          {bt(sub.label)}
                         </button>
                       );
                     })}
@@ -1780,33 +1867,34 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
               )}
               <div className="mt-4">
                 <label htmlFor={`${uid}-nicheBrief`} className={labelClass}>
-                  احكيلنا عن نشاطك في سطر
+                  {bt('احكيلنا عن نشاطك في سطر')}
                 </label>
                 <input
                   id={`${uid}-nicheBrief`}
                   className={inputClass}
                   value={draft.nicheBrief}
-                  maxLength={300}
+                  maxLength={280}
                   onChange={(e) => set('nicheBrief', e.target.value)}
-                  placeholder="مثال: ببيع ملابس شبابي ستريت وير أونلاين"
+                  placeholder={bt('مثال: ببيع ملابس شبابي ستريت وير أونلاين')}
                 />
                 <p className={hintClass}>
-                  وصفك هو الأساس في التحليل — لو كتبت وصف مختلف عن المجال اللي اخترته، هنمشي ورا وصفك ونسمّي مجالك المخصص منه.
+                  {bt('وصفك هو الأساس في التحليل — لو كتبت وصف مختلف عن المجال اللي اخترته، هنمشي ورا وصفك ونسمّي مجالك المخصص منه.')}
                 </p>
               </div>
               <TurnstileWidget
                 action={BRAND_PREVIEW_AI_ACTION}
                 onToken={(token) => {
                   turnstileTokenRef.current = token;
+                  setTurnstileReady(Boolean(token));
                 }}
                 resetRef={turnstileResetRef}
                 theme="auto"
-                language="ar"
+                language={bpLang}
                 className="mt-3 flex justify-center empty:mt-0"
               />
               <button
                 type="button"
-                disabled={analyzing || (!draft.nicheBrief.trim() && !draft.storeName.trim() && !draft.niche)}
+                disabled={analyzing || (!draft.nicheBrief.trim() && !draft.storeName.trim() && !draft.niche) || (Boolean(draft.nicheBrief.trim() || draft.storeName.trim()) && !turnstileReady)}
                 onClick={() => void analyzeNiche()}
                 className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#C2410C] px-5 text-base font-bold text-white transition enabled:hover:bg-[#9A3412] disabled:opacity-40"
               >
@@ -1815,13 +1903,13 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                 ) : (
                   <Sparkles size={19} aria-hidden />
                 )}
-                {analyzing ? 'جارٍ تحليل نشاطك…' : 'تحليل نشاطي بالذكاء الاصطناعي وتكملة القوالب'}
+                {analyzing ? bt('جارٍ تحليل نشاطك…') : bt('تحليل نشاطي بالذكاء الاصطناعي وتكملة القوالب')}
               </button>
               {analyzing && (
                 <div
                   role="status"
                   aria-live="polite"
-                  aria-label="خطوات تحليل النشاط"
+                  aria-label={bt('خطوات تحليل النشاط')}
                   className="mt-3 rounded-2xl bg-black/[0.03] px-4 py-3 dark:bg-white/5"
                 >
                   <div
@@ -1855,7 +1943,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                         ) : (
                           <span className="inline-block h-4 w-4 rounded-full border border-current opacity-50" aria-hidden />
                         )}
-                        {step}
+                        {bt(step)}
                       </li>
                     ))}
                   </ol>
@@ -1871,23 +1959,23 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                     {draft.plan.customNiche.pillAr}
                   </span>
                   <span className="rounded-full bg-[#F97316]/15 px-3 py-1 text-[#9A3412] dark:text-[#FDBA74]">
-                    هيتطبق على {templateCount} قالب
+                    {bt('هيتطبق على {count} قالب', { count: templateCount })}
                   </span>
                   <span className="rounded-full bg-black/[0.05] px-3 py-1 dark:bg-white/10">
-                    {draft.plan.specialTemplatePlans.length} قوالب خاصة
+                    {bt('{count} قوالب خاصة', { count: draft.plan.specialTemplatePlans.length })}
                   </span>
                   <span className="rounded-full bg-black/[0.05] px-3 py-1 dark:bg-white/10">
-                    {draft.plan.archetypeCopyVariants.length} نسخة عائلات
+                    {bt('{count} نسخة عائلات', { count: draft.plan.archetypeCopyVariants.length })}
                   </span>
                   <span className="rounded-full bg-black/[0.05] px-3 py-1 dark:bg-white/10">
-                    {draft.plan.products.length} منتج
+                    {bt('{count} منتج', { count: draft.plan.products.length })}
                   </span>
                   <span className="rounded-full bg-black/[0.05] px-3 py-1 dark:bg-white/10">
-                    {draft.plan.imageSearchQueries.length} بحث صور لمجالك
+                    {bt('{count} بحث صور لمجالك', { count: draft.plan.imageSearchQueries.length })}
                   </span>
                   <span className="rounded-full bg-black/[0.05] px-3 py-1 dark:bg-white/10">
-                    المقاسات والألوان {effectiveVariants.enabled ? 'شغالة' : 'متوقفة'}
-                    {draft.variantsOverride === null ? ' (تلقائي)' : ' (يدوي)'}
+                    {bt('المقاسات والألوان {state}', { state: bt(effectiveVariants.enabled ? 'شغالة' : 'متوقفة') })}
+                    {draft.variantsOverride === null ? bt(' (تلقائي)') : bt(' (يدوي)')}
                   </span>
                 </p>
               )}
@@ -1899,7 +1987,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                 >
                   {mediaStatus}
                   {draft.customMediaImages?.length
-                    ? ` (${draft.customMediaImages.length} صورة جاهزة للتوزيع على القوالب)`
+                    ? bt(' ({count} صورة جاهزة للتوزيع على القوالب)', { count: draft.customMediaImages.length })
                     : ''}
                 </p>
               )}
@@ -1912,9 +2000,9 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                   {nicheStatus}
                   {draft.niche && (
                     <>
-                      {' '}المجال الحالي: {nicheLabel(draft.niche)}
-                      {draft.subStyle ? ` — ${subStyleLabel(draft.niche, draft.subStyle)}` : ''}
-                      {draft.nicheMatchImages ? '، وتوحيد الصور شغال.' : '، وتوحيد الصور متوقف.'}
+                      {' '}{bt('المجال الحالي: {label}', { label: bt(nicheLabel(draft.niche)) })}
+                      {draft.subStyle ? ` — ${bt(subStyleLabel(draft.niche, draft.subStyle))}` : ''}
+                      {draft.nicheMatchImages ? bt('، وتوحيد الصور شغال.') : bt('، وتوحيد الصور متوقف.')}
                     </>
                   )}
                 </p>
@@ -1927,7 +2015,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                     aria-hidden
                   />
                   <span className="text-sm font-bold">
-                    هل تريد تطبيق اللون المقترح؟{' '}
+                    {bt('هل تريد تطبيق اللون المقترح؟')}{' '}
                     <bdi dir="ltr" className="font-semibold text-[#5A5E68] dark:text-white/60">
                       {suggestedAccent.toUpperCase()}
                     </bdi>
@@ -1941,28 +2029,28 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                       }}
                       className="inline-flex min-h-11 items-center rounded-full bg-[#C2410C] px-4 text-sm font-bold text-white transition hover:bg-[#9A3412]"
                     >
-                      تطبيق اللون
+                      {bt('تطبيق اللون')}
                     </button>
                     <button
                       type="button"
                       onClick={() => setSuggestedAccent(null)}
                       className="inline-flex min-h-11 items-center rounded-full border border-black/15 px-4 text-sm font-bold transition hover:border-black/30 dark:border-white/20"
                     >
-                      تجاهل
+                      {bt('تجاهل')}
                     </button>
                   </span>
                 </div>
               )}
               <div className="mt-3 space-y-2">
                 {renderToggle(
-                  'توحيد صور كل القوالب حسب مجالي',
-                  'صور القوالب التجريبية هتتبدل بصور من نفس مجال نشاطك.',
+                  bt('توحيد صور كل القوالب حسب مجالي'),
+                  bt('صور القوالب التجريبية هتتبدل بصور من نفس مجال نشاطك.'),
                   draft.nicheMatchImages,
                   () => set('nicheMatchImages', !draft.nicheMatchImages),
                 )}
                 {renderToggle(
-                  'استكمال العناوين والمنتجات الفاضية ذكياً',
-                  'هنكمّل الحقول الفاضية بس، من غير ما نغيّر اللي كتبته. إيقافه بيمسح الاقتراحات اللي لسه ما عدّلتهاش.',
+                  bt('استكمال العناوين والمنتجات الفاضية ذكياً'),
+                  bt('هنكمّل الحقول الفاضية بس، من غير ما نغيّر اللي كتبته. إيقافه بيمسح الاقتراحات اللي لسه ما عدّلتهاش.'),
                   draft.smartComplete,
                   () =>
                     draft.smartComplete
@@ -1970,8 +2058,8 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                       : set('smartComplete', true),
                 )}
                 {renderToggle(
-                  'المقاسات والألوان (المتغيرات)',
-                  `${effectiveVariants.reasonAr}${draft.variantsOverride === null ? ' الوضع الحالي: تلقائي.' : ' الوضع الحالي: يدوي.'}`,
+                  bt('المقاسات والألوان (المتغيرات)'),
+                  `${bt(effectiveVariants.reasonAr)}${draft.variantsOverride === null ? bt(' الوضع الحالي: تلقائي.') : bt(' الوضع الحالي: يدوي.')}`,
                   effectiveVariants.enabled,
                   () => set('variantsOverride', !effectiveVariants.enabled),
                 )}
@@ -1981,62 +2069,62 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                     onClick={() => set('variantsOverride', null)}
                     className="inline-flex min-h-11 items-center rounded-full border border-black/15 px-4 text-sm font-bold transition hover:border-[#F97316] dark:border-white/20"
                   >
-                    رجوع للوضع التلقائي للمقاسات والألوان
+                    {bt('رجوع للوضع التلقائي للمقاسات والألوان')}
                   </button>
                 )}
               </div>
             </fieldset>
             <div>
               <label htmlFor={`${uid}-storeName`} className={labelClass}>
-                اسم المتجر
+                {bt('اسم المتجر')}
               </label>
               <input
                 id={`${uid}-storeName`}
                 className={inputClass}
                 value={draft.storeName}
                 onChange={(e) => set('storeName', e.target.value)}
-                placeholder="مثال: نبتة"
+                placeholder={bt('مثال: نبتة')}
                 autoComplete="organization"
               />
             </div>
             <div>
               <label htmlFor={`${uid}-heroTitle`} className={labelClass}>
-                العنوان الرئيسي
+                {bt('العنوان الرئيسي')}
               </label>
               <input
                 id={`${uid}-heroTitle`}
                 className={inputClass}
                 value={draft.heroTitle}
                 onChange={(e) => set('heroTitle', e.target.value)}
-                placeholder="مثال: ستايلك يبدأ من هنا"
+                placeholder={bt('مثال: ستايلك يبدأ من هنا')}
               />
-              <p className={hintClass}>بيظهر في أول قسم في كل قالب بدل العنوان التجريبي.</p>
+              <p className={hintClass}>{bt('بيظهر في أول قسم في كل قالب بدل العنوان التجريبي.')}</p>
             </div>
             <div>
               <label htmlFor={`${uid}-description`} className={labelClass}>
-                وصف المتجر
+                {bt('وصف المتجر')}
               </label>
               <textarea
                 id={`${uid}-description`}
                 className={`${inputClass} min-h-24 resize-y`}
                 value={draft.description}
                 onChange={(e) => set('description', e.target.value)}
-                placeholder="سطرين عن متجرك ومنتجاتك…"
+                placeholder={bt('سطرين عن متجرك ومنتجاتك…')}
                 rows={3}
               />
             </div>
 
             {renderImageCard(
               'logo',
-              'شعار المتجر (اللوجو)',
-              'يفضّل صورة مربعة بخلفية شفافة أو بيضاء.',
+              bt('شعار المتجر (اللوجو)'),
+              bt('يفضّل صورة مربعة بخلفية شفافة أو بيضاء.'),
               urls?.logo,
               'aspect-[16/7] sm:aspect-[16/5]',
             )}
             <div className="mt-3">
               {renderToggle(
-                'إظهار اسم المتجر جنب اللوجو',
-                'اقفلها لو اللوجو فيه اسم المتجر أصلاً — هيظهر اللوجو لوحده في الهيدر والفوتر وكل القوالب.',
+                bt('إظهار اسم المتجر جنب اللوجو'),
+                bt('اقفلها لو اللوجو فيه اسم المتجر أصلاً — هيظهر اللوجو لوحده في الهيدر والفوتر وكل القوالب.'),
                 draft.showStoreNameWithLogo,
                 () => set('showStoreNameWithLogo', !draft.showStoreNameWithLogo),
               )}
@@ -2044,7 +2132,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
 
             {/* Accent */}
             <fieldset>
-              <legend className={labelClass}>لون البراند الأساسي</legend>
+              <legend className={labelClass}>{bt('لون البراند الأساسي')}</legend>
               <div className="space-y-3">
                 <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-base font-semibold">
                   <input
@@ -2054,7 +2142,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                     onChange={() => set('accentColor', null)}
                     className="h-5 w-5 accent-[#F97316]"
                   />
-                  الإبقاء على لون كل قالب الأصلي
+                  {bt('الإبقاء على لون كل قالب الأصلي')}
                 </label>
                 <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-base font-semibold">
                   <input
@@ -2064,7 +2152,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                     onChange={() => set('accentColor', draft.accentColor ?? '#F97316')}
                     className="h-5 w-5 accent-[#F97316]"
                   />
-                  لون مخصص لبراندي
+                  {bt('لون مخصص لبراندي')}
                 </label>
                 {draft.accentColor !== null && (
                   <div className="flex flex-wrap items-center gap-2 ps-8">
@@ -2072,7 +2160,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                       <button
                         key={color}
                         type="button"
-                        aria-label={`اختيار اللون ${color}`}
+                        aria-label={bt('اختيار اللون {color}', { color })}
                         aria-pressed={draft.accentColor === color}
                         onClick={() => set('accentColor', color)}
                         className={`flex h-11 w-11 items-center justify-center rounded-full border-2 transition ${
@@ -2088,10 +2176,10 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                       </button>
                     ))}
                     <label className="inline-flex min-h-11 items-center gap-2 rounded-full border border-black/15 px-3 text-sm font-bold dark:border-white/20">
-                      لون آخر
+                      {bt('لون آخر')}
                       <input
                         type="color"
-                        aria-label="اختيار لون مخصص"
+                        aria-label={bt('اختيار لون مخصص')}
                         value={draft.accentColor}
                         onChange={(e) => set('accentColor', e.target.value)}
                         className="h-8 w-10 cursor-pointer rounded border-0 bg-transparent p-0"
@@ -2107,7 +2195,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
 
             {/* Font */}
             <fieldset>
-              <legend className={labelClass}>خط المتجر</legend>
+              <legend className={labelClass}>{bt('خط المتجر')}</legend>
               <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-base font-semibold">
                 <input
                   type="radio"
@@ -2116,7 +2204,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                   onChange={() => set('fontFamily', null)}
                   className="h-5 w-5 accent-[#F97316]"
                 />
-                الإبقاء على خط كل قالب الأصلي
+                {bt('الإبقاء على خط كل قالب الأصلي')}
               </label>
               <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {ARABIC_FONTS.map((font) => {
@@ -2134,7 +2222,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                       }`}
                     >
                       <span className="text-lg leading-6" style={{ fontFamily: font.family }}>
-                        متجرك
+                        {bt('متجرك')}
                       </span>
                       <span dir="ltr" className="text-xs font-semibold text-[#5A5E68] dark:text-white/55">
                         {font.name}
@@ -2151,23 +2239,22 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
           <div role="tabpanel" className="space-y-6">
             {renderImageCard(
               'hero',
-              'الصورة الرئيسية (الهيرو)',
-              'أول صورة كبيرة في القالب. يفضّل صورة عريضة بجودة عالية.',
+              bt('الصورة الرئيسية (الهيرو)'),
+              bt('أول صورة كبيرة في القالب. يفضّل صورة عريضة بجودة عالية.'),
               urls?.hero,
               'aspect-video',
               !data.heroImageId,
             )}
             {renderImageCard(
               'secondary',
-              'صورة ثانوية',
-              'بتظهر في أقسام تانية من القالب زي «عن المتجر» أو العروض.',
+              bt('صورة ثانوية'),
+              bt('بتظهر في أقسام تانية من القالب زي «عن المتجر» أو العروض.'),
               urls?.secondary,
               'aspect-video',
               !data.secondaryImageId,
             )}
             <p className="rounded-2xl bg-black/[0.03] px-4 py-3 text-sm leading-6 text-[#5A5E68] dark:bg-white/5 dark:text-white/60">
-              الصور بتتطبق فورًا على القوالب وانت بترفعها، و«استرجاع الأصلية» بيرجّع صورة كل قالب
-              زي ما كانت.
+              {bt('الصور بتتطبق فورًا على القوالب وانت بترفعها، و«استرجاع الأصلية» بيرجّع صورة كل قالب زي ما كانت.')}
             </p>
           </div>
         )}
@@ -2177,7 +2264,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
             {/* Categories */}
             <div>
               <span className={labelClass}>
-                تصنيفات متجرك{' '}
+                {bt('تصنيفات متجرك')}{' '}
                 <span className="font-semibold text-[#5A5E68] dark:text-white/55">
                   ({draft.categories.length}/{MAX_CATEGORIES})
                 </span>
@@ -2192,7 +2279,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                       {category}
                       <button
                         type="button"
-                        aria-label={`حذف تصنيف ${category}`}
+                        aria-label={bt('حذف تصنيف {category}', { category })}
                         onClick={() =>
                           set(
                             'categories',
@@ -2219,8 +2306,8 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                       addCategory();
                     }
                   }}
-                  placeholder="اكتب تصنيف واضغط Enter"
-                  aria-label="إضافة تصنيف"
+                  placeholder={bt('اكتب تصنيف واضغط Enter')}
+                  aria-label={bt('إضافة تصنيف')}
                   disabled={draft.categories.length >= MAX_CATEGORIES}
                 />
                 <button
@@ -2230,7 +2317,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                   className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-[#C2410C] px-4 text-sm font-bold text-white transition enabled:hover:bg-[#9A3412] disabled:opacity-40"
                 >
                   <Plus size={16} aria-hidden />
-                  إضافة
+                  {bt('إضافة')}
                 </button>
               </div>
               {errors.categories && (
@@ -2240,18 +2327,18 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
               )}
               <div className="mt-3 flex items-center justify-between gap-3 rounded-2xl bg-black/[0.03] px-4 py-3 dark:bg-white/5">
                 <div>
-                  <p className="text-sm font-bold">دمج مع تصنيفات القالب</p>
+                  <p className="text-sm font-bold">{bt('دمج مع تصنيفات القالب')}</p>
                   <p className="mt-0.5 text-xs leading-5 text-[#5A5E68] dark:text-white/55">
                     {draft.mergeCategories
-                      ? 'تصنيفاتك هتتضاف جنب تصنيفات كل قالب.'
-                      : 'تصنيفاتك هتحل محل تصنيفات كل قالب بالكامل.'}
+                      ? bt('تصنيفاتك هتتضاف جنب تصنيفات كل قالب.')
+                      : bt('تصنيفاتك هتحل محل تصنيفات كل قالب بالكامل.')}
                   </p>
                 </div>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={draft.mergeCategories}
-                  aria-label="دمج مع تصنيفات القالب"
+                  aria-label={bt('دمج مع تصنيفات القالب')}
                   onClick={() => set('mergeCategories', !draft.mergeCategories)}
                   className={`relative h-8 w-14 shrink-0 rounded-full transition ${
                     draft.mergeCategories ? 'bg-[#C2410C]' : 'bg-black/20 dark:bg-white/25'
@@ -2267,7 +2354,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
 
             {/* Product merge mode */}
             <fieldset>
-              <legend className={labelClass}>منتجاتك تظهر إزاي في القوالب؟</legend>
+              <legend className={labelClass}>{bt('منتجاتك تظهر إزاي في القوالب؟')}</legend>
               <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-base font-semibold">
                 <input
                   type="radio"
@@ -2276,7 +2363,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                   onChange={() => set('productMergeMode', 'prepend')}
                   className="h-5 w-5 accent-[#F97316]"
                 />
-                منتجاتي الأول، ومنتجات القالب التجريبية تكمّل الشكل
+                {bt('منتجاتي الأول، ومنتجات القالب التجريبية تكمّل الشكل')}
               </label>
               <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-base font-semibold">
                 <input
@@ -2286,23 +2373,23 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                   onChange={() => set('productMergeMode', 'only_mine')}
                   className="h-5 w-5 accent-[#F97316]"
                 />
-                منتجاتي بس، من غير منتجات القالب التجريبية
+                {bt('منتجاتي بس، من غير منتجات القالب التجريبية')}
               </label>
             </fieldset>
 
             {/* Multi-file product drop strip */}
             <div>
-              <span className={labelClass}>صور منتجات دفعة واحدة</span>
+              <span className={labelClass}>{bt('صور منتجات دفعة واحدة')}</span>
               <DragDropImageZone
         maxBytes={MAX_IMAGE_BYTES}
-                label="اسحب عدة صور منتجات دفعة واحدة"
+                label={bt('اسحب عدة صور منتجات دفعة واحدة')}
                 multiple
                 maxFiles={Math.max(0, MAX_PRODUCTS - draft.products.length)}
                 aspectClass="aspect-[16/6] sm:aspect-[16/4]"
                 busy={busySlot === 'product-strip'}
                 disabled={draft.products.length >= MAX_PRODUCTS}
-                emptyLabel="اسحب عدة صور منتجات دفعة واحدة"
-                hint="اسحب من 3 لـ 6 صور مرة واحدة وهنعمل لكل صورة صف منتج — عدّل الاسم والسعر بعدها."
+                emptyLabel={bt('اسحب عدة صور منتجات دفعة واحدة')}
+                hint={bt('اسحب من 3 لـ 6 صور مرة واحدة وهنعمل لكل صورة صف منتج — عدّل الاسم والسعر بعدها.')}
                 error={errors['product-strip'] ?? null}
                 onError={(msg) => setSlotError('product-strip', msg)}
                 pasteActive={pasteSlot === 'product-strip'}
@@ -2314,7 +2401,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
             {/* Products */}
             <div>
               <span className={labelClass}>
-                منتجاتك{' '}
+                {bt('منتجاتك')}{' '}
                 <span className="font-semibold text-[#5A5E68] dark:text-white/55">
                   ({draft.products.length}/{MAX_PRODUCTS})
                 </span>
@@ -2339,11 +2426,11 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                           <DragDropImageZone
         maxBytes={MAX_IMAGE_BYTES}
                             compact
-                            label={`صورة منتج ${index + 1}`}
+                            label={bt('صورة منتج {n}', { n: index + 1 })}
                             previewUrl={thumb}
                             aspectClass="aspect-square"
                             busy={busySlot === slot}
-                            emptyLabel="اسحب أو اضغط"
+                            emptyLabel={bt('اسحب أو اضغط')}
                             pasteActive={pasteSlot === slot}
                             onActivate={() => setPasteSlot(slot)}
                             onFile={(file) => void handleProductImage(product.id, file)}
@@ -2354,12 +2441,12 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                                   : () => void handleProductImage(product.id, null)
                                 : undefined
                             }
-                            changeLabel="تغيير"
-                            removeLabel={derivedThumb ? 'إيقاف المقترحة' : 'حذف'}
+                            changeLabel={bt('تغيير')}
+                            removeLabel={derivedThumb ? bt('إيقاف المقترحة') : bt('حذف')}
                           />
                           {derivedThumb && (
                             <p className="mt-1 text-center text-[11px] font-bold leading-4 text-[#9A3412] dark:text-[#FDBA74]">
-                              صورة مقترحة حسب المجال
+                              {bt('صورة مقترحة حسب المجال')}
                             </p>
                           )}
                         </div>
@@ -2368,8 +2455,8 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                             className={inputClass}
                             value={product.title}
                             onChange={(e) => updateProduct(product.id, { title: e.target.value })}
-                            placeholder={`اسم المنتج ${index + 1}`}
-                            aria-label={`اسم المنتج ${index + 1}`}
+                            placeholder={bt('اسم المنتج {n}', { n: index + 1 })}
+                            aria-label={bt('اسم المنتج {n}', { n: index + 1 })}
                           />
                           <div className="grid grid-cols-2 gap-2">
                             <input
@@ -2380,8 +2467,8 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                                   price: Number(e.target.value.replace(/[^\d.]/g, '')) || 0,
                                 })
                               }
-                              placeholder="السعر"
-                              aria-label={`سعر المنتج ${index + 1}`}
+                              placeholder={bt('السعر')}
+                              aria-label={bt('سعر المنتج {n}', { n: index + 1 })}
                               inputMode="decimal"
                               dir="ltr"
                             />
@@ -2394,8 +2481,8 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                                     Number(e.target.value.replace(/[^\d.]/g, '')) || undefined,
                                 })
                               }
-                              placeholder="السعر قبل الخصم"
-                              aria-label={`السعر قبل الخصم للمنتج ${index + 1}`}
+                              placeholder={bt('السعر قبل الخصم')}
+                              aria-label={bt('السعر قبل الخصم للمنتج {n}', { n: index + 1 })}
                               inputMode="decimal"
                               dir="ltr"
                             />
@@ -2404,8 +2491,8 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                             className={inputClass}
                             value={product.category ?? ''}
                             onChange={(e) => updateProduct(product.id, { category: e.target.value })}
-                            placeholder="التصنيف"
-                            aria-label={`تصنيف المنتج ${index + 1}`}
+                            placeholder={bt('التصنيف')}
+                            aria-label={bt('تصنيف المنتج {n}', { n: index + 1 })}
                             list={`${uid}-category-list`}
                           />
                           <input
@@ -2414,13 +2501,13 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                             onChange={(e) =>
                               updateProduct(product.id, { description: e.target.value })
                             }
-                            placeholder="وصف قصير (اختياري)"
-                            aria-label={`وصف المنتج ${index + 1}`}
+                            placeholder={bt('وصف قصير (اختياري)')}
+                            aria-label={bt('وصف المنتج {n}', { n: index + 1 })}
                           />
                         </div>
                         <button
                           type="button"
-                          aria-label={`حذف المنتج ${index + 1}`}
+                          aria-label={bt('حذف المنتج {n}', { n: index + 1 })}
                           onClick={() => removeProduct(product.id)}
                           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-black/10 text-[#5A5E68] transition hover:border-red-500 hover:text-red-600 dark:border-white/15 dark:text-white/60"
                         >
@@ -2453,13 +2540,13 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                 className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-black/25 text-sm font-bold text-[#141517] transition enabled:hover:border-[#F97316] enabled:hover:text-[#F97316] disabled:opacity-40 dark:border-white/25 dark:text-white"
               >
                 <Plus size={16} aria-hidden />
-                إضافة منتج
-                {draft.products.length >= MAX_PRODUCTS && ` (وصلت للحد الأقصى ${MAX_PRODUCTS})`}
+                {bt('إضافة منتج')}
+                {draft.products.length >= MAX_PRODUCTS && bt(' (وصلت للحد الأقصى {count})', { count: MAX_PRODUCTS })}
               </button>
               <p className={hintClass}>
                 {draft.productMergeMode === 'only_mine'
-                  ? 'القوالب هتعرض منتجاتك بس.'
-                  : 'منتجاتك هتظهر في أول القوالب، وباقي منتجات القالب التجريبية تكمل الشكل.'}
+                  ? bt('القوالب هتعرض منتجاتك بس.')
+                  : bt('منتجاتك هتظهر في أول القوالب، وباقي منتجات القالب التجريبية تكمل الشكل.')}
               </p>
             </div>
           </div>
@@ -2469,7 +2556,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
           <div role="tabpanel" className="space-y-5">
             <div>
               <label htmlFor={`${uid}-whatsapp`} className={labelClass}>
-                رقم واتساب
+                {bt('رقم واتساب')}
               </label>
               <input
                 id={`${uid}-whatsapp`}
@@ -2484,7 +2571,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
               />
               {draft.whatsapp.trim() && (
                 <p className={hintClass}>
-                  الرقم زي ما هيظهر: <bdi>{draft.whatsapp.trim()}</bdi>
+                  {bt('الرقم زي ما هيظهر:')} <bdi>{draft.whatsapp.trim()}</bdi>
                 </p>
               )}
             </div>
@@ -2492,7 +2579,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
               <label htmlFor={`${uid}-contactEmail`} className={labelClass}>
                 <span className="inline-flex items-center gap-1.5">
                   <Mail size={16} aria-hidden />
-                  الإيميل
+                  {bt('الإيميل')}
                 </span>
               </label>
               <input
@@ -2516,7 +2603,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
               <label htmlFor={`${uid}-announcement`} className={labelClass}>
                 <span className="inline-flex items-center gap-1.5">
                   <Megaphone size={16} aria-hidden />
-                  شريط الإعلان
+                  {bt('شريط الإعلان')}
                 </span>
               </label>
               <input
@@ -2524,14 +2611,14 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                 className={inputClass}
                 value={draft.announcement}
                 onChange={(e) => set('announcement', e.target.value)}
-                placeholder="مثال: شحن مجاني داخل القاهرة هذا الأسبوع"
+                placeholder={bt('مثال: شحن مجاني داخل القاهرة هذا الأسبوع')}
               />
             </div>
             <div>
               <label htmlFor={`${uid}-location`} className={labelClass}>
                 <span className="inline-flex items-center gap-1.5">
                   <MapPin size={16} aria-hidden />
-                  العنوان / الموقع
+                  {bt('العنوان / الموقع')}
                 </span>
               </label>
               <input
@@ -2539,7 +2626,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                 className={inputClass}
                 value={draft.location}
                 onChange={(e) => set('location', e.target.value)}
-                placeholder="مثال: مدينة نصر، القاهرة"
+                placeholder={bt('مثال: مدينة نصر، القاهرة')}
                 autoComplete="street-address"
               />
             </div>
@@ -2547,7 +2634,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
               <label htmlFor={`${uid}-hours`} className={labelClass}>
                 <span className="inline-flex items-center gap-1.5">
                   <Clock size={16} aria-hidden />
-                  مواعيد العمل
+                  {bt('مواعيد العمل')}
                 </span>
               </label>
               <input
@@ -2555,14 +2642,14 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                 className={inputClass}
                 value={draft.hours}
                 onChange={(e) => set('hours', e.target.value)}
-                placeholder="مثال: يوميًا من 10 صباحًا لـ 11 مساءً"
+                placeholder={bt('مثال: يوميًا من 10 صباحًا لـ 11 مساءً')}
               />
             </div>
             <div>
               <label htmlFor={`${uid}-instagram`} className={labelClass}>
                 <span className="inline-flex items-center gap-1.5">
                   <AtSign size={16} aria-hidden />
-                  إنستجرام
+                  {bt('إنستجرام')}
                 </span>
               </label>
               <input
@@ -2579,12 +2666,12 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                   {errors.instagram}
                 </p>
               ) : (
-                <p className={hintClass}>اكتب اسم الحساب (@yourstore) أو رابط إنستجرام كامل.</p>
+                <p className={hintClass}>{bt('اكتب اسم الحساب (@yourstore) أو رابط إنستجرام كامل.')}</p>
               )}
             </div>
             <div>
               <label htmlFor={`${uid}-facebook`} className={labelClass}>
-                فيسبوك
+                {bt('فيسبوك')}
               </label>
               <input
                 id={`${uid}-facebook`}
@@ -2600,12 +2687,12 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                   {errors.facebook}
                 </p>
               ) : (
-                <p className={hintClass}>اكتب اسم الصفحة أو رابط فيسبوك كامل.</p>
+                <p className={hintClass}>{bt('اكتب اسم الصفحة أو رابط فيسبوك كامل.')}</p>
               )}
             </div>
             <div>
               <label htmlFor={`${uid}-tiktok`} className={labelClass}>
-                تيك توك
+                {bt('تيك توك')}
               </label>
               <input
                 id={`${uid}-tiktok`}
@@ -2621,7 +2708,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                   {errors.tiktok}
                 </p>
               ) : (
-                <p className={hintClass}>اكتب اسم الحساب (@yourstore) أو رابط تيك توك كامل.</p>
+                <p className={hintClass}>{bt('اكتب اسم الحساب (@yourstore) أو رابط تيك توك كامل.')}</p>
               )}
             </div>
           </div>
@@ -2632,26 +2719,26 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       <div className="shrink-0 border-t border-black/10 bg-white px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 dark:border-white/12 dark:bg-[#141517] sm:px-6">
         <div className="mb-2.5 flex items-center justify-between gap-3">
           <p className="text-sm font-semibold text-[#5A5E68] dark:text-white/60" aria-live="polite">
-            {filledLocal > 0 ? `${filledLocal} عنصر مُدخل` : 'لسه مدخلتش أي بيانات'}
+            {filledLocal > 0 ? bt('{count} عنصر مُدخل', { count: filledLocal }) : bt('لسه مدخلتش أي بيانات')}
           </p>
           {confirmClear ? (
             <span className="inline-flex flex-wrap items-center gap-2">
               <span className="text-sm font-bold text-red-600 dark:text-red-400">
-                هيتمسح {clearCounts.products} منتج و{clearCounts.images} صورة وكل البيانات؟
+                {bt('هيتمسح {products} منتج و{images} صورة وكل البيانات؟', { products: clearCounts.products, images: clearCounts.images })}
               </span>
               <button
                 type="button"
                 onClick={clearEverything}
                 className="inline-flex min-h-11 items-center rounded-full bg-red-600 px-3.5 text-sm font-bold text-white transition hover:bg-red-700"
               >
-                أيوه، مسح الكل
+                {bt('أيوه، مسح الكل')}
               </button>
               <button
                 type="button"
                 onClick={() => setConfirmClear(false)}
                 className="inline-flex min-h-11 items-center rounded-full border border-black/15 px-3.5 text-sm font-bold dark:border-white/20"
               >
-                إلغاء
+                {bt('إلغاء')}
               </button>
             </span>
           ) : (
@@ -2666,7 +2753,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
               className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-bold text-[#5A5E68] transition enabled:hover:text-red-600 disabled:opacity-40 dark:text-white/60"
             >
               <Eraser size={16} aria-hidden />
-              مسح الكل
+              {bt('مسح الكل')}
             </button>
           )}
         </div>
@@ -2677,7 +2764,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
               aria-valuemin={0}
               aria-valuemax={APPLY_STEPS_AR.length}
               aria-valuenow={applyStep + 1}
-              aria-label="خطوات التطبيق على القوالب"
+              aria-label={bt('خطوات التطبيق على القوالب')}
               className="mb-1.5 h-2 overflow-hidden rounded-full bg-black/10 dark:bg-white/15"
             >
               <div
@@ -2686,10 +2773,10 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
               />
             </div>
             <p className="text-sm font-bold leading-6">
-              {APPLY_STEPS_AR[applyStep]}
-              {applyStep === 1 ? ` (${templateCount} قالب)` : ''}…
+              {bt(APPLY_STEPS_AR[applyStep])}
+              {applyStep === 1 ? bt(' ({count} قالب)', { count: templateCount }) : ''}…
               {draft.plan
-                ? ` ${draft.plan.customNiche.pillAr} • ${draft.plan.specialTemplatePlans.length} قوالب خاصة • ${draft.plan.archetypeCopyVariants.length} نسخة عائلات`
+                ? ` ${draft.plan.customNiche.pillAr}${bt(' • {specials} قوالب خاصة • {variants} نسخة عائلات', { specials: draft.plan.specialTemplatePlans.length, variants: draft.plan.archetypeCopyVariants.length })}`
                 : ''}
             </p>
           </div>
@@ -2706,8 +2793,8 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
             <Check size={20} aria-hidden />
           )}
           {applyStep !== null
-            ? `${APPLY_STEPS_AR[applyStep]}…`
-            : `تطبيق على الـ${templateCount} قالب الآن`}
+            ? `${bt(APPLY_STEPS_AR[applyStep])}…`
+            : bt('تطبيق على الـ{count} قالب الآن', { count: templateCount })}
         </button>
       </div>
     </AccessibleModal>

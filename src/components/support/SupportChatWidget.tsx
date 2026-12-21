@@ -2,9 +2,10 @@
 //
 // Launcher: desktop liquid-glass capsule (mascot + emerald online
 // dot + «الدعم» + unread badge) fixed at the inline-end corner
-// beside the dock; mobile mascot orb at bottom-[86px] end-3
-// (Module 2: smaller 52px orb, raised so it clears the template
-// cards' action buttons as well as the thumb dock). Panel is 360x510 (clamped to the
+// beside the dock; mobile 48x48 mascot orb at
+// bottom: calc(env(safe-area-inset-bottom) + 84px), end 14px (L4:
+// above the thumb dock, bounding box never intersects it; routes
+// without the dock use +18px — see ./orbPosition). Panel is 360x510 (clamped to the
 // viewport on phones): greeting, quick chips, identity capture
 // (guest form, or Google auto when signed in), bubbles with the
 // mascot avatar on admin replies, attachment thumbnails/lightbox
@@ -19,6 +20,15 @@ import '../../platform.css';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 const SupportAiSurface = React.lazy(() => import('../ai/AiSurfaces').then((m) => ({ default: m.SupportAiSurface })));
 import { ShieldCheck, Sparkles, X } from 'lucide-react';
+import {
+  SUPPORT_ORB_BOTTOM_WITH_NAV,
+  SUPPORT_ORB_BOTTOM_WITHOUT_NAV,
+  SUPPORT_PANEL_BOTTOM_WITH_NAV,
+  SUPPORT_PANEL_BOTTOM_WITHOUT_NAV,
+  SUPPORT_PANEL_MAX_HEIGHT_WITH_NAV,
+  SUPPORT_PANEL_MAX_HEIGHT_WITHOUT_NAV,
+  useHasBottomNav,
+} from './orbPosition';
 import { startVisibilityPoll } from '../../lib/visibilityPoll';
 import {
   MASCOT_FALLBACK_SRC,
@@ -38,6 +48,7 @@ import {
 } from '../../lib/supportChat';
 import { SupportAttachments } from './SupportAttachments';
 import { ACCOUNT_SWITCHED_EVENT } from '../../lib/userScope';
+import { useLanguage } from '../../i18n';
 import { SupportComposer, type ComposerFile } from './SupportComposer';
 import { formatDateArLatin } from '../../utils/format-numbers';
 import { TurnstileWidget } from '../security/TurnstileWidget';
@@ -86,6 +97,7 @@ export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
   // this widget chunk loads on launcher click and opens straight
   // into the panel (autoOpen). Direct mounts keep the old closed
   // launcher behaviour.
+  const { lang } = useLanguage();
   const [open, setOpen] = useState(autoOpen);
   // Module 1: the orb/panel (z-70/z-80) must never overlap a modal.
   // Any mounted [data-sketch-overlay] (checkout OrderModal — the
@@ -93,6 +105,8 @@ export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
   // state (open panel, draft, thread) is preserved underneath and
   // the widget reappears exactly as it was when the overlay closes.
   const [overlayOpen, setOverlayOpen] = useState(false);
+  // L4: orb/panel clear the thumb dock when present (./orbPosition).
+  const hasBottomNav = useHasBottomNav();
   useEffect(() => {
     const check = () =>
       setOverlayOpen(Boolean(document.querySelector('[data-sketch-overlay]')));
@@ -124,10 +138,15 @@ export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
   const [files, setFiles] = useState<ComposerFile[]>([]);
   // WAVE 3 (SEC10) honeypot: hidden field humans never fill.
   const [honeypot, setHoneypot] = useState('');
-  // Module 1 Turnstile (support_guest_send): guests only; a Google
-  // identity is verified server-side and skips the captcha.
+  // Stage 1 Turnstile (support_guest_send): guests only; a Google
+  // identity is verified server-side and skips the captcha. Uploads
+  // additionally need a fresh support_upload token (all identities).
   const turnstileTokenRef = useRef<string | null>(null);
   const turnstileResetRef = useRef<(() => void) | null>(null);
+  const [turnstileReady, setTurnstileReady] = useState(false);
+  const uploadTurnstileTokenRef = useRef<string | null>(null);
+  const uploadTurnstileResetRef = useRef<(() => void) | null>(null);
+  const [uploadTurnstileReady, setUploadTurnstileReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [typing, setTyping] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -352,6 +371,13 @@ export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
       setError(TURNSTILE_WAIT_AR);
       return false;
     }
+    if (
+      files.length &&
+      turnstileLocalBlock('support_upload', uploadTurnstileTokenRef.current)
+    ) {
+      setError(TURNSTILE_WAIT_AR);
+      return false;
+    }
     setBusy(true);
     setError(null);
     const epoch = epochRef.current;
@@ -365,7 +391,9 @@ export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
             setFiles((prev) =>
               prev.map((f, i) => (i === idx ? { ...f, progress: pct } : f)),
             ),
+          uploadTurnstileTokenRef.current ?? undefined,
         );
+        uploadTurnstileResetRef.current?.();
         attachments = uploaded.map(({ path, name, mime, size }) => ({
           path,
           name,
@@ -411,6 +439,7 @@ export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
       return true;
     } catch (err) {
       turnstileResetRef.current?.();
+      uploadTurnstileResetRef.current?.();
       if (epoch !== epochRef.current) return false;
       setError(err instanceof Error ? err.message : 'الرسالة ما اتبعتتش — حاول تاني.');
       setFiles((prev) => prev.map((f) => ({ ...f, progress: null })));
@@ -431,14 +460,14 @@ export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
           <button
             type="button"
             onClick={openPanel}
-            aria-label="فتح محادثة الدعم"
+            aria-label={lang === 'en' ? 'Open support chat' : 'فتح محادثة الدعم'}
             className="hidden lg:flex fixed bottom-5 end-5 z-[70] items-center gap-2.5 rounded-full border border-white/60 bg-white/65 dark:bg-[#1C1C1C]/70 dark:border-white/15 backdrop-blur-xl backdrop-saturate-150 shadow-[0_12px_36px_rgba(20,21,23,0.22),inset_0_1px_0_rgba(255,255,255,0.7)] ps-1.5 pe-4 py-1.5 hover:scale-[1.03] active:scale-95 transition-transform"
           >
             <span className="relative shrink-0">
               <MascotAvatar size={52} />
               <span className="absolute bottom-0 end-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white" />
             </span>
-            <span className="text-sm font-black text-[#141517] dark:text-white">الدعم</span>
+            <span className="text-sm font-black text-[#141517] dark:text-white">{lang === 'en' ? 'Support' : 'الدعم'}</span>
             {unread > 0 ? (
               <span className="min-w-5 h-5 px-1 rounded-full bg-[#F97316] text-[#141517] text-[11px] font-black flex items-center justify-center">
                 {unread > 9 ? '9+' : unread}
@@ -450,12 +479,17 @@ export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
           <button
             type="button"
             onClick={openPanel}
-            aria-label="فتح محادثة الدعم"
+            aria-label={lang === 'en' ? 'Open support chat' : 'فتح محادثة الدعم'}
             data-support-orb
-            className="lg:hidden fixed bottom-[86px] end-3 z-[70] w-[52px] h-[52px] rounded-full border border-white/60 bg-white/65 dark:bg-[#1C1C1C]/70 dark:border-white/15 backdrop-blur-xl backdrop-saturate-150 shadow-[0_12px_32px_rgba(20,21,23,0.25),inset_0_1px_0_rgba(255,255,255,0.7)] flex items-center justify-center active:scale-95 transition-transform"
+            style={{
+              bottom: hasBottomNav
+                ? SUPPORT_ORB_BOTTOM_WITH_NAV
+                : SUPPORT_ORB_BOTTOM_WITHOUT_NAV,
+            }}
+            className="lg:hidden fixed end-[14px] z-[70] w-[48px] h-[48px] rounded-full border border-white/60 bg-white/65 dark:bg-[#1C1C1C]/70 dark:border-white/15 backdrop-blur-xl backdrop-saturate-150 shadow-[0_12px_32px_rgba(20,21,23,0.25),inset_0_1px_0_rgba(255,255,255,0.7)] flex items-center justify-center active:scale-95 transition-transform"
           >
             <span className="relative">
-              <MascotAvatar size={44} />
+              <MascotAvatar size={40} />
               <span className="absolute bottom-0 end-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white" />
             </span>
             {unread > 0 ? (
@@ -475,8 +509,18 @@ export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
           light/dark spec colours below apply. */}
       {open ? (
         <section
-          aria-label="محادثة الدعم"
-          className="fixed z-[80] bottom-[146px] lg:bottom-5 end-3.5 lg:end-5 w-[360px] max-w-[calc(100vw-1.75rem)] h-[510px] max-h-[calc(100dvh-162px)] lg:max-h-[calc(100dvh-2.5rem)] flex flex-col overflow-hidden rounded-[24px] border-[1.5px] border-[#141517] dark:border-white/15 bg-[#FAF9F6] dark:bg-[#111318] text-[#141517] dark:text-[#F4F5F7] shadow-[0_24px_64px_rgba(20,21,23,0.35)] animate-fadeIn"
+          aria-label={lang === 'en' ? 'Support chat' : 'محادثة الدعم'}
+          style={
+            {
+              '--support-panel-bottom': hasBottomNav
+                ? SUPPORT_PANEL_BOTTOM_WITH_NAV
+                : SUPPORT_PANEL_BOTTOM_WITHOUT_NAV,
+              '--support-panel-max-height': hasBottomNav
+                ? SUPPORT_PANEL_MAX_HEIGHT_WITH_NAV
+                : SUPPORT_PANEL_MAX_HEIGHT_WITHOUT_NAV,
+            } as React.CSSProperties
+          }
+          className="fixed z-[80] bottom-[var(--support-panel-bottom)] lg:bottom-5 end-3.5 lg:end-5 w-[360px] max-w-[calc(100vw-1.75rem)] h-[510px] max-h-[var(--support-panel-max-height)] lg:max-h-[calc(100dvh-2.5rem)] flex flex-col overflow-hidden rounded-[24px] border-[1.5px] border-[#141517] dark:border-white/15 bg-[#FAF9F6] dark:bg-[#111318] text-[#141517] dark:text-[#F4F5F7] shadow-[0_24px_64px_rgba(20,21,23,0.35)] animate-fadeIn"
         >
           {/* Header */}
           <header className="shrink-0 flex items-center gap-2.5 bg-[#141517] dark:bg-[#181B23] text-white px-3.5 py-3">
@@ -519,7 +563,7 @@ export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
                   <button
                     key={chip}
                     type="button"
-                    disabled={busy}
+                    disabled={busy || (!identity.fromGoogle && !turnstileReady)}
                     onClick={() => {
                       if (!identityComplete && !conversation) {
                         setError('قولنا اسمك وإيميلك أو رقم موبايلك الأول، وبعدين دوس على السؤال.');
@@ -604,7 +648,7 @@ export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
             })}
 
             {typing ? (
-              <div className="flex items-end gap-2" aria-label="الدعم بيكتب">
+              <div className="flex items-end gap-2" aria-label={lang === 'en' ? 'Support is typing' : 'الدعم بيكتب'}>
                 <MascotAvatar size={32} />
                 <div className="rounded-2xl rounded-es-md bg-white dark:bg-[#1C2029] border border-[#E6E3DC] dark:border-white/10 px-3.5 py-3 shadow-sm flex items-center gap-1">
                   {[0, 1, 2].map((i) => (
@@ -695,8 +739,24 @@ export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
                     action="support_guest_send"
                     onToken={(token) => {
                       turnstileTokenRef.current = token;
+                      setTurnstileReady(Boolean(token));
                     }}
                     resetRef={turnstileResetRef}
+                    theme="auto"
+                    language="ar"
+                    className="flex justify-center"
+                  />
+                </div>
+              )}
+              {files.length > 0 && (
+                <div className="px-3 pt-2">
+                  <TurnstileWidget
+                    action="support_upload"
+                    onToken={(token) => {
+                      uploadTurnstileTokenRef.current = token;
+                      setUploadTurnstileReady(Boolean(token));
+                    }}
+                    resetRef={uploadTurnstileResetRef}
                     theme="auto"
                     language="ar"
                     className="flex justify-center"
@@ -706,6 +766,10 @@ export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
               <SupportComposer
               placeholder="اكتب رسالتك هنا…"
               busy={busy}
+              disabled={
+                (!identity.fromGoogle && !turnstileReady) ||
+                (files.length > 0 && !uploadTurnstileReady)
+              }
               files={files}
               onFilesChange={setFiles}
               onSend={(text) => handleSend(text)}

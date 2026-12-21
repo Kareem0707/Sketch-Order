@@ -1,3 +1,4 @@
+import { SITE_HOST } from '../config/siteUrl';
 // Template showcase card compositions (2026-12-06, Tasks 1 + 2; axis-driven
 // rework 2026-12-06, Item 3).
 //
@@ -155,6 +156,12 @@ import {
 } from './storefront/paradigmRegistry';
 import type { ParadigmFlag } from './storefront/paradigmFlag';
 import { codShipping } from '../lib/codShipping';
+import {
+  DEMO_SYNTHETIC_NUMBER,
+  DEMO_WHATSAPP_TOAST_AR,
+  StoreContactProvider,
+  resolveStoreContact,
+} from '../lib/storeContact';
 import { ScaledFirstFoldStage, StorefrontFirstFold } from './storefront/StorefrontFirstFold';
 import {
   observeCoverIntersection,
@@ -1320,9 +1327,9 @@ const DemoSearchBar: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
  *  the WhatsApp entry — every row acts on the local demo state and
  *  closes the drawer. Fixed overlay like the vaul sheets, so it reads
  *  the same in the desktop modal, the phone frame and the demo route.
- *  The WhatsApp row is a real wa.me link to the platform number the
- *  order flow already uses (ADMIN_WHATSAPP_NUMBER); a bought store
- *  shows the merchant's own number here instead (Studio/live). */
+ *  M2: the WhatsApp row is demo-synthetic (intercepted with the demo
+ *  toast) unless Brand Preview supplied the merchant's own number;
+ *  never a platform/founder number. */
 const DemoMenuDrawer: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
   const { st } = useStoreLanguage();
   const demo = useDemoStore();
@@ -1420,12 +1427,18 @@ const DemoMenuDrawer: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
           {st('عن المتجر')}
         </button>
         <a
-          href="https://wa.me/201090678070"
+          href={resolveStoreContact({ whatsappNumber: theme.whatsappNumber }).whatsappHref()}
           target="_blank"
           rel="noreferrer"
           className={rowCls}
           style={{ color: theme.priceColor }}
           data-demo-menu-whatsapp
+          onClick={(e) => {
+            if (resolveStoreContact({ whatsappNumber: theme.whatsappNumber }).isDemo) {
+              e.preventDefault();
+              demo.showToast(DEMO_WHATSAPP_TOAST_AR);
+            }
+          }}
         >
           <MessageCircle className="h-4 w-4 shrink-0" />
           {st('تواصل واتساب')}
@@ -3775,6 +3788,7 @@ const DemoSignatureFooter: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) 
         } as React.CSSProperties
       }
     >
+      <StoreContactProvider contact={{ whatsappNumber: theme.whatsappNumber }}>
       <SketchSignatureFooter
         variant="storefront"
         themeMode={theme.dark ? 'dark' : 'light'}
@@ -3786,7 +3800,7 @@ const DemoSignatureFooter: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) 
         logoUrl={theme.logoUrl}
         showStoreName={theme.showStoreNameWithLogo}
         taglineAr={theme.template.description}
-        whatsappNumber={theme.whatsappNumber ?? "01090678070"}
+        whatsappNumber={theme.whatsappNumber ?? DEMO_SYNTHETIC_NUMBER}
         paymentConfig={{ cod: true, instapay: true, vodafoneCash: true }}
         signatureMode="standard"
         hasFloatingBottomDock
@@ -3805,6 +3819,7 @@ const DemoSignatureFooter: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) 
         }}
         onBackToTop={() => scrollDemoTo('top')}
       />
+      </StoreContactProvider>
     </div>
   );
 };
@@ -4678,7 +4693,7 @@ export const Phone2Sheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) =
  * proportionally, like a real desktop screenshot in a card.
  *
  * Chrome strip: h-[22px] at REAL card scale (never scaled) — traffic
- * dots + an honest URL pill (sketchorder.vercel.app/#/demo/<id>, the
+ * dots + an honest URL pill (<SITE_HOST>/demo/<id>, the
  * template's real demo route; sketchorder.com is NOT Kareem's domain
  * and is never rendered).
  *
@@ -4804,7 +4819,7 @@ export const ScaledDesktopPreview: React.FC<{ template: StudioTemplateMeta; over
           style={{ backgroundColor: withAlpha(theme.textColor, 0.07), color: theme.textColor }}
         >
           <Lock className="h-2.5 w-2.5 shrink-0 opacity-60" />
-          <span className="truncate">sketchorder.vercel.app/#/demo/{template.id}</span>
+          <span className="truncate">{SITE_HOST}/demo/{template.id}</span>
         </span>
         <span className="w-[42px] shrink-0" aria-hidden="true" />
       </div>
@@ -5215,7 +5230,7 @@ export const TemplateDesktopStage: React.FC<{ template: StudioTemplateMeta; over
           className="flex h-[15px] min-w-0 flex-1 items-center justify-center gap-1 truncate rounded-full bg-white/10 px-2 text-[8px] font-bold whitespace-nowrap text-white/75 tabular-nums"
         >
           <Lock className="h-2.5 w-2.5 shrink-0 opacity-60" />
-          <span className="truncate">sketchorder.vercel.app/#/demo/{template.id}</span>
+          <span className="truncate">{SITE_HOST}/demo/{template.id}</span>
         </span>
         <span className="w-[42px] shrink-0" aria-hidden="true" />
       </div>
@@ -5746,9 +5761,11 @@ export function templateTierFor(id: string): TemplateTier {
  * HomeTemplatesStrip duplicates this markup inline (importing this
  * module would pull the marketplace card chunk onto the home page).
  */
-export const SpecialTemplateBadge: React.FC = () => (
+export const SpecialTemplateBadge: React.FC = () => {
+  const { lang } = useLanguage();
+  return (
   <span
-    dir="rtl"
+    dir={lang === 'en' ? 'ltr' : 'rtl'}
     data-special-template-badge=""
     className="inline-flex h-[26px] shrink-0 items-center gap-1.5 rounded-full border border-[#F97316]/45 bg-gradient-to-b from-[#26262B] to-[#101013] px-2.5 text-[11.5px] font-black leading-none tracking-wide whitespace-nowrap text-white shadow-[0_4px_14px_-6px_rgba(249,115,22,0.55)] select-none"
   >
@@ -5756,9 +5773,10 @@ export const SpecialTemplateBadge: React.FC = () => (
       aria-hidden="true"
       className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#F97316] shadow-[0_0_6px_rgba(249,115,22,0.9)]"
     />
-    سبيشيال • برو
+    {lang === 'en' ? 'Special • Pro' : 'سبيشيال • برو'}
   </span>
-);
+  );
+};
 
 /** Catalog tier pill: مجاني subtle | برو ink | جديد accent (no emoji), compact h-26.
  *  Special-tier templates (config/template-tiers) REPLACE the catalog

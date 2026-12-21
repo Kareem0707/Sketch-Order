@@ -17,6 +17,10 @@ import type { CodFields, CodOrder, CodSubmitResult } from './CodQuickOrder';
 import type { StoreLanguage } from './storeLanguage';
 import type { ParadigmFlag } from './paradigmFlag';
 import { StoreBrandProvider } from './BrandLogoMark';
+import {
+  StoreContactProvider,
+  type StoreContactInput,
+} from '../../lib/storeContact';
 
 export {
   PARADIGM_FLAG_ORDER,
@@ -63,6 +67,10 @@ export interface ParadigmProps {
   brandHeroLine2?: string;
   brandSubtitle?: string;
   brandHeroImage?: string;
+  /** M2: merchant's OWN WhatsApp/payment numbers (live store /
+   *  Studio-entered). Omitted = demo: synthetic 01000000000
+   *  display + WhatsApp intercept toast, never founder numbers. */
+  storeContact?: StoreContactInput;
 }
 
 export type ParadigmComponent = React.LazyExoticComponent<
@@ -136,9 +144,11 @@ export const ParadigmStorefront: React.FC<{
     <StoreBrandProvider
       brand={{ logoUrl: props.logoUrl, showStoreNameWithLogo: props.showStoreNameWithLogo }}
     >
-      <Suspense fallback={fallback}>
-        <Component {...props} />
-      </Suspense>
+      <StoreContactProvider contact={props.storeContact}>
+        <Suspense fallback={fallback}>
+          <Component {...props} />
+        </Suspense>
+      </StoreContactProvider>
     </StoreBrandProvider>
   );
 };

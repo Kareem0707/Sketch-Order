@@ -660,7 +660,7 @@ export const CtrlYzStorefront: React.FC<CtrlYzStorefrontProps> = ({
           المتجر الرائد في مصر للملابس الأوفر سايز والستريت وير • القاهرة، مصر.
         </p>
         <div className="flex items-center justify-center gap-3 text-xs font-bold text-slate-400 flex-wrap">
-          <span>خدمة العملاء: 01012345678</span>
+          <span>خدمة العملاء: 01000000000</span>
           <span>•</span>
           <span>دعم فوري 24 ساعة عبر واتساب</span>
         </div>

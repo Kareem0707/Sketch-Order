@@ -18,6 +18,12 @@ import React, { Suspense, useEffect, useState } from 'react';
 import { startVisibilityPoll } from '../../lib/visibilityPoll';
 import { getRestAccessToken } from '../../lib/restClient';
 import { ACCOUNT_SWITCHED_EVENT } from '../../lib/userScope';
+import { useLanguage } from '../../i18n';
+import {
+  SUPPORT_ORB_BOTTOM_WITH_NAV,
+  SUPPORT_ORB_BOTTOM_WITHOUT_NAV,
+  useHasBottomNav,
+} from './orbPosition';
 
 const SupportChatWidget = React.lazy(() =>
   import('./SupportChatWidget').then((m) => ({
@@ -52,7 +58,10 @@ const MascotAvatar: React.FC<{ size?: number }> = ({ size = 32 }) => {
 };
 
 export const SupportLauncher: React.FC = () => {
+  const { lang } = useLanguage();
   const [widgetMounted, setWidgetMounted] = useState(false);
+  // L4: orb clears the thumb dock when present, corner otherwise.
+  const hasBottomNav = useHasBottomNav();
   const [unread, setUnread] = useState(0);
   // Same overlay rule as the widget: never overlap a modal.
   const [overlayOpen, setOverlayOpen] = useState(false);
@@ -151,14 +160,14 @@ export const SupportLauncher: React.FC = () => {
       <button
         type="button"
         onClick={() => setWidgetMounted(true)}
-        aria-label="فتح محادثة الدعم"
+        aria-label={lang === 'en' ? 'Open support chat' : 'فتح محادثة الدعم'}
         className="hidden lg:flex fixed bottom-5 end-5 z-[70] items-center gap-2.5 rounded-full border border-white/60 bg-white/65 dark:bg-[#1C1C1C]/70 dark:border-white/15 backdrop-blur-xl backdrop-saturate-150 shadow-[0_12px_36px_rgba(20,21,23,0.22),inset_0_1px_0_rgba(255,255,255,0.7)] ps-1.5 pe-4 py-1.5 hover:scale-[1.03] active:scale-95 transition-transform"
       >
         <span className="relative shrink-0">
           <MascotAvatar size={52} />
           <span className="absolute bottom-0 end-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white" />
         </span>
-        <span className="text-sm font-black text-[#141517] dark:text-white">الدعم</span>
+        <span className="text-sm font-black text-[#141517] dark:text-white">{lang === 'en' ? 'Support' : 'الدعم'}</span>
         {unread > 0 ? (
           <span className="min-w-5 h-5 px-1 rounded-full bg-[#F97316] text-[#141517] text-[11px] font-black flex items-center justify-center">
             {unread > 9 ? '9+' : unread}
@@ -170,12 +179,17 @@ export const SupportLauncher: React.FC = () => {
       <button
         type="button"
         onClick={() => setWidgetMounted(true)}
-        aria-label="فتح محادثة الدعم"
+        aria-label={lang === 'en' ? 'Open support chat' : 'فتح محادثة الدعم'}
         data-support-orb
-        className="lg:hidden fixed bottom-[86px] end-3 z-[70] w-[52px] h-[52px] rounded-full border border-white/60 bg-white/65 dark:bg-[#1C1C1C]/70 dark:border-white/15 backdrop-blur-xl backdrop-saturate-150 shadow-[0_12px_32px_rgba(20,21,23,0.25),inset_0_1px_0_rgba(255,255,255,0.7)] flex items-center justify-center active:scale-95 transition-transform"
+        style={{
+          bottom: hasBottomNav
+            ? SUPPORT_ORB_BOTTOM_WITH_NAV
+            : SUPPORT_ORB_BOTTOM_WITHOUT_NAV,
+        }}
+        className="lg:hidden fixed end-[14px] z-[70] w-[48px] h-[48px] rounded-full border border-white/60 bg-white/65 dark:bg-[#1C1C1C]/70 dark:border-white/15 backdrop-blur-xl backdrop-saturate-150 shadow-[0_12px_32px_rgba(20,21,23,0.25),inset_0_1px_0_rgba(255,255,255,0.7)] flex items-center justify-center active:scale-95 transition-transform"
       >
         <span className="relative">
-          <MascotAvatar size={44} />
+          <MascotAvatar size={40} />
           <span className="absolute bottom-0 end-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white" />
         </span>
         {unread > 0 ? (

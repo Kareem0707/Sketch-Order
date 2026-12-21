@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { safeLocalSet } from '../lib/safe';
+import { parseRoute } from '../lib/routing';
+import { hasExplicitPreviewParam } from '../lib/previewChrome';
 
 // Task A code splitting (2026-12-16): en/fr/de/es are lazy chunks.
 // Pass B: Arabic is lazy too — the 200KB-source dictionary was the
@@ -12,17 +14,33 @@ import { safeLocalSet } from '../lib/safe';
 // dictionary on the hash change. BUN-03: en is NOT prewarmed on
 // store/demo/studio/templates routes either.
 
-export type Language = 'ar' | 'en' | 'fr' | 'de' | 'es';
+/**
+ * L1 (Stage 3): public languages are Arabic + English ONLY.
+ * fr/de/es dictionaries stay in ./locales for parity/future use but
+ * are never offered, never lazy-loaded (no import() references them,
+ * so they drop out of the bundle entirely), and any legacy
+ * ?lang=fr|de|es or stored fr|de|es choice maps to English.
+ */
+export type Language = 'ar' | 'en';
+/** Legacy codes that may still arrive via URL/storage; all map to en. */
+export type LegacyLanguage = Language | 'fr' | 'de' | 'es';
 export type LocaleDict = Record<string, string>;
 export type TFunction = (key: string, vars?: Record<string, string | number | undefined>) => string;
 
 export const LANGUAGES: { code: Language; nativeName: string; dir: 'rtl' | 'ltr' }[] = [
   { code: 'ar', nativeName: 'العربية', dir: 'rtl' },
   { code: 'en', nativeName: 'English', dir: 'ltr' },
-  { code: 'fr', nativeName: 'Français', dir: 'ltr' },
-  { code: 'de', nativeName: 'Deutsch', dir: 'ltr' },
-  { code: 'es', nativeName: 'Español', dir: 'ltr' },
 ];
+
+/** Normalize any incoming language value to a public language:
+ *  ar stays ar; en/fr/de/es (legacy) become en; anything else null. */
+export function normalizeLanguage(
+  v: string | null | undefined,
+): Language | null {
+  if (v === 'ar') return 'ar';
+  if (v === 'en' || v === 'fr' || v === 'de' || v === 'es') return 'en';
+  return null;
+}
 
 const loadedDicts: Partial<Record<Language, LocaleDict>> = {};
 const pendingDicts: Partial<Record<Language, Promise<LocaleDict>>> = {};
@@ -40,6 +58,19 @@ const STORE_T_FALLBACK: Partial<Record<Language, LocaleDict>> = {
     'mockup.008': 'بحث',
     'bottomBar.checkoutNow': 'إتمام الطلب الآن',
     'storeLayout.menu': 'القائمة',
+    // BottomBarSystem aria-labels (bottomBar.<style>) render on
+    // public stores where no platform dictionary is downloaded —
+    // without these they showed the raw dot-key to screen readers.
+    'bottomBar.appleLiquidGlass': 'زجاج سائل (آبل)',
+    'bottomBar.splitDynamicIsland': 'جزيرة ديناميكية منفصلة',
+    'bottomBar.centerFabDock': 'رصيف زر عائم وسط',
+    'bottomBar.darkObsidianPill': 'كبسولة أوبسيديان داكنة',
+    'bottomBar.morphingPillTabs': 'تبويبات كبسولة متحولة',
+    'bottomBar.checkoutCommandBar': 'شريط أوامر إتمام الشراء',
+    'bottomBar.editorialInkRule': 'شريط تحريري بحبر',
+    'bottomBar.frostedEdgeSheet': 'لوح زجاجي مثلج',
+    'bottomBar.curvedCradleDock': 'رصيف منحني بمهد',
+    'bottomBar.minimalGestureStrip': 'شريط إيماءات بسيط',
   },
   en: {
     'studio.027': 'Shopping cart',
@@ -47,20 +78,45 @@ const STORE_T_FALLBACK: Partial<Record<Language, LocaleDict>> = {
     'mockup.008': 'Search',
     'bottomBar.checkoutNow': 'Checkout now',
     'storeLayout.menu': 'Menu',
+    'bottomBar.appleLiquidGlass': 'Apple liquid glass',
+    'bottomBar.splitDynamicIsland': 'Split dynamic island',
+    'bottomBar.centerFabDock': 'Center FAB dock',
+    'bottomBar.darkObsidianPill': 'Dark obsidian pill',
+    'bottomBar.morphingPillTabs': 'Morphing pill tabs',
+    'bottomBar.checkoutCommandBar': 'Checkout command bar',
+    'bottomBar.editorialInkRule': 'Editorial ink rule',
+    'bottomBar.frostedEdgeSheet': 'Frosted edge sheet',
+    'bottomBar.curvedCradleDock': 'Curved cradle dock',
+    'bottomBar.minimalGestureStrip': 'Minimal gesture strip',
   },
 };
 
-/** True when the current URL is a live-store landing (hash/path/query). */
+/**
+ * True when the current URL is a public live-store landing.
+ * M1: resolved through the single route parser (an explicit hash
+ * wins over legacy query params, so /?store=x#/templates is a
+ * platform page that MUST load its dictionary — the old prefix
+ * checks left it rendering raw keys). An explicit ?preview=1
+ * opt-in is not a bare store landing either: the preview toolbar
+ * it reveals is platform chrome and needs the full dictionary.
+ */
 function isStoreLanding(): boolean {
   try {
-    const hash = window.location.hash;
-    if (hash.startsWith('#/store/') || hash.startsWith('#store=')) return true;
-    const path = window.location.pathname;
-    if (path.startsWith('/store/')) return true;
-    return new URLSearchParams(window.location.search).has('store');
+    const { hash, search, pathname } = window.location;
+    if (hasExplicitPreviewParam(search || '', hash || '')) return false;
+    return parseRoute(hash || '', search || '', pathname || '/').kind === 'store';
   } catch {
     return false;
   }
+}
+
+/** DEV-only missing-key warning, once per key (prod stays silent
+ *  and t() returns '' — never the raw dot-key). */
+const warnedMissingKeys = new Set<string>();
+function warnMissingKey(key: string, lang: Language): void {
+  if (!import.meta.env.DEV || warnedMissingKeys.has(key)) return;
+  warnedMissingKeys.add(key);
+  console.warn(`[i18n] missing key "${key}" for lang "${lang}"`);
 }
 
 /** Load (once) and cache a locale dictionary. */
@@ -72,9 +128,8 @@ export function loadLocale(lang: Language): Promise<LocaleDict> {
   const loaders: Record<Language, () => Promise<{ [k: string]: LocaleDict }>> = {
     ar: () => import('./locales/ar'),
     en: () => import('./locales/en'),
-    fr: () => import('./locales/fr'),
-    de: () => import('./locales/de'),
-    es: () => import('./locales/es'),
+    // fr/de/es: intentionally no loader (L1) — files kept for parity,
+    // zero bundle cost, unreachable from the public UI.
   };
   const promise = loaders[lang]()
     .then((mod) => {
@@ -101,24 +156,26 @@ export function loadLocale(lang: Language): Promise<LocaleDict> {
 
 export const LANG_STORAGE_KEY = 'sketch-lang';
 
-const isLanguage = (v: string | null | undefined): v is Language =>
-  v === 'ar' || v === 'en' || v === 'fr' || v === 'de' || v === 'es';
-
-/** LOC-1: ?lang= wins (shareable), then the saved device choice. */
+/** LOC-1 + L1: ?lang= wins (shareable), then the saved device choice.
+ *  Legacy fr/de/es in either place map to en; the provider effect
+ *  then rewrites storage + URL to the normalized value. */
 function detectInitialLang(): Language {
   try {
-    const fromUrl = new URLSearchParams(window.location.search).get('lang');
-    if (isLanguage(fromUrl)) return fromUrl;
+    const fromUrl = normalizeLanguage(
+      new URLSearchParams(window.location.search).get('lang'),
+    );
+    if (fromUrl) return fromUrl;
   } catch {}
   try {
-    const saved = localStorage.getItem(LANG_STORAGE_KEY);
-    if (isLanguage(saved)) return saved;
+    const saved = normalizeLanguage(localStorage.getItem(LANG_STORAGE_KEY));
+    if (saved) return saved;
   } catch {}
   return 'ar';
 }
 
 // LOC-2: document title + meta/OG localize with the platform
-// language (was Arabic forever for en/fr/de/es visitors and shares).
+// language (ar/en; L1). Synced on every lang change for platform
+// surfaces; store landings own their title/meta (see effect below).
 export const LOCALE_META: Record<
   Language,
   { title: string; description: string; ogLocale: string }
@@ -134,24 +191,6 @@ export const LOCALE_META: Record<
     description:
       'Own your independent online store with your own link in under 15 minutes — one payment, no monthly subscription, InstaPay and Vodafone Cash ready.',
     ogLocale: 'en_US',
-  },
-  fr: {
-    title: 'Sketch Order • Votre boutique, dessinée par votre plume',
-    description:
-      'Votre boutique en ligne indépendante avec votre propre lien en moins de 15 minutes — un seul paiement, sans abonnement mensuel.',
-    ogLocale: 'fr_FR',
-  },
-  de: {
-    title: 'Sketch Order • Ihr Shop, von Ihrer Hand gezeichnet',
-    description:
-      'Ihr unabhängiger Online-Shop mit eigenem Link in unter 15 Minuten — einmal zahlen, kein Monatsabo.',
-    ogLocale: 'de_DE',
-  },
-  es: {
-    title: 'Sketch Order • Tu tienda, dibujada por tu mano',
-    description:
-      'Tu tienda online independiente con tu propio enlace en menos de 15 minutos — un solo pago, sin suscripción mensual.',
-    ogLocale: 'es_ES',
   },
 };
 
@@ -186,7 +225,9 @@ interface LanguageContextValue {
   lang: Language;
   setLang: (lang: Language) => void;
   t: TFunction;
-  /** True when the key has no translation in the current language nor in Arabic (t() returned the key itself). */
+  /** True when the key resolves through the t() fallback chain
+   *  (active -> ar -> en -> store fallback). Missing keys make t()
+   *  return '' in prod, never the raw dot-key. */
   hasKey: (key: string) => boolean;
 }
 
@@ -206,7 +247,7 @@ export const LanguageProvider: React.FC<{
   const [, setDictVersion] = useState(0);
   // Root provider only: hold first paint (theme shell) until a saved
   // non-Arabic dictionary is ready — no Arabic flash for returning
-  // en/fr/de/es users. Forced (storefront) providers never block.
+  // English users. Forced (storefront) providers never block.
   const [initialReady, setInitialReady] = useState<boolean>(
     () =>
       Boolean(forcedLang) ||
@@ -242,7 +283,13 @@ export const LanguageProvider: React.FC<{
   useEffect(() => {
     if (forcedLang) return;
     const onHash = () => {
-      if (isStoreLanding() || loadedDicts[lang]) return;
+      if (isStoreLanding()) return;
+      // Leaving a public store for the platform: platform title/meta
+      // and ?lang= sync resume (they are skipped on the store, where
+      // the store's own title owns the tab).
+      applyLocaleMeta(lang);
+      syncLangToUrl(lang);
+      if (loadedDicts[lang]) return;
       void loadLocale(lang).then(() => setDictVersion((v) => v + 1));
     };
     window.addEventListener('hashchange', onHash);
@@ -254,8 +301,13 @@ export const LanguageProvider: React.FC<{
     const dir = lang === 'ar' ? 'rtl' : 'ltr';
     document.documentElement.lang = lang;
     document.documentElement.dir = dir;
-    applyLocaleMeta(lang);
-    syncLangToUrl(lang);
+    // M1: on a public store landing the store owns title/meta and
+    // its URL — platform meta + ?lang= rewriting raced the store
+    // title effect and mutated shared store links.
+    if (!isStoreLanding()) {
+      applyLocaleMeta(lang);
+      syncLangToUrl(lang);
+    }
     try {
       safeLocalSet(LANG_STORAGE_KEY, lang);
     } catch {}
@@ -266,8 +318,9 @@ export const LanguageProvider: React.FC<{
   useEffect(() => {
     if (forcedLang) return;
     const onStorage = (event: StorageEvent) => {
-      if (event.key !== LANG_STORAGE_KEY || !isLanguage(event.newValue)) return;
-      const next = event.newValue;
+      if (event.key !== LANG_STORAGE_KEY) return;
+      const next = normalizeLanguage(event.newValue);
+      if (!next) return;
       void loadLocale(next).then(() => {
         setDictVersion((v) => v + 1);
         setLangState(next);
@@ -278,10 +331,11 @@ export const LanguageProvider: React.FC<{
   }, [forcedLang]);
 
   // BUN-04: monotonic request id — only the LATEST setLang may flip.
-  // Picking en then fr quickly (or back to a loaded language) must not
+  // Picking en then ar quickly (or back to a loaded language) must not
   // let the slower chunk land last and override the user's choice.
   const langRequestRef = useRef(0);
-  const setLang = useCallback((next: Language) => {
+  const setLang = useCallback((rawNext: Language) => {
+    const next = normalizeLanguage(rawNext) ?? 'ar';
     const request = ++langRequestRef.current;
     if (loadedDicts[next]) {
       setLangState(next);
@@ -304,12 +358,20 @@ export const LanguageProvider: React.FC<{
 
   const t = useCallback(
     (key: string, vars?: Record<string, string | number | undefined>): string => {
+      // M1 lookup chain: active -> ar -> en -> inlined store
+      // fallback -> ''. A missing key NEVER renders its raw
+      // dot-key in prod (DEV warns once per key instead).
       let value =
         dict?.[key] ??
         loadedDicts.ar?.[key] ??
+        loadedDicts.en?.[key] ??
         STORE_T_FALLBACK[lang]?.[key] ??
-        STORE_T_FALLBACK.ar?.[key];
-      if (value == null) return key;
+        STORE_T_FALLBACK.ar?.[key] ??
+        STORE_T_FALLBACK.en?.[key];
+      if (value == null) {
+        warnMissingKey(key, lang);
+        return '';
+      }
       if (vars) {
         for (const [name, v] of Object.entries(vars)) {
           value = value.split(`{${name}}`).join(v == null ? '' : String(v));
@@ -324,8 +386,10 @@ export const LanguageProvider: React.FC<{
     (key: string) =>
       dict?.[key] != null ||
       loadedDicts.ar?.[key] != null ||
+      loadedDicts.en?.[key] != null ||
       STORE_T_FALLBACK[lang]?.[key] != null ||
-      STORE_T_FALLBACK.ar?.[key] != null,
+      STORE_T_FALLBACK.ar?.[key] != null ||
+      STORE_T_FALLBACK.en?.[key] != null,
     [dict, lang],
   );
 
@@ -352,7 +416,15 @@ export function useLanguage(): LanguageContextValue {
     // Fallback for components rendered outside the provider (should not
     // happen once main.tsx wraps <App/>): Arabic strings, no-op setLang.
     const fallbackT: TFunction = (key, vars) => {
-      let value = loadedDicts.ar?.[key] ?? STORE_T_FALLBACK.ar?.[key] ?? key;
+      let value =
+        loadedDicts.ar?.[key] ??
+        loadedDicts.en?.[key] ??
+        STORE_T_FALLBACK.ar?.[key] ??
+        STORE_T_FALLBACK.en?.[key];
+      if (value == null) {
+        warnMissingKey(key, 'ar');
+        return '';
+      }
       if (vars) {
         for (const [name, v] of Object.entries(vars)) {
           value = value.split(`{${name}}`).join(v == null ? '' : String(v));
@@ -360,7 +432,7 @@ export function useLanguage(): LanguageContextValue {
       }
       return value;
     };
-    return { lang: 'ar', setLang: () => {}, t: fallbackT, hasKey: (k) => loadedDicts.ar?.[k] != null || STORE_T_FALLBACK.ar?.[k] != null };
+    return { lang: 'ar', setLang: () => {}, t: fallbackT, hasKey: (k) => loadedDicts.ar?.[k] != null || loadedDicts.en?.[k] != null || STORE_T_FALLBACK.ar?.[k] != null || STORE_T_FALLBACK.en?.[k] != null };
   }
   return ctx;
 }

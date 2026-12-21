@@ -410,27 +410,15 @@ export function resolveStoryRings(
 
 // ---------------------------------------------------------------------------
 // (k) COD quantity options (product-page quick-order)
+// Stage 1 K: QtyOption/qtyOptionTotal live in lib/codShipping.ts
+// (CodQuickOrder is in the store static closure; importing them
+// from here dragged this whole config table into it).
+// Re-exported so existing importers keep working.
 // ---------------------------------------------------------------------------
 
-export interface QtyOption {
-  qty: number;
-  /** Flat EGP saving on the whole qty (Frame 2-piece: save 250). */
-  saveAmount?: number;
-  /** Percent off the whole qty (Volt 2pc −20% / 3pc −30%). */
-  percent?: number;
-  /** Buy-2-get-3rd-half-price (Teko): total = unit × (qty − 0.5). */
-  thirdHalf?: boolean;
-  freeShip?: boolean;
-}
-
-/** Total for a qty option: qty × unit price, minus its saving. */
-export function qtyOptionTotal(unitPrice: number, option: QtyOption): number {
-  let total = unitPrice * option.qty;
-  if (option.thirdHalf) total = Math.round(unitPrice * (option.qty - 0.5));
-  else if (option.percent) total = Math.round(total * (1 - option.percent / 100));
-  if (option.saveAmount) total -= option.saveAmount;
-  return Math.max(0, total);
-}
+import type { QtyOption } from '../lib/codShipping';
+export type { QtyOption };
+export { qtyOptionTotal } from '../lib/codShipping';
 
 import { prepaidPrice } from '../lib/merchantPayments';
 export { prepaidPrice };
@@ -1183,8 +1171,8 @@ export interface PortConfig {
  * PREPAID DISCOUNT: COD is the default; InstaPay / Vodafone Cash pay
  * 5% less (840 → 798, save 42). The discount applies to the box
  * total INCLUDING the whisk upsell when prepaid is active. The
- * platform's real Vodafone Cash number (01090678070) is used for the
- * copy-handle strip — never a placeholder.
+ * merchant's own Vodafone Cash number is used for the copy-handle
+ * strip (demo: synthetic 01000000000 display only) — M2.
  */
 export interface RashfaTastingNote {
   productId: string;
@@ -1718,9 +1706,9 @@ export const SAFO_CONFIG: SafoConfig = {
 // PAYMENT (read before touching): every spec sheet in this batch carried
 // FAKE placeholder payment handles (per-brand handles and a fake
 // 0100-number). NONE of them appear anywhere in this
-// codebase. Prepaid checkout in all 7 components shows Kareem's REAL
-// numbers only — InstaPay 01116610361, Vodafone Cash 01090678070,
-// WhatsApp 201090678070 — via the shared prepaidPrice() helper above
+// codebase. Prepaid checkout in all 7 components shows the
+// MERCHANT's own numbers only (demo: synthetic 01000000000 display,
+// WhatsApp intercepted — Stage 2 M2) via prepaidPrice() above
 // (5% off) + discountNote on the tenant order. Do NOT "restore" a
 // per-brand payment handle: Rashfa shipped one
 // and it was replaced with the real InstaPay number in the same batch.
@@ -2467,8 +2455,8 @@ export const MIHWAR_CONFIG: MihwarConfig = {
 // 1,042 + 549 = 3,924) so the lines sum EXACTLY to the charged total.
 //
 // PAYMENT (hard rule): NEVER a per-brand handle or placeholder number.
-// Only Kareem's real numbers — InstaPay 01116610361, Vodafone Cash
-// 01090678070, WhatsApp 201090678070. Tenant order records
+// Only the merchant's own numbers (demo: synthetic display,
+// WhatsApp intercepted — M2). Tenant order records
 // paymentMethod 'cash_on_delivery'; prepaid choice + savings travel in
 // discountNote. No '[placeholder-handle]' handle exists anywhere.
 // ---------------------------------------------------------------------------
@@ -2971,10 +2959,10 @@ export const RIWAQ_CONFIG: RiwaqConfig = {
 // ---------------------------------------------------------------------------
 // Sarh — Luxury Espresso Machine Monolith Configurator (Batch 16, 2026-12-10).
 //
-// PAYMENT (read before touching): no per-brand handle or placeholder
-// number anywhere. Prepaid checkout shows Kareem's REAL numbers only —
-// InstaPay 01116610361, Vodafone Cash 01090678070, WhatsApp 201090678070
-// — via prepaidPrice() (5% off) + discountNote on the tenant order.
+// PAYMENT (read before touching): no per-brand handle anywhere.
+// Prepaid checkout shows the merchant's own numbers only (demo:
+// synthetic display, WhatsApp intercepted — M2) via prepaidPrice()
+// (5% off) + discountNote on the tenant order.
 // The tenant order itself always records paymentMethod 'cash_on_delivery'.
 //
 // BUNDLE MATH (verified anchors, via prepaidPrice() — round-half-down):
