@@ -305,6 +305,30 @@
       "destination": "/index.html"
     },
     {
+      "source": "/partner",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Partner",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/PARTNER",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/partner/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Partner/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/PARTNER/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/store/:slug",
       "has": [
         {
