@@ -189,3 +189,67 @@ Required in Vercel Production before/at deploy:
   live, img-src allowlist live render, source maps 404 not 403,
   L1 EN residuals (home 20 Arabic strings incl. section-nav +
   aria-labels, templates 16 @1280 / 8 @390 per l1-scan-final.txt).
+
+## Live verification — 2026-12-22 ~01:08 EET, commit 84fedb5
+
+Stages 1–4 are LIVE on https://sketchorder.vercel.app (commit
+`84fedb5`, live bundle `assets/index-CGBrk6m6.js`). Both SQL
+migrations applied + verified by parent: audit columns present,
+`session_version` = {"version":0}, restore/admin-status/bump RPCs
+anon/auth=false service=true, 3 buckets public=false,
+`get_public_store_status` nbt=active, missing=not_found.
+
+Closure script live mode
+(`--base https://sketchorder.vercel.app`, non-destructive, single
+probes): exit 1 — **FAIL 1 / PARTIAL 16 / UNVERIFIED 1 / CLOSED 8**
+of 26, vs local PARTIAL 17 / CLOSED 8 / UNVERIFIED 1 / 0 FAIL.
+The single live FAIL is S1's admin-login probe returning
+**429 rate_limited (X-RateLimit-Limit 5, Remaining 0)** instead of
+403 turnstile_failed: the durable global 5/15min bucket was already
+exhausted by earlier verification probes, so the request was
+rejected fail-closed by the rate limiter before Turnstile. That is
+S2 working live, not a Turnstile bypass; re-probe S1 after the
+15-minute window for the clean 403 shape. No further admin-login
+probes were fired (no hammering).
+
+Live CLOSED highlights: HSTS/CSP (frame-ancestors none, CORP
+same-origin)/X-Frame DENY/nosniff; unknown page + API routes real
+404; clean /templates, /store/kutla-studio, /demo/kutla-studio 200;
+security.txt 200 text/plain, no personal email; dynamic
+sitemap.xml + robots.txt 200; CORS external origin 403 no ACAO;
+source-map request **403** live (B7 now closed at edge; zero .map
+in dist); GET /api/admin/session no cookie → 401
+admin_session_required; analyze-niche {} → 400 invalid_request,
+177 bytes, X-RateLimit-Limit 15; admin email / founder numbers /
+bypass phrase / service_role pattern = 0 in dist; viewport meta
+exact pinch-zoom restored; single api/router.ts function.
+B1 anon-401 tables UNVERIFIED in script (no anon key available in
+local env/bundle entry chunk; never embedded or printed) — RPC
+grant verification above covers the applied-SQL side.
+
+Targeted live checks (HTTP, this run): /store/nbt 200,
+/secret-admin 200, /store/kutla-studio 200,
+/store/kutla-studio?preview=1 200, /?lang=en 200,
+/templates?lang=en 200, /api/health {"ok":true}.
+GET /api/platform/payment-settings → ok=true, configured=true,
+whatsapp 20********70, instapay 01*******61, vodafoneCash
+01*******70 (masked; server-env sourced, formats correct).
+Rendered-DOM live checks (demo toolbar absence/presence, EN Arabic
+chrome count, support-orb bbox 390px, checkout labels, hash
+canonicalizer behaviour, gate render) could NOT run from this
+environment: headless Chrome has no internet route here
+(ERR_TUNNEL_CONNECTION_FAILED); closure-script Chrome rows are the
+local dist simulation. Those rows stay PARTIAL on stage evidence
+until a browser-capable run or Kareem's iPhone confirms.
+
+Honest partials carried: store bundle 224.4KB gz > 215 cap;
+Gemini supervisor NOT reviewed (503 x2, never claimed); live
+security.txt still carries Expires 2027-12-21 and no Policy line —
+exact-spec fix (Expires 2027-12-31T23:59:59.000Z + Policy) is local
+only, pending push; security@sketchorder.net domain/mailbox not
+live; img-src bare `https:` remains (merchant arbitrary images);
+L1 EN aria/section-nav Arabic residuals; S1 clean 403 re-probe
+after rate window; real Turnstile widget token, authenticated
+admin/portal, and Kareem iPhone checks (gate, pinch, long-press,
+orb, scroll) still owed; admin password change to 20+ chars still
+owed by Kareem himself (never in chat).
