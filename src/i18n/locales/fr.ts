@@ -1544,7 +1544,7 @@ export const fr: LocaleDict = {
   "studio.072": "Ajouter au panier",
   "studio.073": "Offres de la boutique",
   "studio.074": "Comparaison avant / après",
-  "studio.075": "Abonnez-vous et obtenez 10 % de réduction",
+  "studio.075": "Abonnez-vous pour découvrir les nouveautés et les offres exclusives",
   "studio.076": "Abonnez-vous à notre newsletter pour recevoir toutes les nouveautés et des offres exclusives.",
   "studio.077": "Votre e-mail",
   "studio.078": "Tapez le nom du produit",

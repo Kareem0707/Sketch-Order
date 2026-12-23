@@ -131,6 +131,11 @@ import {
   storeHoldsSlug,
   templateIdValidationError,
 } from '../order-validation.ts';
+import {
+  buildOrderMoneySnapshot,
+  normalizeCommissionType,
+  type OrderMoneySnapshot,
+} from '../coupon-analytics.ts';
 
 // Wave 1 (SEC-33/FLOW-2/3): NO fallback prices anywhere. The charged
 // amount derives ONLY from the published admin_pricing_plans row
@@ -1271,6 +1276,54 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       );
     }
 
+    // Module 3 (affiliate coupons): server-side money snapshot.
+    // Gross/net are the authoritative amounts just derived above
+    // (client amounts are never trusted); commission terms are
+    // read from the ACTIVE admin coupon row at submit time, so a
+    // later terms edit never rewrites this order's commission.
+    // Referral coupons snapshot gross/discount with commission
+    // 'none' (they are not partner coupons). Pre-SQL the terms
+    // read fails and commission snapshots as 'none' with a
+    // warning — the order itself is never blocked by analytics.
+    let moneySnapshot: OrderMoneySnapshot | null = null;
+    if (
+      order.plan !== 'custom' &&
+      order.promoCode &&
+      order.amount !== null &&
+      order.originalAmount !== null
+    ) {
+      let commissionType: OrderMoneySnapshot['partnerCommissionType'] = 'none';
+      let commissionValue = 0;
+      if (promoClaim) {
+        const terms = await supabaseRest(
+          cfg,
+          `admin_promo_codes?code=eq.${encodeURIComponent(promoClaim.code)}&select=commission_type,commission_value&limit=1`,
+          {},
+          5000,
+        ).catch(() => null);
+        const termRow =
+          terms?.ok && Array.isArray(terms.data) && terms.data.length
+            ? (terms.data[0] as Record<string, unknown>)
+            : null;
+        if (termRow) {
+          commissionType =
+            normalizeCommissionType(termRow.commission_type) ?? 'none';
+          const rawValue = Number(termRow.commission_value);
+          commissionValue = Number.isFinite(rawValue) ? rawValue : 0;
+        } else {
+          warnings.push(
+            'عمولة الشريك ما اتسجلتش على الطلب (أعمدة العمولات لسه مش في قاعدة البيانات — مايجريشن affiliate-coupons-system محتاج يشتغل).',
+          );
+        }
+      }
+      moneySnapshot = buildOrderMoneySnapshot({
+        gross: order.originalAmount,
+        net: order.amount,
+        commissionType,
+        commissionValue,
+      });
+    }
+
     const rowUuid = globalThis.crypto.randomUUID();
     // FLOW-11: receipt failure = no success. A supplied receipt that
     // stored nowhere (or a pre-uploaded path that does not exist)
@@ -1339,6 +1392,18 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       referrer_slug: order.referrerSlug || null,
       original_amount: order.originalAmount,
       discount_pct: order.discountPct,
+      // Module 3 money snapshot (sequential path; the atomic RPC
+      // ignores unknown keys, so the post-readback PATCH below
+      // stamps the same values on that path).
+      ...(moneySnapshot
+        ? {
+            gross_amount: moneySnapshot.grossAmount,
+            promo_discount_amount: moneySnapshot.promoDiscountAmount,
+            partner_commission_type: moneySnapshot.partnerCommissionType,
+            partner_commission_rate: moneySnapshot.partnerCommissionRate,
+            partner_commission_amount: moneySnapshot.partnerCommissionAmount,
+          }
+        : {}),
       status: 'pending_review',
       store_config: order.storeConfig,
       // Module 4: server-stamped terms acceptance. The atomic
@@ -1633,6 +1698,35 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       warnings.push(
         'موافقتك على الشروط اتسجلت مع الطلب، بس عمود terms_accepted_at لسه مش في قاعدة البيانات (مايجريشن final-fortress-hardening محتاج يشتغل).',
       );
+    }
+
+    // Module 3: stamp the money snapshot on the atomic-RPC path
+    // (fixed column list ignores the keys; sequential insert
+    // already carried them). gross_amount is.null keeps the
+    // original stamp on any replay; pre-SQL the columns are
+    // absent and the buyer/admin is told honestly via warnings.
+    if (moneySnapshot) {
+      const snapshotStamp = await supabaseRest(
+        cfg,
+        `website_orders?id=eq.${encodeURIComponent(rowUuid)}&gross_amount=is.null`,
+        {
+          method: 'PATCH',
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({
+            gross_amount: moneySnapshot.grossAmount,
+            promo_discount_amount: moneySnapshot.promoDiscountAmount,
+            partner_commission_type: moneySnapshot.partnerCommissionType,
+            partner_commission_rate: moneySnapshot.partnerCommissionRate,
+            partner_commission_amount: moneySnapshot.partnerCommissionAmount,
+          }),
+        },
+        8000,
+      ).catch(() => null);
+      if (!snapshotStamp?.ok) {
+        warnings.push(
+          'لقطة الفلوس (إجمالي/خصم/عمولة شريك) ما اتسجلتش على الطلب — أعمدة affiliate-coupons-system لسه مش في قاعدة البيانات.',
+        );
+      }
     }
 
     if (identityServerVerified) {

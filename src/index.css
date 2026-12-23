@@ -341,6 +341,23 @@ header.sticky.top-0 {
 .scaled-desktop-stage [class*="fixed"]{position:absolute!important}
 .scaled-desktop-stage [class*="aurora"], .scaled-desktop-stage [class*="particle"], .scaled-desktop-stage [class*="animate-pulse"], .scaled-desktop-stage [class*="blur-3xl"]{animation:none!important}
 
+/* Preview-stage containing-block trap (2026-12-23): every preview
+   stage (Studio split pane / phone screen / scaled frame, live
+   preview modal, demo route) wraps its OWN scroll box in a
+   non-scrolling .preview-stage-trap sized to the visible stage rect.
+   transform + contain:layout paint make the trap the containing
+   block for position:fixed descendants, so a storefront's fixed
+   bottom bar / dock / toast pins to the STAGE bottom instead of
+   escaping to the viewport (Monolith lime bar over the Studio
+   editor). isolation keeps stage z-indexes from leaking over the
+   editor chrome; call sites add overflow-hidden/clip so fixed
+   inset-0 dialogs clip to the stage too. The real live store
+   (/store/:slug, TenantLiveStore) never renders this class, so its
+   fixed bars keep viewport behaviour byte-identical. Portal sheets
+   (vaul Drawer.Portal) are NOT descendants and stay viewport modals
+   by design (demo sheets are bounded via SheetBounds instead). */
+.preview-stage-trap{isolation:isolate;contain:layout paint;transform:translateZ(0)}
+
 /* ==========================================================================
    PASS B (2026-12-16) — VIS-1 paradigm-cover dvh, A11Y-3 touch targets,
    A11Y-4 reduced motion (platform chrome), focus-visible.

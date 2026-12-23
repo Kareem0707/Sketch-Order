@@ -82,6 +82,7 @@ export const ADMIN_DATA_TABLES = [
   'admin_customers',
   'admin_pricing_plans',
   'admin_promo_codes',
+  'promo_coupon_payouts',
   'admin_template_overrides',
   'admin_settings',
   'admin_custom_quotes',

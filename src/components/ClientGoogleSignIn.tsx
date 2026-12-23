@@ -22,6 +22,10 @@ import {
 } from '../lib/userSync';
 import { safeLocalSet } from '../lib/safe';
 import { setDeviceAdminAuthenticated } from '../lib/adminSession';
+import {
+  ACCOUNT_SWITCHED_EVENT,
+  GOOGLE_CREDENTIAL_KEY,
+} from '../lib/userScope';
 
 export { switchGoogleAccount };
 export type { SwitchGoogleAccountResult } from '../lib/userSync';
@@ -48,6 +52,164 @@ import { useLanguage } from '../i18n';
  */
 export { CLIENT_GOOGLE_CHANGE_EVENT };
 
+// ---------------------------------------------------------------------------
+// Account roles (navbar dropdown rows: لوحة الأدمن / أرباح الكوبون)
+//
+// The ONLY source is GET /api/auth/roles — the server verifies the
+// HttpOnly admin cookie and/or the Google ID token (sent as Bearer
+// when this tab still holds one) and answers { isAdmin, isPartner }.
+// There is deliberately NO client-side email comparison and no
+// owner address anywhere in the bundle; the rows are visibility
+// only, the panel/portal still enforce server-side.
+//
+// Fetched once per identity (sign-in / boot), cached in memory
+// keyed by the signed-in email, deduped while in flight, and wiped
+// on sign-out and on sketch:account-switched. A failed fetch is
+// NOT cached, so opening the menu again retries instead of hiding
+// the rows for the whole page load.
+// ---------------------------------------------------------------------------
+
+export interface AccountRoles {
+  isAdmin: boolean;
+  isPartner: boolean;
+}
+
+const NO_ROLES: AccountRoles = { isAdmin: false, isPartner: false };
+
+let rolesCache: { identityKey: string; roles: AccountRoles } | null = null;
+let rolesInflight: {
+  identityKey: string;
+  promise: Promise<AccountRoles>;
+} | null = null;
+let rolesEpoch = 0;
+const rolesSubscribers = new Set<() => void>();
+
+const rolesIdentityKey = (): string =>
+  getStoredGoogleProfile()?.email?.trim().toLowerCase() ?? '';
+
+const notifyRolesSubscribers = (): void => {
+  for (const subscriber of rolesSubscribers) {
+    try {
+      subscriber();
+    } catch {
+      // A broken subscriber must not break identity changes.
+    }
+  }
+};
+
+/** Drop the cached roles (sign-out / account switch / admin-session change). */
+export const wipeAccountRoles = (): void => {
+  rolesEpoch += 1;
+  rolesCache = null;
+  rolesInflight = null;
+  notifyRolesSubscribers();
+};
+
+/**
+ * GET /api/auth/roles once per identity: credentials:'include'
+ * (admin cookie) plus the tab's Google ID token as Bearer when one
+ * is available. Fail-closed: anything unparseable is no roles.
+ */
+export const fetchAccountRoles = (): Promise<AccountRoles> => {
+  const identityKey = rolesIdentityKey();
+  if (rolesCache?.identityKey === identityKey) {
+    return Promise.resolve(rolesCache.roles);
+  }
+  if (rolesInflight?.identityKey === identityKey) {
+    return rolesInflight.promise;
+  }
+  const epoch = rolesEpoch;
+  let token = '';
+  try {
+    token = sessionStorage.getItem(GOOGLE_CREDENTIAL_KEY) ?? '';
+  } catch {
+    token = '';
+  }
+  const promise = (async (): Promise<AccountRoles> => {
+    try {
+      const res = await fetch('/api/auth/roles', {
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+        headers: {
+          Accept: 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+      const data = (await res.json().catch(() => null)) as {
+        isAdmin?: unknown;
+        isPartner?: unknown;
+      } | null;
+      if (!res.ok || !data) return NO_ROLES;
+      const roles: AccountRoles = {
+        isAdmin: data.isAdmin === true,
+        isPartner: data.isPartner === true,
+      };
+      // Cache only if no wipe/switch happened mid-flight and the
+      // identity this answer belongs to is still the current one.
+      if (epoch === rolesEpoch && rolesIdentityKey() === identityKey) {
+        rolesCache = { identityKey, roles };
+        notifyRolesSubscribers();
+      }
+      return roles;
+    } catch {
+      return NO_ROLES;
+    }
+  })();
+  rolesInflight = { identityKey, promise };
+  void promise.finally(() => {
+    if (rolesInflight?.promise === promise) rolesInflight = null;
+  });
+  return promise;
+};
+
+/** Current roles for the signed-in identity; fetches once on mount. */
+export const useAccountRoles = (): AccountRoles => {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const subscriber = () => setTick((tick) => tick + 1);
+    rolesSubscribers.add(subscriber);
+    void fetchAccountRoles();
+    return () => {
+      rolesSubscribers.delete(subscriber);
+    };
+  }, []);
+  return rolesCache?.identityKey === rolesIdentityKey()
+    ? rolesCache.roles
+    : NO_ROLES;
+};
+
+// Identity changes anywhere (navbar, order modal, portal) keep the
+// cache honest even when this component is not mounted.
+let rolesListenersInstalled = false;
+const installRolesListeners = (): void => {
+  if (rolesListenersInstalled || typeof window === 'undefined') return;
+  rolesListenersInstalled = true;
+  window.addEventListener(ACCOUNT_SWITCHED_EVENT, () => {
+    wipeAccountRoles();
+  });
+  window.addEventListener(CLIENT_GOOGLE_CHANGE_EVENT, () => {
+    const identityKey = rolesIdentityKey();
+    if (!identityKey) {
+      wipeAccountRoles();
+      return;
+    }
+    if (
+      rolesCache?.identityKey !== identityKey &&
+      rolesInflight?.identityKey !== identityKey
+    ) {
+      wipeAccountRoles();
+      void fetchAccountRoles();
+    }
+  });
+  // No admin-session listener on purpose: a gate login after the
+  // roles fetch is already reflected by the Navbar's own
+  // /api/admin/session flag (the menu ORs both), and the partner
+  // half never depends on the admin cookie — refetching here would
+  // only break the call-once rule at boot.
+};
+installRolesListeners();
+
 /**
  * Sign the client out of Google (shared by this component's own
  * sign-out button and by the navbar account menu).
@@ -70,6 +232,7 @@ export const signOutClientGoogleAccount = (): void => {
     void supabase.auth.signOut().catch(() => {});
   }
   clearStoredGoogleProfile();
+  wipeAccountRoles();
   setDeviceAdminAuthenticated(false); // F3
   // FIX1: sign-out wipes user-scoped memory + localStorage
   // (stores/orders/favorites/drafts/identity/session credential —
@@ -122,6 +285,10 @@ export const ClientGoogleSignIn: React.FC<{
     try {
       safeLocalSet('sketch_client_email', p.email);
     } catch {}
+    // Roles belong to the previous identity until proven otherwise:
+    // wipe, then ask the server once for this account.
+    wipeAccountRoles();
+    void fetchAccountRoles();
     setProfile(p);
     window.dispatchEvent(new CustomEvent(CLIENT_GOOGLE_CHANGE_EVENT, { detail: p }));
     onAuthChange?.(p);
@@ -141,6 +308,12 @@ export const ClientGoogleSignIn: React.FC<{
     setProfile(null);
     onAuthChange?.(null);
   };
+
+  // Boot: ask the server once which dropdown rows this identity
+  // may see (deduped/cached in fetchAccountRoles itself).
+  useEffect(() => {
+    void fetchAccountRoles();
+  }, []);
 
   // Initialise GIS once and render the official Google button.
   // The GIS script loads async, so retry a few times if it is not ready yet.

@@ -50,7 +50,12 @@ const stampServiceWorkerVersion = (): Plugin => ({
 //   merchant/MerchantPlanUi (demo storefront), lib/admin/* (dynamic
 //   backup/audit imports from main.tsx / gate), templateCardComposition
 //   + storefront/* (shared card/store renderer, natural shared chunk).
-const group = (name: string, test: RegExp, entriesAware = false) => ({
+const group = (
+  name: string,
+  test: RegExp,
+  entriesAware = false,
+  mergeThreshold = 20000,
+) => ({
   name,
   test,
   includeDependenciesRecursively: false,
@@ -58,7 +63,7 @@ const group = (name: string, test: RegExp, entriesAware = false) => ({
   // e.g. the entry shell doesn't download every lucide icon / motion
   // feature used anywhere in the app.
   entriesAware,
-  entriesAwareMergeThreshold: entriesAware ? 20000 : 0,
+  entriesAwareMergeThreshold: entriesAware ? mergeThreshold : 0,
 })
 
 // Stage 3 M3: index.html carries __SITE_URL__ placeholders
@@ -117,7 +122,12 @@ export default defineConfig(({ mode }) => {
             // undefined) behind the error boundary.
             group('motion', /node_modules[\\/](motion|framer-motion|motion-dom|motion-utils)[\\/]/),
             group('supabase', /node_modules[\\/]@supabase[\\/]/, true),
-            group('lucide', /node_modules[\\/]lucide-react[\\/]/, true),
+            // Lucide merge threshold 8000 (2026-12-23): at 20000 the
+            // home flagship-cover entry merged icon partitions into
+            // oversized shared chunks that home/store statically
+            // pulled (+6.7/+2.1 gz); 8000 keeps partitions route-
+            // sized (store 211.9 -> 206.5, home 186.3 -> 179.3).
+            group('lucide', /node_modules[\\/]lucide-react[\\/]/, true, 8000),
             group('catalog', /src[\\/]components[\\/](studioData|productPools)\.ts$/),
             group(
               'studio',

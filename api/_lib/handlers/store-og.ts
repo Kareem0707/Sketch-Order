@@ -241,10 +241,14 @@ export default async function handler(
 ): Promise<void> {
   // The rewrite is UA-conditional: this URL has two representations
   // (crawler OG card here, SPA shell for humans), so shared caches
-  // must key on User-Agent as well as the router's Origin. Without
-  // this a cached OG card could be served to a human (or the shell
-  // to a crawler) for the same /store/:slug.
-  res.setHeader('Vary', 'Origin, User-Agent');
+  // must key on User-Agent. Without this a cached OG card could be
+  // served to a human (or the shell to a crawler) for the same
+  // /store/:slug — the conditional rewrite alone is not a documented
+  // cache-key input, so Vary stays even though it fragments per exact
+  // crawler UA string. Origin is deliberately absent: the router
+  // issues no CORS grant for this route, so the body never varies by
+  // Origin (see router.ts isPublicSeoRoute).
+  res.setHeader('Vary', 'User-Agent');
   if (rejectNonGet(req, res)) return;
   const rawSlug = req.query?.slug;
   const slug = normalizeSlug(

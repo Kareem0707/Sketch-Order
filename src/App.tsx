@@ -78,6 +78,9 @@ const PrivacyPolicyPage = React.lazy(() =>
 const TermsPage = React.lazy(() =>
   import('./components/TermsPage').then((m) => ({ default: m.TermsPage })),
 );
+const PartnerDashboardPage = React.lazy(() =>
+  import('./pages/PartnerDashboardPage').then((m) => ({ default: m.PartnerDashboardPage })),
+);
 const OrderTrackingPage = React.lazy(() =>
   import('./components/OrderTrackingPage').then((m) => ({ default: m.OrderTrackingPage })),
 );
@@ -158,6 +161,7 @@ function canonicalizeUrl(): void {
         templates: '/templates',
         studio: '/studio',
         track: '/track',
+      partner: '/partner',
         privacy: '/privacy',
         terms: '/terms',
       };
@@ -194,6 +198,7 @@ type ViewMode =
   | 'privacy'
   | 'terms'
   | 'track'
+  | 'partner'
   | 'owner_admin'
   | 'merchant_portal'
   | 'tenant_live_store'
@@ -409,6 +414,9 @@ export const App: React.FC = () => {
         case 'track':
           setViewMode('track');
           return;
+        case 'partner':
+          setViewMode('partner');
+          return;
         case 'privacy':
           setViewMode('privacy');
           return;
@@ -435,6 +443,12 @@ export const App: React.FC = () => {
       }
     };
 
+    try {
+      const promoParam = new URLSearchParams(window.location.search).get('promo');
+      if (promoParam && ['/', '/templates'].includes(window.location.pathname)) {
+        window.sessionStorage.setItem('sketch_promo_code', promoParam.trim().toUpperCase());
+      }
+    } catch { /* sessionStorage unavailable */ }
     handleUrlRouteCheck();
     window.addEventListener('hashchange', handleUrlRouteCheck);
     window.addEventListener('popstate', handleUrlRouteCheck);
@@ -565,7 +579,7 @@ export const App: React.FC = () => {
       ?.setAttribute('content', canonical);
     const noindex =
       onAdminGate ||
-      ['not_found', 'owner_admin', 'merchant_portal', 'track'].includes(viewMode);
+      ['not_found', 'owner_admin', 'merchant_portal', 'track', 'partner'].includes(viewMode);
     document
       .querySelector('meta[name="robots"]')
       ?.setAttribute(
@@ -867,6 +881,14 @@ export const App: React.FC = () => {
     return (
       <Suspense fallback={<RouteShell />}>
         <OrderTrackingPage onBackHome={handleBackToHome} />
+      </Suspense>
+    );
+  }
+
+  if (viewMode === 'partner') {
+    return (
+      <Suspense fallback={<RouteShell />}>
+        <PartnerDashboardPage onBackToHome={handleBackToHome} />
       </Suspense>
     );
   }

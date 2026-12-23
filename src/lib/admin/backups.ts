@@ -522,6 +522,10 @@ export const BACKUP_RAW_TABLES = [
   'store_orders','inventory_logs','inventory_ledger','store_expenses',
   'store_referrals','merchant_referrals','referral_template_claims',
   'promo_redemptions','api_rate_limits','store_abuse_reports',
+  // Module 3 (2026-12-23): affiliate payout ledger. Read via the
+  // service-role admin-data gateway (table must also be in its
+  // ADMIN_DATA_TABLES allowlist); restore conflicts on uuid PK id.
+  'promo_coupon_payouts',
 ] as const;
 
 export const BACKUP_STORAGE_BUCKETS = [
@@ -574,6 +578,7 @@ export const RAW_CONFLICT_KEYS: Record<string, string> = {
   promo_redemptions: 'id',
   api_rate_limits: 'key',
   store_abuse_reports: 'id',
+  promo_coupon_payouts: 'id',
 };
 
 /** BAK-3: deterministic collect order per table = its real PK
@@ -610,6 +615,7 @@ export const RAW_TABLE_ORDER_KEYS: Record<string, string> = {
   promo_redemptions: 'id',
   api_rate_limits: 'key',
   store_abuse_reports: 'id',
+  promo_coupon_payouts: 'id',
 };
 
 /** DB-08/BAK-7: FK-safe restore order (parents before children):
@@ -631,6 +637,9 @@ export const RESTORE_TABLE_ORDER = [
   'store_abuse_reports',
   'store_referrals', 'merchant_referrals', 'referral_template_claims',
   'promo_redemptions', 'api_rate_limits', 'admin_audit_logs',
+  // Module 3: payout ledger (no FK — promo_code is plain text),
+  // any slot is FK-safe; kept last with the other admin ledgers.
+  'promo_coupon_payouts',
 ] as const;
 
 /** DB-08: generated/identity columns must never be written by a

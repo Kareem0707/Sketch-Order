@@ -1544,7 +1544,7 @@ export const de: LocaleDict = {
   "studio.072": "In den Warenkorb",
   "studio.073": "Shop-Angebote",
   "studio.074": "Vorher-Nachher-Vergleich",
-  "studio.075": "Abonnieren und 10 % Rabatt erhalten",
+  "studio.075": "Abonnieren Sie unseren Newsletter für Neuheiten und exklusive Angebote",
   "studio.076": "Abonnieren Sie unseren Newsletter, um alle Neuigkeiten und exklusive Angebote zu erhalten.",
   "studio.077": "Ihre E-Mail",
   "studio.078": "Produktname eingeben",

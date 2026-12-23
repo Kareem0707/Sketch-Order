@@ -11,6 +11,7 @@ import {
 } from '../../../config/copy-overrides';
 import { isDynamicCopyField } from '../storefront/CopyOverrideBoundary';
 import { blobToDataUrl, processImageForSlot } from '../../utils/high-res-uploader';
+import { AccessibleModal } from '../common/AccessibleModal';
 
 // Inline editing inside the Studio preview (Kareem 2026-12-18):
 // tap any text -> edit the WHOLE sentence/field in place (never a
@@ -296,7 +297,9 @@ export const InlinePreviewEditor: React.FC<{
   const [hint, setHint] = useState(() => { try { return localStorage.getItem('sketch-inline-hint') !== 'seen'; } catch { return true; } });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [visibleRect, setVisibleRect] = useState<{
+  // Value no longer rendered (help is a modal now); the setter stays
+  // because the rect computation also clamps the inline text editor.
+  const [, setVisibleRect] = useState<{
     left: number;
     top: number;
     width: number;
@@ -918,36 +921,25 @@ export const InlinePreviewEditor: React.FC<{
           style={{ left: pressFeedback.x, top: pressFeedback.y }}
         />
       )}
-      {visibleRect && (
-        <button
-          type="button"
-          data-inline-ui
-          data-inline-help
-          aria-label="طريقة التعديل"
-          onClick={() => setHint(true)}
-          className="fixed z-[80] flex h-11 w-11 items-center justify-center rounded-full bg-black/80 text-lg font-black text-white shadow"
-          style={{ left: visibleRect.left + 8, top: visibleRect.top + 8 }}
-        >
-          ؟
-        </button>
-      )}
-      {hint && visibleRect && (
-        <div
-          data-inline-ui
-          dir="rtl"
-          className="fixed z-[81] overflow-y-auto rounded-2xl border-2 border-black bg-amber-100 p-3 text-sm font-bold text-black shadow-xl"
-          style={{
-            left: visibleRect.left + 12,
-            top: visibleRect.top + 56,
-            width: Math.max(0, visibleRect.width - 24),
-            maxHeight: Math.max(0, visibleRect.height - 68),
-          }}
-        >
+      {/* Help (2026-12-23): the old yellow sticky-note was positioned
+          inside the preview rect and got sliced behind the inspector
+          column; the floating in-preview «؟» could clip with the
+          scaled frame. Both are gone — the Studio top-bar «؟» (and the
+          first-visit hint) now open a portalled AccessibleModal that
+          is viewport-clamped, focus-trapped and Esc-closable. */}
+      <AccessibleModal
+        open={hint}
+        onClose={dismissHint}
+        title="طريقة التعديل"
+        closeLabel="إغلاق طريقة التعديل"
+        dir="rtl"
+      >
+        <div data-inline-ui data-inline-help-note className="space-y-2 text-sm font-bold leading-relaxed">
           <p>✏️ دوسة مطولة (نص ثانية) على أي نص في المعاينة عشان تعدّل الجملة كلها مكانها على طول.</p>
-          <p className="mt-1">🖼️ دوسة مطولة على أي صورة — حتى صورة الهيرو الكبيرة — أو دوسة مزدوجة / كليك يمين عشان تبدّلها بصورة من عندك.</p>
-          <button type="button" onClick={dismissHint} className="mt-2 min-h-11 rounded-xl bg-black px-4 font-black text-white">فهمت</button>
+          <p>🖼️ دوسة مطولة على أي صورة — حتى صورة الهيرو الكبيرة — أو دوسة مزدوجة / كليك يمين عشان تبدّلها بصورة من عندك.</p>
+          <button type="button" onClick={dismissHint} className="mt-2 min-h-11 w-full rounded-xl bg-black px-4 font-black text-white">فهمت</button>
         </div>
-      )}
+      </AccessibleModal>
       {textEdit && (
         <div
           data-inline-ui

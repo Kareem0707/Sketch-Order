@@ -14,16 +14,44 @@ const btn = 'inline-flex min-h-11 items-center justify-center rounded-full bg-[#
 const ghost = 'inline-flex min-h-11 items-center justify-center rounded-full border-2 border-current px-4 py-2 text-sm font-black';
 const fallback = <div className="p-4 text-sm font-bold" role="status">جاري تجهيز المساعد…</div>;
 
-export function StudioAiSurface({ config, isSpecial, onConfig }: {
+export function StudioAiSurface({ config, isSpecial, onConfig, variant = 'full', triggerClassName }: {
   config: CustomStoreConfig; isSpecial?: boolean;
   onConfig: (next: CustomStoreConfig) => void;
+  /**
+   * Studio-chrome placement (2026-12-23): the top bar carries ONLY the
+   * compact «مساعد AI» pill (`variant="assistant"` — one nowrap pill,
+   * never the old two long buttons that crushed the mobile bar); the
+   * image tools live inside the «صور المتجر» accordion
+   * (`variant="vision"`). `full` keeps the legacy pair for any other
+   * host. Functionality is identical — same drawer, same VisionTools.
+   */
+  variant?: 'full' | 'assistant' | 'vision';
+  /** Host pill styling for the assistant trigger (Studio top bar). */
+  triggerClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [vision, setVision] = useState(false);
   return <>
-    <button type="button" className={btn} onClick={() => setOpen(true)}>مساعد الاستوديو الذكي</button>
-    <button type="button" className={ghost} onClick={() => setVision((v) => !v)}>أدوات الصور الذكية</button>
-    {vision && <div className="fixed inset-x-3 bottom-3 z-[90] max-h-[85dvh] overflow-auto rounded-3xl bg-white p-3 shadow-2xl dark:bg-[#141517] sm:inset-x-auto sm:end-3 sm:w-[520px]">
+    {variant !== 'vision' && (
+      <button
+        type="button"
+        data-studio-ai-trigger
+        className={triggerClassName ?? btn}
+        onClick={() => setOpen(true)}
+        aria-label="مساعد الاستوديو الذكي"
+        title="مساعد الاستوديو الذكي"
+      >
+        <span aria-hidden="true">✦</span>
+        <span className="whitespace-nowrap">{variant === 'assistant' ? 'مساعد AI' : 'مساعد الاستوديو الذكي'}</span>
+      </button>
+    )}
+    {variant !== 'assistant' && (
+      <button type="button" data-studio-vision-trigger className={`${ghost} w-full whitespace-nowrap`} onClick={() => setVision((v) => !v)}>أدوات الصور الذكية</button>
+    )}
+    {vision && <div
+      className="fixed inset-x-2 z-[90] max-h-[calc(100dvh-16px)] overflow-auto rounded-3xl bg-white p-3 shadow-2xl dark:bg-[#141517] sm:inset-x-auto sm:end-2 sm:w-[520px] sm:max-w-[calc(100vw-16px)]"
+      style={{ bottom: 'max(8px, env(safe-area-inset-bottom))' }}
+    >
       <button type="button" className={ghost} onClick={() => setVision(false)}>إغلاق</button>
       <Suspense fallback={fallback}><VisionTools storeName={config.storeName} niche={config.niche} categories={config.categories}
         onApplyLogoDna={(dna, image) => onConfig({ ...config, accentColor: dna.accentColor ?? config.accentColor, fontFamily: dna.fontFamily ?? config.fontFamily, tagline: dna.taglineAr ?? config.tagline, images: { ...config.images, logo: image.dataUrl } })}

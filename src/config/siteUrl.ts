@@ -136,6 +136,7 @@ const SIMPLE_HASH_ROUTES: Record<string, string> = {
   favorites: '/favorites',
   studio: '/studio',
   track: '/track',
+  partner: '/partner',
   terms: '/terms',
   privacy: '/privacy',
   demo: '/templates',

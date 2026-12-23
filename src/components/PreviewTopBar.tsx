@@ -311,8 +311,13 @@ export const DesktopPreviewFrame: React.FC<{
             <span className="text-[11px] font-bold text-slate-400">1280px</span>
           </div>
         )}
-        <div className="min-h-0 flex-1 overflow-y-auto" data-desktop-preview-scroll="">
-          <div className="@container min-h-full w-full">{children}</div>
+        {/* Containing-block trap: non-scrolling stage rect around the
+            scroll box, so fixed storefront bars pin to the stage
+            bottom, never the viewport (see .preview-stage-trap). */}
+        <div data-preview-stage-trap="" className="preview-stage-trap relative min-h-0 flex-1 overflow-hidden">
+          <div className="h-full overflow-y-auto" data-desktop-preview-scroll="">
+            <div className="@container min-h-full w-full">{children}</div>
+          </div>
         </div>
         {overlay && (
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10">
@@ -347,6 +352,7 @@ export const DesktopPreviewFrame: React.FC<{
         <div dir="ltr" className="relative" style={{ width: 1280 * scale, height: frameH || undefined }}>
           <div
             className="scaled-desktop-stage"
+            data-preview-stage-trap=""
             data-scaled-preview="true"
             style={{
               width: 1280,
@@ -496,7 +502,11 @@ export const PhonePreviewFrame: React.FC<{
   if (!framed) {
     return (
       <div ref={bodyRef} data-preview-device="mobile" data-is-mobile-view="true" data-mobile-native="" className="relative flex min-h-0 flex-1 flex-col">
-        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        {/* Containing-block trap around the scroll box (fixed bars
+            pin to this stage, not the viewport). */}
+        <div data-preview-stage-trap="" className="preview-stage-trap relative min-h-0 flex-1 overflow-hidden">
+          <div className="h-full overflow-y-auto">{children}</div>
+        </div>
         {overlay && (
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10">
             <div className="pointer-events-auto">{overlay}</div>
@@ -525,6 +535,7 @@ export const PhonePreviewFrame: React.FC<{
       >
         <div
           className="relative"
+          data-preview-stage-trap=""
           style={{
             width: 390,
             height: 844,

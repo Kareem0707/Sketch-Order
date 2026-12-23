@@ -5,6 +5,9 @@
 // api/_lib/handlers/* (underscore dir = never a function itself).
 import type { ApiRequest, ApiResponse } from './_lib/server.ts';
 import adminChangePassword from './_lib/handlers/admin-change-password.ts';
+import authRoles from './_lib/handlers/auth-roles.ts';
+import { analyticsHandler, upsertHandler, payoutHandler } from './_lib/handlers/admin-coupons.ts';
+import partnerDashboard, { pinLoginHandler, partnerLogoutHandler } from './_lib/handlers/partner-dashboard.ts';
 import adminLogin from './_lib/handlers/admin-login.ts';
 import adminLogout from './_lib/handlers/admin-logout.ts';
 import adminSession from './_lib/handlers/admin-session.ts';
@@ -53,6 +56,13 @@ type Handler = (req: ApiRequest, res: ApiResponse) => Promise<void>;
 
 export const ROUTES: Record<string, Handler> = {
   'admin/change-password': adminChangePassword,
+  'auth/roles': authRoles,
+  'admin/coupons/analytics': analyticsHandler,
+  'admin/coupons/upsert': upsertHandler,
+  'admin/coupons/payout': payoutHandler,
+  'partner/dashboard': partnerDashboard,
+  'partner/pin-login': pinLoginHandler,
+  'partner/logout': partnerLogoutHandler,
   'admin/login': adminLogin,
   'admin/logout': adminLogout,
   'admin/session': adminSession,
@@ -163,11 +173,26 @@ export default async function handler(
   // see cache-headers.ts). Auth/admin/checkout/Turnstile/support/
   // tracking/AI/personalized routes never override it.
   res.setHeader('Cache-Control', 'no-store, max-age=0');
-  // F4: Vary: Origin on EVERY api response (allowed, rejected,
+  const path = routePathOf(req);
+  // Public SEO documents (sitemap/robots/store-og) are crawler /
+  // navigation fetches, never XHR: no CORS grant is issued for them
+  // at all, so their responses do not depend on Origin and must not
+  // carry `Vary: Origin` — that only fragments the shared cache into
+  // one variant per Origin value (absent vs each allowed origin) for
+  // a body that is byte-identical for every caller. store-og sets
+  // its own `Vary: User-Agent` (the /store/:slug representation is
+  // UA-conditional); sitemap/robots send no Vary. OPTIONS to these
+  // routes falls through to the handler's 405 (Allow: GET, HEAD).
+  // platform/payment-settings is NOT in this set: it is fetched by
+  // the SPA across the apex/www pair, so it keeps credentialed CORS
+  // + Vary: Origin.
+  const isPublicSeoRoute =
+    path === 'sitemap' || path === 'robots' || path === 'store-og';
+  // F4: Vary: Origin on every other api response (allowed, rejected,
   // preflight, 404, handler) — the response depends on Origin even
   // when no CORS grant is issued, and caches must key on it.
-  res.setHeader('Vary', 'Origin');
-  const origin = corsOrigin(req);
+  if (!isPublicSeoRoute) res.setHeader('Vary', 'Origin');
+  const origin = isPublicSeoRoute ? null : corsOrigin(req);
   if (origin) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     // Stage 1 M5: admin auth rides the HttpOnly cookie, so the
@@ -185,13 +210,12 @@ export default async function handler(
     );
     res.setHeader('Access-Control-Max-Age', '600');
   }
-  if ((req.method ?? '').toUpperCase() === 'OPTIONS') {
+  if (!isPublicSeoRoute && (req.method ?? '').toUpperCase() === 'OPTIONS') {
     res.status(origin ? 204 : 403).json(
       origin ? {} : { ok: false, errorCode: 'cross_origin', messageAr: 'طلب من مصدر غير مسموح.' },
     );
     return;
   }
-  const path = routePathOf(req);
   const target = ROUTES[path];
   if (!target) {
     res.status(404).json({

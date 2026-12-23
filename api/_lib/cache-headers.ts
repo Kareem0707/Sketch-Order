@@ -26,12 +26,17 @@
 // for every caller, carry no cookie/auth/personal data, and are
 // GET/HEAD. Everything else — admin, auth, checkout, Turnstile
 // flows, support, order tracking, AI, uploads, mutations — is
-// no-store (router default, handlers repeat it). The router also
-// sets `Vary: Origin` on every API response because CORS grants are
-// origin-dependent; cacheable handlers keep that Vary so a cached
-// copy can never replay one origin's CORS grant to another. The
-// store-og handler widens it to `Origin, User-Agent` because its
-// rewrite is UA-conditional (crawler HTML vs human SPA shell).
+// no-store (router default, handlers repeat it). Vary policy: the
+// router sets `Vary: Origin` wherever it may issue an origin-
+// dependent CORS grant, so a cached copy can never replay one
+// origin's grant to another (platform/payment-settings keeps it —
+// the SPA fetches it across the apex/www pair). The public SEO
+// routes (sitemap, robots, store-og) get NO CORS grant and no
+// `Vary: Origin`: byte-identical for every caller, and an Origin
+// variant per value only fragments the shared cache. store-og alone
+// sends `Vary: User-Agent` because /store/:slug is UA-conditional
+// (crawler OG card vs human SPA shell) and the rewrite condition is
+// not a documented cache-key input.
 import type { ApiResponse } from './server.ts';
 
 export const NO_STORE = 'no-store, max-age=0';
