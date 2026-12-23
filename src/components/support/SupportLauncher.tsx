@@ -127,7 +127,8 @@ export const SupportLauncher: React.FC = () => {
         // silent, like the widget's polling
       }
     };
-    void poll();
+    // Immediate tick = initial badge load; no separate poll() call
+    // (that doubled the first fetch for returning visitors).
     const stop = startVisibilityPoll(() => void poll(), 30000);
     return () => {
       cancelled = true;

@@ -42,6 +42,7 @@ import supportUpload from './_lib/handlers/support-upload.ts';
 import telemetry from './_lib/handlers/telemetry.ts';
 import sitemap from './_lib/handlers/sitemap.ts';
 import robots from './_lib/handlers/robots.ts';
+import storeOg from './_lib/handlers/store-og.ts';
 import templateLike from './_lib/handlers/template-like.ts';
 import userSaveState from './_lib/handlers/user-save-state.ts';
 import userSync from './_lib/handlers/user-sync-route.ts';
@@ -74,6 +75,11 @@ export const ROUTES: Record<string, Handler> = {
   // __route=sitemap|robots (also reachable as /api/sitemap).
   sitemap,
   robots,
+  // Pre-launch OG: /store/:slug rewrites here ONLY for link-preview
+  // crawler User-Agents (vercel.json `has` header condition, before
+  // the SPA /store/:slug rewrite); humans never reach this route.
+  // Also reachable as /api/store-og?slug=… for diagnostics.
+  'store-og': storeOg,
   'merchant/order-status': merchantOrderStatus,
   'notify-admin-order': notifyAdminOrder,
   'orders/resend': ordersResend,
@@ -148,8 +154,14 @@ export default async function handler(
   req: ApiRequest & { url?: string },
   res: ApiResponse,
 ): Promise<void> {
-  // Every API response is private/dynamic: no-store, always
-  // (handlers may set it too; the router guarantees it).
+  // Default: every API response is private/dynamic — no-store.
+  // The ONLY exceptions are the identical-for-every-caller public
+  // GETs in api/_lib/cache-headers.ts (sitemap, robots,
+  // platform/payment-settings, store-og), whose handlers override
+  // this header (and the vercel.json /api/(.*) no-store default —
+  // function headers win over vercel.json on Vercel, proven live;
+  // see cache-headers.ts). Auth/admin/checkout/Turnstile/support/
+  // tracking/AI/personalized routes never override it.
   res.setHeader('Cache-Control', 'no-store, max-age=0');
   // F4: Vary: Origin on EVERY api response (allowed, rejected,
   // preflight, 404, handler) — the response depends on Origin even

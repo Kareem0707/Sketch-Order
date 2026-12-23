@@ -26,6 +26,7 @@ import {
   type SupabaseConfig,
 } from '../server.ts';
 import { rejectNonGet, sendText } from '../seo-response.ts';
+import { CACHE_POLICIES } from '../cache-headers.ts';
 import { getSiteUrl, getStoreUrl, normalizeSlug } from '../siteUrl.ts';
 
 export const SITEMAP_STORE_CAP = 5000;
@@ -128,7 +129,12 @@ export function buildSitemapXml(
   return lines.join('\n');
 }
 
-function publicReadConfig(): SupabaseConfig | null {
+/**
+ * Read config for the sanitized public_tenant_stores view (shared
+ * with the store-og handler): anon key preferred, service config
+ * only as the no-anon-key fallback. Never used on base tables.
+ */
+export function publicReadConfig(): SupabaseConfig | null {
   // The view is granted to anon; prefer the anon key so this public
   // document never needs the service role. Fall back to the service
   // config only when no anon key is configured.
@@ -191,6 +197,9 @@ export default async function handler(
         includeCore: page === 1,
         ...(degradedStage ? { degradedStage } : {}),
       }),
+      // A degraded (core-only) sitemap must not pin in the CDN for
+      // the full SEO TTL: short cache so recovery is picked up fast.
+      degradedStage ? CACHE_POLICIES.seoDegraded : CACHE_POLICIES.seo,
     );
   } catch {
     // Graceful: core-only sitemap, never 500 HTML.
@@ -199,6 +208,7 @@ export default async function handler(
       200,
       'application/xml; charset=utf-8',
       buildSitemapXml([], { includeCore: page === 1, degradedStage: 'error' }),
+      CACHE_POLICIES.seoDegraded,
     );
   }
 }

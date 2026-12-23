@@ -19,7 +19,8 @@
 // (CODE-18) is honoured here — only promo codes the merchant
 // actually defined in merchantSettings.promoCodes discount an order,
 // plus the merchant-owned newsletter promo in
-// store_config.newsletterPromo (default AHLAN10, Kareem 2026-12-16).
+// store_config.newsletterPromo (absent = disabled; newsletter
+// removed by Kareem 2026-12-16, D6-28).
 //
 // Stock lives inside tenant_stores.store_config.products (the
 // store_products mirror is optional/pre-backfill), so the atomic

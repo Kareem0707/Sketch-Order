@@ -887,24 +887,32 @@ export function useMyStores(): UseMyStores {
   // 20s visibility-aware polling + instant refresh when the tab
   // becomes visible / regains focus (the approval-while-away case).
   // Authenticated polls are throttled syncs (see userSync).
+  // Anonymous identity is local-records-only (FLOW-24, no network),
+  // so it gets NO interval at all — local changes already arrive
+  // via the storage / sketch-* events above, and the visibility /
+  // focus refresh below still re-reads local records on return.
+  // An unauthenticated visitor therefore runs zero polling timers
+  // from this hook (the interval arms only once signed in).
   useEffect(() => {
     const tick = () => {
       if (typeof document === 'undefined' || document.visibilityState === 'visible') {
         void refreshInternal(SYNC_THROTTLE_MS);
       }
     };
-    const interval = window.setInterval(tick, POLL_MS);
+    const interval = identity.authenticated
+      ? window.setInterval(tick, POLL_MS)
+      : undefined;
     const onVisibility = () => {
       if (document.visibilityState === 'visible') void refreshInternal(SYNC_THROTTLE_MS);
     };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('focus', onVisibility);
     return () => {
-      window.clearInterval(interval);
+      if (interval !== undefined) window.clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('focus', onVisibility);
     };
-  }, [refreshInternal]);
+  }, [refreshInternal, identity.authenticated]);
 
   // Realtime when available: any lifecycle-table change for this
   // identity triggers an immediate (unthrottled) sync refresh.

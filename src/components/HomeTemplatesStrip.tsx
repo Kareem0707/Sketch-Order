@@ -478,7 +478,7 @@ export const HomeTemplatesStrip: React.FC<HomeTemplatesStripProps> = (props) => 
                         className="min-w-0 text-[11px] leading-snug font-bold line-clamp-2"
                         style={{ color: isDarkMode ? '#E4E4E7' : '#3F3F46' }}
                       >
-                        {tpl.badge} • {t(`layoutChooser.family.${tpl.family}`)}
+                        {t(`templates.${tpl.id}.badge`) || tpl.badge} • {t(`layoutChooser.family.${tpl.family}`)}
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5 pt-0.5">

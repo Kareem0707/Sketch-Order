@@ -388,7 +388,7 @@ export function promoDiscountFor(
   // settings — a deactivated/never-configured code (incl. the old
   // universal welcome code) is simply invalid.
   if (!promo) {
-    // Real merchant-owned newsletter promo (default AHLAN10).
+    // Stored newsletter promo only (absent = disabled, D6-28).
     return newsletterPromoDiscount(storeConfig ?? { merchantSettings: settings }, code, subtotal);
   }
   const pct = Math.min(safePct(promo.discountPct), 90);

@@ -928,8 +928,9 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
        })
        .catch(() => undefined);
    };
-   load();
-   // MT-5: badge poll pauses while the tab is hidden.
+   // MT-5: badge poll pauses while the tab is hidden. The
+   // poller's immediate tick is the initial load (a separate
+   // load() call here used to double the first fetch).
    const stop = startVisibilityPoll(load, 30000);
    return () => {
      cancelled = true;
@@ -1050,8 +1051,13 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
 
  useEffect(() => {
    if (isSupabaseConfigured && !adminAuthed) return;
-   // MT-5: 15s poll only while visible; immediate refresh on return.
-   const stop = startVisibilityPoll(() => refreshAllRef.current(), 15_000);
+   // MT-5: 15s poll only while visible; immediate refresh on
+   // return. No immediate tick: the mount/auth effects above
+   // already load orders + schema, so an immediate poll tick
+   // only duplicated those fetches on every panel entry.
+   const stop = startVisibilityPoll(() => refreshAllRef.current(), 15_000, {
+     immediate: false,
+   });
    // MT-4: a sync finished in another admin tab — refresh here too.
    const unsubscribe = subscribeSyncComplete(() => {
      setLastSyncAt(getLastSyncAt());

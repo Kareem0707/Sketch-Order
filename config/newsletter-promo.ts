@@ -1,12 +1,12 @@
-// Newsletter promo (Kareem-approved 2026-12-16): the «خصم 10%»
-// newsletter promise is REAL and merchant-owned. Config lives in
-// store_config.newsletterPromo (mirrored in merchantSettings for the
-// portal editor). Absent config (existing stores, templates, demo) =
-// enabled with the default code, so the printed promise always
-// honours; the merchant can disable it or change code/percent in the
-// portal, and every surface (footer copy, demo checkout, server
-// store-checkout) resolves through THIS helper — never a hardcoded
-// universal code (CODE-18 stays closed: WELCOME10 is not honoured).
+// Newsletter promo: REMOVED by Kareem's order 2026-12-16 (portal card
+// gone the same day). Audit 2026-12-21 (D6-28) found the default was
+// still enabled, so anyone typing AHLAN10 got 10% off every store
+// whose config never set a promo — a discount no merchant agreed to
+// and none could see or disable in the portal. Now: absent config =
+// DISABLED. Only an explicitly stored newsletterPromo with
+// enabled:true and a valid code is honoured (stored merchant config
+// is preserved, zero-data-loss); every surface (demo checkout, server
+// store-checkout) resolves through THIS helper.
 
 export interface NewsletterPromo {
   enabled: boolean;
@@ -15,7 +15,7 @@ export interface NewsletterPromo {
 }
 
 export const DEFAULT_NEWSLETTER_PROMO: NewsletterPromo = {
-  enabled: true,
+  enabled: false,
   code: 'AHLAN10',
   percent: 10,
 };
@@ -29,10 +29,10 @@ function asRecord(v: unknown): Record<string, unknown> {
 }
 
 /** Resolve the effective newsletter promo from a store_config object
- *  (or a merchantSettings object). Absent = default enabled. An
- *  explicitly disabled promo stays disabled; an enabled promo with
- *  an invalid code falls back to the default code (never a broken
- *  promise); percent is capped 1..50. */
+ *  (or a merchantSettings object). Absent = DISABLED (newsletter
+ *  removed 2026-12-16; D6-28). Only explicit enabled:true with a
+ *  valid code honours; anything else stays disabled — no fallback
+ *  to a universal code. Percent is capped 1..50. */
 export function resolveNewsletterPromo(
   storeConfig: unknown,
 ): NewsletterPromo {
@@ -46,20 +46,18 @@ export function resolveNewsletterPromo(
       : undefined);
   if (raw === undefined || raw === null) return { ...DEFAULT_NEWSLETTER_PROMO };
   const r = asRecord(raw);
-  if (r.enabled === false) {
+  const validCode =
+    typeof r.code === 'string' && CODE_RE.test(r.code.trim().toUpperCase())
+      ? r.code.trim().toUpperCase()
+      : null;
+  if (r.enabled !== true || validCode === null) {
     return {
       enabled: false,
-      code: typeof r.code === 'string' && CODE_RE.test(r.code.trim().toUpperCase())
-        ? r.code.trim().toUpperCase()
-        : DEFAULT_NEWSLETTER_PROMO.code,
+      code: validCode ?? DEFAULT_NEWSLETTER_PROMO.code,
       percent: clampPercent(r.percent),
     };
   }
-  const code =
-    typeof r.code === 'string' && CODE_RE.test(r.code.trim().toUpperCase())
-      ? r.code.trim().toUpperCase()
-      : DEFAULT_NEWSLETTER_PROMO.code;
-  return { enabled: true, code, percent: clampPercent(r.percent) };
+  return { enabled: true, code: validCode, percent: clampPercent(r.percent) };
 }
 
 function clampPercent(v: unknown): number {

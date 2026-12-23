@@ -5,7 +5,7 @@
 // reply composer with attachments). Data comes only from
 // /api/admin/support/* — owner-cookie only, enforced
 // server-side; a 401/403 renders the exact Arabic reason instead
-// of an empty inbox. Freshness: 8s polling (Realtime is a
+// of an empty inbox. Freshness: 15s polling (Realtime is a
 // reported partial — no direct channel outside the cookie session).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -165,14 +165,15 @@ export const SupportInboxModule: React.FC<{
     }
   }, []);
 
-  // List + polling (8s) and filter/search changes.
+  // List + polling (15s) and filter/search changes.
   // MT-5: hidden tabs don't poll; returning fires immediately.
+  // The poller's immediate tick is the initial load — no separate
+  // refreshList() call doubling the first fetch.
   useEffect(() => {
-    void refreshList();
     return startVisibilityPoll(async () => {
       await refreshList();
       if (selectedRef.current) await refreshThread(selectedRef.current);
-    }, 8000);
+    }, 15000);
   }, [refreshList, refreshThread]);
 
   useEffect(() => {
@@ -192,7 +193,7 @@ export const SupportInboxModule: React.FC<{
   // PARTIAL (Stage 1 G, backend F): Realtime support_messages is
   // not covered by the admin gateway, and a direct authenticated
   // channel would leak message events outside the cookie session.
-  // Freshness is the 8s visibility poll above (admin support API)
+  // Freshness is the 15s visibility poll above (admin support API)
   // — no realtime channel is opened.
   useEffect(() => {
     if (!profile) return;

@@ -42,7 +42,7 @@ import { useRevealOnScroll } from '../utils/reveal';
 import { formatNum } from '../utils/format-numbers';
 import { parseOrderTimestamp, toIsoTimestamp } from '../lib/cairoTime';
 import { useZeroDelayFirstRow } from './storefront/zeroDelay';
-import { Bdi, resolveStoreLanguage, storeCurrencyLabel, storeLangAttrs, storeT, StoreLanguagePill, StoreLanguageProvider, type StoreLanguage } from './storefront/storeLanguage';
+import { Bdi, loadStoreEn, resolveStoreLanguage, storeCurrencyLabel, storeLangAttrs, storeT, StoreLanguagePill, StoreLanguageProvider, type StoreLanguage } from './storefront/storeLanguage';
 import {
   MotionEffectsOverlays,
   MotionEffectsRoot,
@@ -187,7 +187,10 @@ const StorefrontFirstFold = React.lazy(() =>
     default: m.StorefrontFirstFold,
   })),
 );
-import { heroArchetypeForTemplate, heroPolarityForTemplate, normalizeDisplayFont, normalizeHeroArchetype } from '../lib/heroArchetypeLite';
+// Hero archetype/polarity/display-font resolution moved into the
+// lazy StorefrontFirstFold chunk (bundle trim 2026-12-23) — the
+// industry-architectures tables no longer ride the store static
+// closure. Tenant passes the raw merchant pick + lite-meta font.
 // Stage 2 bundle trim: SketchSelect (3.1 KB gz) is used only by the
 // checkout modal's governorate field — lazy so it leaves the store
 // static closure; preloaded when the cart drawer opens (the step
@@ -495,6 +498,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // ar<->en locally (like Inferno); merchant config stays the default.
  const [customerLang, setCustomerLang] = useState<StoreLanguage | null>(null);
  const storeLang = customerLang ?? resolveStoreLanguage(store?.storeConfig);
+ const handleCustomerLangChange = (lang: StoreLanguage) => {
+   if (lang === 'en') {
+     void loadStoreEn().then(() => setCustomerLang(lang));
+   } else {
+     setCustomerLang(lang);
+   }
+ };
  const st = storeT(storeLang);
  const [storeNotFound, setStoreNotFound] = useState<boolean>(false);
  // Pass B: this template's lite meta + (featured only) the
@@ -691,6 +701,12 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const featMod = lite?.featured
    ? await import('./templateFeatures').catch(() => null)
    : null;
+ // Bundle trim: EN dictionary is a lazy chunk — preload it during
+ // the async store load for English stores so first render is
+ // already translated (Arabic stores never download it).
+ if (resolveStoreLanguage(found.storeConfig) === 'en') {
+   await loadStoreEn();
+ }
  if (cancelled) return;
  setTemplateLite(lite);
  setFeaturesModule(featMod);
@@ -1296,7 +1312,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  );
  const mobileHeaderEnd = (
    <span className="flex shrink-0 items-center gap-1.5">
-     <StoreLanguagePill dark={mobileHeaderDark} value={storeLang} onChange={setCustomerLang} />
+     <StoreLanguagePill dark={mobileHeaderDark} value={storeLang} onChange={handleCustomerLangChange} />
      <button
        type="button"
        onClick={() => { playClick(); setIsCartOpen(true); }}
@@ -2195,7 +2211,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  props={{
  ...paradigmProps,
  ...(paradigmFlag === 'infernoPizza' || paradigmFlag === 'monolithDrop' || paradigmFlag === 'atelierCouture' || paradigmFlag === 'strideKinetic' || paradigmFlag === 'nexusBlueprint' || paradigmFlag === 'aetherGlass' || paradigmFlag === 'chronoVault' || paradigmFlag === 'voidRaw' || paradigmFlag === 'kutlaStudio' || paradigmFlag === 'noiseStreet'
- ? { initialLang: storeLang, onLangChange: setCustomerLang }
+ ? { initialLang: storeLang, onLangChange: handleCustomerLangChange }
  : {}),
  }}
  />
@@ -2829,9 +2845,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  featuredPrice={storeConfig.products[0]?.price}
  products={storeConfig.products.slice(0, 4).map((p) => ({ name: p.name, price: p.price, imageUrl: p.imageUrl, originalPrice: p.originalPrice }))}
  categories={liveCategories}
- variant={normalizeHeroArchetype(storeConfig.heroArchetype) ?? heroArchetypeForTemplate(store.templateId)}
- polarity={normalizeHeroArchetype(storeConfig.heroArchetype) ? undefined : heroPolarityForTemplate(store.templateId)}
- displayFont={normalizeDisplayFont(templateLite?.displayFont) ?? 'Cairo'}
+ resolveHeroForTemplate
+ heroArchetypeRaw={storeConfig.heroArchetype}
+ displayFontRaw={templateLite?.displayFont}
  lang={storeLang}
  highlights={storeConfig.textHighlights}
  ctaLabel={st('تسوق المجموعة الآن')}

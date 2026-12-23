@@ -153,6 +153,9 @@ export const ClientGoogleSignIn: React.FC<{
     void loadGoogleIdentityScript();
     let attempts = 0;
     const timer = window.setInterval(() => {
+      // Hidden tab: don't burn the bounded attempts (the SDK may
+      // still be loading); resume counting when visible again.
+      if (document.visibilityState !== 'visible') return;
       attempts += 1;
       if (initTriedRef.current || attempts > 20) {
         window.clearInterval(timer);

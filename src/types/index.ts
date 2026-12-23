@@ -693,8 +693,8 @@ export interface CustomStoreConfig {
   backgroundIntensity?: import('../config/store-background').BackgroundIntensityId;
   /** M5 Merchant OS settings (shipping / payments / promo codes). */
   merchantSettings?: MerchantStoreSettings;
-  /** Merchant-owned newsletter promo (default AHLAN10 10% enabled;
-   *  merchant-disableable in portal). See config/newsletter-promo.ts. */
+  /** Stored newsletter promo (newsletter removed 2026-12-16;
+   *  absent = disabled, D6-28). See config/newsletter-promo.ts. */
   newsletterPromo?: import('../../config/newsletter-promo').NewsletterPromo;
   /** Merchant payment gateways (Module 2, 2026-12-15): COD / InstaPay /
    *  Vodafone Cash / card gateway with the merchant's own numbers.

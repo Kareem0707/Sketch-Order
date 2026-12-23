@@ -48,7 +48,9 @@ import type {
   TenantStoreAccount,
   TemplateId,
 } from '../types';
-import { normalizeBrandPreviewPlanFields } from './brandPreviewPlan';
+// Bundle trim: normalize-only module — the preview helpers in
+// brandPreviewPlan.ts must not ride the live-store static closure.
+import { normalizeBrandPreviewPlanFields } from './brandPreviewPlanNormalize';
 import type { TemplateSanitizeEntry } from './templateSanitizeIndex';
 import { stripSpecialLockedOverrides } from '../../config/template-tiers';
 import { sanitizeCopyOverrides } from '../../config/copy-overrides';

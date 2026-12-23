@@ -434,8 +434,8 @@ const enLocale = localeDict('src/i18n/locales/en.ts');
 
 function commonGeneric() {
   const fields = new Set();
-  // STORE_EN ar/en pairs.
-  const langSrc = load('src/components/storefront/storeLanguage.tsx');
+  // STORE_EN ar/en pairs (lazy dictionary module since 2026-12-23).
+  const langSrc = load('src/components/storefront/storeLanguageEn.ts');
   const storeEn = blockAfter(langSrc, 'export const STORE_EN');
   const pairRe = /'((?:\\.|[^'\\])*)':\s*'((?:\\.|[^'\\])*)'/g;
   let m;

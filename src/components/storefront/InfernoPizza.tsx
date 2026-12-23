@@ -518,7 +518,10 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
   const [slide, setSlide] = useState(0);
   useEffect(() => {
     if (isCover || brandAdapted) return;
-    const id = window.setInterval(() => setSlide((s) => (s + 1) % 2), 4500);
+    const id = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      setSlide((s) => (s + 1) % 2);
+    }, 4500);
     return () => window.clearInterval(id);
   }, [isCover, brandAdapted]);
 

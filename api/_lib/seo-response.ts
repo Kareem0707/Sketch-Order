@@ -1,38 +1,56 @@
-// Stage 3 M3 — plain-text/XML responses for the sitemap + robots
-// handlers. ApiResponse only types status/json/setHeader (the JSON
-// contract every other handler uses); the Vercel Node response also
-// carries send/end, used here with an explicit Content-Type set
-// first so send() never guesses text/html for XML/plain bodies.
+// Stage 3 M3 — plain-text/XML/HTML responses for the sitemap,
+// robots and store-og handlers. ApiResponse only types
+// status/json/setHeader (the JSON contract every other handler
+// uses); the Vercel Node response also carries send/end, used here
+// with an explicit Content-Type set first so send() never guesses
+// text/html for XML/plain bodies.
 import type { ApiRequest, ApiResponse } from './server.ts';
+import {
+  CACHE_POLICIES,
+  publicCacheControl,
+  setNoStore,
+  setPublicCache,
+  type PublicCachePolicy,
+} from './cache-headers.ts';
 
-export const SEO_CACHE_CONTROL =
-  'public, s-maxage=3600, stale-while-revalidate=86400';
+export const SEO_CACHE_CONTROL = publicCacheControl(CACHE_POLICIES.seo);
 
 type TextResponse = ApiResponse & {
   send?: (body: string) => void;
   end?: (body?: string) => void;
 };
 
-/** True when the method was rejected (405 already sent). */
+/** True when the method was rejected (405 already sent, no-store). */
 export function rejectNonGet(req: ApiRequest, res: ApiResponse): boolean {
   const method = (req.method ?? 'GET').toUpperCase();
   if (method === 'GET' || method === 'HEAD') return false;
   res.setHeader('Allow', 'GET, HEAD');
-  sendText(res, 405, 'text/plain; charset=utf-8', 'Method Not Allowed\n');
+  sendText(res, 405, 'text/plain; charset=utf-8', 'Method Not Allowed\n', null);
   return true;
 }
 
+/**
+ * Send a text/XML/HTML body. `cache` is the public CDN policy for
+ * this response, or null for no-store (errors, 405s, degraded
+ * upstreams that must not be pinned in a shared cache). Defaults
+ * to the SEO policy so sitemap/robots callers stay unchanged;
+ * handler headers override the vercel.json /api/(.*) no-store
+ * default on Vercel (see cache-headers.ts for the precedence proof).
+ */
 export function sendText(
   res: ApiResponse,
   status: number,
   contentType: string,
   body: string,
+  cache: PublicCachePolicy | null = CACHE_POLICIES.seo,
 ): void {
   const textRes = res as TextResponse;
   res.setHeader('Content-Type', contentType);
-  // Overrides the router's blanket no-store: sitemap/robots are
-  // public, cacheable documents (CDN s-maxage + SWR).
-  res.setHeader('Cache-Control', SEO_CACHE_CONTROL);
+  if (cache) {
+    setPublicCache(res, cache);
+  } else {
+    setNoStore(res);
+  }
   res.status(status);
   if (typeof textRes.send === 'function') {
     textRes.send(body);

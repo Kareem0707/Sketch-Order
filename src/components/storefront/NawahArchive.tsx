@@ -442,7 +442,10 @@ export const NawahArchive: React.FC<NawahArchiveProps> = ({
   // --- floating preview: filmstrip auto-advance -------------------------
   useEffect(() => {
     if (!previewProduct) return undefined;
-    const t = window.setInterval(() => setStripIdx((i) => (i + 1) % 3), 1400);
+    const t = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      setStripIdx((i) => (i + 1) % 3);
+    }, 1400);
     return () => window.clearInterval(t);
   }, [previewProduct]);
 

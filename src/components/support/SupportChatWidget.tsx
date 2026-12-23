@@ -12,7 +12,7 @@
 // + file cards, typing indicator before the system auto-ack, and
 // a composer with previews/remove/progress.
 //
-// Freshness: polling every 8s while open (30s closed, for the
+// Freshness: polling every 15s while open (30s closed, for the
 // unread badge) plus a Realtime subscription attempt — guests get
 // no Realtime events by design (RLS gives anon nothing, so another
 // visitor's thread can never leak), polling is the reliable path.
@@ -219,11 +219,16 @@ export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
     }
   }, [visitorId, applyThread, nextSignal]);
 
-  // Initial load (badge) + polling: 8s open, 30s closed.
+  // Initial load (badge) + polling: 15s open, 30s closed.
   // MT-5: hidden tabs don't poll; returning fires immediately.
+  // The poller's immediate tick IS the initial load (and the
+  // open-toggle refresh that marks the thread read) — no separate
+  // refresh() call, which used to double every mount/toggle fetch.
+  // This widget only mounts after the launcher is clicked, so a
+  // visitor who never opened Support Chat never polls from here;
+  // the launcher shell polls only with a stored conversation.
   useEffect(() => {
-    void refresh();
-    return startVisibilityPoll(() => refresh(), open ? 8000 : 30000);
+    return startVisibilityPoll(() => refresh(), open ? 15000 : 30000);
   }, [refresh, open]);
 
   // CODE-2: sign-out / account switch wiped the support keys —

@@ -29,11 +29,40 @@ import {
   observeCoverIntersection,
   observeCoverResize,
 } from './coverObservers';
+// Bundle trim (2026-12-23): hero archetype/polarity/display-font
+// resolution lives HERE (lazy first-fold chunk, which already pulls
+// industry-architectures via FullBleedHeroSystem) instead of in
+// TenantLiveStore, so the assignment tables leave the store static
+// closure. Covers/Studio keep passing variant/polarity/displayFont
+// explicitly and are unaffected.
+import {
+  heroArchetypeForTemplate,
+  heroPolarityForTemplate,
+  normalizeDisplayFont,
+  normalizeHeroArchetype,
+  type HeroArchetypeId,
+  type HeroPolarity,
+} from '../../lib/heroArchetypeLite';
+import type { DisplayFont } from '../../config/industry-architectures';
 
 export interface StorefrontFirstFoldProps extends Omit<
   FullBleedHeroSystemProps,
-  'surface' | 'hideHeader' | 'layout' | 'viewportMode'
+  'surface' | 'hideHeader' | 'layout' | 'viewportMode' | 'variant' | 'polarity' | 'displayFont'
 > {
+  /** Explicit hero architecture (covers/Studio). Omit with
+   *  resolveHeroForTemplate to resolve from slug + merchant pick. */
+  variant?: HeroArchetypeId;
+  polarity?: HeroPolarity;
+  displayFont?: DisplayFont;
+  /** Merchant's Studio hero pick (legacy values normalized here). */
+  heroArchetypeRaw?: string | null;
+  /** Untrusted display-font value (lite meta), normalized here. */
+  displayFontRaw?: unknown;
+  /** Live store: variant = merchant pick ?? template archetype,
+   *  polarity = template polarity unless the merchant picked,
+   *  displayFont = normalized lite-meta font ?? Cairo. Exactly the
+   *  resolution TenantLiveStore used to do inline. */
+  resolveHeroForTemplate?: boolean;
   layout: Exclude<HeroLayoutMode, 'responsive'> | 'responsive';
   /** Header preset from the template's header axis. */
   headerPreset?: StorefrontHeaderPreset;
@@ -72,8 +101,34 @@ export const StorefrontFirstFold: React.FC<StorefrontFirstFoldProps> = (props) =
     onNavigate,
     externalHeader = false,
     className = '',
-    ...heroProps
+    variant: variantProp,
+    polarity: polarityProp,
+    displayFont: displayFontProp,
+    heroArchetypeRaw,
+    displayFontRaw,
+    resolveHeroForTemplate = false,
+    ...heroRest
   } = props;
+  const merchantPick = resolveHeroForTemplate
+    ? normalizeHeroArchetype(heroArchetypeRaw)
+    : undefined;
+  const heroProps = {
+    ...heroRest,
+    variant:
+      variantProp ??
+      merchantPick ??
+      heroArchetypeForTemplate(heroRest.slug),
+    polarity:
+      polarityProp ??
+      (resolveHeroForTemplate && !merchantPick
+        ? heroPolarityForTemplate(heroRest.slug)
+        : undefined),
+    displayFont:
+      displayFontProp ??
+      (resolveHeroForTemplate
+        ? normalizeDisplayFont(displayFontRaw) ?? 'Cairo'
+        : undefined),
+  };
   const lang = heroProps.lang ?? 'ar';
   // Responsive (live/preview): header follows CONTAINER width, so a
   // 390px phone frame on a desktop window gets the mobile header.
