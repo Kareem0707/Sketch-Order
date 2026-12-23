@@ -238,7 +238,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
             onClick={() => setSubTab(tab.id)}
             className={`rounded-xl border px-4 py-2.5 text-xs font-black whitespace-nowrap transition-colors ${
               subTab === tab.id
-                ? 'border-[#141517] bg-[#F97316] text-white shadow-[2px_2px_0_#141517]'
+                ? 'border-[#141517] bg-[#C2410C] text-white shadow-[2px_2px_0_#141517]'
                 : 'border-[#E6E3DC] bg-white text-[#5A5E68] hover:border-[#141517] hover:text-[#141517]'
             }`}
           >

@@ -452,7 +452,7 @@ export function AdminAiOpsPanel({
         <div className="space-y-4">
           <div className="rounded-2xl border border-[#E6E3DC] p-3.5 dark:border-white/10">
             <p className="flex items-center gap-2 text-[14px] font-black">
-              <Gauge size={17} className="text-[#D9722B]" aria-hidden="true" />
+              <Gauge size={17} className="text-[#C2410C]" aria-hidden="true" />
               الحصّة والحدود
             </p>
             {quotaPct !== null ? (
@@ -497,7 +497,7 @@ export function AdminAiOpsPanel({
 
           <div className="rounded-2xl border border-[#E6E3DC] p-3.5 dark:border-white/10">
             <p className="flex items-center gap-2 text-[14px] font-black">
-              <Activity size={17} className="text-[#D9722B]" aria-hidden="true" />
+              <Activity size={17} className="text-[#C2410C]" aria-hidden="true" />
               قياسات النهاردة
             </p>
             <dl className="mt-3 grid grid-cols-2 gap-2.5">

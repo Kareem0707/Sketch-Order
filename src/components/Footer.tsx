@@ -38,17 +38,17 @@ export const Footer: React.FC<FooterProps> = ({
             <p className="text-xs sm:text-sm font-bold text-[#0F0F0F]/80 dark:text-slate-300 max-w-sm leading-relaxed">{t('footer.002')}</p>
 
             <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-[#0F0F0F] dark:text-slate-300">
-              <span className="flex items-center gap-1 text-[#D9722B] dark:text-[#E88B4D]">
+              <span className="flex items-center gap-1 text-[#C2410C] dark:text-[#E88B4D]">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>{t('footer.003')}</span>
               </span>
               <span>•</span>
-              <span className="flex items-center gap-1 text-[#D9722B] dark:text-[#E88B4D]">
+              <span className="flex items-center gap-1 text-[#C2410C] dark:text-[#E88B4D]">
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>{t('footer.004')}</span>
               </span>
               <span>•</span>
-              <span className="flex items-center gap-1 text-[#D9722B] dark:text-[#E88B4D]">
+              <span className="flex items-center gap-1 text-[#C2410C] dark:text-[#E88B4D]">
                 <Zap className="w-3.5 h-3.5" />
                 <span>{t('footer.005')}</span>
               </span>
@@ -66,7 +66,7 @@ export const Footer: React.FC<FooterProps> = ({
                 <a href="#split-simulator" className="hover:underline">{t('footer.008')}</a>
               </li>
               <li>
-                <a href="#pricing-plans" className="hover:underline text-[#D9722B] dark:text-[#E88B4D] font-black">{t('footer.009')}</a>
+                <a href="#pricing-plans" className="hover:underline text-[#C2410C] dark:text-[#E88B4D] font-black">{t('footer.009')}</a>
               </li>
               <li>
                 <a href="#store-playground" className="hover:underline">{t('footer.010')}</a>
@@ -81,7 +81,7 @@ export const Footer: React.FC<FooterProps> = ({
                   }}
                   className="mt-2 w-full sm:w-auto"
                 >
-                  <Hammer className="w-3.5 h-3.5 shrink-0 text-[#D9722B]" />
+                  <Hammer className="w-3.5 h-3.5 shrink-0 text-[#C2410C]" />
                   <span>{t('footer.011')}</span>
                 </SketchButton>
               </li>
@@ -101,8 +101,10 @@ export const Footer: React.FC<FooterProps> = ({
             <span>
               {t('footer.014', { year: new Date().getFullYear() })}
             </span>
-            <a href="#/privacy" className="underline underline-offset-2 hover:text-[#D9722B] transition-colors">{t('footer.012')}</a>
-            <a href="#/terms" className="underline underline-offset-2 hover:text-[#D9722B] transition-colors">{lang === 'ar' ? 'الشروط والأحكام' : 'Terms & Conditions'}</a>
+            <a href="/privacy" className="inline-flex min-h-11 items-center underline underline-offset-2 hover:text-[#C2410C] transition-colors">{t('footer.012')}</a>
+            <a href="/shipping" className="inline-flex min-h-11 items-center underline underline-offset-2 hover:text-[#C2410C] transition-colors">{lang === 'ar' ? 'الشحن والتوصيل' : 'Shipping & Delivery'}</a>
+            <a href="/returns" className="inline-flex min-h-11 items-center underline underline-offset-2 hover:text-[#C2410C] transition-colors">{lang === 'ar' ? 'الاستبدال والاسترجاع' : 'Exchanges & Returns'}</a>
+            <a href="#/terms" className="underline underline-offset-2 hover:text-[#C2410C] transition-colors">{lang === 'ar' ? 'الشروط والأحكام' : 'Terms & Conditions'}</a>
           </div>
 
         </div>

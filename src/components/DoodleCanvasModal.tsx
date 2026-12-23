@@ -2,6 +2,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import { X, Trash2, Download, Smile } from 'lucide-react';
 import { playClick, playPencilScratch, playPaperFlip } from '../utils/soundEffects';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
+import { useOverlayHistory } from '../hooks/useOverlayHistory';
 import { useLanguage } from '../i18n';
 
 interface DoodleCanvasModalProps {
@@ -24,6 +25,7 @@ export const DoodleCanvasModal: React.FC<DoodleCanvasModalProps> = ({
  // stays mounted (it returns null when closed), so locking
  // unconditionally would lock the whole page from the moment it loads.
  useBodyScrollLock(isOpen);
+ useOverlayHistory(isOpen, onClose);
 
  useEffect(() => {
  if (!isOpen) return;

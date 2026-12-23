@@ -25,6 +25,7 @@ import {
 import type { CustomStoreConfig, TemplateId } from './types';
 import { playClick, playPaperFlip } from './utils/soundEffects';
 import { useDockOverlaySignal } from './lib/dockOverlay';
+import { wasOverlayPop } from './hooks/useOverlayHistory';
 import { useLanguage } from './i18n';
 import { usePlatformTheme } from './lib/platformTheme';
 import {
@@ -79,6 +80,9 @@ const PrivacyPolicyPage = React.lazy(() =>
 const TermsPage = React.lazy(() =>
   import('./components/TermsPage').then((m) => ({ default: m.TermsPage })),
 );
+const PolicyPage = React.lazy(() =>
+  import('./pages/PolicyPage').then((m) => ({ default: m.PolicyPage })),
+);
 const PartnerDashboardPage = React.lazy(() =>
   import('./pages/PartnerDashboardPage').then((m) => ({ default: m.PartnerDashboardPage })),
 );
@@ -98,6 +102,30 @@ const SupportLauncher = React.lazy(() =>
 );
 
 /** Route loading shell: platform theme colours, no layout jump. */
+/**
+ * UX24 instant modal shell: paints in the same frame as the tap
+ * (entry chunk, no lazy wait) while the modal chunk streams in —
+ * skeleton sheet + backdrop instead of a dead tap / blank gap.
+ */
+const ModalShell: React.FC<{ label: string }> = ({ label }) => (
+  <div
+    role="dialog"
+    aria-modal="true"
+    aria-label={label}
+    aria-busy="true"
+    data-modal-shell
+    className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 backdrop-blur-sm sm:items-center sm:p-4"
+  >
+    <div className="w-full max-w-lg space-y-3 rounded-3xl border-2 border-[#141517] bg-[#FAF9F6] p-5 shadow-2xl dark:border-[#333333] dark:bg-[#1C1C1C]">
+      <div className="h-5 w-2/5 animate-pulse rounded-full bg-black/15 dark:bg-white/15" />
+      <div className="h-11 animate-pulse rounded-2xl bg-black/10 dark:bg-white/10" />
+      <div className="h-11 animate-pulse rounded-2xl bg-black/10 dark:bg-white/10" />
+      <div className="h-12 animate-pulse rounded-2xl bg-[#C2410C]/70" />
+      <span className="sr-only">{label}</span>
+    </div>
+  </div>
+);
+
 const RouteShell: React.FC<{ label?: string }> = ({ label }) => (
   <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6] dark:bg-[#0D0F12] text-[#141517] dark:text-white font-sans">
     <div className="text-center space-y-3">
@@ -129,14 +157,14 @@ function canonicalizeUrl(): void {
     const fromHash = legacyHashToCleanUrl(hash, search, pathname);
     if (fromHash) {
       if (fromHash !== pathname + search) {
-        window.history.replaceState(null, '', fromHash);
+        window.history.replaceState(window.history.state, '', fromHash);
       }
       return;
     }
     if (hash) return; // anchor / auth / unknown hash: parser decides
     const normalized = normalizeCleanPath(pathname);
     if (normalized) {
-      window.history.replaceState(null, '', normalized + search);
+      window.history.replaceState(window.history.state, '', normalized + search);
       return;
     }
     if (pathname !== '/') return;
@@ -165,6 +193,8 @@ function canonicalizeUrl(): void {
       partner: '/partner',
         privacy: '/privacy',
         terms: '/terms',
+        shipping: '/shipping',
+        returns: '/returns',
       };
       if (view && viewPaths[view]) {
         take('view');
@@ -173,7 +203,7 @@ function canonicalizeUrl(): void {
     }
     if (clean) {
       const rest = params.toString();
-      window.history.replaceState(null, '', clean + (rest ? `?${rest}` : ''));
+      window.history.replaceState(window.history.state, '', clean + (rest ? `?${rest}` : ''));
     }
   } catch {
     // Canonicalization is cosmetic; routing below still runs.
@@ -198,6 +228,8 @@ type ViewMode =
   | 'studio'
   | 'privacy'
   | 'terms'
+  | 'shipping'
+  | 'returns'
   | 'track'
   | 'partner'
   | 'owner_admin'
@@ -424,6 +456,12 @@ export const App: React.FC = () => {
         case 'terms':
           setViewMode('terms');
           return;
+        case 'shipping':
+          setViewMode('shipping');
+          return;
+        case 'returns':
+          setViewMode('returns');
+          return;
         case 'admin':
           if (isDeviceAdminAuthenticated()) {
             setIsAdminAuthenticated(true);
@@ -472,11 +510,17 @@ export const App: React.FC = () => {
       }
     } catch { /* sessionStorage unavailable */ }
     handleUrlRouteCheck();
+    // UX24: a Back press that closed an overlay (same URL) must not
+    // re-route the page beneath it.
+    const onPopState = () => {
+      if (wasOverlayPop()) return;
+      handleUrlRouteCheck();
+    };
     window.addEventListener('hashchange', handleUrlRouteCheck);
-    window.addEventListener('popstate', handleUrlRouteCheck);
+    window.addEventListener('popstate', onPopState);
     return () => {
       window.removeEventListener('hashchange', handleUrlRouteCheck);
-      window.removeEventListener('popstate', handleUrlRouteCheck);
+      window.removeEventListener('popstate', onPopState);
     };
   }, []);
 
@@ -576,6 +620,8 @@ export const App: React.FC = () => {
       studio: '/studio',
       privacy: '/privacy',
       terms: '/terms',
+      shipping: '/shipping',
+      returns: '/returns',
       track: '/track',
       owner_admin: adminGatePath(),
       merchant_portal: portalPath(activeTenantSubdomain),
@@ -807,7 +853,7 @@ export const App: React.FC = () => {
   // mounted). Branches below render these instead of importing the
   // modal code into the shell.
   const orderModalNode = orderModalMounted ? (
-    <Suspense fallback={null}>
+    <Suspense fallback={orderModalOpen ? <ModalShell label={lang === 'ar' ? 'جاري فتح نموذج الطلب' : 'Opening order form'} /> : null}>
       <OrderModal
         isOpen={orderModalOpen}
         onClose={() => setOrderModalOpen(false)}
@@ -818,7 +864,7 @@ export const App: React.FC = () => {
     </Suspense>
   ) : null;
   const secretGateNode = secretGateMounted ? (
-    <Suspense fallback={null}>
+    <Suspense fallback={isSecretGateOpen ? <ModalShell label={lang === 'ar' ? 'جاري فتح بوابة الأدمن' : 'Opening admin gate'} /> : null}>
       <SecretAdminGateModal
         isOpen={isSecretGateOpen}
         onClose={() => {
@@ -936,6 +982,14 @@ export const App: React.FC = () => {
     return (
       <Suspense fallback={<RouteShell />}>
         <PrivacyPolicyPage onBackToHome={handleBackToHome} isDarkMode={isDarkMode} />
+      </Suspense>
+    );
+  }
+
+  if (viewMode === 'shipping' || viewMode === 'returns') {
+    return (
+      <Suspense fallback={<RouteShell />}>
+        <PolicyPage kind={viewMode} onBackToHome={handleBackToHome} isDarkMode={isDarkMode} />
       </Suspense>
     );
   }

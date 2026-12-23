@@ -4,6 +4,8 @@
 // jumps to the owning section (orders/customers/templates land in the
 // orders inbox pre-filtered, stores land in المتاجر والدومينات).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { EmptySearchState } from '../common/EmptySearchState';
+import { useOverlayHistory } from '../../hooks/useOverlayHistory';
 import { LayoutTemplate, Search, ShoppingBag, Store, UserRound } from 'lucide-react';
 import type { AdminCustomer, AdminOrder } from '../../lib/admin/adminTypes';
 import { fmtEgp, STATUS_META, type AdminSectionId } from './adminUi';
@@ -51,6 +53,7 @@ export const CommandSearch: React.FC<CommandSearchProps> = ({
   templates,
   onJump,
 }) => {
+  useOverlayHistory(open, onClose);
   const [query, setQuery] = useState('');
   const [activeIdx, setActiveIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -202,9 +205,7 @@ export const CommandSearch: React.FC<CommandSearchProps> = ({
         </div>
         <div ref={listRef} className="max-h-[55vh] overflow-y-auto p-2">
           {results.length === 0 ? (
-            <p className="py-10 text-center text-sm font-bold text-[#5A5E68]">
-              مفيش نتائج مطابقة لـ «{query}»
-            </p>
+            <EmptySearchState query={query} title="مفيش نتائج مطابقة" hint="جرّب رقم طلب أو اسم عميل أو موبايل أو إيميل." clearLabel="مسح البحث" onClear={() => setQuery('')} />
           ) : (
             results.map((item, idx) => {
               const showGroup = item.group !== lastGroup;

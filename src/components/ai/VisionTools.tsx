@@ -124,7 +124,7 @@ function ImagePicker({
         {image ? (
           <img src={image.dataUrl} alt="" className="h-12 w-12 shrink-0 rounded-lg border border-[#E6E3DC] object-cover dark:border-white/15" />
         ) : (
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-white text-[#D9722B] dark:bg-white/10" aria-hidden="true">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-white text-[#C2410C] dark:bg-white/10" aria-hidden="true">
             <ImagePlus size={22} />
           </span>
         )}

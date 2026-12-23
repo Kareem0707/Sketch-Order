@@ -10,7 +10,7 @@ const StoreConcierge = React.lazy(() => import('./StoreConcierge'));
 const AdminAiOpsPanel = React.lazy(() => import('./AdminAiOpsPanel'));
 const TemplateRecommendationsBanner = React.lazy(() => import('./TemplateRecommendationsBanner'));
 
-const btn = 'inline-flex min-h-11 items-center justify-center rounded-full bg-[#EA580C] px-4 py-2 text-sm font-black text-white shadow-sm transition hover:bg-[#C2410C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316]';
+const btn = 'inline-flex min-h-11 items-center justify-center rounded-full bg-[#C2410C] px-4 py-2 text-sm font-black text-white shadow-sm transition hover:bg-[#C2410C] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F97316]';
 const ghost = 'inline-flex min-h-11 items-center justify-center rounded-full border-2 border-current px-4 py-2 text-sm font-black';
 const fallback = <div className="p-4 text-sm font-bold" role="status">جاري تجهيز المساعد…</div>;
 

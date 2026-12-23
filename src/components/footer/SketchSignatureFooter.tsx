@@ -265,8 +265,8 @@ const PLATFORM_SHOP_LINKS: SignatureFooterShopLink[] = [
 ];
 
 const DEFAULT_POLICY_LINKS: SignatureFooterPolicyLink[] = [
-  { label: 'الشحن والتوصيل', href: '#/privacy' },
-  { label: 'الاستبدال والاسترجاع', href: '#/privacy' },
+  { label: 'الشحن والتوصيل', href: '/shipping' },
+  { label: 'الاستبدال والاسترجاع', href: '/returns' },
   { label: 'الشروط والأحكام', href: '#/terms' },
   { label: 'سياسة الخصوصية', href: '#/privacy' },
 ];
@@ -274,8 +274,8 @@ const DEFAULT_POLICY_LINKS: SignatureFooterPolicyLink[] = [
 const PLATFORM_POLICY_LINKS: SignatureFooterPolicyLink[] = [
   { label: 'سياسة الخصوصية', href: '#/privacy' },
   { label: 'الشروط والأحكام', href: '#/terms' },
-  { label: 'الشحن والتوصيل', href: '#/privacy' },
-  { label: 'الاستبدال والاسترجاع', href: '#/privacy' },
+  { label: 'الشحن والتوصيل', href: '/shipping' },
+  { label: 'الاستبدال والاسترجاع', href: '/returns' },
 ];
 
 const STOREFRONT_TRUST: Array<{ icon: ComponentType; label: string }> = [

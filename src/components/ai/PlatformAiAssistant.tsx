@@ -190,7 +190,7 @@ export function PlatformAiAssistant({
           aria-haspopup="dialog"
           className={`${launcherClassName} inline-flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-[#141517] bg-white px-4 py-2 text-[14px] font-black text-[#141517] shadow-[3px_3px_0_#141517] transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9722B] disabled:opacity-50 dark:border-white/25 dark:bg-[#171A21] dark:text-white dark:shadow-none`}
         >
-          <Sparkles size={18} className="text-[#D9722B]" aria-hidden="true" />
+          <Sparkles size={18} className="text-[#C2410C]" aria-hidden="true" />
           {launcherLabel}
         </button>
       ) : null}

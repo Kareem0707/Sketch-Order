@@ -329,6 +329,86 @@
       "destination": "/index.html"
     },
     {
+      "source": "/shipping",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/shipping/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Shipping",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Shipping/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/SHIPPING",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/SHIPPING/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/returns",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/returns/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Shipping",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Shipping/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/SHIPPING",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/SHIPPING/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Returns",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Returns/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/RETURNS",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/RETURNS/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Returns",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/Returns/",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/RETURNS",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/RETURNS/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/store/:slug",
       "has": [
         {

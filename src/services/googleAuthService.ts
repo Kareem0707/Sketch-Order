@@ -1,7 +1,7 @@
 import type { GoogleUserProfile } from '../types';
 import type { User } from '@supabase/supabase-js';
 import { ADMIN_SESSION_STORAGE_KEYS } from '../../config/admin-auth';
-import { adminLogoutViaApi } from '../lib/adminSession';
+import { adminLogoutViaApi, clearAuthHint, markAuthHint } from '../lib/adminSession';
 import { safeLocalSet, safeSessionSet, safeJsonParse } from '../lib/safe';
 
 declare global {
@@ -158,6 +158,7 @@ export const getStoredGoogleProfile = (): GoogleUserProfile | null => {
 export const storeGoogleProfile = (profile: GoogleUserProfile): void => {
   try {
     safeLocalSet(STORAGE_KEY_USER_PROFILE, JSON.stringify(profile));
+    markAuthHint();
   } catch (err) {
     console.error('Failed to store Google profile:', err);
   }
@@ -174,6 +175,7 @@ export const storeGoogleProfile = (profile: GoogleUserProfile): void => {
 export const clearStoredGoogleProfile = (): void => {
   try {
     localStorage.removeItem(STORAGE_KEY_USER_PROFILE);
+    clearAuthHint();
   } catch {}
 };
 

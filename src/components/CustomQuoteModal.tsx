@@ -285,7 +285,7 @@ export const CustomQuoteModal: React.FC<{
   const chipCls = (active: boolean) =>
     `rounded-full border px-3 py-1.5 text-[11px] font-black whitespace-nowrap transition-all active:scale-95 ${
       active
-        ? 'border-[#141517] bg-[#F97316] text-white'
+        ? 'border-[#141517] bg-[#C2410C] text-white'
         : isDarkMode
           ? 'border-[#333333] bg-[#262626] text-slate-300 hover:border-[#F97316]'
           : 'border-black/15 bg-white text-slate-700 hover:border-[#F97316]'
@@ -323,7 +323,7 @@ export const CustomQuoteModal: React.FC<{
             onClick={onClose}
             aria-label={t('quote.close')}
             title={t('quote.close')}
-            className="shrink-0 rounded-full border border-black/10 p-2 transition-colors hover:border-[#F97316] hover:text-[#F97316] dark:border-white/15"
+            className="shrink-0 rounded-full border border-black/10 p-2 transition-colors hover:border-[#F97316] hover:text-[#C2410C] dark:border-white/15"
           >
             <X className="h-4 w-4" />
           </button>
@@ -360,7 +360,7 @@ export const CustomQuoteModal: React.FC<{
               <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
                 <a
                   href={`mailto:${ADMIN_EMAIL}?subject=${encodeURIComponent('طلب عرض سعر — الباقة المخصصة')}&body=${encodeURIComponent(summaryText)}`}
-                  className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-[#F97316] px-3 text-xs font-black whitespace-nowrap text-white transition-colors hover:bg-[#EA580C]"
+                  className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-[#C2410C] px-3 text-xs font-black whitespace-nowrap text-white transition-colors hover:bg-[#9A3412]"
                 >
                   <Mail className="h-4 w-4 shrink-0" />
                   {t('quote.mailto')}

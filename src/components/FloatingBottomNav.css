@@ -246,7 +246,7 @@ html.dark .dock::before {
 /* Spec detail: on the charcoal pill the active القوالب grid icon stays
    vivid orange while the label is white. */
 .dock-tab-templates-active .dock-tab-icon {
-  color: var(--dock-orange);
+  color: var(--dock-accent-ink);
 }
 
 .dock-tab-icon {
@@ -520,7 +520,7 @@ html.dark .dock::before {
 }
 
 .dock-slot-active {
-  color: var(--dock-orange);
+  color: var(--dock-accent-ink);
 }
 
 .dock-slot-active .dock-slot-label {

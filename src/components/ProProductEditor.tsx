@@ -563,7 +563,7 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
                 setNewCategory('');
                 setCreatingCategory(false);
               }}
-              className="shrink-0 rounded-xl bg-[#D9722B] px-3 text-xs font-black text-white disabled:opacity-40"
+              className="shrink-0 rounded-xl bg-[#C2410C] px-3 text-xs font-black text-white disabled:opacity-40"
               data-new-category-create
             >
               {t('editor.createCategory')}
@@ -600,7 +600,7 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
           <span className="flex-1 text-start">{t('editor.colorsToggle')}</span>
           {variants.length > 0 && (
             <span
-              className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#D9722B] px-1 text-[11px] font-black text-white"
+              className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#C2410C] px-1 text-[11px] font-black text-white"
               data-colors-count
             >
               {variants.length}
@@ -749,7 +749,7 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
               onClick={() => setSizeTab(tab.id)}
               className={`rounded-full px-3 py-1 text-[11px] font-black border-2 ${
                 sizeTab === tab.id
-                  ? 'border-[#D9722B] bg-[#D9722B] text-white'
+                  ? 'border-[#D9722B] bg-[#C2410C] text-white'
                   : 'border-black/25 hover:border-black/60'
               }`}
             >
@@ -769,7 +769,7 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
                 onClick={() => toggleSize(s)}
                 className={`min-w-10 rounded-xl border-2 px-2.5 py-1.5 text-xs font-black ${
                   active
-                    ? 'border-[#D9722B] bg-[#D9722B] text-white'
+                    ? 'border-[#D9722B] bg-[#C2410C] text-white'
                     : 'border-black/25 hover:border-black/60'
                 }`}
               >
@@ -789,7 +789,7 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
                 aria-pressed="true"
                 data-size-chip={s}
                 onClick={() => toggleSize(s)}
-                className="min-w-10 rounded-xl border-2 border-[#D9722B] bg-[#D9722B] px-2.5 py-1.5 text-xs font-black text-white"
+                className="min-w-10 rounded-xl border-2 border-[#D9722B] bg-[#C2410C] px-2.5 py-1.5 text-xs font-black text-white"
               >
                 {s} ✕
               </button>
@@ -929,7 +929,7 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
         <button
           type="submit"
           disabled={busy}
-          className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#D9722B] py-2 text-xs font-black text-white hover:bg-[#C25E1D] disabled:opacity-50"
+          className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#C2410C] py-2 text-xs font-black text-white hover:bg-[#9A3412] disabled:opacity-50"
           data-editor-save
         >
           <Check className="h-4 w-4" />

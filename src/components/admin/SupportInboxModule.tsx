@@ -299,7 +299,7 @@ export const SupportInboxModule: React.FC<{
           <Inbox className="w-5 h-5 text-[#F97316]" strokeWidth={1.75} />
           رسائل الدعم
           {counts.unread > 0 ? (
-            <span className="min-w-5 h-5 px-1.5 rounded-full bg-[#F97316] text-white text-[11px] font-black flex items-center justify-center">
+            <span className="min-w-5 h-5 px-1.5 rounded-full bg-[#C2410C] text-white text-[11px] font-black flex items-center justify-center">
               {fmtNum(counts.unread)} غير مقروءة
             </span>
           ) : null}
@@ -424,7 +424,7 @@ export const SupportInboxModule: React.FC<{
                             {whenLabel(c.lastMessageAt ?? c.createdAt)}
                           </span>
                           {c.unreadForAdmin > 0 ? (
-                            <span className="shrink-0 min-w-5 h-5 px-1 rounded-full bg-[#F97316] text-white text-[11px] font-black flex items-center justify-center">
+                            <span className="shrink-0 min-w-5 h-5 px-1 rounded-full bg-[#C2410C] text-white text-[11px] font-black flex items-center justify-center">
                               {fmtNum(c.unreadForAdmin)}
                             </span>
                           ) : null}

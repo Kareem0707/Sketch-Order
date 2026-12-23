@@ -14,6 +14,7 @@
 // restores, for integrations whose draft shape differs.
 
 import { useMemo, useState } from 'react';
+import { useOverlayHistory } from '../../hooks/useOverlayHistory';
 import { createPortal } from 'react-dom';
 import { CheckCircle2, RotateCcw, Wand2 } from 'lucide-react';
 import type { CustomStoreConfig } from '../../types';
@@ -130,6 +131,7 @@ export function StudioAiCopilotDrawer({
   onSnapshotTaken,
   onError,
 }: StudioAiCopilotDrawerProps) {
+  useOverlayHistory(open, onClose);
   const panelRef = useAiPanelKeys(open, onClose);
   const aiGate = useAiTurnstileGate(authToken, turnstileToken);
   const [messages, setMessages] = useState<AiChatMessage[]>([
@@ -289,7 +291,7 @@ export function StudioAiCopilotDrawer({
           {proposal ? (
             <div className="rounded-2xl border-[1.5px] border-[#141517] bg-white p-3.5 shadow-[3px_3px_0_#141517] dark:border-white/20 dark:bg-[#171A21] dark:shadow-none">
               <p className="flex items-center gap-2 text-[14px] font-black">
-                <Wand2 size={17} className="text-[#D9722B]" aria-hidden="true" />
+                <Wand2 size={17} className="text-[#C2410C]" aria-hidden="true" />
                 تعديلات مقترحة ({proposal.actions.length})
               </p>
               <p className={`${aiHintCls} mt-1`}>علّم على اللي عايز تطبّقه بس. الباقي هيتساب زي ما هو.</p>

@@ -297,7 +297,7 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
                   playClick();
                   onOwnTemplate(template.id);
                 }}
-                className="fx-btn flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-[#F97316] px-3 text-xs leading-none font-black whitespace-nowrap text-white transition-colors hover:bg-[#EA580C] active:scale-95"
+                className="fx-btn flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-[#C2410C] px-3 text-xs leading-none font-black whitespace-nowrap text-white transition-colors hover:bg-[#9A3412] active:scale-95"
               >
                 <span>{t('demo.003')}</span>
                 <ArrowLeft className="h-4 w-4" />
@@ -346,7 +346,7 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
              viewport, so public demo geometry is unchanged while
              preview-chrome stages stay contained. */
           <div data-preview-stage-trap="" className="preview-stage-trap relative min-h-0 flex-1 overflow-hidden">
-            <div className="@container h-full overflow-y-auto" data-public-storefront="">
+            <div className="@container h-full overflow-y-auto" data-public-storefront="" data-surface="store">
               <TemplateLiveStorefront template={template} interactive motionEffects={BALANCED_MOTION_EFFECTS} storeLangHint={storeLang} onStoreLangChange={setStoreLang} copyOverrides={copyOverrides} />
             </div>
           </div>

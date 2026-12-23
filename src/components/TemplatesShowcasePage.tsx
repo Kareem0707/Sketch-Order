@@ -56,6 +56,7 @@
 // keyword only and is never rendered as a template name.
 
 import '../platform.css';
+import { EmptySearchState } from './common/EmptySearchState';
 import '../storefront.css';
 import React, { Suspense, startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from 'react';
 import {
@@ -150,6 +151,42 @@ const normalizeSearchText = (value: string): string =>
     .replace(/ى/g, 'ي')
     .replace(/ؤ/g, 'و')
     .replace(/ئ/g, 'ي');
+
+// UX24 Egyptian synonyms: shoppers type برفان/كوتشي/هدوم, the
+// catalog says عطور/أحذية/ملابس. Each dialect token expands to the
+// canonical Arabic + niche id + English terms in the haystack.
+const EGYPTIAN_SYNONYMS: Record<string, string[]> = {
+  'برفان': ['عطور', 'perfume'], 'برفيوم': ['عطور', 'perfume'], 'عطر': ['عطور', 'perfume'],
+  'كوتشي': ['احذيه', 'shoes', 'sneaker'], 'كوتش': ['احذيه', 'shoes'], 'جزمه': ['احذيه', 'shoes'],
+  'حذاء': ['احذيه', 'shoes'], 'شنطه': ['شنط', 'shoes', 'luggage'], 'شنط': ['احذيه', 'luggage'],
+  'هدوم': ['ملابس', 'fashion'], 'لبس': ['ملابس', 'fashion'], 'عبايه': ['ملابس', 'fashion', 'modest'],
+  'فساتين': ['ملابس', 'fashion'], 'فستان': ['ملابس', 'fashion'], 'تيشيرت': ['ملابس', 'fashion', 'tees'],
+  'هودي': ['ملابس', 'fashion', 'hoodie'], 'بنطلون': ['ملابس', 'fashion', 'pants'],
+  'اكل': ['الطعام', 'food'], 'مطعم': ['الطعام', 'food'], 'برجر': ['الطعام', 'food', 'burger'],
+  'بيتزا': ['الطعام', 'food', 'pizza'], 'حلويات': ['الطعام', 'food', 'sweets', 'bakery'],
+  'كيك': ['مخبوزات', 'bakery', 'food'], 'قهوه': ['قهوه', 'coffee', 'food'], 'كافيه': ['قهوه', 'coffee'],
+  'مكياج': ['تجميل', 'beauty'], 'ميكب': ['تجميل', 'beauty'], 'بشره': ['تجميل', 'beauty', 'skincare'],
+  'موبايل': ['الكترونيات', 'electronics'], 'تليفون': ['الكترونيات', 'electronics'],
+  'هاتف': ['الكترونيات', 'electronics'], 'لاب توب': ['الكترونيات', 'electronics'],
+  'ساعه': ['ساعات', 'watches'], 'نضاره': ['ساعات ونظارات', 'watches'], 'نظاره': ['ساعات ونظارات', 'watches'],
+  'دهب': ['مجوهرات', 'jewelry'], 'ذهب': ['مجوهرات', 'jewelry'], 'اكسسوار': ['اكسسوارات', 'jewelry'],
+  'عربيه': ['سيارات', 'automotive'], 'سياره': ['سيارات', 'automotive'],
+  'كتاب': ['الكتب', 'books'], 'كتب': ['الكتب', 'books'],
+  'لعبه': ['العاب', 'toys'], 'العاب': ['العاب', 'toys'], 'اطفال': ['العاب', 'toys', 'kids'],
+  'ورد': ['زراعه', 'plants', 'flower'], 'نبات': ['زراعه', 'plants'],
+  'اثاث': ['اثاث', 'furniture'], 'كنبه': ['اثاث', 'furniture'], 'ديكور': ['ديكور', 'decor', 'furniture'],
+  'رياضه': ['لياقه', 'fitness'], 'جيم': ['لياقه', 'fitness'], 'بروتين': ['لياقه', 'fitness', 'protein'],
+  'قطه': ['حيوانات', 'pets'], 'كلب': ['حيوانات', 'pets'],
+  'عجله': ['دراجات', 'bikes'], 'دراجه': ['دراجات', 'bikes'],
+};
+const matchesSearch = (haystack: string, normalizedQuery: string): boolean => {
+  if (!normalizedQuery) return true;
+  return normalizedQuery.split(/\s+/).filter(Boolean).every((token) => {
+    if (haystack.includes(token)) return true;
+    const alternatives = EGYPTIAN_SYNONYMS[token] ?? [];
+    return alternatives.some((alt) => haystack.includes(normalizeSearchText(alt)));
+  });
+};
 
 // ---------------------------------------------------------------------------
 // WINDOWED GALLERY (Task C): true mount/unmount virtualization for the
@@ -450,9 +487,15 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
   );
   // Zone 4 — the template open in the live preview modal (null = closed).
   const [previewTemplate, setPreviewTemplate] = useState<StudioTemplateMeta | null>(null);
-  // Module 2 — header search toggle: the search bar expands below the
-  // single header row (inside the sticky header) at every width.
-  const [searchOpen, setSearchOpen] = useState(false);
+  // UX24: search bar is always visible below the header row.
+  // Onboarding tip: shown once ever, dismissal persisted.
+  const [tipVisible, setTipVisible] = useState<boolean>(() => {
+    try { return localStorage.getItem('sketch_onboarding_tip_v1') !== 'done'; } catch { return false; }
+  });
+  const dismissTip = () => {
+    setTipVisible(false);
+    try { localStorage.setItem('sketch_onboarding_tip_v1', 'done'); } catch { /* private mode */ }
+  };
   // Split dock (Worker F, 2026-12-10): while the live preview modal is
   // open the dock retracts so it never collides with its CTAs (the
   // dock counts open/close signals). The signal hook fires exactly
@@ -629,7 +672,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
         } else if (selectedCategoryFilter !== 'all' && niche !== selectedCategoryFilter) {
           return false;
         }
-        if (q !== '' && !haystack.includes(q)) return false;
+        if (q !== '' && !matchesSearch(haystack, q)) return false;
         return true;
       })
       .map(({ tmpl, niche, family, dark }) => ({ tmpl, niche, family, dark }));
@@ -779,7 +822,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
         value={searchQuery}
         autoFocus={autoFocus}
         onChange={(e) => setSearchQuery(e.target.value)}
-        className={`w-full rounded-full border py-2.5 pr-10 pl-10 text-xs font-bold outline-none transition-all focus:border-[#F97316] focus:ring-2 focus:ring-[#F97316]/20 ${
+        className={`min-h-11 w-full rounded-full border py-2.5 pr-10 pl-12 text-sm font-bold outline-none transition-all focus:border-[#C2410C] focus:ring-2 focus:ring-[#C2410C]/25 ${
           isDarkMode
             ? 'border-[#2A2A2A] bg-[#1C1C1C] text-white placeholder-slate-500'
             : 'border-[var(--mk-hairline)] bg-white text-[#141517] placeholder-slate-400'
@@ -791,7 +834,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
           onClick={() => setSearchQuery('')}
           title={t('gallery.searchClear')}
           aria-label={t('gallery.searchClear')}
-          className="absolute left-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-black/5 text-slate-500 hover:bg-black/10 hover:text-[#141517]"
+          className="absolute left-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-slate-500 hover:bg-black/10 hover:text-[#141517]"
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -801,7 +844,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
 
   return (
     <div
-      className={`mk-dot-grid min-h-screen font-body antialiased selection:bg-[#D9722B] selection:text-white pb-32 ${
+      className={`mk-dot-grid min-h-screen font-body antialiased selection:bg-[#C2410C] selection:text-white pb-32 ${
         isDarkMode ? 'text-white' : 'text-[#0F0F0F]'
       }`}
     >
@@ -821,7 +864,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
             }}
             title={t('hero.003')}
             aria-label={t('hero.003')}
-            className={`sketch-btn-sm sketch-btn--secondary flex h-9 min-h-9 w-9 shrink-0 items-center justify-center px-0 py-0 ${isDarkMode ? 'text-slate-200' : ''}`}
+            className={`sketch-btn-sm sketch-btn--secondary flex h-11 min-h-11 w-11 shrink-0 items-center justify-center px-0 py-0 ${isDarkMode ? 'text-slate-200' : ''}`}
           >
             <ArrowRight className="h-4 w-4 ltr:rotate-180" />
           </button>
@@ -866,51 +909,31 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
             isDarkMode={isDarkMode}
           />
 
-          {/* Search toggle (every width) — expands the search bar
-              below this row, inside the sticky header. Orange while
-              open or while a query is active. */}
-          <button
-            type="button"
-            data-templates-search-toggle
-            onClick={() => {
-              playClick();
-              setSearchOpen((v) => !v);
-            }}
-            title={t('gallery.searchTitle')}
-            aria-label={t('gallery.searchTitle')}
-            aria-expanded={searchOpen}
-            className={`sketch-btn-sm flex h-9 min-h-9 w-9 shrink-0 items-center justify-center px-0 py-0 ${
-              searchOpen || searchQuery !== ''
-                ? 'bg-[#F97316] text-white'
-                : `sketch-btn--secondary ${isDarkMode ? 'text-slate-200' : ''}`
-            }`}
-          >
-            <Search className="h-4 w-4" />
-          </button>
         </div>
 
-        {/* Search bar below the header row (toggled from the row). */}
-        {searchOpen && (
-          <div className="mx-auto max-w-7xl px-3 pb-3 sm:px-6" data-templates-search-bar>
-            <div className="flex items-center gap-2 lg:max-w-md">
-              <div className="min-w-0 flex-1">{searchInput(true, 'gallery-search')}</div>
-              <button
-                type="button"
-                onClick={() => setSearchOpen(false)}
-                aria-label={t('gallery.modalClose')}
-                className={`sketch-btn-sm sketch-btn--secondary flex h-9 min-h-9 w-9 shrink-0 items-center justify-center px-0 py-0 ${isDarkMode ? 'text-slate-200' : 'text-slate-600'}`}
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        )}
+        {/* UX24: search is always visible (desktop + mobile) —
+            never hidden behind a toggle tap. */}
+        <div className="mx-auto max-w-7xl px-3 pb-3 sm:px-6" data-templates-search-bar>
+          <div className="lg:max-w-xl">{searchInput(false, 'gallery-search')}</div>
+        </div>
       </header>
 
       <main className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="pt-4 lg:pt-5">
           <BrandPreviewTriggerBar templateCount={publicCount} />
         </div>
+        {tipVisible && (
+          <div data-onboarding-tip className={`mt-4 flex items-start gap-3 rounded-2xl border-2 p-4 ${isDarkMode ? 'border-[#2A2A2A] bg-[#1C1C1C] text-white' : 'border-black/15 bg-[#FFF7ED] text-[#141517]'}`} role="note">
+            <p className="min-w-0 flex-1 text-sm font-bold leading-relaxed">
+              {lang === 'ar'
+                ? 'أهلاً بيك في Sketch Order — دور على قالب بكلامك العادي (برفان، كوتشي، هدوم)، دوس على أي قالب للمعاينة الحية، وبعدين خصّصه باسم متجرك وصورك قبل الحجز.'
+                : 'Welcome to Sketch Order — search in your own words (perfume, shoes, clothes), tap any template for a live preview, then customise it with your store name and photos before ordering.'}
+            </p>
+            <button type="button" onClick={dismissTip} aria-label={lang === 'ar' ? 'إغلاق النصيحة' : 'Dismiss tip'} className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full bg-[#C2410C] px-4 text-xs font-black text-white hover:bg-[#9A3412]">
+              {lang === 'ar' ? 'تمام' : 'Got it'}
+            </button>
+          </div>
+        )}
         {/* ======================================================== */}
         {/* Zone 2 — CATEGORY PILLS (search lives in the header bar) */}
         {/* ======================================================== */}
@@ -943,20 +966,20 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                 );
               }}
               aria-pressed={favoritesOnly}
-              className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-black whitespace-nowrap transition-all active:scale-95 ${
+              className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-black whitespace-nowrap transition-all active:scale-95 ${
                 favoritesOnly
-                  ? 'bg-[#F97316] text-white shadow-[0_6px_16px_-6px_rgba(249,115,22,0.55)]'
+                  ? 'bg-[#C2410C] text-white shadow-[0_6px_16px_-6px_rgba(249,115,22,0.55)]'
                   : isDarkMode
                     ? 'border border-[#2A2A2A] bg-[#1C1C1C] text-slate-300 hover:border-[#F97316]'
                     : 'border border-[var(--mk-hairline)] bg-white text-slate-700 hover:border-[#F97316]'
               }`}
             >
-              <Heart className={`h-4 w-4 shrink-0 ${favoritesOnly ? 'fill-white text-white' : 'text-[#F97316]'}`} />
+              <Heart className={`h-4 w-4 shrink-0 ${favoritesOnly ? 'fill-white text-white' : 'text-[#C2410C]'}`} />
               {t('favorites.001')} ({visibleFavoritesCount})
             </button>
             <SlidingPillRow
               activeIndex={pillActiveIndex}
-              pillClassName="rounded-full bg-[#F97316] shadow-[0_6px_16px_-6px_rgba(249,115,22,0.55)]"
+              pillClassName="rounded-full bg-[#C2410C] shadow-[0_6px_16px_-6px_rgba(194,65,12,0.55)]"
               className="flex shrink-0 items-center gap-1"
             >
               {pillItems.map((pill, idx) => {
@@ -967,7 +990,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                     type="button"
                     data-pill-idx={idx}
                     onClick={() => selectCategory(pill.id)}
-                    className={`relative z-[1] rounded-full px-3.5 py-2 text-xs font-black whitespace-nowrap transition-colors duration-200 ${
+                    className={`relative z-[1] min-h-11 rounded-full px-3.5 py-2 text-xs font-black whitespace-nowrap transition-colors duration-200 ${
                       isSelected
                         ? 'text-white'
                         : isDarkMode
@@ -1088,7 +1111,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                 }`}
               >
                 <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#F97316]/30 bg-[#F97316]/10">
-                  <Heart className="h-8 w-8 text-[#F97316]" />
+                  <Heart className="h-8 w-8 text-[#C2410C]" />
                 </div>
                 <h3 className="mt-4 text-lg font-black sm:text-2xl">{t('favorites.003')}</h3>
                 <p className="mx-auto mt-2 max-w-md text-xs font-bold leading-relaxed opacity-80 sm:text-sm">
@@ -1101,26 +1124,14 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
             ) : (
               /* A search/category combination with no matches used to
                   render a blank grid. Show the query and a way out. */
-              <div
-                className={`site-reveal rounded-[20px] border p-8 text-center sm:p-12 ${
-                  isDarkMode ? 'border-[#2A2A2A] bg-[#1C1C1C]' : 'border-[var(--mk-hairline)] bg-white'
-                }`}
-              >
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border-2 border-[#F97316]/30 bg-[#F97316]/10">
-                  <Search className="h-8 w-8 text-[#F97316]" />
-                </div>
-                {searchQuery !== '' && (
-                  <p dir="ltr" className="mx-auto mt-4 max-w-md truncate text-sm font-black sm:text-base">
-                    “{searchQuery}”
-                  </p>
-                )}
-                <p className="mx-auto mt-2 max-w-md text-xs font-bold leading-relaxed opacity-80 sm:text-sm">
-                  {t('gallery.noResults')}
-                </p>
-                <SketchButton variant="accent" size="md" onClick={clearAllFilters} className="mt-5">
-                  {t('gallery.clearFilters')}
-                </SketchButton>
-              </div>
+              <EmptySearchState
+                query={searchQuery}
+                title={t('gallery.noResults')}
+                hint={lang === 'ar' ? 'جرّب كلمة تانية زي: برفان، كوتشي، هدوم، أكل، مكياج، موبايل، ساعة، دهب.' : 'Try another word, e.g. perfume, shoes, clothes, food, makeup, phone, watch, gold.'}
+                clearLabel={t('gallery.clearFilters')}
+                onClear={clearAllFilters}
+                dark={isDarkMode}
+              />
             )
           ) : (
             <>
@@ -1152,7 +1163,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                     }`}
                   >
                     <span dir="ltr">Special Templates ({specialTemplates.length})</span>
-                    <span aria-hidden="true" className="mx-1.5 text-[#F97316]">·</span>
+                    <span aria-hidden="true" className="mx-1.5 text-[#C2410C]">·</span>
                     {t('gallery.titleShort')} ({gridTemplates.length})
                   </span>
                   <span

@@ -121,7 +121,7 @@ export function RichTextHighlightEditor({
 
   const chipCls = (on: boolean) =>
     `max-w-full truncate rounded-full border-2 px-2.5 py-1 text-xs font-black transition-all ${
-      on ? 'border-[#D9722B] bg-[#D9722B]/10 text-[#D9722B]' : 'border-black/40 hover:border-black'
+      on ? 'border-[#D9722B] bg-[#D9722B]/10 text-[#C2410C]' : 'border-black/40 hover:border-black'
     }`;
 
   return (
@@ -149,7 +149,7 @@ export function RichTextHighlightEditor({
             onClick={() => { playClick(); setTarget(id); setPhrase(''); }}
             className={`px-3 py-2 rounded-xl border-2 text-xs font-black transition-all ${
               target === id
-                ? 'border-[#D9722B] bg-[#D9722B]/10 text-[#D9722B]'
+                ? 'border-[#D9722B] bg-[#D9722B]/10 text-[#C2410C]'
                 : 'border-black/40 hover:border-black'
             }`}
           >
@@ -237,7 +237,7 @@ export function RichTextHighlightEditor({
               onClick={() => pickFont(f.id)}
               className={`min-w-0 truncate px-2 py-2 rounded-xl border-2 text-[11px] font-black transition-all ${
                 fontId === f.id
-                  ? 'border-[#D9722B] bg-[#D9722B]/10 text-[#D9722B]'
+                  ? 'border-[#D9722B] bg-[#D9722B]/10 text-[#C2410C]'
                   : 'border-black/40 hover:border-black'
               }`}
               style={f.family ? { fontFamily: f.family } : undefined}
@@ -293,7 +293,7 @@ export function RichTextHighlightEditor({
         type="button"
         disabled={!phraseFound || atCap}
         onClick={apply}
-        className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#D9722B] px-3 py-2.5 text-xs font-black text-white transition-all enabled:active:scale-95 disabled:opacity-40"
+        className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#C2410C] px-3 py-2.5 text-xs font-black text-white transition-all enabled:active:scale-95 disabled:opacity-40"
       >
         <Check className="w-4 h-4" />
         تطبيق على الكلمة

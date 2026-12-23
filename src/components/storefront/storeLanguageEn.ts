@@ -167,6 +167,8 @@ export const STORE_EN: Record<string, string> = {
   'سلتك فارغة — أضف منتجات أولاً.': 'Your cart is empty — add some products first.',
   'أضف منتجات من المتجر لتجربة إتمام الطلب.': 'Add products from the store to try checkout.',
   'تصفح المنتجات': 'Browse products',
+  'مطلوب': 'Required',
+  'اختر المقاس وأضف': 'Choose size & add',
   'إزالة': 'Remove',
   'إزالة من السلة': 'Remove from cart',
   'مع عرض الباقة': 'with the bundle offer',

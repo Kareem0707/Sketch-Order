@@ -50,7 +50,7 @@ export const cardSoft = 'bg-white border border-[#E6E3DC] rounded-2xl';
 export const inputCls =
   'w-full px-3 py-2 text-sm font-bold text-[#141517] bg-white border border-[#E6E3DC] rounded-xl outline-none focus:border-[#F97316] placeholder:text-[#5A5E68]/70 placeholder:font-normal';
 export const btnAccent =
-  'inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white text-xs font-black border-[1.5px] border-[#141517] shadow-[2px_2px_0_#141517] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-50 disabled:pointer-events-none';
+  'inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-black border-[1.5px] border-[#141517] shadow-[2px_2px_0_#141517] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-50 disabled:pointer-events-none';
 export const btnGhost =
   'inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#FAF9F6] text-[#141517] text-xs font-black border border-[#E6E3DC] transition-colors disabled:opacity-50 disabled:pointer-events-none';
 export const iconBtn =

@@ -1,4 +1,5 @@
 import { SITE_HOST, extractStoreSlug, getStoreUrl } from '../config/siteUrl';
+import { useOverlayHistory } from '../hooks/useOverlayHistory';
 // Simplified Studio — rebuilt from scratch (2026-11-30).
 //
 // The old Studio (4922 lines, dark, 3 columns, 11-button top bar, embedded
@@ -616,7 +617,7 @@ const Panel: React.FC<{
       className="w-full flex items-center gap-2 px-4 py-3 font-black text-sm"
       aria-expanded={open}
     >
-      <span className="text-[#D9722B]">{icon}</span>
+      <span className="text-[#C2410C]">{icon}</span>
       <span className="flex-1 text-right">{title}</span>
       {open ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
     </button>
@@ -1301,7 +1302,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
     >
       <ShoppingBag className="h-4 w-4" />
       {cartCount > 0 && (
-        <span className="absolute -top-1 -end-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#D9722B] px-0.5 text-[10px] font-black text-white">
+        <span className="absolute -top-1 -end-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#C2410C] px-0.5 text-[10px] font-black text-white">
           {cartCount}
         </span>
       )}
@@ -1498,6 +1499,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       {...previewFxAttrs}
       data-design-world={resolveDesignWorld(config, meta.id)}
       data-store-theme
+      data-surface="store"
       style={{ ...storeThemeVars({ fontFamily, accentColor: previewAccent }), '--acc': previewPalette.accentStrong, '--on-acc': previewPalette.accentInk, '--acc-text': previewPalette.accentText, '--acc-raw': previewAccent, ...safePaletteVars(previewPalette), ...designWorldVarsFor(config, meta.id), ...resolveStoreBackground(config).vars, '--fx-accent': previewAccent, backgroundColor: meta.bgPage, color: meta.textColor } as unknown as React.CSSProperties}
  className={`store-preview store-preview-swap min-h-full relative ${variantCls} ${designWorldClassFor(config, meta.id)} ${paradigmClassFor(config)} ${buttonStyleClass(config)} ${resolveStoreBackground(config).className} ${idPrefix === 'studio' ? 'studio-no-reveal' : ''} ${widePreview ? '[&_.store-hero]:max-h-[480px]' : ''}`}
  >
@@ -1705,7 +1707,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
             data-preview-search-input
           />
           <span className="shrink-0 text-[11px] font-black whitespace-nowrap opacity-50" data-preview-search-count>
-            {gridList.length} منتج
+            {gridList.length} {st('منتج')}
           </span>
           <button
             type="button"
@@ -1862,7 +1864,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               playClick();
               onScreenChange('home');
             }}
-            className="text-xs font-black flex items-center gap-1 hover:text-[#D9722B]"
+            className="text-xs font-black flex items-center gap-1 hover:text-[#C2410C]"
           >
             <ArrowRight className="w-4 h-4" />{t('studio.123')}</button>
           <h3 className="font-black text-base">{t('studio.027')}</h3>
@@ -2793,7 +2795,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 <img loading="lazy" decoding="async" src={config.images.banner} alt={t('studio.073')} className="w-full h-20 object-cover" />
               )}
               <div className="p-3">
-                <p className="font-black text-sm"><Flame className="w-4 h-4 inline text-[#D9722B]" />{t('studio.138')}</p>
+                <p className="font-black text-sm"><Flame className="w-4 h-4 inline text-[#C2410C]" />{t('studio.138')}</p>
                 {discounted.length > 0 ? (
                   <div className="space-y-1.5 mt-2">
                     {discounted.map((p) => (
@@ -3489,6 +3491,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   const [splitDragging, setSplitDragging] = useState(false);
   const splitDragRef = useRef<{ startY: number; startRatio: number; moved: boolean } | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  useOverlayHistory(pickerOpen, () => setPickerOpen(false));
   // Hide/show BOTH side sections (controls + summary) on desktop so
   // the preview expands full-width; the edge toggle lives on the
   // LEFT edge and brings them back. Persisted per device.
@@ -4525,7 +4528,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       data-studio-special-notice
       className="rounded-xl border-2 border-[#D9722B] bg-[#D9722B]/10 px-2.5 py-2"
     >
-      <p className="flex items-center gap-1.5 text-[11px] font-black tracking-wide text-[#D9722B]">
+      <p className="flex items-center gap-1.5 text-[11px] font-black tracking-wide text-[#C2410C]">
         <Flame className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} />
         <span dir="ltr">Special Templates</span>
       </p>
@@ -4679,7 +4682,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // the 56px top bar keeps its rhythm; white fill kept in both
   // studio themes (studio dark is independent of site dark).
   const topBtn =
-    'sketch-btn-sm shrink-0 flex min-h-8 items-center gap-1.5 px-2.5 py-1 bg-white text-[#0F0F0F] text-xs font-black hover:text-[#D9722B] whitespace-nowrap';
+    'sketch-btn-sm shrink-0 flex min-h-8 items-center gap-1.5 px-2.5 py-1 bg-white text-[#0F0F0F] text-xs font-black hover:text-[#C2410C] whitespace-nowrap';
 
   return (
     <div
@@ -4695,9 +4698,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       }
     >
       {brandPreviewNotice && (
-        <div role="status" data-brand-preview-imported className="flex shrink-0 items-center justify-between gap-2 bg-[#F97316] px-4 py-2 text-sm font-black text-white">
+        <div role="status" data-brand-preview-imported className="flex shrink-0 items-center justify-between gap-2 bg-[#C2410C] px-4 py-2 text-sm font-black text-white">
           <span>{brandPreviewNotice}</span>
-          <button type="button" aria-label="إغلاق" className="flex h-11 w-11 shrink-0 items-center justify-center" onClick={() => setBrandPreviewNotice(null)}>×</button>
+          <button type="button" aria-label={lang === 'en' ? 'Close' : 'إغلاق'} className="flex h-11 w-11 shrink-0 items-center justify-center" onClick={() => setBrandPreviewNotice(null)}>×</button>
         </div>
       )}
       {/* ------------------------------ Top bar ------------------------------ */}
@@ -4760,7 +4763,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 isSpecial={isSpecialTemplate(selectedTemplateId)}
                 onConfig={setStoreConfig}
                 variant="assistant"
-                triggerClassName="sketch-btn-sm flex h-10 shrink-0 items-center gap-1 bg-[#EA580C] px-2 text-xs font-black whitespace-nowrap text-white"
+                triggerClassName="sketch-btn-sm flex h-10 shrink-0 items-center gap-1 bg-[#C2410C] px-2 text-xs font-black whitespace-nowrap text-white"
               />
             </Suspense>
             <button
@@ -4904,7 +4907,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   setViewportMode(d.id);
                 }}
                 className={`px-2.5 py-1.5 text-xs font-black flex items-center gap-1 ${
-                  viewportMode === d.id ? 'bg-[#D9722B] text-white' : 'text-[#0F0F0F] hover:bg-zinc-100'
+                  viewportMode === d.id ? 'bg-[#C2410C] text-white' : 'text-[#0F0F0F] hover:bg-zinc-100'
                 }`}
                 title={d.label}
               >
@@ -4921,21 +4924,26 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 isSpecial={isSpecialTemplate(selectedTemplateId)}
                 onConfig={setStoreConfig}
                 variant="assistant"
-                triggerClassName="sketch-btn-sm flex min-h-8 shrink-0 items-center gap-1.5 bg-[#EA580C] px-2.5 py-1 text-xs font-black whitespace-nowrap text-white"
+                triggerClassName="sketch-btn-sm flex min-h-8 shrink-0 items-center gap-1.5 bg-[#C2410C] px-2.5 py-1 text-xs font-black whitespace-nowrap text-white"
               />
             </Suspense>
           {/* Help affordance (Kareem 2026-12-18): the in-preview «؟»
               disappeared on PC (scaled/clipped frame), so the top
               bar carries a permanent visible help button. */}
-          <SmartTooltip label="طريقة التعديل: دوس على أي نص، ودوسة مطولة على أي صورة">
+          <span data-studio-lang-chip className="hidden shrink-0 items-center gap-1 rounded-full border border-black/20 px-2.5 py-1 text-[10px] font-black whitespace-nowrap md:inline-flex" title={lang === 'en' ? 'Platform language vs the language your customers see in the store' : 'لغة المنصة مقابل لغة المتجر اللي العميل هيشوفها'}>
+            {lang === 'en' ? 'Platform: English' : 'المنصة: عربي'}
+            <span aria-hidden="true" className="opacity-40">•</span>
+            {lang === 'en' ? `Store: ${resolveStoreLanguage(storeConfig) === 'en' ? 'English' : 'Arabic'}` : `المتجر: ${resolveStoreLanguage(storeConfig) === 'en' ? 'English' : 'عربي'}`}
+          </span>
+          <SmartTooltip label={lang === 'en' ? 'How to edit: tap any text, long-press any image' : 'طريقة التعديل: دوس على أي نص، ودوسة مطولة على أي صورة'}>
           <button
             type="button"
             data-studio-help
             onClick={() => { playClick(); window.dispatchEvent(new Event(INLINE_HELP_EVENT)); }}
             className={topBtn}
-            aria-label="طريقة التعديل"
+            aria-label={lang === 'en' ? 'How to edit' : 'طريقة التعديل'}
           >
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-black text-[13px] font-black text-white">؟</span>
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-black text-[13px] font-black text-white">{lang === 'en' ? '?' : '؟'}</span>
           </button>
           </SmartTooltip>
           </div>
@@ -5004,10 +5012,10 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           type="button"
           data-studio-side-toggle
           aria-expanded={!sideHidden}
-          aria-label={sideHidden ? 'إظهار الأقسام الجانبية' : 'إخفاء الأقسام الجانبية'}
-          title={sideHidden ? 'إظهار الأقسام الجانبية' : 'إخفاء الأقسام الجانبية'}
+          aria-label={lang === 'en' ? (sideHidden ? 'Show side panels' : 'Hide side panels') : (sideHidden ? 'إظهار الأقسام الجانبية' : 'إخفاء الأقسام الجانبية')}
+          title={lang === 'en' ? (sideHidden ? 'Show side panels' : 'Hide side panels') : (sideHidden ? 'إظهار الأقسام الجانبية' : 'إخفاء الأقسام الجانبية')}
           onClick={() => { playClick(); toggleSideHidden(); }}
-          className="absolute left-0 top-1/2 z-40 hidden h-16 w-7 -translate-y-1/2 items-center justify-center rounded-r-xl border-2 border-l-0 border-black bg-[#D9722B] text-white shadow-[2px_2px_0_#000] lg:flex"
+          className="absolute left-0 top-1/2 z-40 hidden h-16 w-7 -translate-y-1/2 items-center justify-center rounded-r-xl border-2 border-l-0 border-black bg-[#C2410C] text-white shadow-[2px_2px_0_#000] lg:flex"
         >
           {sideHidden ? <ChevronRight className="h-5 w-5" /> : <ChevronLeft className="h-5 w-5" />}
         </button>
@@ -5159,8 +5167,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             sideways instead of going blurry. */
             <div dir="ltr" data-preview-device={viewportMode} data-preview-scale={previewScale.toFixed(3)} className={`relative w-full shrink-0 overflow-hidden ${viewportMode === 'desktop' ? 'max-lg:[&_button:has(>.lucide-menu)]:hidden' : ''}`} style={{ height: Math.round((effectiveFrameHeight + 28) * previewScale) }}>
               {previewScale < 1 && (
-                <span data-scaled-desktop-badge="" className="absolute end-2 top-2 z-20 rounded-full bg-[#0F0F0F] px-2.5 py-1 text-[10px] font-black text-white shadow-lg" dir="rtl">
-                  عرض ديسكتوب مصغّر {Math.round(previewScale * 100)}%
+                <span data-scaled-desktop-badge="" className="absolute end-2 top-2 z-20 rounded-full bg-[#0F0F0F] px-2.5 py-1 text-[10px] font-black text-white shadow-lg" dir={lang === 'en' ? 'ltr' : 'rtl'}>
+                  {lang === 'en' ? 'Scaled desktop view' : 'عرض ديسكتوب مصغّر'} {Math.round(previewScale * 100)}%
                 </span>
               )}
               <div dir="ltr" className="mx-auto" style={{ width: Math.round(deviceWidth * previewScale), height: Math.round((effectiveFrameHeight + 28) * previewScale) }}>
@@ -5224,7 +5232,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           data-studio-split-handle
           role="slider"
           tabIndex={0}
-          aria-label="حجم المعاينة"
+          aria-label={lang === 'en' ? 'Preview size' : 'حجم المعاينة'}
           aria-valuemin={30}
           aria-valuemax={68}
           aria-valuenow={splitRatio}
@@ -5244,7 +5252,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           }`}
         >
           <span aria-hidden="true" className="h-1.5 w-12 rounded-full bg-current opacity-30" />
-          <span className="text-[10px] font-black opacity-60">المعاينة {splitRatio}%</span>
+          <span className="text-[10px] font-black opacity-60">{lang === 'en' ? 'Preview' : 'المعاينة'} {splitRatio}%</span>
         </div>
 
         {/* Controls (right column ≥1024; accordion list on mobile —
@@ -5273,11 +5281,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               data-studio-mobile-help
               onClick={() => { playClick(); window.dispatchEvent(new Event(INLINE_HELP_EVENT)); }}
               className={`${topBtn} h-9 justify-center`}
-              title="طريقة التعديل"
-              aria-label="طريقة التعديل"
+              title={lang === 'en' ? 'How to edit' : 'طريقة التعديل'}
+              aria-label={lang === 'en' ? 'How to edit' : 'طريقة التعديل'}
             >
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-black text-[13px] font-black text-white">؟</span>
-              <span className="whitespace-nowrap">طريقة التعديل</span>
+              <span className="whitespace-nowrap">{lang === 'en' ? 'How to edit' : 'طريقة التعديل'}</span>
             </button>
             <div
               data-studio-device-toggle
@@ -5302,7 +5310,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                     setViewportMode(d.id);
                   }}
                   className={`flex h-9 items-center px-3 text-xs font-black ${
-                    viewportMode === d.id ? 'bg-[#D9722B] text-white' : 'text-[#0F0F0F] hover:bg-zinc-100'
+                    viewportMode === d.id ? 'bg-[#C2410C] text-white' : 'text-[#0F0F0F] hover:bg-zinc-100'
                   }`}
                   title={d.label}
                 >
@@ -5315,26 +5323,26 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           <div className="mb-3 rounded-2xl border-2 border-dashed border-black/25 p-3" data-clear-canvas>
             {storeConfig.canvasCleared ? (
               <div className="space-y-2">
-                <p className="text-xs font-black">القالب مفرّغ — اكتب اسم متجرك هنا من قسم الهوية، وضيف منتجاتك على نضيف.</p>
-                <div className="rounded-xl border border-dashed border-black/30 p-3 text-center text-xs font-bold opacity-70">+ اضغط لإضافة صورة الهيرو من قسم صور المتجر</div>
-                <button type="button" onClick={() => setOpenSection('products')} className="min-h-11 w-full rounded-xl bg-[#D9722B] px-3 text-xs font-black text-white">+ أضف أول منتج في متجرك</button>
+                <p className="text-xs font-black">{lang === 'en' ? 'Canvas cleared — write your store name in the Identity section and add your products from scratch.' : 'القالب مفرّغ — اكتب اسم متجرك هنا من قسم الهوية، وضيف منتجاتك على نضيف.'}</p>
+                <div className="rounded-xl border border-dashed border-black/30 p-3 text-center text-xs font-bold opacity-70">{lang === 'en' ? '+ Add a hero image from Store images' : '+ اضغط لإضافة صورة الهيرو من قسم صور المتجر'}</div>
+                <button type="button" onClick={() => setOpenSection('products')} className="min-h-11 w-full rounded-xl bg-[#C2410C] px-3 text-xs font-black text-white">{lang === 'en' ? '+ Add your first product' : '+ أضف أول منتج في متجرك'}</button>
                 {preClearSnapshot && (
-                  <button type="button" data-restore-canvas onClick={restoreCanvas} className="min-h-11 w-full rounded-xl border-2 border-black px-3 text-xs font-black">استرجاع المحتوى الأصلي</button>
+                  <button type="button" data-restore-canvas onClick={restoreCanvas} className="min-h-11 w-full rounded-xl border-2 border-black px-3 text-xs font-black">{lang === 'en' ? 'Restore original content' : 'استرجاع المحتوى الأصلي'}</button>
                 )}
               </div>
             ) : (
               <button type="button" data-clear-canvas-btn onClick={() => setClearModalOpen(true)} className="min-h-11 w-full rounded-xl border-2 border-black px-3 text-xs font-black">
-                تفريغ القالب (ابدأ من الصفر)
+                {lang === 'en' ? 'Clear template (start from scratch)' : 'تفريغ القالب (ابدأ من الصفر)'}
               </button>
             )}
           </div>
-          <AccessibleModal open={clearModalOpen} onClose={() => setClearModalOpen(false)} title="تفريغ محتوى القالب التجريبي؟" closeLabel="إغلاق" dir="rtl">
+          <AccessibleModal open={clearModalOpen} onClose={() => setClearModalOpen(false)} title={lang === 'en' ? 'Clear the demo template content?' : 'تفريغ محتوى القالب التجريبي؟'} closeLabel={lang === 'en' ? 'Close' : 'إغلاق'} dir={lang === 'en' ? 'ltr' : 'rtl'}>
             <div className="space-y-3 text-sm font-bold leading-relaxed">
-              <p>هيتم مسح الكلام والصور والمنتجات التجريبية بس — مع الحفاظ على تصميم القالب وألوانه، عشان تضيف بياناتك ومنتجاتك على نضيف. تقدر ترجّع المحتوى الأصلي في أي وقت بضغطة واحدة.</p>
+              <p>{lang === 'en' ? 'Only the demo copy, images and products are cleared — the template design and colours stay, so you can add your own data cleanly. You can restore the original content any time with one tap.' : 'هيتم مسح الكلام والصور والمنتجات التجريبية بس — مع الحفاظ على تصميم القالب وألوانه، عشان تضيف بياناتك ومنتجاتك على نضيف. تقدر ترجّع المحتوى الأصلي في أي وقت بضغطة واحدة.'}</p>
               {([
-                ['texts', 'تفريغ النصوص والعناوين التجريبية'],
-                ['images', 'تفريغ الصور التجريبية'],
-                ['products', `تفريغ المنتجات التجريبية (${(storeConfig.products ?? []).length} منتج)`],
+                ['texts', lang === 'en' ? 'Clear demo texts and headings' : 'تفريغ النصوص والعناوين التجريبية'],
+                ['images', lang === 'en' ? 'Clear demo images' : 'تفريغ الصور التجريبية'],
+                ['products', lang === 'en' ? `Clear demo products (${(storeConfig.products ?? []).length})` : `تفريغ المنتجات التجريبية (${(storeConfig.products ?? []).length} منتج)`],
               ] as const).map(([key, label]) => (
                 <label key={key} className="flex min-h-11 cursor-pointer items-center gap-2">
                   <input type="checkbox" className="h-5 w-5 accent-[#D9722B]" checked={clearOpts[key]} onChange={(e) => setClearOpts((p) => ({ ...p, [key]: e.target.checked }))} />
@@ -5342,8 +5350,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 </label>
               ))}
               <div className="flex gap-2">
-                <button type="button" data-clear-canvas-confirm onClick={clearCanvas} className="min-h-11 flex-1 rounded-xl bg-[#D9722B] px-3 font-black text-white">تفريغ القالب الآن</button>
-                <button type="button" onClick={() => setClearModalOpen(false)} className="min-h-11 flex-1 rounded-xl border-2 border-black/30 px-3 font-black">إلغاء</button>
+                <button type="button" data-clear-canvas-confirm onClick={clearCanvas} className="min-h-11 flex-1 rounded-xl bg-[#C2410C] px-3 font-black text-white">{lang === 'en' ? 'Clear template now' : 'تفريغ القالب الآن'}</button>
+                <button type="button" onClick={() => setClearModalOpen(false)} className="min-h-11 flex-1 rounded-xl border-2 border-black/30 px-3 font-black">{lang === 'en' ? 'Cancel' : 'إلغاء'}</button>
               </div>
             </div>
           </AccessibleModal>
@@ -5408,7 +5416,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                       data-logo-frame-option={id}
                       aria-pressed={(storeConfig.logoFrameStyle ?? 'auto') === id}
                       onClick={() => { playClick(); setStoreConfig((p) => ({ ...p, logoFrameStyle: id })); }}
-                      className={`min-h-11 rounded-full border-2 px-3 text-[11px] font-black whitespace-nowrap ${(storeConfig.logoFrameStyle ?? 'auto') === id ? 'border-black bg-[#D9722B] text-white' : 'border-black/20 bg-white text-black dark:bg-white/10 dark:text-white'}`}
+                      className={`min-h-11 rounded-full border-2 px-3 text-[11px] font-black whitespace-nowrap ${(storeConfig.logoFrameStyle ?? 'auto') === id ? 'border-black bg-[#C2410C] text-white' : 'border-black/20 bg-white text-black dark:bg-white/10 dark:text-white'}`}
                     >
                       {label}
                     </button>
@@ -5556,7 +5564,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                     onClick={() => setColorMode(mode)}
                     className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border-2 text-xs font-black transition-all ${
                       effectiveColorMode === mode
-                        ? 'border-[#D9722B] bg-[#D9722B]/10 text-[#D9722B]'
+                        ? 'border-[#D9722B] bg-[#D9722B]/10 text-[#C2410C]'
                         : 'border-black/40 hover:border-black'
                     }`}
                   >
@@ -5595,7 +5603,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                       }}
                       className={`overflow-hidden rounded-xl border-2 text-[11px] font-black transition-all ${
                         active
-                          ? 'border-[#D9722B] text-[#D9722B]'
+                          ? 'border-[#D9722B] text-[#C2410C]'
                           : 'border-black/40 hover:border-black'
                       }`}
                     >
@@ -5629,7 +5637,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                       }}
                       className={`px-2 py-1.5 rounded-xl border-2 text-[11px] font-black transition-all disabled:opacity-40 ${
                         active
-                          ? 'border-[#D9722B] bg-[#D9722B]/10 text-[#D9722B]'
+                          ? 'border-[#D9722B] bg-[#D9722B]/10 text-[#C2410C]'
                           : 'border-black/40 hover:border-black'
                       }`}
                     >
@@ -5693,7 +5701,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                       (storeConfig.fontFamily
                         ? storeConfig.fontFamily === FONT_FAMILIES[f.id]
                         : fontTouched && selectedFont === f.id)
-                        ? 'border-[#D9722B] bg-[#D9722B]/10 text-[#D9722B]'
+                        ? 'border-[#D9722B] bg-[#D9722B]/10 text-[#C2410C]'
                         : 'border-black/40 hover:border-black'
                     }`}
                     style={{ fontFamily: FONT_FAMILIES[f.id] }}
@@ -5729,7 +5737,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                     <span className="text-xs font-black text-[#0F0F0F]" style={{ fontFamily: sketchTokens.fontFamily }}>
                       نمط سكتش أوردر
                     </span>
-                    {sketchStyleActive && <Check className="w-3.5 h-3.5 shrink-0 text-[#D9722B]" />}
+                    {sketchStyleActive && <Check className="w-3.5 h-3.5 shrink-0 text-[#C2410C]" />}
                   </span>
                   <span className="block px-3 pb-2 text-[10px] font-bold opacity-60">
                     ألوان وخط وهيكل الموقع الأصلي — بضغطة واحدة على أي قالب
@@ -5755,7 +5763,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   setSoundEnabled(next);
                   if (next) playButtonPop();
                 }}
-                className={`px-3 py-1.5 rounded-full text-[11px] font-black transition-colors ${storeConfig.soundsEnabled !== false ? 'bg-[#D9722B] text-white' : 'bg-black/10'}`}
+                className={`px-3 py-1.5 rounded-full text-[11px] font-black transition-colors ${storeConfig.soundsEnabled !== false ? 'bg-[#C2410C] text-white' : 'bg-black/10'}`}
                 aria-pressed={storeConfig.soundsEnabled !== false}
               >
                 {storeConfig.soundsEnabled !== false ? t('studio.206') : t('studio.207')}
@@ -5767,7 +5775,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 approval -> live store. The preview re-renders in the
                 chosen language/direction immediately. */}
             <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border-2 border-black/15 px-3 py-2">
-              <span className="text-xs font-black">لغة المتجر</span>
+              <span className="text-xs font-black">{lang === 'en' ? 'Store language (what customers see)' : 'لغة المتجر (اللي العميل هيشوفها)'}</span>
               <StoreLanguageToggle
                 value={resolveStoreLanguage(storeConfig)}
                 onChange={(next) => {
@@ -5899,7 +5907,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                           <span
                             className={`w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 ${
                               isSectionOn(storeConfig, s.key)
-                                ? 'bg-[#D9722B] border-[#D9722B] text-white'
+                                ? 'bg-[#C2410C] border-[#D9722B] text-white'
                                 : 'border-black/40'
                             }`}
                           >
@@ -5979,7 +5987,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                     >
                       <HeroArchetypeWireframe id={a.id} accent={storeConfig.accentColor} />
                       <span className="mt-1.5 flex items-center gap-1.5 text-xs font-black">
-                        {active && <Check className="w-3.5 h-3.5 shrink-0 text-[#D9722B]" />}
+                        {active && <Check className="w-3.5 h-3.5 shrink-0 text-[#C2410C]" />}
                         <span className="truncate">{a.labelAr}</span>
                       </span>
                     </button>
@@ -6012,7 +6020,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                         }`}
                       >
                         <span className="flex items-center gap-1.5 text-xs font-black">
-                          {active && <Check className="w-3.5 h-3.5 shrink-0 text-[#D9722B]" />}
+                          {active && <Check className="w-3.5 h-3.5 shrink-0 text-[#C2410C]" />}
                           <span className="truncate">{presetNameFor(p)}</span>
                         </span>
                         <LayoutWireframe axes={p.axes} accent={storeConfig.accentColor} className="mt-1.5 h-24" />
@@ -6127,7 +6135,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                     onClick={() => applyMotionPreset(preset.effects)}
                     className={`rounded-full border-2 px-3 py-1.5 text-xs font-black transition-all ${
                       active
-                        ? 'border-[#D9722B] bg-[#D9722B] text-white shadow-[2px_2px_0_#000]'
+                        ? 'border-[#D9722B] bg-[#C2410C] text-white shadow-[2px_2px_0_#000]'
                         : 'border-black/40 hover:border-black'
                     }`}
                   >
@@ -6157,7 +6165,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                           on ? 'border-[#D9722B]/70 bg-[#D9722B]/5' : 'border-black/15'
                         } ${demoEffectId === fx.id ? 'ring-2 ring-[#D9722B]/60' : ''}`}
                       >
-                        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${on ? 'border-[#D9722B]/50 text-[#D9722B]' : 'border-black/15 opacity-60'}`} aria-hidden="true">
+                        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${on ? 'border-[#D9722B]/50 text-[#C2410C]' : 'border-black/15 opacity-60'}`} aria-hidden="true">
                           {MOTION_FX_ICONS[fx.id] ?? <Sparkles className="h-4 w-4" strokeWidth={1.75} />}
                         </span>
                         <div className="min-w-0 flex-1">
@@ -6263,7 +6271,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   <button
                     type="button"
                     onClick={() => duplicateProduct(p)}
-                    className="p-2 rounded-lg border-2 border-black/30 hover:border-[#D9722B] hover:text-[#D9722B] shrink-0"
+                    className="p-2 rounded-lg border-2 border-black/30 hover:border-[#D9722B] hover:text-[#C2410C] shrink-0"
                     title={t('editor.duplicate')}
                     aria-label={`${t('editor.duplicate')} — ${p.name}`}
                     data-duplicate-product={p.id}
@@ -6273,7 +6281,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   <button
                     type="button"
                     onClick={() => startEditProduct(p)}
-                    className="p-2 rounded-lg border-2 border-black/30 hover:border-[#D9722B] hover:text-[#D9722B] shrink-0"
+                    className="p-2 rounded-lg border-2 border-black/30 hover:border-[#D9722B] hover:text-[#C2410C] shrink-0"
                     title={t('studio.117')}
                     aria-label={t('studio.194', { name: p.name })}
                   >
@@ -6391,7 +6399,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           </Panel>
 
           {/* Buy card */}
-          <div className="relative rounded-2xl border-2 border-black bg-[#D9722B] text-white p-4 shadow-[3px_3px_0_#000]">
+          <div className="relative rounded-2xl border-2 border-black bg-[#C2410C] text-white p-4 shadow-[3px_3px_0_#000]">
             <span aria-hidden="true" className="sketch-tape absolute -top-2.5 right-6 rotate-[-4deg]" />
             <p className="font-black text-sm">{t('studio.164')}</p>
             <p className="text-xs font-bold opacity-90 mt-1 leading-relaxed">{t('studio.165')}</p>
@@ -6401,7 +6409,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 playClick();
                 handleBuy();
               }}
-              className="mt-3 w-full py-2.5 rounded-xl bg-white text-[#D9722B] font-black text-sm flex items-center justify-center gap-1.5 hover:bg-zinc-100"
+              className="mt-3 w-full py-2.5 rounded-xl bg-white text-[#C2410C] font-black text-sm flex items-center justify-center gap-1.5 hover:bg-zinc-100"
             >
               <Rocket className="w-4 h-4" />{t('studio.166')}</button>
           </div>
@@ -6439,7 +6447,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 <p className={`text-[11px] font-black ${railHeadCls}`}>الهيكل النشط</p>
                 <p className={`font-black text-sm ${railHeadCls}`}>{presetNameFor(activePreset)}</p>
                 {customLayout && (
-                  <p className="text-[11px] font-black px-2 py-1 rounded-lg bg-[#D9722B]/10 border border-[#D9722B]/40 text-[#D9722B]">
+                  <p className="text-[11px] font-black px-2 py-1 rounded-lg bg-[#D9722B]/10 border border-[#D9722B]/40 text-[#C2410C]">
                     {t('layoutChooser.customBasedOn', { name: presetNameFor(activePreset) })}
                   </p>
                 )}
@@ -6563,7 +6571,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                     }}
                     className={`shrink-0 rounded-full border-2 px-3 py-1.5 text-xs font-black whitespace-nowrap ${
                       studioNicheFilter === c.id
-                        ? 'border-[#D9722B] bg-[#D9722B] text-white'
+                        ? 'border-[#D9722B] bg-[#C2410C] text-white'
                         : dark
                           ? 'border-zinc-600 bg-zinc-900'
                           : 'border-black/40 bg-white'
@@ -6624,7 +6632,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                               <span className="block h-24 w-full" style={{ backgroundColor: tmpl.bgPage }} />
                             )}
                             {active && (
-                              <span className="absolute end-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#D9722B] text-white">
+                              <span className="absolute end-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#C2410C] text-white">
                                 <Check className="h-3.5 w-3.5" />
                               </span>
                             )}
@@ -6650,7 +6658,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                     dark ? 'border-zinc-600 bg-zinc-900' : 'border-black bg-white'
                   }`}
                 >
-                  <Layers className="h-4 w-4 text-[#D9722B]" />
+                  <Layers className="h-4 w-4 text-[#C2410C]" />
                   {t('studio.149')}
                 </button>
               )}

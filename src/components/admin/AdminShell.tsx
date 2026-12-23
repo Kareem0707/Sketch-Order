@@ -6,6 +6,7 @@
 // password buttons and double header are gone — secret link, password
 // change and logout live once, in the profile menu.
 import React, { useEffect, useRef, useState } from 'react';
+import { useOverlayHistory } from '../../hooks/useOverlayHistory';
 import {
   Archive,
   BarChart3,
@@ -165,6 +166,7 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
 
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  useOverlayHistory(mobileOpen, () => setMobileOpen(false));
   const [profileOpen, setProfileOpen] = useState(false);
   const [schemaDismissed, setSchemaDismissed] = useState(false);
   const [copiedSql, setCopiedSql] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -229,7 +231,7 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
       title={isCollapsed ? 'العودة للموقع' : undefined}
       aria-label="العودة للموقع"
       data-admin-back-to-site
-      className={`w-full h-[38px] flex items-center gap-2.5 rounded-xl border-[1.5px] border-[#141517] bg-[#FAF9F6] shadow-[2px_2px_0_#141517] text-[13px] font-black text-[#141517] transition-colors hover:bg-[#F97316] hover:text-white active:translate-x-[1px] active:translate-y-[1px] active:shadow-none ${
+      className={`w-full h-[38px] flex items-center gap-2.5 rounded-xl border-[1.5px] border-[#141517] bg-[#FAF9F6] shadow-[2px_2px_0_#141517] text-[13px] font-black text-[#141517] transition-colors hover:bg-[#9A3412] hover:text-white active:translate-x-[1px] active:translate-y-[1px] active:shadow-none ${
         isCollapsed ? 'justify-center px-0' : 'px-2.5 text-right'
       }`}
     >
@@ -288,7 +290,7 @@ export const AdminShell: React.FC<AdminShellProps> = (props) => {
                         <span
                           className={`min-w-5 h-5 px-1 rounded-full text-[11px] font-black tabular-nums flex items-center justify-center ${
                             isCollapsed ? 'absolute -top-1 -left-1' : ''
-                          } ${active ? 'bg-[#F97316] text-white' : 'bg-neutral-50 text-amber-700 border border-neutral-200'}`}
+                          } ${active ? 'bg-[#C2410C] text-white' : 'bg-neutral-50 text-amber-700 border border-neutral-200'}`}
                         >
                           {fmtNum(item.badge)}
                         </span>

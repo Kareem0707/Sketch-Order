@@ -5,6 +5,7 @@
 // actionable error. When a domain failed because an admin_* table is
 // missing, a «نسخ تعليمات SQL» button copies placeholder instructions (SQL not bundled).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useOverlayHistory } from '../../hooks/useOverlayHistory';
 import { Check, CloudUpload, Copy, Loader2, MinusCircle, X, XCircle } from 'lucide-react';
 import {
   discardDeadLetter,
@@ -57,6 +58,7 @@ interface SyncDrawerProps {
 }
 
 export const SyncDrawer: React.FC<SyncDrawerProps> = ({ open, onClose, onSyncComplete }) => {
+  useOverlayHistory(open, onClose);
   const [domains, setDomains] = useState<Record<SyncDomain, DomainUi>>(initialDomains);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<CloudSyncResult | null>(null);

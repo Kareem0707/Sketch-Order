@@ -194,18 +194,18 @@ export const SplitSimulator: React.FC = () => {
  {/* Feature 1 */}
  <div className="border-2 border-[#0F0F0F] dark:border-[#333333] p-4 sketch-border-1 bg-neutral-50 dark:bg-[#262626] sketch-shadow-sm space-y-2">
  <div className="flex items-center justify-between border-b border-[#0F0F0F] dark:border-[#333333] pb-1">
- <span className="text-xs font-bold flex items-center gap-1 text-[#D9722B] dark:text-[#E88B4D]">
+ <span className="text-xs font-bold flex items-center gap-1 text-[#C2410C] dark:text-[#E88B4D]">
  <ShoppingCart className="w-3.5 h-3.5" />{t('simulator.027')}</span>
- <span className="text-xs font-bold text-[#D9722B] dark:text-[#E88B4D]">{t('simulator.028')}</span>
+ <span className="text-xs font-bold text-[#C2410C] dark:text-[#E88B4D]">{t('simulator.028')}</span>
  </div>
  <p className="text-xs font-bold text-[#0F0F0F]/80 dark:text-slate-300">{t('simulator.029')}</p>
- <div className="text-[11px] font-bold text-right border-t border-dashed border-[#0F0F0F] dark:border-[#333333] pt-1 text-[#D9722B] dark:text-[#E88B4D]">{t('simulator.030')}</div>
+ <div className="text-[11px] font-bold text-right border-t border-dashed border-[#0F0F0F] dark:border-[#333333] pt-1 text-[#C2410C] dark:text-[#E88B4D]">{t('simulator.030')}</div>
  </div>
 
  {/* Feature 2 */}
  <div className="border-2 border-[#0F0F0F] dark:border-[#333333] p-4 sketch-border-2 bg-white dark:bg-[#262626] sketch-shadow-sm space-y-2">
  <div className="flex items-center justify-between border-b border-[#0F0F0F] dark:border-[#333333] pb-1">
- <span className="text-xs font-bold flex items-center gap-1 text-[#D9722B] dark:text-[#E88B4D]">
+ <span className="text-xs font-bold flex items-center gap-1 text-[#C2410C] dark:text-[#E88B4D]">
  <Check className="w-3.5 h-3.5" />{t('simulator.031')}</span>
  <SketchBadge variant="subtle" size="compact">{t('simulator.032')}</SketchBadge>
  </div>

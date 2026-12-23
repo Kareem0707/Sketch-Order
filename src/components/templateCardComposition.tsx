@@ -5748,7 +5748,7 @@ export const TemplateLiveStorefront: React.FC<{
   } as React.CSSProperties;
   if (!interactive) {
     return (
-      <div className="flex min-h-full flex-col" style={rootThemeStyle}>
+      <div className="flex min-h-full flex-col" style={rootThemeStyle} data-surface="store">
         {body}
       </div>
     );
@@ -5759,6 +5759,7 @@ export const TemplateLiveStorefront: React.FC<{
       accent={theme.accent}
       className="relative flex min-h-full flex-col"
       style={rootThemeStyle}
+      dataSurface="store"
     >
       {body}
     </MotionEffectsRoot>
@@ -6013,6 +6014,7 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
       <AutoFitStaticContext.Provider value={true}>
       {/* Locked 16:10 preview stage. */}
       <div className="relative aspect-[16/10] overflow-hidden rounded-[14px]">
+        <div data-surface="store" className="absolute inset-0">
         <CoverImageSlotContext.Provider
           value={previewMode === 'mobile' ? 'cover-mini' : 'cover-desktop'}
         >
@@ -6022,6 +6024,7 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
             <TemplateMobileStage template={template} override={override} coverIndex={coverIndex} cardData={cardData} />
           )}
         </CoverImageSlotContext.Provider>
+        </div>
         {theme.brandAdapted && (
           <span
             data-brand-adapted-badge

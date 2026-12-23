@@ -112,6 +112,8 @@ export interface StorefrontBottomBarProps {
   currency: string;
   onOpenCart?: () => void;
   onCheckout?: () => void;
+  /** UX24: empty-cart primary CTA browses products instead. */
+  onBrowseProducts?: () => void;
   onSearch?: () => void;
   accent: string;
   onAccent: string;
@@ -142,6 +144,7 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
   currency,
   onOpenCart,
   onCheckout,
+  onBrowseProducts,
   onSearch,
   accent,
   onAccent,
@@ -524,16 +527,18 @@ export const StorefrontBottomBar: React.FC<StorefrontBottomBarProps> = ({
           <button
             type="button"
             data-primary-cta
-            onClick={() => { buzz(); (onCheckout ?? onOpenCart)?.(); }}
+            onClick={() => { buzz(); if (cartCount === 0) { (onBrowseProducts ?? onOpenCart)?.(); } else { (onCheckout ?? onOpenCart)?.(); } }}
             className="flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-full px-3 text-[13px] font-black shadow-lg"
             style={{ backgroundColor: accent, color: onAccent }}
           >
-            <span className="truncate">{t('bottomBar.checkoutNow')}</span>
+            <span className="truncate">{cartCount === 0 ? (storeDir === 'rtl' ? 'تصفح المنتجات' : 'Browse products') : t('bottomBar.checkoutNow')}</span>
+            {cartCount > 0 && (<>
             <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-white/25 px-1 text-[11px] font-black">
               <NumberFlow value={cartCount} />
             </span>
             <span aria-hidden="true">—</span>
             {totalFlow('shrink-0 whitespace-nowrap text-[13px]')}
+            </>)}
             <ArrowLeft className="h-4 w-4 shrink-0" />
           </button>
           {whatsappUrl && (
