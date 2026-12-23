@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+/** @param {string} f @returns {string} */
 const read=(f)=>readFileSync(f,'utf8');
 const checks=[
  ['copilot structured patches', read('api/_lib/ai-agent.ts').includes('responseSchema') && read('api/_lib/ai-agent.ts').includes('flatPatches')],
