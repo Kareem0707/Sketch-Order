@@ -618,8 +618,8 @@ export const PricingModule: React.FC<PricingModuleProps> = ({ onToast }) => {
         </div>
       </div>
 
-      {/* Promo codes */}
-      <section className={`${cardPrimary} p-4 sm:p-5 space-y-3`}>
+      {/* Promo codes unified into AdminCouponsPanel 2026-12-23 */}
+      {false && (<section className={`${cardPrimary} p-4 sm:p-5 space-y-3`}>
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-black text-base text-[#141517] flex items-center gap-2">
             <BadgePercent className="w-[18px] h-[18px] text-[#C2410C]" strokeWidth={1.75} />
@@ -705,7 +705,7 @@ export const PricingModule: React.FC<PricingModuleProps> = ({ onToast }) => {
             </table>
           </div>
         )}
-      </section>
+      </section>)}
 
       {/* Promo add/edit modal */}
       {promoFormOpen ? (

@@ -5043,7 +5043,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           style={isNarrow ? { height: `${splitRatio}dvh` } : undefined}
           className={`relative order-1 flex w-full min-w-0 flex-1 flex-col max-lg:flex-none max-lg:shrink-0 max-lg:overflow-hidden lg:order-2 lg:h-full lg:min-h-0 lg:overflow-hidden lg:[contain:layout_paint] ${splitDragging ? '' : 'max-lg:transition-[height] max-lg:duration-300 max-lg:ease-out'}`}
         >
-          <div className="flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto overscroll-contain [scrollbar-gutter:stable] lg:py-1.5" data-studio-stage-scroll>
+          <div className="flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto overscroll-contain [scrollbar-gutter:stable] lg:py-6" data-studio-stage-scroll>
           <div className="mb-0.5 flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-0 self-stretch px-4 max-lg:hidden">
             <p className="text-[11px] font-black leading-tight" style={{ fontFamily: "'Marhey', 'Cairo', sans-serif" }}>{t('studio.190', { name: pickerTemplateName(meta.nameEn) })}</p>
             <p className="text-[11px] font-bold opacity-60">
@@ -5249,7 +5249,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
 
         {/* Controls (right column ≥1024; accordion list on mobile —
             overflow-anchor none so expanding a panel never jumps). */}
-        <div data-studio-controls className={`studio-panel-scroll order-3 w-full min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-[calc(16px+env(safe-area-inset-bottom))] pt-3 [overflow-anchor:none] lg:order-1 lg:h-full lg:flex-none lg:p-2.5 lg:[scrollbar-gutter:stable] ${sideHidden ? 'lg:hidden' : ''}`}>
+        <div data-studio-controls className={`studio-panel-scroll order-3 w-full min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-[calc(64px+env(safe-area-inset-bottom))] pt-3 [overflow-anchor:none] lg:order-1 lg:h-full lg:flex-none lg:p-2.5 lg:[scrollbar-gutter:stable] ${sideHidden ? 'lg:hidden' : ''}`}>
           {/* Mobile secondary strip (<1024): حفظ / ؟ / device toggle
               re-homed here when the top bar went to 4 pills — same
               handlers, same data hooks, one nowrap row. */}
@@ -6414,7 +6414,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         hidden in desktop mode where the preview already takes the
         full width. */}
         {(
-          <aside data-studio-summary className={`order-3 hidden w-full space-y-3 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:p-2.5 lg:[scrollbar-gutter:stable] ${sideHidden ? 'lg:hidden' : 'lg:block'}`}>
+          <aside data-studio-summary className={`order-3 hidden w-full space-y-3 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:p-2.5 lg:pb-16 lg:[scrollbar-gutter:stable] ${sideHidden ? 'lg:hidden' : 'lg:block'}`}>
             <div className="relative">
               <span aria-hidden="true" className="sketch-tape absolute -top-2 right-6 z-10" />
               <div className={`rounded-2xl border-2 overflow-hidden shadow-[3px_3px_0_#000] ${dark ? 'border-zinc-600 bg-zinc-900' : 'border-black bg-white'}`}>

@@ -232,51 +232,46 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   }
 
   // --- GET list --------------------------------------------------------
+  // Root-cause fix 2026-12-23: list and counts previously came from
+  // TWO different queries (list: LIST_SELECT+order+limit; counts:
+  // all-pages minimal select) and diverged live (1 row vs counts 4).
+  // Now ONE all-pages read derives both, so conversations.length
+  // always reconciles with counts.all for the same predicate.
   const statusFilter = normalizeStatus(query.status);
   const limitRaw = Number(str(query.limit, 10));
   const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 200) : 100;
-  let path =
-    `support_conversations?select=${LIST_SELECT}` +
-    `&order=last_message_at.desc.nullslast,created_at.desc,id.desc&limit=${limit}`;
-  if (statusFilter) path += `&status=eq.${statusFilter}`;
-  const list = await supabaseRest(cfg, path);
-  if (!list.ok || !Array.isArray(list.data)) {
-    const err = dbError('support_conversations_list', list, 'رسائل الدعم ما اتحملتش — حاول تاني.');
+  const allRead = await supabaseRestAllPages(
+    cfg,
+    `support_conversations?select=${LIST_SELECT}`,
+    { order: 'created_at.desc,id.desc' },
+  );
+  if (!allRead.complete && allRead.rows.length === 0) {
+    const err = dbError('support_conversations_list', allRead.result, 'رسائل الدعم ما اتحملتش — حاول تاني.');
     res.status(502).json(dbErrorBody(err));
     return;
   }
-  let rows = list.data as Row[];
-  await fillMissingAvatars(cfg, rows);
-
-  // Search runs over the fetched page (name/email/phone/preview) —
-  // the inbox is a working queue, not an archive search.
   const q = str(query.q, 120).toLowerCase();
   const matchesSearch = (row: Row): boolean =>
     !q ||
     [row.customer_name, row.customer_email, row.customer_phone, row.last_message_preview]
       .map((v) => str(v, 200).toLowerCase())
       .some((v) => v.includes(q));
-  if (q) {
-    rows = rows.filter(matchesSearch);
-  }
-
-  // Unread total + status counts for the sidebar badge and filter
-  // chips. Phase 1.5: counts respect the SAME search predicate as
-  // the list — a search that hides conversations must not leave
-  // chips claiming the unfiltered totals (that mismatch read as
-  // "conversations disappeared"). No q = whole-inbox counts.
-  const countsRead = await supabaseRestAllPages(
-    cfg,
-    'support_conversations?select=id,status,unread_for_admin,customer_name,customer_email,customer_phone,last_message_preview',
-    { order: 'id.asc' },
-  );
-  const countRows = (countsRead.complete ? countsRead.rows : rows).filter(matchesSearch);
-  const counts = { all: countRows.length, open: 0, pending: 0, closed: 0, unread: 0 };
-  for (const row of countRows) {
-    const s = normalizeStatus(row.status);
-    if (s) counts[s] += 1;
+  const searched = allRead.rows.filter(matchesSearch);
+  const counts = { all: searched.length, open: 0, pending: 0, closed: 0, unread: 0 };
+  for (const row of searched) {
+    const st = normalizeStatus(row.status) ?? 'open';
+    counts[st] += 1;
     if (typeof row.unread_for_admin === 'number') counts.unread += row.unread_for_admin;
   }
+  let rows = searched
+    .filter((row) => !statusFilter || (normalizeStatus(row.status) ?? 'open') === statusFilter)
+    .sort((a, b) => {
+      const ka = str(a.last_message_at, 60) || str(a.updated_at, 60) || str(a.created_at, 60);
+      const kb = str(b.last_message_at, 60) || str(b.updated_at, 60) || str(b.created_at, 60);
+      return kb.localeCompare(ka) || str(b.id, 60).localeCompare(str(a.id, 60));
+    })
+    .slice(0, limit);
+  await fillMissingAvatars(cfg, rows);
 
   res.status(200).json({
     ok: true,

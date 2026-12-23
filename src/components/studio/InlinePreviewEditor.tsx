@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   IMAGE_OVERRIDE_MAX_ENTRIES,
   IMAGE_OVERRIDE_MAX_VALUE_LENGTH,
@@ -975,7 +976,7 @@ export const InlinePreviewEditor: React.FC<{
           <button type="button" onClick={dismissHint} className="mt-2 min-h-11 w-full rounded-xl bg-black px-4 font-black text-white">فهمت</button>
         </div>
       </AccessibleModal>
-      {textEdit && (
+      {textEdit && typeof document !== 'undefined' && createPortal(
         <div
           data-inline-ui
           data-inline-text-editor
@@ -1012,10 +1013,9 @@ export const InlinePreviewEditor: React.FC<{
             <button type="button" onClick={saveText} className="min-h-11 flex-1 rounded-xl bg-black font-black text-white">حفظ</button>
             <button type="button" onClick={closeText} className="min-h-11 flex-1 rounded-xl border-2 border-black/30 font-black text-black">إلغاء</button>
           </div>
-        </div>
-      )}
-      {imgEdit && (
-        <div data-inline-ui data-inline-image-editor role="dialog" aria-label="تبديل الصورة" dir="rtl" className="fixed inset-x-3 bottom-3 z-[90] mx-auto max-w-md rounded-2xl border-2 border-black bg-white p-3 shadow-2xl">
+        </div>, document.body)}
+      {imgEdit && typeof document !== 'undefined' && createPortal(
+        <div data-inline-ui data-inline-image-editor role="dialog" aria-label="تبديل الصورة" dir="rtl" className="fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom,12px))] z-[90] mx-auto max-w-md rounded-2xl border-2 border-black bg-white p-3 shadow-2xl">
           <p className="text-sm font-black text-black">تبديل الصورة دي</p>
           <input
             ref={fileRef}
@@ -1037,8 +1037,7 @@ export const InlinePreviewEditor: React.FC<{
             <button type="button" onClick={removeImage} className="min-h-11 rounded-xl border-2 border-red-300 px-3 font-black text-red-600">الأصلية</button>
             <button type="button" onClick={() => { setImgEdit(null); setError(null); }} className="min-h-11 rounded-xl border-2 border-black/30 px-3 font-black text-black">إلغاء</button>
           </div>
-        </div>
-      )}
+        </div>, document.body)}
     </div>
   );
 };

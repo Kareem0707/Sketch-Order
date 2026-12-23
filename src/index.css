@@ -488,3 +488,6 @@ header.sticky.top-0 {
   outline: 2px solid #d9722b;
   outline-offset: 2px;
 }
+
+/* Direct text edit affordance (2026-12-23) */
+@media (hover:hover){.inline-preview-editor h1:hover,.inline-preview-editor h2:hover,.inline-preview-editor h3:hover,.inline-preview-editor p:hover{outline:2px dashed #D9722B;outline-offset:2px;cursor:text}}

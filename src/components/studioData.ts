@@ -1,4 +1,5 @@
 // Studio template catalog + draft helpers.
+import { REMOVED_TEMPLATE_FALLBACK } from '../../config/removed-templates';
 import { getStoreUrl } from '../config/siteUrl';
 //
 // FIGMA-SOURCED CATALOG (2026-11-30 batch 1: 14 templates; 2026-12-01
@@ -6517,7 +6518,7 @@ const STUDIO_TEMPLATES_CATALOG: StudioTemplateMeta[] = [
 // 'special'), else templateTierKind(id) ('flexible' for the other
 // 143) — so consumers never re-derive it.
 export const STUDIO_TEMPLATES: StudioTemplateMeta[] = pinFlagshipTemplates(
-  STUDIO_TEMPLATES_CATALOG,
+  STUDIO_TEMPLATES_CATALOG.filter((m) => !(m.id in REMOVED_TEMPLATE_FALLBACK)),
 ).map((meta) => ({
   ...meta,
   designWorld: designWorldForTraits(meta),

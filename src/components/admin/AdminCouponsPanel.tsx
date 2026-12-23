@@ -238,6 +238,7 @@ function parsePayout(raw: unknown, fallbackCode = ''): CouponPayout {
 function parseCoupon(raw: unknown, globalOrders: CouponOrder[], globalPayouts: CouponPayout[]): CouponRow {
   const c = asRec(raw);
   const partner = asRec(c.partner);
+  const a = asRec(c.analytics);
   const code = str(c.code, c.couponCode, c.coupon_code).toUpperCase();
   const ownOrders = asArr(c.orders ?? c.clients ?? c.uses).map(parseOrder);
   const orders = ownOrders.length
@@ -252,13 +253,13 @@ function parseCoupon(raw: unknown, globalOrders: CouponOrder[], globalPayouts: C
   const pendingFromOrders = orders.filter((o) => o.status === 'pending').length;
   const commissionDue = num(
     c.commissionDue, c.commission_due, c.commissionEarned, c.commission_earned,
-    c.totalCommission, c.total_commission, c.commission,
+    c.totalCommission, c.total_commission, c.commission, a.earned,
   ) || orders.reduce((s, o) => s + o.commission, 0);
   const commissionPaid = num(
-    c.commissionPaid, c.commission_paid, c.paidOut, c.paid_out, c.payoutsTotal, c.payouts_total,
+    c.commissionPaid, c.commission_paid, c.paidOut, c.paid_out, c.payoutsTotal, c.payouts_total, a.paidOut,
   ) || payouts.reduce((s, p) => s + p.amount, 0);
   const collected = num(
-    c.collected, c.collectedEgp, c.collected_egp, c.revenue, c.totalCollected, c.total_collected,
+    c.collected, c.collectedEgp, c.collected_egp, c.revenue, c.totalCollected, c.total_collected, a.netCollected,
   ) || orders
     .filter((o) => ['approved', 'active', 'paid', 'completed'].includes(o.status))
     .reduce((s, o) => s + o.paidAmount, 0);
@@ -278,16 +279,15 @@ function parseCoupon(raw: unknown, globalOrders: CouponOrder[], globalPayouts: C
     commissionValue: num(
       c.commissionValue, c.commission_value, partner.commissionValue, partner.commission_value,
     ),
-    approvedUses: num(c.approvedUses, c.approved_uses, c.approvedCount, c.approved_count, c.usedCount, c.used_count) || approvedFromOrders,
-    pendingUses: num(c.pendingUses, c.pending_uses, c.pendingCount, c.pending_count) || pendingFromOrders,
+    approvedUses: num(a.approvedCount, c.approvedUses, c.approved_uses, c.approvedCount, c.approved_count) || approvedFromOrders,
+    pendingUses: num(a.pendingCount, c.pendingUses, c.pending_uses, c.pendingCount, c.pending_count) || pendingFromOrders,
     collected,
     commissionDue,
     commissionPaid,
     commissionRemaining:
-      numOrNull(c.commissionRemaining, c.commission_remaining, c.remaining, c.balanceDue, c.balance_due) ??
+      numOrNull(a.remaining, c.commissionRemaining, c.commission_remaining, c.remaining, c.balanceDue, c.balance_due) ??
       Math.max(0, commissionDue - commissionPaid),
     platformNet:
-      numOrNull(c.platformNet, c.platform_net, c.net, c.netProfit, c.net_profit) ??
       collected - commissionDue,
     orders,
     payouts,
@@ -310,24 +310,19 @@ function parseAnalytics(payload: unknown): { totals: CouponTotals; coupons: Coup
 
   const t = asRec(data.totals ?? data.kpis ?? data.summary ?? data.stats);
   const sum = (pick: (c: CouponRow) => number) => coupons.reduce((s, c) => s + pick(c), 0);
+  // Reconciliation invariant (2026-12-23): totals are ALWAYS the
+  // sum of coupon rows; server global used only when no rows.
+  void t;
   const totals: CouponTotals = {
-    approvedUses: num(t.approvedUses, t.approved_uses, t.approvedCount, t.uses) || sum((c) => c.approvedUses),
-    collected: num(t.collected, t.collectedEgp, t.collected_egp, t.revenue) || sum((c) => c.collected),
-    commissionDue:
-      num(t.commissionDue, t.commission_due, t.commissionEarned, t.totalCommission) ||
-      sum((c) => c.commissionDue),
-    commissionPaid:
-      num(t.commissionPaid, t.commission_paid, t.paidOut, t.payoutsTotal) ||
-      sum((c) => c.commissionPaid),
+    approvedUses: sum((c) => c.approvedUses),
+    collected: sum((c) => c.collected),
+    commissionDue: sum((c) => c.commissionDue),
+    commissionPaid: sum((c) => c.commissionPaid),
     commissionRemaining: 0,
     platformNet: 0,
   };
-  totals.commissionRemaining =
-    numOrNull(t.commissionRemaining, t.commission_remaining, t.remaining) ??
-    Math.max(0, totals.commissionDue - totals.commissionPaid);
-  totals.platformNet =
-    numOrNull(t.platformNet, t.platform_net, t.net, t.netProfit, t.net_profit) ??
-    totals.collected - totals.commissionDue;
+  totals.commissionRemaining = Math.max(0, totals.commissionDue - totals.commissionPaid);
+  totals.platformNet = totals.collected - totals.commissionDue;
   return { totals, coupons };
 }
 
@@ -735,10 +730,10 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
   );
 
   return (
-    <section dir="rtl" className="mt-6 space-y-4" aria-label="كوبونات الشركاء والعمولات">
+    <section dir="rtl" className="mt-6 space-y-4" aria-label="أكواد الخصم وشركاء العمولات">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-black text-[#141517]">كوبونات الشركاء والعمولات</h2>
+          <h2 className="text-lg font-black text-[#141517]">أكواد الخصم وشركاء العمولات</h2>
           <p className="text-xs font-bold text-[#5A5E68] mt-0.5">
             كل كوبون ممكن يبقى مربوط بشريك بياخد عمولة على الطلبات المفعّلة، والشريك بيتابع من صفحة{' '}
             <bdi dir="ltr" className="tabular-nums">/partner</bdi>
@@ -751,7 +746,7 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
           </button>
           {copyBtn('partner-link', partnerLink, 'لينك صفحة الشريك', 'نسخ لينك /partner')}
           <button type="button" className={btnAccent} onClick={openCreate}>
-            <Plus className="w-3.5 h-3.5" /> كوبون شريك جديد
+            <Plus className="w-3.5 h-3.5" /> كود خصم / شريك جديد
           </button>
         </div>
       </div>
@@ -785,13 +780,21 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
         <div className={`${cardPrimary} p-4 sm:p-5 space-y-4`}>
           <div className="flex items-center justify-between gap-3">
             <h3 className="font-black text-[#141517]">
-              {editingCode ? `تعديل كوبون ${editingCode}` : 'كوبون شريك جديد'}
+              {editingCode ? `تعديل كوبون ${editingCode}` : 'كود خصم / شريك جديد'}
             </h3>
             <button type="button" className={iconBtn} aria-label="إغلاق النموذج" onClick={() => setFormOpen(false)}>
               <X className="w-4 h-4" />
             </button>
           </div>
 
+          <label className="flex min-h-11 items-center gap-3 rounded-xl border-2 border-black/15 px-3 py-2">
+            <input type="checkbox" className="h-5 w-5 accent-[#D9722B]" checked={form.commissionType !== 'none' || Boolean(form.partnerName)} onChange={(e) => setForm({ ...form, commissionType: e.target.checked ? (form.commissionType === 'none' ? 'percent' : form.commissionType) : 'none', commissionValue: e.target.checked ? form.commissionValue : '0' })} />
+            <span className="text-sm font-black">هل هذا الكود خاص بشريك (مسوّق بالعمولة)؟</span>
+            <span className="text-xs font-bold opacity-60">{form.commissionType === 'none' ? 'لا — كود خصم عادي' : 'نعم — كود شريك بعمولة'}</span>
+          </label>
+          <div className="rounded-xl bg-[#FAF9F6] border border-[#E6E3DC] px-3 py-2 text-xs font-black leading-relaxed tabular-nums">
+            محاكي الربح على باقة 1,250 ج.م: بيعة واحدة ربح الشريك {fmtEgp(preview.commission)} وصافي مكسبك {fmtEgp(preview.net)} · 5 بيعات {fmtEgp(preview.commission * 5)} / {fmtEgp(preview.net * 5)} · 10 بيعات {fmtEgp(preview.commission * 10)} / {fmtEgp(preview.net * 10)}
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <label className="block">
               <span className="block text-xs font-black mb-1">كود الكوبون</span>
@@ -965,7 +968,7 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
           hint="اعمل أول كوبون شريك من الزر اللي فوق، وشارك لينكه، وكل طلب مفعّل هيتحسب هنا بعمولته وصافي مكسبك."
           action={
             <button type="button" className={btnAccent} onClick={openCreate}>
-              <Plus className="w-3.5 h-3.5" /> كوبون شريك جديد
+              <Plus className="w-3.5 h-3.5" /> كود خصم / شريك جديد
             </button>
           }
         />

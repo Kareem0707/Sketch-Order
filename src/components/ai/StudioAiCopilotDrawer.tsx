@@ -179,7 +179,11 @@ export function StudioAiCopilotDrawer({
         isSpecial,
         config,
       });
-      setMessages((prev) => [...prev, newAiMessage('assistant', replyAr)]);
+      // Honesty gate: never claim suggestions exist when none survived.
+      const honestReply = validation.actions.length
+        ? replyAr
+        : 'مقدرتش أجهّز تعديلات قابلة للتطبيق للطلب ده. جرّب تطلب تغيير محدد زي لون أو وصف أو تصنيف.';
+      setMessages((prev) => [...prev, newAiMessage('assistant', honestReply)]);
       if (validation.actions.length) {
         setProposal({
           prompt,

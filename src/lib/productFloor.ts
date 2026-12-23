@@ -1,6 +1,6 @@
 // Sketch Order — brand-preview product floor (2026-12-19, Task A).
 //
-// Every merged brand-preview catalog (all 153 templates, any niche,
+// Every merged brand-preview catalog (all 150 templates, any niche,
 // prepend or only_mine, Studio/Buy config merge and card lite merge)
 // resolves to at least 12 products, topped up toward 16-20, and
 // every row is complete: title, description, positive price,

@@ -35,6 +35,7 @@ export const CopyTextsPanel: React.FC<{
   const [query, setQuery] = useState('');
   const [lang, setLang] = useState<LangFilter>('all');
   const [shown, setShown] = useState(PAGE);
+  const [advanced, setAdvanced] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -67,7 +68,13 @@ export const CopyTextsPanel: React.FC<{
         ? registry.COMMON_SPECIAL_COPY
         : registry.COMMON_GENERIC_COPY
     ).filter((f) => !excluded.has(f) && !ownSet.has(f));
+    const SYSTEM = /إتمام|الدفع عند|ابحث|محافظة|السلة|الطلب|حقوق|©|ص -|م -|ساعة/;
+    const essential = own
+      .filter((f) => ARABIC.test(f) && f.length >= 8 && f.length <= 70 && !SYSTEM.test(f))
+      .slice(0, 8);
+    const essentialSet = new Set(essential);
     return [
+      { id: 'essential', title: 'النصوص الأساسية', fields: essential },
       {
         id: 'own',
         title:
@@ -76,7 +83,7 @@ export const CopyTextsPanel: React.FC<{
             : kind === 'paradigm'
               ? 'نصوص القالب'
               : 'نصوص القالب والأقسام',
-        fields: own,
+        fields: own.filter((f) => !essentialSet.has(f)),
       },
       {
         id: 'common',
@@ -180,7 +187,7 @@ export const CopyTextsPanel: React.FC<{
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="ابحث في النصوص…"
+          placeholder="ابحث عن أي كلمة ظاهرة في المعاينة…"
           className={`${inputCls} ps-9`}
         />
       </label>
@@ -199,7 +206,16 @@ export const CopyTextsPanel: React.FC<{
         </button>
       </div>
 
+      <p className="rounded-xl bg-[#D9722B]/10 px-3 py-2 text-[11px] font-black leading-relaxed text-[#D9722B]">
+        وضع تعديل النصوص المباشر شغال: اضغط على أي نص في المعاينة لتعديله فوراً.
+      </p>
+      {!advanced && !query.trim() && lang === 'all' && (
+        <button type="button" onClick={() => setAdvanced(true)} className="w-full rounded-xl border-2 border-black/40 py-2.5 text-xs font-black">
+          تعديل باقي نصوص القالب (متقدم) — {Math.max(0, totalCount - 8)} نص
+        </button>
+      )}
       {groups.map((group) => {
+        if (group.id !== 'essential' && !advanced && !query.trim() && lang === 'all') return null;
         const visible = group.fields.filter(matches);
         if (visible.length === 0) return null;
         const slice = visible.slice(0, Math.max(0, budget));

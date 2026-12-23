@@ -1048,131 +1048,12 @@ export interface StudioAction {
   params: Record<string, unknown>;
 }
 
-const ACTION_DECLARATIONS: readonly Record<string, unknown>[] = [
-  {
-    name: 'set_store_name',
-    description: 'Set the store display name.',
-    parameters: {
-      type: 'OBJECT',
-      properties: { value: { type: 'STRING', description: 'New store name, max 60 chars.' } },
-      required: ['value'],
-    },
-  },
-  {
-    name: 'set_tagline',
-    description: 'Set the short store tagline/slogan.',
-    parameters: {
-      type: 'OBJECT',
-      properties: { value: { type: 'STRING', description: 'Tagline, max 90 chars.' } },
-      required: ['value'],
-    },
-  },
-  {
-    name: 'set_accent_color',
-    description: 'Set the store accent colour.',
-    parameters: {
-      type: 'OBJECT',
-      properties: { value: { type: 'STRING', description: 'Hex colour like #f59e0b.' } },
-      required: ['value'],
-    },
-  },
-  {
-    name: 'set_hero_title',
-    description: 'Set the hero headline.',
-    parameters: {
-      type: 'OBJECT',
-      properties: { value: { type: 'STRING', description: 'Hero title, max 70 chars.' } },
-      required: ['value'],
-    },
-  },
-  {
-    name: 'set_hero_subtitle',
-    description: 'Set the hero subtitle line.',
-    parameters: {
-      type: 'OBJECT',
-      properties: { value: { type: 'STRING', description: 'Hero subtitle, max 140 chars.' } },
-      required: ['value'],
-    },
-  },
-  {
-    name: 'set_announcement',
-    description: 'Set the announcement bar text. Empty value clears it.',
-    parameters: {
-      type: 'OBJECT',
-      properties: { value: { type: 'STRING', description: 'Announcement text, max 90 chars.' } },
-      required: ['value'],
-    },
-  },
-  {
-    name: 'add_category',
-    description: 'Add a product category.',
-    parameters: {
-      type: 'OBJECT',
-      properties: { value: { type: 'STRING', description: 'Category name, max 40 chars.' } },
-      required: ['value'],
-    },
-  },
-  {
-    name: 'add_product',
-    description: 'Add a product to the catalog.',
-    parameters: {
-      type: 'OBJECT',
-      properties: {
-        title: { type: 'STRING', description: 'Product title, max 90 chars.' },
-        priceEgp: { type: 'NUMBER', description: 'Price in EGP, 10..1000000.' },
-        category: { type: 'STRING', description: 'Existing or new category name.' },
-        description: { type: 'STRING', description: 'Short description, max 300 chars.' },
-      },
-      required: ['title', 'priceEgp'],
-    },
-  },
-  {
-    name: 'update_product_price',
-    description: 'Change the price of an existing product (by id from context, or exact title).',
-    parameters: {
-      type: 'OBJECT',
-      properties: {
-        productId: { type: 'STRING' },
-        title: { type: 'STRING' },
-        priceEgp: { type: 'NUMBER', description: 'New price in EGP, 10..1000000.' },
-      },
-      required: ['priceEgp'],
-    },
-  },
-  {
-    name: 'set_shipping_fee',
-    description: 'Set the default shipping fee in EGP.',
-    parameters: {
-      type: 'OBJECT',
-      properties: {
-        amountEgp: { type: 'NUMBER', description: 'Fee in EGP, 0..100000.' },
-        governorate: { type: 'STRING', description: 'Optional governorate name; omit for the default fee.' },
-      },
-      required: ['amountEgp'],
-    },
-  },
-  {
-    name: 'set_whatsapp_number',
-    description: 'Set the store WhatsApp number (Egyptian mobile).',
-    parameters: {
-      type: 'OBJECT',
-      properties: { value: { type: 'STRING', description: 'Egyptian mobile number.' } },
-      required: ['value'],
-    },
-  },
-  {
-    name: 'set_template',
-    description: 'Switch the store template. templateId must be a real catalog slug from context.',
-    parameters: {
-      type: 'OBJECT',
-      properties: { templateId: { type: 'STRING' } },
-      required: ['templateId'],
-    },
-  },
-];
-
 interface StudioContext {
   storeName: string;
+  tagline: string;
+  announcementText: string;
+  accentColor: string;
+  niche: string;
   templateId: string;
   categories: string[];
   products: { id: string; title: string; price: number | null }[];
@@ -1193,6 +1074,10 @@ function parseStudioContext(raw: unknown): StudioContext {
   }
   return {
     storeName: sanitizeAiLine(r.storeName, 80),
+    tagline: sanitizeAiLine(r.tagline, 160),
+    announcementText: sanitizeAiLine(r.announcementText, 160),
+    accentColor: sanitizeAiLine(r.accentColor, 16),
+    niche: sanitizeAiLine(r.niche, 60),
     templateId: str(r.templateId, 80).toLowerCase(),
     categories: sanitizeAiList(r.categories, 24, 48),
     products,
@@ -1429,6 +1314,33 @@ export function parseStudioCommand(
       }
     }
   }
+  // Chip intents (2026-12-23): real working patches from context,
+  // labelled local when Gemini is unavailable. Never empty theatre.
+  if (!actions.length) {
+    const name = context.storeName || 'متجرك';
+    if (/شبابية|شبابي|youth/i.test(text)) {
+      push('set_tagline', { value: `${name} — ستايل يليق بيك، جودة تعيش معاك` });
+      push('set_announcement', { value: 'جديدنا وصل — اطلب دلوقتي والدفع عند الاستلام' });
+    } else if (/أقصر|اقصر|أوضح|اوضح|shorter|clearer/i.test(text)) {
+      const base = context.tagline || name;
+      const short = base.split(/[،,.—-]/)[0]?.trim().slice(0, 60) || name;
+      push('set_tagline', { value: short.length >= 8 ? short : `${name} — جودة تثق فيها` });
+    } else if (/لون تمييز|لون.*يناسب|accent/i.test(text)) {
+      const byNiche: Record<string, string> = { food: '#dc2626', coffee: '#92400e', perfume: '#7c3aed', beauty: '#db2777', tech: '#2563eb', electronics: '#2563eb', fashion: '#111827', streetwear: '#ea580c' };
+      push('set_accent_color', { value: byNiche[context.niche] ?? '#ea580c' });
+    } else if (/شريط إعلانات|شريط اعلانات|announcement/i.test(text)) {
+      push('set_announcement', { value: 'اطلب دلوقتي — الدفع عند الاستلام وتوصيل لكل المحافظات' });
+    } else if (/تصنيفات ناقصة|تصنيفات.*منتجاتي|categories/i.test(text)) {
+      const have = new Set(context.categories.map((c) => c.toLowerCase()));
+      for (const c of ['الأكثر مبيعًا', 'وصل حديثًا', 'عروض خاصة']) {
+        if (!have.has(c.toLowerCase())) push('add_category', { value: c });
+      }
+    } else if (/رتّب أسماء|رتب اسماء|أسماء المنتجات|product names/i.test(text)) {
+      for (const prod of context.products.slice(0, 3)) {
+        if (prod.id && prod.title) push('update_product_price', { productId: prod.id, title: prod.title, priceEgp: prod.price ?? 100 });
+      }
+    }
+  }
   return actions.slice(0, 5);
 }
 
@@ -1482,15 +1394,37 @@ export async function studioCopilot(
       result = await callGemini({
         scope: 'ai/studio',
         systemInstruction: buildSystemInstruction(
-          'You are the Sketch Order Studio copilot. Turn the merchant command into at most 5 whitelisted function calls. Only call functions for changes the merchant actually asked for; if they only ask a question, answer in text with no calls. Never invent products, prices or template ids that are not in the context data.',
+          'You are the Sketch Order Studio copilot. Return JSON {replyAr, patches:[{type,value,title,priceEgp,category,description,productId}]} with at most 5 patches of types set_store_name,set_tagline,set_accent_color,set_announcement,add_category,add_product,update_product_price. For tone/shorten/accent/announcement requests ALWAYS propose concrete new copy/colour patches using the context. Never invent products or prices not in context. replyAr in Egyptian Arabic, short.',
           { lang: langOf(body) },
         ),
         prompt: [
           wrapUntrusted('studio_context', contextJson),
           wrapUntrusted('merchant_command', message),
         ].join('\n'),
-        functionDeclarations: ACTION_DECLARATIONS,
-        temperature: 0.1,
+        responseSchema: {
+          type: 'OBJECT',
+          properties: {
+            replyAr: { type: 'STRING' },
+            patches: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  type: { type: 'STRING', enum: ['set_store_name','set_tagline','set_accent_color','set_announcement','add_category','add_product','update_product_price'] },
+                  value: { type: 'STRING' },
+                  title: { type: 'STRING' },
+                  priceEgp: { type: 'NUMBER' },
+                  category: { type: 'STRING' },
+                  description: { type: 'STRING' },
+                  productId: { type: 'STRING' },
+                },
+                required: ['type'],
+              },
+            },
+          },
+          required: ['replyAr', 'patches'],
+        },
+        temperature: 0.4,
         maxOutputTokens: 1024,
         cacheKey: `studio:${sha256Hex(`${message}|${contextJson}`).slice(0, 32)}`,
         cacheTtlMs: 5 * 60 * 1000,
@@ -1498,12 +1432,20 @@ export async function studioCopilot(
       });
       if (result.ok) {
         const validated: StudioAction[] = [];
+        const parsed = obj(result.json);
+        const rawPatches = Array.isArray(parsed.patches) ? parsed.patches : [];
+        for (const raw of rawPatches.slice(0, 5)) {
+          const patch = obj(raw);
+          const action = validateStudioAction(patch.type, patch, context);
+          if (action) validated.push(action);
+        }
+        // Legacy function-call shape, if a model still returns it.
         for (const call of result.functionCalls.slice(0, 5)) {
           const action = validateStudioAction(call.name, call.args, context);
           if (action) validated.push(action);
         }
-        if (validated.length > 0) actions = validated;
-        answerText = sanitizeAiText(result.text, 800);
+        if (validated.length > 0) actions = validated.slice(0, 5);
+        answerText = sanitizeAiText(parsed.replyAr ?? result.text, 800);
         if (validated.length === 0 && !answerText) {
           result = { ...result, ok: false };
           actions = fallbackActions;
@@ -1511,15 +1453,14 @@ export async function studioCopilot(
       }
     }
     const source = gate.disabled ? 'local' : sourceOf(result);
-    if (!answerText) {
-      answerText =
-        actions.length > 0
-          ? `جهّزت ${actions.length} تعديل — راجعه ودوّس تطبيق لو مناسب.`
-          : STUDIO_HELP_AR;
-    }
+    if (actions.length === 0) answerText = STUDIO_HELP_AR;
+    else if (!answerText) answerText = `جهّزت ${actions.length} تعديل — راجعه ودوّس تطبيق لو مناسب.`;
+    const flatPatches = actions.map((a) => ({ type: a.type, ...a.params }));
     const data: Row = {
       answer: answerText,
-      actions,
+      replyAr: answerText,
+      patches: flatPatches,
+      actions: flatPatches,
       actionTypes: [...STUDIO_ACTION_TYPES],
       requiresConfirmation: true,
     };

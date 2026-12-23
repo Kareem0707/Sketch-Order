@@ -1236,7 +1236,7 @@ export function nicheMediaPool(
  * guarantee holds whenever it holds >= 24 photos (every directive
  * after the bank relabel except subject-pure kids_fashion, which
  * widens inside nicheMediaBankPool); hero uniqueness across all
- * 153 templates is deliberately traded for subject coherence when
+ * 150 templates is deliberately traded for subject coherence when
  * a directive bucket is smaller than the catalog.
  */
 function allocationPool(
@@ -1355,7 +1355,7 @@ function coprimeStride(size: number): number {
 /**
  * Bank allocator stride (Task B): coprime to `size` (heroes cannot
  * repeat inside `size` consecutive templates — with a >= 200 bank
- * that covers all 153 catalog templates) AND no hero difference
+ * that covers all 150 catalog templates) AND no hero difference
  * inside a 24-window equals the secondary offset (floor(size/2)),
  * so hero+secondary slots stay disjoint in every 24-window too.
  */
@@ -1415,7 +1415,7 @@ export interface NicheMediaSelection {
  * has spare photos. Same slug + niche always yields the same slice.
  *
  * Task B bank pools (>= 160, i.e. a loaded >= 200 bank): hero is a
- * coprime-stride walk over the WHOLE bank, so all 153 templates
+ * coprime-stride walk over the WHOLE bank, so all 150 templates
  * get distinct heroes for the niche; secondary is hero + half the
  * bank (distinct within the template, disjoint in any 24-window
  * by bankStride's condition); up to 40 distinct products follow

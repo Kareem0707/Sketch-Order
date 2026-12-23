@@ -129,7 +129,7 @@ const cleanFontFamily = (value: unknown): string => {
 function parseProductDraft(record: Record<string, unknown>): StudioAiProductDraft | null {
   const src = asRecord(record.product ?? record);
   const name = cleanText(src.name ?? src.title, 90);
-  const price = cleanPrice(src.price);
+  const price = cleanPrice(src.price ?? src.priceEgp);
   if (!name || price === null) return null;
   const originalPrice = cleanPrice(src.originalPrice ?? src.compareAtPrice);
   const imageUrl = safeImageUrl(src.imageUrl ?? src.image);
@@ -152,7 +152,7 @@ function parseProductPatch(record: Record<string, unknown>): StudioAiProductPatc
   const patch: StudioAiProductPatch = {};
   const name = cleanText(src.name ?? src.title, 90);
   if (name) patch.name = name;
-  const price = cleanPrice(src.price);
+  const price = cleanPrice(src.price ?? src.priceEgp);
   if (price !== null && src.price !== undefined) patch.price = price;
   const originalPrice = cleanPrice(src.originalPrice ?? src.compareAtPrice);
   if (originalPrice !== null && (src.originalPrice !== undefined || src.compareAtPrice !== undefined)) {
@@ -192,7 +192,8 @@ export function validateStudioAiActions(
       reject('batch', `اتجاوزنا الحد الأقصى ${maxActions} تعديل في المرة الواحدة.`);
       break;
     }
-    const record = asRecord(item);
+    const rawRecord = asRecord(item);
+    const record = { ...asRecord(rawRecord.params), ...rawRecord };
     const type = pickString(record, ['type', 'action', 'kind'], 60) ?? '';
     if (!type) {
       reject('unknown', 'تعديل من غير نوع واضح، اتجاهلناه.');
@@ -203,6 +204,22 @@ export function validateStudioAiActions(
       continue;
     }
     const value = pickString(record, ['value', 'text', 'name'], 600) ?? '';
+    // Legacy server contract (2026-12-23 root cause): {type, params}
+    // with hero/shipping/whatsapp/template/price types the client
+    // never supported -> every proposal was rejected. Map the
+    // mappable ones; the rest reject honestly.
+    if (type === 'set_hero_title' || type === 'set_hero_subtitle') {
+      const v = cleanText(value, 160);
+      if (v) actions.push({ type: 'set_tagline', value: v }); else reject(type, 'النص فاضي.');
+      continue;
+    }
+    if (type === 'update_product_price') {
+      const productId = pickString(record, ['productId', 'id'], 120) ?? '';
+      const price = cleanPrice(record.priceEgp ?? record.price);
+      if (productId && price !== null && (!productIds || productIds.has(productId))) actions.push({ type: 'update_product', productId, patch: { price } });
+      else reject(type, 'تعديل السعر ناقص منتج أو سعر صحيح.');
+      continue;
+    }
     switch (type) {
       case 'set_store_name': {
         const v = cleanText(value, 60);
@@ -494,6 +511,7 @@ export function buildStudioAiContext(config: CustomStoreConfig | null | undefine
     niche: config.niche,
     templateId: config.templateId,
     accentColor: config.accentColor,
+    announcementText: config.announcementText ?? '',
     colorMode: config.colorMode,
     categories: config.categories.slice(0, 24),
     sections: config.sections,
@@ -517,8 +535,8 @@ export function parseStudioCopilotReply(
   const record = asRecord(payload);
   const replyAr =
     pickString(record, ['replyAr', 'reply', 'messageAr', 'message', 'text'], 3000) ??
-    'جهّزت لك اقتراحات، راجعها واختار اللي يناسبك قبل التطبيق.';
-  const rawActions = record.actions ?? record.proposedActions ?? record.changes;
+    'تمام، راجع الرد تحت.';
+  const rawActions = record.patches ?? record.actions ?? record.proposedActions ?? record.changes;
   return {
     replyAr,
     validation: validateStudioAiActions(rawActions, options),

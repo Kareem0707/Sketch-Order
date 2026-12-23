@@ -235,7 +235,7 @@ export function nicheUrlsForTemplateLite(
           })),
         })
       : null;
-  // Custom-niche-media images lead across all 153 templates
+  // Custom-niche-media images lead across all 150 templates
   // (seeded per template); the verified bank slice backfills.
   const custom = adapted
     ? customMediaForTemplate({
