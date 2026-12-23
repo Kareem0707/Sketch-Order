@@ -12,6 +12,7 @@
 // ⚠️ ENV FLAG: set ADMIN_OWNER_EMAIL in Vercel before/with this
 // deploy or admin login/session answer env-not-configured.
 import { env } from './server.ts';
+import { canonicalizeEmail } from '../../config/referral.ts';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -35,14 +36,28 @@ export function adminOwnerEmail(): string {
 export const adminOwnerConfigured = (): boolean => adminOwnerEmail() !== '';
 
 /**
- * True only for the env-configured owner email (case/space-proof).
+ * Canonical form of the env owner email (Gmail dots/plus-aliases
+ * and googlemail folded), or '' when unset/invalid.
+ */
+export function adminOwnerCanonicalEmail(): string {
+  return canonicalizeEmail(adminOwnerEmail());
+}
+
+/**
+ * True only for the env-configured owner email. Comparison is
+ * CANONICAL on both sides (config/referral canonicalizeEmail):
+ * a verified Google identity spelled with dots/a +tag, or an env
+ * value spelled that way, still matches — the Google SSO bridge
+ * must not lock the owner out over mailbox spelling. Non-Gmail
+ * domains keep dots/tags significant (canonicalizeEmail only
+ * folds Gmail), so this never widens beyond the same mailbox.
  * False for everything when the env var is unset — fail closed.
  */
 export function isAdminOwnerEmail(email: string | null | undefined): boolean {
-  const owner = adminOwnerEmail();
+  const owner = adminOwnerCanonicalEmail();
   return (
     owner !== '' &&
     typeof email === 'string' &&
-    email.trim().toLowerCase() === owner
+    canonicalizeEmail(email) === owner
   );
 }

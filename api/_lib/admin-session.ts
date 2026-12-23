@@ -44,6 +44,8 @@ export const ADMIN_SESSION_TTL_MS = ADMIN_SESSION_TTL_SEC * 1000;
 export const ADMIN_SESSION_VERSION_KEY = 'admin_session_version';
 export const ADMIN_SESSION_SUBJECT = 'platform-admin';
 
+export type AdminAuthMethod = 'google_sso' | 'google_gate' | 'password';
+
 export interface AdminSessionClaims {
   sub: typeof ADMIN_SESSION_SUBJECT;
   /** Session version at mint time; must equal the stored version. */
@@ -52,6 +54,13 @@ export interface AdminSessionClaims {
   iat: number;
   /** Expiry, epoch seconds (iat + 14400 at mint). */
   exp: number;
+  /**
+   * How this session was minted. 'google_sso' = seamless bridge
+   * (POST /api/auth/exchange-session / roles self-heal from a
+   * verified Google identity, no gate/Turnstile). Absent on
+   * pre-bridge tokens — still valid until expiry/version bump.
+   */
+  auth_method?: AdminAuthMethod;
 }
 
 function signingSecret(): string {
@@ -148,6 +157,7 @@ export function mintAdminSessionToken(
   sessionVersion: number,
   now: number = Date.now(),
   secretOverride?: string,
+  authMethod?: AdminAuthMethod,
 ): { token: string; expiresAt: string } | null {
   if (!Number.isInteger(sessionVersion) || sessionVersion < 0) return null;
   const secret = secretOverride ?? signingSecret();
@@ -158,6 +168,7 @@ export function mintAdminSessionToken(
     session_version: sessionVersion,
     iat,
     exp: iat + ADMIN_SESSION_TTL_SEC,
+    ...(authMethod ? { auth_method: authMethod } : {}),
   };
   const payload = b64url(Buffer.from(JSON.stringify(claims), 'utf8'));
   return {
@@ -209,11 +220,18 @@ export function verifyAdminSessionToken(
     ) {
       return null;
     }
+    const authMethod =
+      claims.auth_method === 'google_sso' ||
+      claims.auth_method === 'google_gate' ||
+      claims.auth_method === 'password'
+        ? claims.auth_method
+        : undefined;
     return {
       sub: ADMIN_SESSION_SUBJECT,
       session_version: claims.session_version,
       iat: claims.iat,
       exp: claims.exp,
+      ...(authMethod ? { auth_method: authMethod } : {}),
     };
   } catch {
     return null;

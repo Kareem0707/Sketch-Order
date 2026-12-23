@@ -6,6 +6,7 @@
 import type { ApiRequest, ApiResponse } from './_lib/server.ts';
 import adminChangePassword from './_lib/handlers/admin-change-password.ts';
 import authRoles from './_lib/handlers/auth-roles.ts';
+import authExchangeSession from './_lib/handlers/auth-exchange-session.ts';
 import { analyticsHandler, upsertHandler, payoutHandler } from './_lib/handlers/admin-coupons.ts';
 import partnerDashboard, { pinLoginHandler, partnerLogoutHandler } from './_lib/handlers/partner-dashboard.ts';
 import adminLogin from './_lib/handlers/admin-login.ts';
@@ -57,6 +58,7 @@ type Handler = (req: ApiRequest, res: ApiResponse) => Promise<void>;
 export const ROUTES: Record<string, Handler> = {
   'admin/change-password': adminChangePassword,
   'auth/roles': authRoles,
+  'auth/exchange-session': authExchangeSession,
   'admin/coupons/analytics': analyticsHandler,
   'admin/coupons/upsert': upsertHandler,
   'admin/coupons/payout': payoutHandler,
@@ -202,7 +204,7 @@ export default async function handler(
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader(
       'Access-Control-Allow-Headers',
-      'Content-Type, Authorization, x-google-credential, x-turnstile-token',
+      'Content-Type, Authorization, x-google-credential, x-supabase-access-token, x-turnstile-token',
     );
     res.setHeader(
       'Access-Control-Expose-Headers',

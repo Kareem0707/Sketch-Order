@@ -1,14 +1,21 @@
-// Sketch Order — admin logout = sign-out-all (Stage 1 M5b,
-// 2026-12-21).
+// Sketch Order — admin logout (Stage 1 M5b, 2026-12-21;
+// device scope added Worker D Module 2, 2026-12-23).
 //   POST /api/admin/logout   (sketch_admin_session cookie)
-// Bumps admin_settings session_version, revoking EVERY
-// outstanding admin cookie on every device, clears this
-// browser's cookie (both spellings), and audits ADMIN_LOGOUT.
-// An unauthenticated call still clears the local cookie but
+// Default (panel logout): sign-out-all — bumps admin_settings
+// session_version, revoking EVERY outstanding admin cookie on
+// every device, clears this browser's cookie (both spellings),
+// audits ADMIN_LOGOUT.
+//   POST /api/admin/logout { scope:'device' }
+// Google sign-out / account switch: clears THIS browser's
+// cookie only, no version bump (the owner's other devices keep
+// their sessions; the next owner Google sign-in re-mints via
+// the SSO bridge). Still requires a live admin cookie to answer
+// 200 — an unauthenticated call clears the local cookie but
 // answers 401 and never bumps on a guess. Cache-Control: no-store.
 import {
   envNotConfiguredBody,
   isSameOrigin,
+  parseBody,
   supabaseServiceConfig,
   type ApiRequest,
   type ApiResponse,
@@ -38,6 +45,26 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     res.setHeader('Set-Cookie', adminSessionClearCookieHeaders(req));
     const failure = adminAuthFailure(req);
     res.status(failure.status).json({ ...failure.body, signedOut: false });
+    return;
+  }
+  if (parseBody(req)?.scope === 'device') {
+    res.setHeader('Set-Cookie', adminSessionClearCookieHeaders(req));
+    const auditLogged = await logAdminAudit(
+      req,
+      adminEmail,
+      'ADMIN_LOGOUT_DEVICE',
+      'settings',
+      'admin_session',
+      'تسجيل خروج الأدمن من الجهاز ده بس (تبديل/خروج حساب جوجل)',
+      { scope: 'device' },
+    ).catch(() => false);
+    res.status(200).json({
+      ok: true,
+      signedOut: true,
+      scope: 'device',
+      auditLogged,
+      messageAr: 'تم تسجيل الخروج من الجهاز ده.',
+    });
     return;
   }
   const cfg = supabaseServiceConfig();

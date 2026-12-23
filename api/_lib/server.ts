@@ -975,7 +975,10 @@ export function googleClientIdFromEnv(): string {
   return (e.GOOGLE_CLIENT_ID || e.VITE_GOOGLE_CLIENT_ID || '').trim();
 }
 
-async function verifySupabaseBearer(auth: string): Promise<VerifiedUser | null> {
+async function verifySupabaseBearer(
+  auth: string,
+  requireGoogleProvider = false,
+): Promise<VerifiedUser | null> {
   if (!auth.toLowerCase().startsWith('bearer ') || auth.length < 20) return null;
   const url = supabaseUrlFromEnv();
   const apikey = supabaseAnonKeyFromEnv() || supabaseServiceKeyFromEnv();
@@ -991,6 +994,8 @@ async function verifySupabaseBearer(auth: string): Promise<VerifiedUser | null> 
       id?: string;
       email?: string;
       email_confirmed_at?: string | null;
+      app_metadata?: Record<string, unknown>;
+      identities?: { provider?: string }[];
       user_metadata?: Record<string, unknown>;
     };
     const email = (user.email ?? '').trim().toLowerCase();
@@ -1000,6 +1005,25 @@ async function verifySupabaseBearer(auth: string): Promise<VerifiedUser | null> 
     // identity (password signup with someone else's address must
     // never resolve to that person's stores/orders).
     if (!user.email_confirmed_at && meta.email_verified !== true) return null;
+    if (requireGoogleProvider) {
+      // SSO bridge Path B: the Supabase account must actually be a
+      // Google identity (app_metadata.provider / providers, or a
+      // linked google identity) with a CONFIRMED email — an
+      // email/password account that merely uses the owner's
+      // address (even confirmed via a recovery flow) never mints
+      // an admin session.
+      if (!user.email_confirmed_at) return null;
+      const appMeta = user.app_metadata ?? {};
+      const providers = Array.isArray(appMeta.providers)
+        ? appMeta.providers.filter((p): p is string => typeof p === 'string')
+        : [];
+      const isGoogle =
+        appMeta.provider === 'google' ||
+        providers.includes('google') ||
+        (Array.isArray(user.identities) &&
+          user.identities.some((i) => i?.provider === 'google'));
+      if (!isGoogle) return null;
+    }
     return {
       email,
       source: 'supabase',
@@ -1083,6 +1107,21 @@ export async function verifyGoogleIdToken(
   credential: string,
 ): Promise<VerifiedUser | null> {
   return verifyGoogleCredential(credential);
+}
+
+/**
+ * SSO bridge Path B: verify a Supabase access token server-side
+ * (GET /auth/v1/user — the token is never decode-and-trusted) and
+ * require a Google-provider identity with a confirmed email.
+ * Accepts the raw token or a full "Bearer …" value.
+ */
+export async function verifySupabaseGoogleAccessToken(
+  accessToken: string,
+): Promise<VerifiedUser | null> {
+  const raw = accessToken.trim();
+  if (!raw || raw.length > 4000) return null;
+  const auth = /^bearer\s+/i.test(raw) ? raw : `Bearer ${raw}`;
+  return verifySupabaseBearer(auth, true);
 }
 
 async function verifyGoogleCredential(credential: string): Promise<VerifiedUser | null> {
