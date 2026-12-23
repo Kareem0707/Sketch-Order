@@ -39,7 +39,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   isDarkMode,
   onOpenLiveStore,
 }) => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   // Module 5 — mascot micro-interaction: hovering/focusing either hero
   // CTA makes the mascot happy + speech bubble; clicking the mascot
@@ -107,7 +107,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                         brand orange, instead of a plain text headline. */}
                     <div className="flex flex-col items-center md:items-start">
                       <h1 className="text-2xl sm:text-4xl md:text-5xl font-black font-heading tracking-tight text-[#0F0F0F] dark:text-white">
-                        <span className="font-curly">{t('hero.008')}</span> • <ScrollInkHighlight variant="mount" className="text-[#D9722B] dark:text-[#E88B4D] font-curly">{t('hero.009')}</ScrollInkHighlight>
+                        <span className="font-curly">{t('hero.008')}</span> • <ScrollInkHighlight variant="mount" className="text-[#C2410C] dark:text-[#E88B4D] font-curly">{t('hero.009')}</ScrollInkHighlight>
                       </h1>
                     </div>
                   </div>
@@ -148,9 +148,19 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                 }}
                 className="w-full sm:w-auto rotate-1"
               >
-                <Hammer className="w-4 h-4 shrink-0 text-[#D9722B]" />
+                <Hammer className="w-4 h-4 shrink-0 text-[#C2410C]" />
                 <span>{t('hero.012')}</span>
               </SketchButton>
+
+              {/* UX24: pricing in one tap from the mobile hero. */}
+              <a
+                href="#pricing-plans"
+                onClick={() => playClick()}
+                data-hero-pricing
+                className="flex min-h-11 w-full items-center justify-center rounded-full border-2 border-[#141517] bg-[#C2410C] px-5 py-2.5 text-sm font-black text-white shadow-[-3px_3px_0_#141517] transition-transform active:scale-95 sm:w-auto dark:border-white/40"
+              >
+                {lang === 'ar' ? 'شوف الباقات والأسعار' : 'See plans & pricing'}
+              </a>
             </div>
           </div>
         </div>

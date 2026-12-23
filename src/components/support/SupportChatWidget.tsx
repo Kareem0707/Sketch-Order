@@ -17,6 +17,7 @@
 // no Realtime events by design (RLS gives anon nothing, so another
 // visitor's thread can never leak), polling is the reliable path.
 import '../../platform.css';
+import { useOverlayHistory } from '../../hooks/useOverlayHistory';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 const SupportAiSurface = React.lazy(() => import('../ai/AiSurfaces').then((m) => ({ default: m.SupportAiSurface })));
 import { ShieldCheck, Sparkles, X } from 'lucide-react';
@@ -99,6 +100,7 @@ export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
   // launcher behaviour.
   const { lang } = useLanguage();
   const [open, setOpen] = useState(autoOpen);
+  useOverlayHistory(open, () => setOpen(false));
   // Module 1: the orb/panel (z-70/z-80) must never overlap a modal.
   // Any mounted [data-sketch-overlay] (checkout OrderModal — the
   // template quick-preview layers above it) hides the whole widget;

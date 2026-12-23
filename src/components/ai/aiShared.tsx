@@ -22,7 +22,7 @@ export const aiInputCls =
 export const aiLabelCls = 'mb-1.5 block text-[13px] font-black text-[#141517] dark:text-white';
 export const aiHintCls = 'text-[12px] font-bold leading-relaxed text-[#5A5E68] dark:text-[#A7ADB8]';
 export const aiPrimaryBtnCls =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border-[1.5px] border-[#141517] bg-[#D9722B] px-4 py-2 text-[14px] font-black text-white shadow-[2px_2px_0_#141517] transition-transform hover:bg-[#C4631F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9722B] focus-visible:ring-offset-2 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:pointer-events-none disabled:opacity-50 dark:border-white/25 dark:shadow-none';
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border-[1.5px] border-[#141517] bg-[#C2410C] px-4 py-2 text-[14px] font-black text-white shadow-[2px_2px_0_#141517] transition-transform hover:bg-[#C4631F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9722B] focus-visible:ring-offset-2 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:pointer-events-none disabled:opacity-50 dark:border-white/25 dark:shadow-none';
 export const aiGhostBtnCls =
   'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#E6E3DC] bg-white px-3.5 py-2 text-[13px] font-black text-[#141517] transition-colors hover:bg-[#FAF9F6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9722B] disabled:pointer-events-none disabled:opacity-50 dark:border-white/15 dark:bg-[#171A21] dark:text-white dark:hover:bg-[#1E232E]';
 export const aiChipCls =

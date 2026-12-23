@@ -858,9 +858,12 @@ html body {
   /* Split 2026 liquid-glass dock tokens (Worker F, 2026-12-10).
      The dock's own classes live in FloatingBottomNav.css; the tokens
      live here next to the fx-* utilities so there is one token system. */
-  --dock-orange: #f97316;
-  --dock-orange-hover: #ea580c;
-  --dock-orange-glow: rgba(249, 115, 22, 0.55);
+  /* UX24 AA: white on #f97316 was 2.80:1. CTA/badge/fav-pill bg is
+     #C2410C (white 5.18:1); text/icon accent ink splits by theme. */
+  --dock-orange: #c2410c;
+  --dock-orange-hover: #9a3412;
+  --dock-orange-glow: rgba(194, 65, 12, 0.45);
+  --dock-accent-ink: #c2410c;
   --dock-charcoal: #141517;
   --dock-muted: #555861;
   --dock-active-bg: #141517;
@@ -870,6 +873,7 @@ html body {
 }
 
 html.dark {
+  --dock-accent-ink: #fb923c;
   --dock-active-bg: #faf8f5;
   --dock-active-fg: #141517;
   --dock-glass-bg: linear-gradient(180deg, rgba(38, 38, 38, 0.82), rgba(23, 23, 23, 0.66));
@@ -1885,3 +1889,25 @@ html.dark .sketch-nav-ctrl {
   }
 }
 
+
+/* UX24 P0-2: neutralize platform html.dark globals inside store
+   surfaces (covers/previews/demo nested in dark platform chrome).
+   Higher specificity (body + attribute) + end-of-file order beats
+   the html.dark rules above; values are the light originals. */
+html.dark body [data-surface="store"] .sketch-shadow-sm { box-shadow: -3px 3px 0px #0F0F0F; }
+html.dark body [data-surface="store"] .sketch-shadow { box-shadow: -5px 5px 0px #0F0F0F; }
+html.dark body [data-surface="store"] .sketch-shadow-lg { box-shadow: -8px 8px 0px #0F0F0F; }
+html.dark body [data-surface="store"] .sketch-shadow-xl { box-shadow: -12px 12px 0px #0F0F0F; }
+html.dark body [data-surface="store"] .sketch-shadow-pressed { box-shadow: -1px 1px 0px #0F0F0F; }
+html.dark body [data-surface="store"] .btn-sketch { border-color: #0F0F0F; background-color: #FFFFFF; color: #0F0F0F; box-shadow: -4px 4px 0px #0F0F0F; }
+html.dark body [data-surface="store"] .btn-sketch-primary { background-color: #0F0F0F; border-color: #0F0F0F; color: #FFFFFF; }
+html.dark body [data-surface="store"] .paper-pattern { background-color: #ffffff !important; background-image: radial-gradient(#0f0f0f 0.75px, transparent 0.75px), radial-gradient(#0f0f0f 0.75px, #ffffff 0.75px) !important; }
+html.dark body [data-surface="store"] .paper-grid { background-color: #ffffff !important; background-image: linear-gradient(to right, rgba(15,15,15,0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(15,15,15,0.05) 1px, transparent 1px) !important; }
+html.dark body [data-surface="store"] .border-\[\#0F0F0F\] { border-color: #0F0F0F !important; }
+html.dark body [data-surface="store"] h1,
+html.dark body [data-surface="store"] h2,
+html.dark body [data-surface="store"] h3,
+html.dark body [data-surface="store"] h4,
+html.dark body [data-surface="store"] h5,
+html.dark body [data-surface="store"] h6,
+html.dark body [data-surface="store"] p { color: inherit; }

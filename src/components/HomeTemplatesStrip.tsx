@@ -158,7 +158,7 @@ export const HomeTemplatesStrip: React.FC<HomeTemplatesStripProps> = (props) => 
           <DraftingFrameCorners />
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-zinc-100 dark:border-[#262626] pb-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <Grid className="w-4 h-4 text-[#D9722B]" />
+              <Grid className="w-4 h-4 text-[#C2410C]" />
               <h3 className="font-heading font-black text-sm sm:text-base text-zinc-900 dark:text-white">
                 {t('hero.014')}
               </h3>
@@ -229,7 +229,7 @@ export const HomeTemplatesStrip: React.FC<HomeTemplatesStripProps> = (props) => 
             key={label}
             className="p-3 sm:p-4 border-2 border-[#0F0F0F] dark:border-[#333333] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm transition-transform hover:-translate-y-0.5"
           >
-            <div className="text-2xl sm:text-3xl font-black text-[#D9722B] dark:text-[#E88B4D]">
+            <div className="text-2xl sm:text-3xl font-black text-[#C2410C] dark:text-[#E88B4D]">
               {value}
             </div>
             <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">

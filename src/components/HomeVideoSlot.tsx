@@ -178,7 +178,7 @@ export const HomeVideoSlot: React.FC<HomeVideoSlotProps> = ({
                 className="absolute inset-0 flex items-center justify-center bg-black/40 hover:bg-black/30 transition-colors z-20"
                 aria-label={t('video.002')}
               >
-                <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-full bg-[#D9722B] text-white flex items-center justify-center shadow-xl transform group-hover:scale-110 transition-transform border-3 border-white">
+                <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-full bg-[#C2410C] text-white flex items-center justify-center shadow-xl transform group-hover:scale-110 transition-transform border-3 border-white">
                   <Play className="w-8 h-8 fill-current ml-1" />
                 </div>
               </button>
@@ -211,7 +211,7 @@ export const HomeVideoSlot: React.FC<HomeVideoSlotProps> = ({
               {/* Play/Pause Button */}
               <button
                 onClick={togglePlay}
-                className="p-1.5 rounded-lg bg-zinc-800 hover:bg-[#D9722B] hover:text-white transition-colors"
+                className="p-1.5 rounded-lg bg-zinc-800 hover:bg-[#9A3412] hover:text-white transition-colors"
                 title={isPlaying ? t('video.004') : t('video.005')}
               >
                 {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-current" />}
@@ -249,7 +249,7 @@ export const HomeVideoSlot: React.FC<HomeVideoSlotProps> = ({
                     playClick();
                     onOpenStudio();
                   }}
-                  className="hidden md:inline-flex items-center gap-1 text-xs font-black text-white bg-[#D9722B] hover:bg-[#C25E1D] px-3 py-1 rounded-md transition-colors"
+                  className="hidden md:inline-flex items-center gap-1 text-xs font-black text-white bg-[#C2410C] hover:bg-[#9A3412] px-3 py-1 rounded-md transition-colors"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>{t('video.011')}</span>

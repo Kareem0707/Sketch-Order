@@ -48,6 +48,7 @@ import { TemplateLikeButton } from './TemplateLikeButton';
 import { useFavorites } from '../lib/favorites';
 import { useLanguage } from '../i18n';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
+import { useOverlayHistory } from '../hooks/useOverlayHistory';
 import { playClick } from '../utils/soundEffects';
 import { promoteFirstRowImages } from './storefront/zeroDelay';
 import { getOptimizedImageAttrs } from '../utils/smart-image';
@@ -239,6 +240,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
   // the page behind the preview can no longer scroll.
   // The modal is mounted ONLY while open, so the lock is always active.
   useBodyScrollLock(true);
+  useOverlayHistory(true, onClose);
   // Crash fix: on small viewports, while the modal is open the page
   // behind it (gallery / home, with its mounted covers) is
   // visibility:hidden — layout and scroll position are preserved
@@ -342,7 +344,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
               playClick();
               onUseTemplate(template.id);
             }}
-            className="fx-btn hidden h-8 shrink-0 items-center gap-1.5 rounded-full bg-[#F97316] px-3.5 text-xs leading-none font-black whitespace-nowrap text-white hover:bg-[#EA580C] active:scale-95 sm:flex"
+            className="fx-btn hidden h-8 shrink-0 items-center gap-1.5 rounded-full bg-[#C2410C] px-3.5 text-xs leading-none font-black whitespace-nowrap text-white hover:bg-[#9A3412] active:scale-95 sm:flex"
           >
             <span>{t('gallery.modalUseNow')}</span>
             <ArrowLeft className="h-4 w-4" />
@@ -358,8 +360,8 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
             aria-label={t('showcase.019')}
             className={`fx-btn flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full border transition-colors sm:h-auto sm:w-auto sm:p-2 ${
               isDarkMode
-                ? 'border-[#2A2A2A] text-slate-300 hover:border-[#F97316] hover:text-[#F97316]'
-                : 'border-[var(--mk-hairline)] text-slate-600 hover:border-[#F97316] hover:text-[#F97316]'
+                ? 'border-[#2A2A2A] text-slate-300 hover:border-[#F97316] hover:text-[#C2410C]'
+                : 'border-[var(--mk-hairline)] text-slate-600 hover:border-[#F97316] hover:text-[#C2410C]'
             }`}
           >
             <ExternalLink className="h-4 w-4" />
@@ -375,8 +377,8 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
             aria-label={t('gallery.modalClose')}
             className={`fx-btn flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full border transition-colors sm:h-auto sm:w-auto sm:p-2 ${
               isDarkMode
-                ? 'border-[#2A2A2A] text-slate-300 hover:border-[#F97316] hover:text-[#F97316]'
-                : 'border-[var(--mk-hairline)] text-slate-600 hover:border-[#F97316] hover:text-[#F97316]'
+                ? 'border-[#2A2A2A] text-slate-300 hover:border-[#F97316] hover:text-[#C2410C]'
+                : 'border-[var(--mk-hairline)] text-slate-600 hover:border-[#F97316] hover:text-[#C2410C]'
             }`}
           >
             <X className="h-4 w-4" />
@@ -424,7 +426,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
                     playClick();
                     onUseTemplate(template.id);
                   }}
-                  className="fx-btn flex h-10 items-center gap-1.5 rounded-full bg-[#F97316] px-5 text-xs leading-none font-black whitespace-nowrap text-white hover:bg-[#EA580C] active:scale-95"
+                  className="fx-btn flex h-10 items-center gap-1.5 rounded-full bg-[#C2410C] px-5 text-xs leading-none font-black whitespace-nowrap text-white hover:bg-[#9A3412] active:scale-95"
                 >
                   <span>{t('gallery.modalUseNow')}</span>
                   <ArrowLeft className="h-4 w-4" />
@@ -464,7 +466,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
                   playClick();
                   onUseTemplate(template.id);
                 }}
-                className="fx-btn flex h-10 items-center gap-1.5 rounded-full bg-[#F97316] px-5 text-xs leading-none font-black whitespace-nowrap text-white hover:bg-[#EA580C] active:scale-95 sm:hidden"
+                className="fx-btn flex h-10 items-center gap-1.5 rounded-full bg-[#C2410C] px-5 text-xs leading-none font-black whitespace-nowrap text-white hover:bg-[#9A3412] active:scale-95 sm:hidden"
               >
                 <span>{t('gallery.modalUseNow')}</span>
                 <ArrowLeft className="h-4 w-4" />

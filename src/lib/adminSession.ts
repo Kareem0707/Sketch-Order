@@ -50,6 +50,46 @@ const UNAUTHENTICATED: AdminSessionState = {
 };
 
 const SESSION_CACHE_TTL_MS = 30_000;
+
+// UX24 P0-1 (2026-12-24): anonymous visitors must make ZERO
+// /api/admin/session (and /api/auth/roles) calls. The Navbar shield
+// probe ran for every guest. Gate non-forced probes behind a
+// non-sensitive auth hint: a stored Google profile, a Supabase auth
+// key's mere presence (key name only, value never read), or the
+// hint flag set on admin/Google sign-in. The hint grants nothing —
+// every admin API still requires the HttpOnly cookie server-side.
+// /secret-admin (and aliases) always probe: that is the first-entry
+// path for an owner whose browser has no hint yet, and a successful
+// gate login / SSO exchange writes the hint for later visits.
+export const AUTH_HINT_KEY = 'sketch_auth_hint_v1';
+export const hasAuthHint = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (window.localStorage.getItem(AUTH_HINT_KEY) === '1') return true;
+    if (window.localStorage.getItem('sketch_customer_google_account')) return true;
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i) ?? '';
+      if (key.startsWith('sb-') && key.endsWith('-auth-token')) return true;
+    }
+  } catch { /* storage unavailable: treat as anonymous */ }
+  return false;
+};
+export const markAuthHint = (): void => {
+  try { window.localStorage.setItem(AUTH_HINT_KEY, '1'); } catch {}
+};
+export const clearAuthHint = (): void => {
+  try { window.localStorage.removeItem(AUTH_HINT_KEY); } catch {}
+};
+const isSecretAdminPath = (): boolean => {
+  try {
+    const path = window.location.pathname.toLowerCase();
+    const hash = window.location.hash.toLowerCase();
+    return (
+      path === '/secret-admin' || path === '/admin' || path === '/admin-vault' ||
+      hash.includes('secret-admin') || hash.includes('admin-vault')
+    );
+  } catch { return false; }
+};
 let cachedSession: AdminSessionState | null = null;
 let inflightSession: Promise<AdminSessionState> | null = null;
 
@@ -123,6 +163,12 @@ const boolField = (
 export const fetchAdminSession = (
   force = false,
 ): Promise<AdminSessionState> => {
+  // Anonymous + not the secret gate: no network at all, and do not
+  // cache the negative (checkedAt stays 0) so a sign-in moments
+  // later probes for real instead of waiting out a TTL.
+  if (!force && !hasAuthHint() && !isSecretAdminPath()) {
+    return Promise.resolve(cachedSession?.authenticated ? cachedSession : UNAUTHENTICATED);
+  }
   if (
     !force &&
     cachedSession &&
@@ -204,6 +250,7 @@ export const markAdminSessionAuthenticated = (
   email?: string | null,
 ): void => {
   wipeLegacyAdminStorage();
+  markAuthHint();
   setCachedSession({
     authenticated: true,
     isOwner: true,
@@ -438,6 +485,9 @@ export const adminLogoutViaApi = async (
     serverRevoked = false;
   }
   clearAdminSessionCache();
+  try {
+    if (!window.localStorage.getItem('sketch_customer_google_account')) clearAuthHint();
+  } catch { clearAuthHint(); }
   return { serverRevoked };
 };
 

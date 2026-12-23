@@ -43,6 +43,7 @@ import {
 import { playClick } from '../utils/soundEffects';
 import { formatDateArLatin } from '../utils/format-numbers';
 import { TurnstileWidget } from './security/TurnstileWidget';
+import { useLanguage } from '../i18n';
 import {
   TURNSTILE_WAIT_AR,
   turnstileLocalBlock,
@@ -54,11 +55,18 @@ interface TrackOrder extends SyncedOrder {
   phoneMasked?: string;
 }
 
-const STATUS_META: Record<TrackOrder['status'], { label: string; cls: string }> = {
-  pending: { label: 'قيد المراجعة', cls: 'bg-neutral-100 text-amber-800 border-neutral-300' },
-  approved: { label: 'تم الاعتماد', cls: 'bg-neutral-100 text-emerald-800 border-neutral-300' },
-  rejected: { label: 'مرفوض', cls: 'bg-neutral-100 text-rose-800 border-neutral-300' },
-  archived: { label: 'مؤرشف', cls: 'bg-zinc-200 text-zinc-600 border-zinc-300' },
+const STATUS_META: Record<TrackOrder['status'], { ar: string; en: string; cls: string }> = {
+  pending: { ar: 'قيد المراجعة', en: 'Under review', cls: 'bg-neutral-100 text-amber-800 border-neutral-300' },
+  approved: { ar: 'تم الاعتماد', en: 'Approved', cls: 'bg-neutral-100 text-emerald-800 border-neutral-300' },
+  rejected: { ar: 'مرفوض', en: 'Rejected', cls: 'bg-neutral-100 text-rose-800 border-neutral-300' },
+  archived: { ar: 'مؤرشف', en: 'Archived', cls: 'bg-zinc-200 text-zinc-600 border-zinc-300' },
+};
+// Server timeline labels arrive Arabic; map the known platform steps
+// so EN chrome stays English (unknown labels pass through as data).
+const TIMELINE_EN: Record<string, string> = {
+  'تم استلام الطلب': 'Order received', 'قيد المراجعة': 'Under review',
+  'تم الاعتماد': 'Approved', 'المتجر شغال': 'Store is live', 'مرفوض': 'Rejected',
+  'مراجعة الإيصال': 'Receipt review', 'تفعيل المتجر': 'Store activation',
 };
 
 const fmtDate = (iso: string | null): string => {
@@ -68,11 +76,16 @@ const fmtDate = (iso: string | null): string => {
 };
 
 const OrderCard: React.FC<{ order: TrackOrder }> = ({ order }) => {
+  const { lang } = useLanguage();
+  const ar = lang !== 'en';
   const platformPayment = usePlatformPaymentSettings();
   const [copied, setCopied] = useState(false);
   const meta = STATUS_META[order.status] ?? STATUS_META.pending;
-  const waText =
-    order.status === 'rejected'
+  const waText = !ar
+    ? order.status === 'rejected'
+      ? `Hello Sketch Order, about my order ${order.orderCode} for “${order.brandName}” — I would like to know the rejection reason and resend the receipt.`
+      : `Hello Sketch Order, about my order ${order.orderCode} for “${order.brandName}” — could you confirm the activation status?`
+    : order.status === 'rejected'
       ? `أهلاً Sketch Order، بخصوص طلبي ${order.orderCode} لمتجر «${order.brandName}» — عايز أعرف سبب الرفض وأعيد إرسال الإيصال.`
       : `أهلاً Sketch Order، بخصوص طلبي ${order.orderCode} لمتجر «${order.brandName}» — ممكن تأكيد حالة التفعيل؟`;
   const copyCode = async () => {
@@ -106,22 +119,22 @@ const OrderCard: React.FC<{ order: TrackOrder }> = ({ order }) => {
           ) : null}
         </div>
         <span className={`text-[11px] font-black px-2.5 py-1 rounded-full border ${meta.cls}`}>
-          {meta.label}
+          {ar ? meta.ar : meta.en}
         </span>
       </div>
 
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-bold opacity-70">
-        {order.planName || order.plan ? <span>الباقة: {order.planName || order.plan}</span> : null}
+        {order.planName || order.plan ? <span>{ar ? 'الباقة: ' : 'Plan: '}{order.planName || order.plan}</span> : null}
         {order.templateName || order.templateId ? (
           <span dir="ltr">{order.templateName || order.templateId}</span>
         ) : null}
-        {order.createdAt ? <span className="tabular-nums">تاريخ الطلب: {fmtDate(order.createdAt)}</span> : null}
+        {order.createdAt ? <span className="tabular-nums">{ar ? 'تاريخ الطلب: ' : 'Order date: '}{fmtDate(order.createdAt)}</span> : null}
         {order.emailMasked ? <span dir="ltr">{order.emailMasked}</span> : null}
         {order.phoneMasked ? <span dir="ltr">{order.phoneMasked}</span> : null}
       </div>
 
       {/* Timeline */}
-      <ol className="space-y-2.5" aria-label="مراحل الطلب">
+      <ol className="space-y-2.5" aria-label={ar ? 'مراحل الطلب' : 'Order steps'}>
         {(order.timeline ?? []).map((step) => (
           <li key={step.id} className="flex items-center gap-2.5 text-sm font-bold">
             <span
@@ -129,7 +142,7 @@ const OrderCard: React.FC<{ order: TrackOrder }> = ({ order }) => {
                 step.state === 'done'
                   ? 'bg-emerald-500 border-emerald-600 text-white'
                   : step.state === 'current'
-                    ? 'bg-[#D9722B] border-[#B45309] text-white animate-pulse'
+                    ? 'bg-[#C2410C] border-[#B45309] text-white animate-pulse'
                     : step.state === 'failed'
                       ? 'bg-rose-500 border-rose-600 text-white'
                       : 'bg-zinc-100 dark:bg-zinc-800 border-zinc-300 dark:border-zinc-600 opacity-60'
@@ -138,14 +151,14 @@ const OrderCard: React.FC<{ order: TrackOrder }> = ({ order }) => {
             >
               {step.state === 'done' ? '✓' : step.state === 'failed' ? '✕' : '•'}
             </span>
-            <span className={step.state === 'todo' ? 'opacity-50' : ''}>{step.labelAr}</span>
+            <span className={step.state === 'todo' ? 'opacity-50' : ''}>{ar ? step.labelAr : (TIMELINE_EN[step.labelAr] ?? step.labelAr)}</span>
           </li>
         ))}
       </ol>
 
       {order.status === 'rejected' && order.rejectionReason ? (
         <p className="text-xs font-bold bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 text-rose-800 dark:text-rose-200 rounded-xl px-3 py-2 leading-relaxed">
-          سبب الرفض: {order.rejectionReason}
+          {ar ? 'سبب الرفض: ' : 'Rejection reason: '}{order.rejectionReason}
         </p>
       ) : null}
 
@@ -155,10 +168,10 @@ const OrderCard: React.FC<{ order: TrackOrder }> = ({ order }) => {
             <a
               href={`#/store/${order.slug}`}
               onClick={playClick}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white text-xs font-black border-2 border-zinc-900 dark:border-zinc-700"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-black border-2 border-zinc-900 dark:border-zinc-700"
             >
               <ExternalLink className="w-4 h-4" strokeWidth={1.75} />
-              فتح المتجر
+              {ar ? 'فتح المتجر' : 'Open store'}
             </a>
             <a
               href={`#/portal/${order.slug}`}
@@ -166,7 +179,7 @@ const OrderCard: React.FC<{ order: TrackOrder }> = ({ order }) => {
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white dark:bg-[#262626] text-xs font-black border-2 border-zinc-300 dark:border-zinc-600"
             >
               <KeyRound className="w-4 h-4" strokeWidth={1.75} />
-              لوحة تحكم التاجر
+              {ar ? 'لوحة تحكم التاجر' : 'Merchant dashboard'}
             </a>
           </>
         ) : null}
@@ -182,7 +195,7 @@ const OrderCard: React.FC<{ order: TrackOrder }> = ({ order }) => {
           className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black border-2 border-zinc-900 dark:border-zinc-700"
         >
           <MessageCircle className="w-4 h-4" strokeWidth={1.75} />
-          كلّمنا واتساب
+          {ar ? 'كلّمنا واتساب' : 'WhatsApp us'}
         </a>
         <button
           type="button"
@@ -194,7 +207,7 @@ const OrderCard: React.FC<{ order: TrackOrder }> = ({ order }) => {
           ) : (
             <Copy className="w-4 h-4" strokeWidth={1.75} />
           )}
-          {copied ? 'اتنسخ ✓' : 'نسخ رقم الطلب'}
+          {copied ? (ar ? 'اتنسخ ✓' : 'Copied ✓') : (ar ? 'نسخ رقم الطلب' : 'Copy order code')}
         </button>
       </div>
     </article>
@@ -202,6 +215,8 @@ const OrderCard: React.FC<{ order: TrackOrder }> = ({ order }) => {
 };
 
 export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBackHome }) => {
+  const { lang } = useLanguage();
+  const ar = lang !== 'en';
   const [query, setQuery] = useState('');
   const [verify, setVerify] = useState('');
   const [results, setResults] = useState<TrackOrder[] | null>(null);
@@ -236,7 +251,7 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
     if (!code) return;
     if (turnstileLocalBlock('order_track', turnstileTokenRef.current)) {
       pendingSearchRef.current = { code, factor };
-      setError(TURNSTILE_WAIT_AR);
+      setError(ar ? TURNSTILE_WAIT_AR : 'One moment — the security check is still loading. Try again in a few seconds.');
       return;
     }
     setSearching(true);
@@ -279,16 +294,16 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
         setResults(data.orders);
       } else {
         setResults([]);
-        setError(data?.messageAr || 'مش لاقيين طلب بالبيانات دي — اتأكد وحاول تاني.');
+        setError(ar ? (data?.messageAr || 'مش لاقيين طلب بالبيانات دي — اتأكد وحاول تاني.') : 'We could not find an order with those details — check them and try again.');
       }
     } catch {
       setResults([]);
-      setError('تعذّر الاتصال بالسيرفر — اتأكد من الإنترنت وحاول تاني.');
+      setError(ar ? 'تعذّر الاتصال بالسيرفر — اتأكد من الإنترنت وحاول تاني.' : 'Could not reach the server — check your connection and try again.');
     } finally {
       setSearching(false);
       turnstileResetRef.current?.();
     }
-  }, []);
+  }, [ar]);
 
   // Deep link /track?q=SK-XXXXXX (legacy #/track?q=… canonicalizes
   // to it) prefills the code; it searches immediately only when a
@@ -370,15 +385,15 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
   };
 
   return (
-    <main dir="rtl" className="min-h-screen bg-[#FAF9F6] dark:bg-[#111111] text-zinc-900 dark:text-zinc-100 px-4 py-10">
+    <main dir={ar ? 'rtl' : 'ltr'} className="min-h-screen bg-[#FAF9F6] dark:bg-[#111111] text-zinc-900 dark:text-zinc-100 px-4 py-10">
       <div className="max-w-2xl mx-auto space-y-6">
         <header className="text-center space-y-2">
-          <span className="inline-flex w-14 h-14 rounded-2xl bg-[#D9722B] text-white items-center justify-center border-2 border-zinc-900 dark:border-zinc-700 shadow-[3px_3px_0_rgba(0,0,0,0.85)] dark:shadow-none">
+          <span className="inline-flex w-14 h-14 rounded-2xl bg-[#C2410C] text-white items-center justify-center border-2 border-zinc-900 dark:border-zinc-700 shadow-[3px_3px_0_rgba(0,0,0,0.85)] dark:shadow-none">
             <PackageSearch className="w-7 h-7" strokeWidth={1.75} />
           </span>
-          <h1 className="font-black text-2xl">تتبع طلب موقعك</h1>
+          <h1 className="font-black text-2xl">{ar ? 'تتبع طلب موقعك' : 'Track your store order'}</h1>
           <p className="text-sm font-bold opacity-70 leading-relaxed">
-            اكتب رقم الطلب (SK-XXXXXX) ومعاه الإيميل أو رقم الواتساب اللي طلبت بيه — لحماية بياناتك رقم الطلب لوحده مش كفاية.
+            {ar ? 'اكتب رقم الطلب (SK-XXXXXX) ومعاه الإيميل أو رقم الواتساب اللي طلبت بيه — لحماية بياناتك رقم الطلب لوحده مش كفاية.' : 'Enter your order code (SK-XXXXXX) plus the email or WhatsApp number you ordered with — for your protection, the code alone is not enough.'}
           </p>
         </header>
 
@@ -387,6 +402,18 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
           onSubmit={(e) => {
             e.preventDefault();
             playClick();
+            if (!query.trim()) {
+              setError(ar ? 'اكتب رقم الطلب الأول (SK-XXXXXX).' : 'Enter your order code first (SK-XXXXXX).');
+              return;
+            }
+            if (!verify.trim() && !signedIn) {
+              setError(ar ? 'اكتب الإيميل أو رقم الواتساب اللي طلبت بيه — رقم الطلب لوحده مش كفاية لحماية بياناتك.' : 'Enter the email or WhatsApp you ordered with — the code alone is not enough to protect your data.');
+              return;
+            }
+            if (!turnstileReady) {
+              setError(ar ? TURNSTILE_WAIT_AR : 'One moment — the security check is still loading. Try again in a few seconds.');
+              return;
+            }
             void search(query, verify);
           }}
         >
@@ -394,8 +421,8 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="رقم الطلب SK-XXXXXX"
-            aria-label="رقم الطلب"
+            placeholder={ar ? 'رقم الطلب SK-XXXXXX' : 'Order code SK-XXXXXX'}
+            aria-label={ar ? 'رقم الطلب' : 'Order code'}
             dir="ltr"
             className="flex-1 min-w-0 px-4 py-3 rounded-2xl border-2 border-zinc-900 dark:border-zinc-600 bg-white dark:bg-[#1C1C1C] text-sm font-bold outline-none focus:border-[#D9722B] text-left"
           />
@@ -403,17 +430,18 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
             type="text"
             value={verify}
             onChange={(e) => setVerify(e.target.value)}
-            placeholder="الإيميل أو رقم الواتساب اللي طلبت بيه"
-            aria-label="الإيميل أو رقم الواتساب للتحقق"
+            placeholder={ar ? 'الإيميل أو رقم الواتساب اللي طلبت بيه' : 'Email or WhatsApp used for the order'}
+            aria-label={ar ? 'الإيميل أو رقم الواتساب للتحقق' : 'Email or WhatsApp for verification'}
             className="flex-1 min-w-0 px-4 py-3 rounded-2xl border-2 border-zinc-900 dark:border-zinc-600 bg-white dark:bg-[#1C1C1C] text-sm font-bold outline-none focus:border-[#D9722B]"
           />
           <button
             type="submit"
-            disabled={searching || !turnstileReady || !query.trim() || (!verify.trim() && !signedIn)}
-            className="shrink-0 inline-flex items-center gap-1.5 px-5 py-3 rounded-2xl bg-[#D9722B] hover:bg-[#C25E1D] disabled:opacity-50 text-white text-sm font-black border-2 border-zinc-900 dark:border-zinc-700"
+            disabled={searching}
+            aria-disabled={!turnstileReady || !query.trim() || (!verify.trim() && !signedIn)}
+            className={`min-h-11 shrink-0 inline-flex items-center gap-1.5 px-5 py-3 rounded-2xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-sm font-black border-2 border-zinc-900 dark:border-zinc-700 ${!turnstileReady || !query.trim() || (!verify.trim() && !signedIn) ? 'opacity-60' : ''}`}
           >
             <Search className="w-4 h-4" strokeWidth={2} />
-            {searching ? 'جاري البحث...' : 'تتبع'}
+            {searching ? (ar ? 'جاري البحث...' : 'Searching...') : (ar ? 'تتبع' : 'Track')}
           </button>
         </form>
 
@@ -431,7 +459,7 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
           }}
           resetRef={turnstileResetRef}
           theme="auto"
-          language="ar"
+          language={lang}
           className="flex justify-center"
         />
 
@@ -442,7 +470,7 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
         ) : null}
 
         {results && results.length > 0 ? (
-          <section className="space-y-4" aria-label="نتيجة التتبع">
+          <section className="space-y-4" aria-label={ar ? 'نتيجة التتبع' : 'Tracking result'}>
             {results.map((order) => (
               <OrderCard key={order.orderCode || order.slug} order={order} />
             ))}
@@ -450,9 +478,9 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
         ) : null}
 
         {signedIn ? (
-          <section className="space-y-4" aria-label="طلباتي">
+          <section className="space-y-4" aria-label={ar ? 'طلباتي' : 'My orders'}>
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-black text-lg">طلباتي</h2>
+              <h2 className="font-black text-lg">{ar ? 'طلباتي' : 'My orders'}</h2>
               <button
                 type="button"
                 onClick={() => void refreshMine()}
@@ -460,20 +488,20 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white dark:bg-[#262626] text-xs font-black border-2 border-zinc-300 dark:border-zinc-600 disabled:opacity-50"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin' : ''}`} strokeWidth={2} />
-                تحديث الحالة
+                {ar ? 'تحديث الحالة' : 'Refresh status'}
               </button>
             </div>
             {mineState === 'loading' && myOrders.length === 0 ? (
               <p className="text-sm font-bold opacity-70 text-center bg-white dark:bg-[#1C1C1C] border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-2xl px-4 py-6">
-                جاري تحميل طلباتك...
+                {ar ? 'جاري تحميل طلباتك...' : 'Loading your orders...'}
               </p>
             ) : mineState === 'error' && myOrders.length === 0 ? (
               <p className="text-sm font-bold text-rose-700 dark:text-rose-300 text-center bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-2xl px-4 py-6">
-                تعذّر تحميل طلباتك دلوقتي — اتأكد من الاتصال وجرّب «تحديث الحالة».
+                {ar ? 'تعذّر تحميل طلباتك دلوقتي — اتأكد من الاتصال وجرّب «تحديث الحالة».' : 'Could not load your orders right now — check your connection and tap “Refresh status”.'}
               </p>
             ) : myOrders.length === 0 && unsyncedOrders.length === 0 ? (
               <p className="text-sm font-bold opacity-70 text-center bg-white dark:bg-[#1C1C1C] border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-2xl px-4 py-6">
-                لسه مفيش طلبات مرتبطة بحسابك — أول ما تطلب موقع هيظهر هنا وتقدر تتبع حالته.
+                {ar ? 'لسه مفيش طلبات مرتبطة بحسابك — أول ما تطلب موقع هيظهر هنا وتقدر تتبع حالته.' : 'No orders are linked to your account yet — once you order a store it will appear here.'}
               </p>
             ) : (
               myOrders.map((order) => (
@@ -488,7 +516,7 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
           </section>
         ) : (
           <p className="text-xs font-bold opacity-60 text-center leading-relaxed">
-            سجّل دخول بجوجل من الشريط العلوي عشان تشوف كل طلباتك ومتاجرك هنا تلقائياً.
+            {ar ? 'سجّل دخول بجوجل من الشريط العلوي عشان تشوف كل طلباتك ومتاجرك هنا تلقائياً.' : 'Sign in with Google from the top bar to see all your orders and stores here automatically.'}
           </p>
         )}
 
@@ -501,7 +529,7 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
             }}
             className="text-sm font-black text-[#C2410C] dark:text-orange-300 hover:underline"
           >
-            الرجوع للرئيسية
+            {ar ? 'الرجوع للرئيسية' : 'Back to home'}
           </button>
         </div>
       </div>

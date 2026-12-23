@@ -16,6 +16,8 @@ export type ParsedRoute =
   | { kind: 'studio' }
   | { kind: 'privacy' }
   | { kind: 'terms' }
+  | { kind: 'shipping' }
+  | { kind: 'returns' }
   | { kind: 'track' }
   | { kind: 'partner' }
   | { kind: 'admin' }
@@ -103,6 +105,12 @@ export function parseRoute(
       case '/terms':
       case 'terms':
         return { kind: 'terms' };
+      case '/shipping':
+      case 'shipping':
+        return { kind: 'shipping' };
+      case '/returns':
+      case 'returns':
+        return { kind: 'returns' };
       case '/demo':
       case 'demo':
         return { kind: 'templates', favoritesOnly: false };
@@ -158,6 +166,10 @@ export function parseRoute(
         return { kind: 'privacy' };
       case '/terms':
         return { kind: 'terms' };
+      case '/shipping':
+        return { kind: 'shipping' };
+      case '/returns':
+        return { kind: 'returns' };
       case '/admin':
       case '/secret-admin':
       case '/admin-vault':
@@ -187,6 +199,10 @@ export function parseRoute(
       return { kind: 'privacy' };
     case 'terms':
       return { kind: 'terms' };
+    case 'shipping':
+      return { kind: 'shipping' };
+    case 'returns':
+      return { kind: 'returns' };
     default:
       return { kind: 'home' };
   }

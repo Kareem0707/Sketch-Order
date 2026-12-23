@@ -110,7 +110,7 @@ export const UnsyncedLocalOrderNotice: React.FC<{
                 {' '}(<span dir="ltr" className="">/store/{order.slug}</span>)
               </>
             ) : null}
-            . ابعته عشان يظهر في مواقعي وطلباتك ويوصل للإدارة، أو احذفه لو مش محتاجه.
+            . ابعته عشان يظهر في متاجري وطلباتك ويوصل للإدارة، أو احذفه لو مش محتاجه.
           </p>
           <TurnstileWidget
             action="order_resend"

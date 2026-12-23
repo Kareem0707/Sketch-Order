@@ -14,6 +14,7 @@ import {
 import { BLOG_ARTICLES, type BlogArticle } from '../data/blogArticles';
 import { playClick, playPaperFlip } from '../utils/soundEffects';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
+import { useOverlayHistory } from '../hooks/useOverlayHistory';
 import { useLanguage } from '../i18n';
 import { localizeBlogArticle } from '../i18n/templateText';
 
@@ -36,6 +37,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
   const [readingArticle, setReadingArticle] = useState<BlogArticle | null>(null);
 
   useBodyScrollLock(!!readingArticle);
+  useOverlayHistory(!!readingArticle, () => setReadingArticle(null));
   const [copiedShareLink, setCopiedShareLink] = useState<boolean>(false);
 
   const categories = [
@@ -80,13 +82,13 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
         {/* Section Header with SEO Anchor */}
         <div className="text-center max-w-3xl mx-auto space-y-4">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#1C1C1C] text-xs font-black -rotate-1 sketch-shadow-sm">
-            <BookOpen className="w-4 h-4 text-[#D9722B]" />
+            <BookOpen className="w-4 h-4 text-[#C2410C]" />
             <span>{t('blog.014')}</span>
           </div>
 
           <h2 className="text-3xl sm:text-5xl font-black font-heading tracking-tight text-[#0F0F0F] dark:text-white">
             {t('blog.025')}{' '}
-            <span className="text-[#D9722B] dark:text-[#E88B4D] relative inline-block font-curly">{t('blog.015')}</span>
+            <span className="text-[#C2410C] dark:text-[#E88B4D] relative inline-block font-curly">{t('blog.015')}</span>
           </h2>
 
           <p className="text-sm sm:text-base font-bold text-zinc-600 dark:text-zinc-300 leading-relaxed">{t('blog.016')}</p>
@@ -153,7 +155,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                 </div>
 
                 <div className="absolute bottom-2 left-3 flex items-center gap-1.5 text-[11px] font-bold text-white bg-black/60 px-2.5 py-0.5 rounded-full backdrop-blur-2xs">
-                  <Clock className="w-3 h-3 text-[#D9722B]" />
+                  <Clock className="w-3 h-3 text-[#C2410C]" />
                   <span>{article.readTime}</span>
                 </div>
               </div>
@@ -166,7 +168,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                     <span>{article.publishedDate}</span>
                   </div>
 
-                  <h3 className="font-heading font-black text-base sm:text-lg text-[#0F0F0F] dark:text-white group-hover:text-[#D9722B] transition-colors leading-snug line-clamp-2">
+                  <h3 className="font-heading font-black text-base sm:text-lg text-[#0F0F0F] dark:text-white group-hover:text-[#C2410C] transition-colors leading-snug line-clamp-2">
                     {article.title}
                   </h3>
 
@@ -178,11 +180,11 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                 {/* Card Bottom Meta & Read Action */}
                 <div className="pt-3 border-t border-zinc-100 dark:border-[#262626] flex items-center justify-between text-xs">
                   <div className="flex items-center gap-1.5 text-zinc-500 dark:text-zinc-400 font-bold">
-                    <User className="w-3.5 h-3.5 text-[#D9722B]" />
+                    <User className="w-3.5 h-3.5 text-[#C2410C]" />
                     <span className="truncate max-w-[120px]">{article.author}</span>
                   </div>
 
-                  <span className="font-black text-[#D9722B] group-hover:underline flex items-center gap-1">
+                  <span className="font-black text-[#C2410C] group-hover:underline flex items-center gap-1">
                     <span>{t('blog.017')}</span>
                     <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-1" />
                   </span>
@@ -204,7 +206,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
             </p>
             <button
               onClick={() => setSearchQuery('')}
-              className="text-xs font-bold text-[#D9722B] underline pt-1"
+              className="text-xs font-bold text-[#C2410C] underline pt-1"
             >{t('blog.019')}</button>
           </div>
         )}
@@ -221,7 +223,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
             {/* Modal Header */}
             <div className="bg-[#FAF8F5] dark:bg-[#111111] border-b-2 border-zinc-200 dark:border-[#333333] p-4 sm:p-5 flex items-center justify-between gap-4 sticky top-0 z-20">
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-[#D9722B]/20 text-[#D9722B]">
+                <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-[#D9722B]/20 text-[#C2410C]">
                   {readingArticle.categoryLabel}
                 </span>
                 <span className="text-xs text-zinc-400 hidden sm:inline">
@@ -235,7 +237,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
                   className="p-2 rounded-xl border border-zinc-300 dark:border-[#333333] hover:bg-neutral-100 dark:hover:bg-[#262626] text-xs font-bold flex items-center gap-1.5 transition-colors"
                   title={t('blog.011')}
                 >
-                  <Share2 className="w-4 h-4 text-[#D9722B]" />
+                  <Share2 className="w-4 h-4 text-[#C2410C]" />
                   <span className="hidden sm:inline">{copiedShareLink ? t('blog.012') : t('blog.013')}</span>
                 </button>
 
@@ -259,7 +261,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
 
                 <div className="flex flex-wrap items-center gap-4 text-xs font-bold text-zinc-500 dark:text-zinc-400">
                   <div className="flex items-center gap-1.5">
-                    <User className="w-4 h-4 text-[#D9722B]" />
+                    <User className="w-4 h-4 text-[#C2410C]" />
                     <span>{readingArticle.author} ({readingArticle.authorRole})</span>
                   </div>
                   <span>•</span>
@@ -321,7 +323,7 @@ export const BlogSection: React.FC<BlogSectionProps> = ({
 
               {/* Conclusion */}
               <div className="p-5 rounded-2xl bg-[#0F0F0F] text-white dark:bg-[#1C1C1C] border-2 border-[#0F0F0F] dark:border-[#333333] space-y-2">
-                <span className="text-xs font-bold text-[#D9722B]">{t('blog.021')}</span>
+                <span className="text-xs font-bold text-[#C2410C]">{t('blog.021')}</span>
                 <p className="text-sm font-bold leading-relaxed text-zinc-200">
                   {readingArticle.content.conclusion}
                 </p>

@@ -25,6 +25,7 @@ import {
   ADMIN_UNAUTHORIZED_EVENT,
   adminLogoutViaApi,
   exchangeGoogleSsoSession,
+  hasAuthHint,
   setDeviceAdminAuthenticated,
 } from '../lib/adminSession';
 import {
@@ -178,6 +179,10 @@ export const runSsoExchange = (): Promise<void> => {
  */
 export const fetchAccountRoles = (): Promise<AccountRoles> => {
   const identityKey = rolesIdentityKey();
+  // UX24 P0-1: anonymous visitors make zero /api/auth/roles calls.
+  // A signed-in identity or an auth hint (admin cookie minted via
+  // the secret gate, no Google profile) still probes.
+  if (!identityKey && !hasAuthHint()) return Promise.resolve(NO_ROLES);
   if (rolesCache?.identityKey === identityKey) {
     return Promise.resolve(rolesCache.roles);
   }
@@ -485,7 +490,7 @@ export const ClientGoogleSignIn: React.FC<{
               referrerPolicy="no-referrer"
             />
           ) : (
-            <span className="w-7 h-7 rounded-full bg-[#D9722B] text-white text-xs font-black flex items-center justify-center">
+            <span className="w-7 h-7 rounded-full bg-[#C2410C] text-white text-xs font-black flex items-center justify-center">
               {profile.name.charAt(0)}
             </span>
           )}
@@ -502,7 +507,7 @@ export const ClientGoogleSignIn: React.FC<{
             referrerPolicy="no-referrer"
           />
         ) : (
-          <span className="w-7 h-7 rounded-full bg-[#D9722B] text-white text-xs font-black flex items-center justify-center">
+          <span className="w-7 h-7 rounded-full bg-[#C2410C] text-white text-xs font-black flex items-center justify-center">
             {profile.name.charAt(0)}
           </span>
         )}

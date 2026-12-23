@@ -490,14 +490,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           setAccountMenuOpen(false);
           setMySitesOpen((prev) => !prev);
         }}
-        className={`${navCtrl} px-2 lg:px-3 text-[12px] font-bold`}
+        className={`${navCtrl} min-h-11 px-2 lg:px-3 text-[12px] font-bold`}
         title={t('nav.004')}
         aria-label={t('nav.005')}
         aria-expanded={mySitesOpen}
       >
         <Store className="w-[15px] h-[15px]" strokeWidth={1.9} />
-        <span className="hidden lg:inline">{t('nav.005')}</span>
-        <span className={countPill}>{badgeCount}</span>
+        <span>{t('nav.005')}</span>
+        {badgeCount > 0 && <span className={countPill}>{badgeCount}</span>}
       </button>
 
       {mySitesOpen &&

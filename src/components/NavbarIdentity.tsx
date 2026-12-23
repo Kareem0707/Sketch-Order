@@ -93,7 +93,7 @@ export const AccountMenuContent: React.FC<{
             referrerPolicy="no-referrer"
           />
         ) : (
-          <span className="w-10 h-10 rounded-full bg-[#D9722B] text-white text-sm font-black flex items-center justify-center shrink-0">
+          <span className="w-10 h-10 rounded-full bg-[#C2410C] text-white text-sm font-black flex items-center justify-center shrink-0">
             {profile.name.charAt(0)}
           </span>
         )}
@@ -140,7 +140,7 @@ export const AccountMenuContent: React.FC<{
           className="lg:hidden w-full text-start px-2.5 py-2 rounded-lg text-xs font-black flex items-center gap-2 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
           title={t('nav.009')}
         >
-          <LayoutDashboard className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D] shrink-0" />
+          <LayoutDashboard className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D] shrink-0" />
           <span className="flex-1">{t('nav.034')}</span>
         </button>
       )}
@@ -153,9 +153,9 @@ export const AccountMenuContent: React.FC<{
         title={t('nav.053')}
       >
         {switchingAccount ? (
-          <Loader2 className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D] shrink-0 animate-spin" />
+          <Loader2 className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D] shrink-0 animate-spin" />
         ) : (
-          <ArrowLeftRight className="w-4 h-4 text-[#D9722B] dark:text-[#E88B4D] shrink-0" />
+          <ArrowLeftRight className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D] shrink-0" />
         )}
         <span className="flex-1">{switchingAccount ? t('auth.005') : t('nav.052')}</span>
       </button>

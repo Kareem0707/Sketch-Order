@@ -2,9 +2,9 @@
 //
 // Asserts the catalog quality contract over the REAL data path
 // (STUDIO_TEMPLATES + DEFAULT_PRODUCTS_MAP + DEFAULT_CATEGORIES_MAP):
-//   - 153 templates x 20 products = 3,060
+//   - 150 templates x 20 products = 3,000 (153 -> 150 on 2026-12-23, three twins removed)
 //   - 0 «— إصدار N» duplicate products; titles distinct per template
-//     AND globally across all 153 templates (CAT-1: 3,060 distinct)
+//     AND globally across all 150 templates (CAT-1: 3,000 distinct)
 //   - 100% descriptions, one Arabic sentence each (Inferno's 20
 //     explicit English menu descriptions are the documented exception:
 //     its Arabic copy lives in the paradigm component)
@@ -177,12 +177,12 @@ for (const meta of STUDIO_TEMPLATES) {
   }
 }
 
-if (STUDIO_TEMPLATES.length !== 153) fail(`templates ${STUDIO_TEMPLATES.length}, expected 153`);
-if (total !== 3060) fail(`total products ${total}, expected 3060`);
+if (STUDIO_TEMPLATES.length !== 150) fail(`templates ${STUDIO_TEMPLATES.length}, expected 150`);
+if (total !== 3000) fail(`total products ${total}, expected 3000`);
 if (issar !== 0) fail(`issar duplicates ${issar}, expected 0`);
 if (withDesc !== total) fail(`descriptions ${withDesc}/${total}, expected 100%`);
-if (photoSlots !== 3213 || photoKeys.size !== 3213) {
-  fail(`image slots ${photoSlots}, distinct ${photoKeys.size}, expected 3213/3213`);
+if (photoSlots !== 3150 || photoKeys.size !== 3150) {
+  fail(`image slots ${photoSlots}, distinct ${photoKeys.size}, expected 3150/3150`);
 }
 // CAT-1: global title uniqueness — the per-template check above let
 // 14 exact cross-template duplicates through (2,866/2,880 distinct).
@@ -277,4 +277,4 @@ if (failures.length) {
   if (failures.length > 80) console.log(`  ... and ${failures.length - 80} more`);
   process.exit(1);
 }
-console.log('\nPASS: catalog contract holds (0 إصدار, 3060 globally distinct titles, 100% descriptions, 3-4 categories, named bands, 20/template, >=5 offers, 3213 unique images).');
+console.log('\nPASS: catalog contract holds (0 إصدار, 3000 globally distinct titles, 100% descriptions, 3-4 categories, named bands, 20/template, >=5 offers, 3150 unique images).');

@@ -54,6 +54,7 @@ import { buttonStyleClass } from '../config/button-styles';
 import { resolveStoreBackground } from '../config/store-background';
 import './storefront/buttonStyles.css';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
+import { useOverlayHistory } from '../hooks/useOverlayHistory';
 // Pass B bundle (BUN-01): lite data path — no supabase-js, no
 // catalog, no platform persistence in the store chunk.
 import {
@@ -615,6 +616,17 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // dedicated view, not an overlay, so it scrolls on its own and is not
  // part of the lock.
  useBodyScrollLock(isCheckoutOpen || !!orderConfirmed || isCartOpen || isCompareOpen);
+ // Cart/checkout/confirmation register via AccessibleModal; compare
+ // sheet + product page register here (Back closes top only).
+ useOverlayHistory(isCompareOpen, () => setIsCompareOpen(false));
+ useOverlayHistory(!!activeProduct, () => setActiveProduct(null));
+ // UX24 inline skeleton (keeps PageSkeleton out of store bundle).
+ const [storeSlowLoading, setStoreSlowLoading] = useState(false);
+ useEffect(() => {
+   if (store) { setStoreSlowLoading(false); return; }
+   const id = window.setTimeout(() => setStoreSlowLoading(true), 6000);
+   return () => window.clearTimeout(id);
+ }, [store]);
  // Phase 5 Module 3 sticky restore — the <body> tag in index.html
  // carries Tailwind's `overflow-x-hidden` class, which makes the body a
  // scroll container (computed overflow hidden/auto) so NO viewport-level
@@ -1039,12 +1051,22 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  }
 
  if (!store) {
+ const en = (routeLang ?? storeLang) === 'en';
+ const b = 'animate-pulse bg-white/10';
  return (
- <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white font-sans">
- <div className="text-center space-y-3">
- <div className="w-8 h-8 border-4 border-[var(--acc,#D9722B)] dark:border-[#D9722B]/60 border-t-transparent rounded-full animate-spin mx-auto"></div>
- <p className="font-bold">{(routeLang ?? storeLang) === 'en' ? 'Loading the store...' : st('جاري تحميل المتجر المستقل...')}</p>
- </div>
+ <div role="status" aria-busy={!storeSlowLoading} data-page-skeleton className="min-h-screen w-full bg-[#0D0F12] px-4 py-6 text-white">
+   <div className="mx-auto w-full max-w-5xl space-y-4">
+     <div className="flex h-14 items-center justify-between"><div className={`h-8 w-32 rounded-full ${b}`} /><div className={`h-10 w-10 rounded-full ${b}`} /></div>
+     <div className={`h-48 rounded-3xl sm:h-64 ${b}`} />
+     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[0,1,2,3].map((i) => <div key={i} className={`aspect-square rounded-2xl ${b}`} />)}</div>
+     <p className="pt-2 text-center text-sm font-black opacity-70">{en ? 'Loading the store...' : st('جاري تحميل المتجر المستقل...')}</p>
+     {storeSlowLoading ? (
+       <div data-slow-retry className="mx-auto max-w-md space-y-3 rounded-3xl border-2 border-white/20 bg-white/5 p-5 text-center">
+         <p className="text-sm font-black">{en ? 'This is taking longer than usual. Check your connection and retry.' : 'التحميل طول شوية — اتأكد من النت وحاول تاني.'}</p>
+         <button type="button" onClick={() => window.location.reload()} className="min-h-11 rounded-full bg-[#C2410C] px-6 py-2.5 text-sm font-black text-white">{en ? 'Retry' : 'حاول تاني'}</button>
+       </div>
+     ) : null}
+   </div>
  </div>
  );
  }
@@ -2328,6 +2350,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {...storeLangAttrs(storeLang)}
  data-design-world={resolveDesignWorldLite(storeConfig, templateMeta?.designWorld)}
  data-store-theme
+ data-surface="store"
  className={`tenant-store relative min-h-screen font-body antialiased selection:bg-[var(--acc,#D9722B)] selection:text-[var(--on-acc,#FFFFFF)] ${variantCls} ${designWorldClassForLite(storeConfig, templateMeta?.designWorld)} ${paradigmClassFor(storeConfig)} ${buttonStyleClass(storeConfig)} ${resolveStoreBackground(storeConfig).className} ${
  isDarkTemplate ? 'bg-[#090D16] text-white' : 'bg-[#FAFAFA] text-slate-900'
  }`}
@@ -3327,10 +3350,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  disabled={isSoldOut(prod)}
  onClick={(e) => {
  e.stopPropagation();
+ if ((prod.sizes?.length ?? 0) > 1) { openProduct(prod); return; }
  handleAddToCart(prod, prod.sizes?.[0] || selectedSize, cardVariantOf(prod)?.nameAr || prod.colors?.[0]?.name || selectedColor);
  }}
  className="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-white shadow-lg flex items-center justify-center transition-transform active:scale-90 disabled:opacity-40 disabled:cursor-not-allowed"
- aria-label={isSoldOut(prod) ? st('نفذت الكمية') : st('أضف للسلة')}
+ aria-label={isSoldOut(prod) ? st('نفذت الكمية') : (prod.sizes?.length ?? 0) > 1 ? st('اختر المقاس وأضف') : st('أضف للسلة')}
  >
  <ShoppingBag className="w-5 h-5" />
  </button>
@@ -3383,12 +3407,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  disabled={isSoldOut(prod)}
  onClick={(e) => {
  e.stopPropagation();
+ if ((prod.sizes?.length ?? 0) > 1) { openProduct(prod); return; }
  handleAddToCart(prod, prod.sizes?.[0] || selectedSize, cardVariantOf(prod)?.nameAr || prod.colors?.[0]?.name || selectedColor);
  }}
  className="w-full py-2.5 rounded-full text-[var(--on-acc,#FFFFFF)] font-black text-xs transition-transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
- style={{ backgroundColor: 'var(--acc, #D9722B)' }}
+ style={{ backgroundColor: 'var(--acc, #C2410C)' }}
  >
- {isSoldOut(prod) ? st('نفذت الكمية') : st('أضف إلى السلة')}
+ {isSoldOut(prod) ? st('نفذت الكمية') : (prod.sizes?.length ?? 0) > 1 ? st('اختر المقاس وأضف') : st('أضف إلى السلة')}
  </button>
  )}
  </div>
@@ -3496,11 +3521,12 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  disabled={isSoldOut(prod)}
  onClick={(e) => {
  e.stopPropagation();
- handleAddToCart(prod, undefined, cardVariantOf(prod)?.nameAr);
+ if ((prod.sizes?.length ?? 0) > 1) { openProduct(prod); return; }
+ handleAddToCart(prod, prod.sizes?.[0], cardVariantOf(prod)?.nameAr);
  }}
  className="p-2 sm:px-3 sm:py-1.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-950 font-black text-xs hover:bg-[#C25E1D] dark:hover:bg-[#C25E1D] hover:text-slate-950 transition-colors shadow-xs disabled:opacity-50 disabled:cursor-not-allowed"
  >
- <span className="hidden sm:inline">{isSoldOut(prod) ? st('نفذت الكمية') : st('أضف للسلة')}</span>
+ <span className="hidden sm:inline">{isSoldOut(prod) ? st('نفذت الكمية') : (prod.sizes?.length ?? 0) > 1 ? st('اختر المقاس وأضف') : st('أضف للسلة')}</span>
  <Plus className="w-4 h-4 sm:hidden" />
  </button>
  </div>
@@ -3838,7 +3864,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
  <form onSubmit={handleCompleteOrder} noValidate className="space-y-3 text-xs">
  <div>
- <label className="block font-bold mb-1" {...checkoutA11y.labelProps('name')}>{st('اسمك بالكامل:')}</label>
+ <label className="block font-bold mb-1" {...checkoutA11y.labelProps('name')}>{st('اسمك بالكامل:')} <span className="rounded-full bg-[#C2410C] px-1.5 py-px text-[9px] font-black text-white">{st('مطلوب')}</span></label>
  <input
  type="text"
  required
@@ -3852,7 +3878,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
 
  <div>
- <label className="block font-bold mb-1" {...checkoutA11y.labelProps('phone')}>{st('رقم الواتساب / الهاتف للتأكيد:')}</label>
+ <label className="block font-bold mb-1" {...checkoutA11y.labelProps('phone')}>{st('رقم الواتساب / الهاتف للتأكيد:')} <span className="rounded-full bg-[#C2410C] px-1.5 py-px text-[9px] font-black text-white">{st('مطلوب')}</span></label>
  <input
  type="tel"
  dir="ltr"
@@ -3869,7 +3895,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
 
  <div>
- <label className="block font-bold mb-1" {...checkoutA11y.labelProps('governorate')}>{st('المحافظة:')}</label>
+ <label className="block font-bold mb-1" {...checkoutA11y.labelProps('governorate')}>{st('المحافظة:')} <span className="rounded-full bg-[#C2410C] px-1.5 py-px text-[9px] font-black text-white">{st('مطلوب')}</span></label>
  <Suspense fallback={<div aria-hidden="true" className="w-full min-h-[44px] p-2.5 rounded-xl border border-inherit/30 bg-inherit" />}>
  <SketchSelect
 value={customerGov}
@@ -4005,7 +4031,7 @@ dataAttributes={{ 'data-checkout-governorate': '', 'data-checkout-field': 'gover
  )} </div>
 
  <div>
- <label className="block font-bold mb-1" {...checkoutA11y.labelProps('address')}>{st('العنوان التفصيلي للتوصيل:')}</label>
+ <label className="block font-bold mb-1" {...checkoutA11y.labelProps('address')}>{st('العنوان التفصيلي للتوصيل:')} <span className="rounded-full bg-[#C2410C] px-1.5 py-px text-[9px] font-black text-white">{st('مطلوب')}</span></label>
  <input
  type="text"
  required
@@ -4065,8 +4091,20 @@ dataAttributes={{ 'data-checkout-governorate': '', 'data-checkout-field': 'gover
 
  <button
  type="submit"
- disabled={cartStockBlocked.length > 0 || checkoutBusy || !turnstileReady || (receiptUploadNeeded && !receiptTurnstileReady)}
- className="w-full py-3.5 rounded-2xl bg-[var(--acc,#D9722B)] disabled:opacity-50 hover:bg-[#C25E1D] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-[var(--on-acc,#FFFFFF)] font-black text-sm shadow-xl transition-transform active:scale-95 flex items-center justify-center gap-2"
+ disabled={checkoutBusy}
+ aria-disabled={cartStockBlocked.length > 0 || !turnstileReady || (receiptUploadNeeded && !receiptTurnstileReady)}
+ onClick={(e) => {
+   if (cartStockBlocked.length > 0) {
+     e.preventDefault();
+     setStockError(cartStockBlocked.map((i) => i.messageAr).join(' — '));
+     document.querySelector('[data-stock-warnings], [data-stock-error]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+   } else if (!turnstileReady || (receiptUploadNeeded && !receiptTurnstileReady)) {
+     e.preventDefault();
+     setTurnstileWanted(true);
+     setStockError(st(TURNSTILE_WAIT_AR));
+   }
+ }}
+ className={`sticky bottom-0 w-full py-3.5 rounded-2xl bg-[var(--acc,#C2410C)] disabled:opacity-50 hover:bg-[#9A3412] text-[var(--on-acc,#FFFFFF)] font-black text-sm shadow-xl transition-transform active:scale-95 flex items-center justify-center gap-2 ${cartStockBlocked.length > 0 || !turnstileReady ? 'opacity-70' : ''}`}
  >
  <Send className="w-4 h-4" />
  <span>{checkoutBusy ? st('بنبعت طلبك…') : activePayMethod === 'cash_on_delivery' ? st('تأكيد الطلب الآن') : activePayMethod === 'card' ? st('تأكيد الطلب والدفع بالبطاقة') : st('تأكيد وإرسال الطلب الآن')} </span>
@@ -4324,6 +4362,7 @@ dataAttributes={{ 'data-checkout-governorate': '', 'data-checkout-field': 'gover
              cartTotal={grandTotal}
              currency={currencyLabel}
              onOpenCart={openCart}
+             onBrowseProducts={scrollToProducts}
              accent={liveAccent}
              onAccent={liveOnAcc}
              hidden={isBottomBarCart(rawAxes.cart, showFloating)}
@@ -4333,7 +4372,16 @@ dataAttributes={{ 'data-checkout-governorate': '', 'data-checkout-field': 'gover
        </>
      );
    }
-   if (rawAxes.cart === 'sticky-bar' && (!showFloating || cart.length === 0)) return null;
+   if (rawAxes.cart === 'sticky-bar' && !showFloating) return null;
+   if (rawAxes.cart === 'sticky-bar' && cart.length === 0) {
+     return (
+       <div className="fixed bottom-0 inset-x-0 z-40 border-t border-black/10 bg-white/95 backdrop-blur px-4 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
+         <button type="button" data-bottom-cta="browse" onClick={() => { playClick(); scrollToProducts(); }} className="w-full py-3 rounded-full text-[var(--on-acc,#FFFFFF)] font-black text-sm" style={{ backgroundColor: 'var(--acc, #C2410C)' }}>
+           {st('تصفح المنتجات')}
+         </button>
+       </div>
+     );
+   }
    return (
      <>
        <div className="fixed bottom-0 inset-x-0 z-40">
@@ -4349,6 +4397,7 @@ dataAttributes={{ 'data-checkout-governorate': '', 'data-checkout-field': 'gover
            currency={currencyLabel}
            onOpenCart={openCart}
            onCheckout={openCart}
+           onBrowseProducts={scrollToProducts}
            accent={liveAccent}
            onAccent={liveOnAcc}
            cardBg={barCardBg}

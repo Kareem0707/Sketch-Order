@@ -44,6 +44,8 @@ import type {
 import { DEFAULT_SIZE_GUIDE, effectiveSizeGuide, isClothingNiche } from '../types';
 import { playClick, playCashSound } from '../utils/soundEffects';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
+import { useOverlayHistory } from '../hooks/useOverlayHistory';
+import { PageSkeleton, useSlowLoading } from './common/PageSkeleton';
 import { formatDateArLatin, formatNum } from '../utils/format-numbers';
 import { Ltr } from './ui/Bidi';
 import { ClientGoogleSignIn, CLIENT_GOOGLE_CHANGE_EVENT, switchGoogleAccount } from './ClientGoogleSignIn';
@@ -679,6 +681,11 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  const [isPlanUpgradeOpen, setIsPlanUpgradeOpen] = useState<boolean>(false);
 
  useBodyScrollLock(isProductFormOpen || isEditDomainModalOpen || drawerOrderId !== null || portalNavOpen);
+ useOverlayHistory(drawerOrderId !== null, () => setDrawerOrderId(null));
+ useOverlayHistory(receiptLightbox !== null, () => setReceiptLightbox(null));
+ useOverlayHistory(isProductFormOpen, () => setIsProductFormOpen(false));
+ useOverlayHistory(isEditDomainModalOpen, () => setIsEditDomainModalOpen(false));
+ useOverlayHistory(portalNavOpen, () => setPortalNavOpen(false));
  useEffect(() => {
    if (!drawerOrderId) return;
    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawerOrderId(null); };
@@ -2387,6 +2394,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  lifecycleLoading: lifecycle.loading,
  lifecycleEntriesCount: lifecycle.entries.length,
  });
+ const slowChecking = useSlowLoading(portalSurface === 'checking');
  const handleLifecycleRefresh = async () => {
  setLifecycleRefreshing(true);
  try {
@@ -2447,8 +2455,15 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  : 'bg-white border-[#0F0F0F] shadow-[6px_6px_0px_#0F0F0F]'
  }`}
  >
- <RefreshCw className="w-8 h-8 mx-auto text-[#C2410C] dark:text-[#E88B4D] animate-spin" />
- <p className="font-black text-sm">{t('portal.071')}</p>
+ <PageSkeleton
+   compact
+   dark={isDarkMode}
+   label={t('portal.071')}
+   slow={slowChecking}
+   slowLabel={lang === 'ar' ? 'التحميل طول شوية — اتأكد من النت وحاول تاني.' : 'This is taking longer than usual. Check your connection and retry.'}
+   retryLabel={lang === 'ar' ? 'حاول تاني' : 'Retry'}
+   onRetry={() => void handleLifecycleRefresh()}
+ />
  </div>
  ) : portalSurface === 'denied' ? (
  <div
@@ -3576,7 +3591,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  </div>
  ))}
  </div>
- <div className="text-sm font-black flex justify-between"><span>الإجمالي</span><span className="font-mono text-[#D9722B]">{formatNum(drawerOrder.totalAmount)} {t('pricing.008')}</span></div>
+ <div className="text-sm font-black flex justify-between"><span>الإجمالي</span><span className="font-mono text-[#C2410C]">{formatNum(drawerOrder.totalAmount)} {t('pricing.008')}</span></div>
  <div className="flex flex-wrap items-center gap-2" data-drawer-payment-method={drawerOrder.paymentMethod}>
  <SketchBadge variant={drawerOrder.paymentMethod === 'cash_on_delivery' ? 'subtle' : 'accent'} size="compact">{CHECKOUT_METHOD_LABEL_AR[drawerOrder.paymentMethod]}</SketchBadge>
  {(drawerOrder.paymentDiscountAmount ?? 0) > 0 && <span className="text-[11px] font-black text-[#C2410C] dark:text-[#E88B4D] tabular-nums">خصم دفع مسبق −{formatNum(drawerOrder.paymentDiscountAmount ?? 0)} {t('pricing.008')}</span>}
@@ -3592,7 +3607,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <label className="block text-xs font-black">رسالة واتساب للعميل</label>
  <div className="flex flex-wrap gap-1.5">
  {([['confirmed', 'تأكيد'], ['shipped', 'تم الشحن'], ['delivered', 'تم التسليم'], ['reminder', 'تذكير']] as const).map(([kind, label]) => (
- <button key={kind} type="button" data-wa-template={kind} onClick={() => setWaTemplate(kind)} className={`px-3 py-1.5 rounded-full text-[11px] font-black border ${waTemplate === kind ? 'bg-[#D9722B] text-white border-[#D9722B]' : 'border-inherit/30 opacity-70'}`}>{label}</button>
+ <button key={kind} type="button" data-wa-template={kind} onClick={() => setWaTemplate(kind)} className={`px-3 py-1.5 rounded-full text-[11px] font-black border ${waTemplate === kind ? 'bg-[#C2410C] text-white border-[#D9722B]' : 'border-inherit/30 opacity-70'}`}>{label}</button>
  ))}
  </div>
  <p className="text-[11px] font-bold opacity-70 leading-relaxed rounded-xl border border-inherit/20 p-3">{whatsappTemplateAr(waTemplate, drawerOrder, currentStore.brandName)}</p>
@@ -3600,7 +3615,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <button type="button" data-print-invoice onClick={() => handlePrintInvoice(drawerOrder)} className="w-full py-3 rounded-2xl border-2 border-inherit/30 font-black text-xs">طباعة الفاتورة</button>
  <div className="flex flex-wrap gap-1.5 pt-1">
  {(Object.keys(STATUS_LABELS) as TenantCustomerOrder['status'][]).map((st) => (
- <button key={st} type="button" data-order-status={st} disabled={drawerOrder.status === st || updatingOrderIds.has(drawerOrder.id)} onClick={() => void handleUpdateOrderStatus(drawerOrder.id, st)} className={`px-3 py-1.5 rounded-full text-[11px] font-black border ${drawerOrder.status === st ? 'bg-[#D9722B] text-white border-[#D9722B]' : 'border-inherit/30 opacity-80 hover:opacity-100'}`}>{STATUS_LABELS[st]}</button>
+ <button key={st} type="button" data-order-status={st} disabled={drawerOrder.status === st || updatingOrderIds.has(drawerOrder.id)} onClick={() => void handleUpdateOrderStatus(drawerOrder.id, st)} className={`px-3 py-1.5 rounded-full text-[11px] font-black border ${drawerOrder.status === st ? 'bg-[#C2410C] text-white border-[#D9722B]' : 'border-inherit/30 opacity-80 hover:opacity-100'}`}>{STATUS_LABELS[st]}</button>
  ))}
  </div>
  </div>

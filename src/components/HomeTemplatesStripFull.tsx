@@ -109,7 +109,7 @@ export const HomeTemplatesStripFull: React.FC<HomeTemplatesStripFullProps> = ({
           <DraftingFrameCorners />
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-zinc-100 dark:border-[#262626] pb-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <Grid className="w-4 h-4 text-[#D9722B]" />
+              <Grid className="w-4 h-4 text-[#C2410C]" />
               <h3 className="font-heading font-black text-sm sm:text-base text-zinc-900 dark:text-white">{t('hero.014')}</h3>
               {/* Mode switcher beside the heading — same ModeSwitcher
                   capsule as the #/templates gallery (icons only below
@@ -192,19 +192,19 @@ export const HomeTemplatesStripFull: React.FC<HomeTemplatesStripFullProps> = ({
         {/* ======================================================== */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 text-center">
           <div className="p-3 sm:p-4 border-2 border-[#0F0F0F] dark:border-[#333333] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm transition-transform hover:-translate-y-0.5">
-            <div className="text-2xl sm:text-3xl font-black text-[#D9722B] dark:text-[#E88B4D]">{publicTemplateCount}</div>
+            <div className="text-2xl sm:text-3xl font-black text-[#C2410C] dark:text-[#E88B4D]">{publicTemplateCount}</div>
             <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">{t('hero.017')}</div>
           </div>
           <div className="p-3 sm:p-4 border-2 border-[#0F0F0F] dark:border-[#333333] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm transition-transform hover:-translate-y-0.5">
-            <div className="text-2xl sm:text-3xl font-black text-[#D9722B] dark:text-[#E88B4D]">0%</div>
+            <div className="text-2xl sm:text-3xl font-black text-[#C2410C] dark:text-[#E88B4D]">0%</div>
             <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">{t('hero.018')}</div>
           </div>
           <div className="p-3 sm:p-4 border-2 border-[#0F0F0F] dark:border-[#333333] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm transition-transform hover:-translate-y-0.5">
-            <div className="text-2xl sm:text-3xl font-black text-[#D9722B] dark:text-[#E88B4D]">100%</div>
+            <div className="text-2xl sm:text-3xl font-black text-[#C2410C] dark:text-[#E88B4D]">100%</div>
             <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">{t('hero.019')}</div>
           </div>
           <div className="p-3 sm:p-4 border-2 border-[#0F0F0F] dark:border-[#333333] rounded-2xl bg-white dark:bg-[#1C1C1C] sketch-shadow-sm transition-transform hover:-translate-y-0.5">
-            <div className="text-2xl sm:text-3xl font-black text-[#D9722B] dark:text-[#E88B4D]">{t('hero.020')}</div>
+            <div className="text-2xl sm:text-3xl font-black text-[#C2410C] dark:text-[#E88B4D]">{t('hero.020')}</div>
             <div className="text-xs font-bold text-zinc-600 dark:text-zinc-400 mt-1">{t('hero.021')}</div>
           </div>
         </div>

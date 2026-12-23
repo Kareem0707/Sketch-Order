@@ -25,7 +25,8 @@ import confetti from 'canvas-confetti';
 import type { BlueprintFormData, CustomStoreConfig } from '../types';
 import { playStampSlam, playClick, playCashSound } from '../utils/soundEffects';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
-import { formatCurrencyEGP, formatDateArLatin, formatNum } from '../utils/format-numbers';
+import { useOverlayHistory } from '../hooks/useOverlayHistory';
+import { formatCurrency, formatDateArLatin, formatNum } from '../utils/format-numbers';
 import {
   getActiveGoogleClientId,
   initGoogleIdentity,
@@ -214,7 +215,7 @@ const getPlanInfo = (
      price,
      priceDisplay:
        typeof price === 'number'
-         ? formatCurrencyEGP(price)
+         ? formatCurrency(price, lang === 'en' ? 'en' : 'ar')
          : lang === 'ar' && plan.customPriceLabelAr
            ? plan.customPriceLabelAr
            : t('order.016'),
@@ -811,6 +812,8 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  // stays mounted (it returns null when closed), so locking
  // unconditionally would lock the whole page from the moment it loads.
  useBodyScrollLock(isOpen);
+ useOverlayHistory(isOpen, onClose);
+ useOverlayHistory(isGoogleModalOpen, () => setIsGoogleModalOpen(false));
 
  // Scroll the modal overlay back to the top whenever it opens or the step
  // changes, so the header and the step indicator are always reachable.
@@ -868,7 +871,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
      ? applyPromo(currentPlan.price, appliedPromo.discountPct)
      : null;
  const totalPriceDisplay = promoTotals
-   ? formatCurrencyEGP(promoTotals.totalEgp)
+   ? formatCurrency(promoTotals.totalEgp, lang === 'en' ? 'en' : 'ar')
    : currentPlan.priceDisplay;
  const handleApplyPromo = async (codeOverride?: string) => {
    if (typeof currentPlan.price !== 'number') {
@@ -1070,6 +1073,29 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    }
  };
 
+ // UX24: a blocked CTA is never silent — scroll to + highlight the
+ // first invalid field and focus it; the Arabic error text already
+ // renders under the field (role via aria-live region below).
+ const focusFirstError = (errors: { [key: string]: string }) => {
+   const key = Object.keys(errors).find((k) => errors[k]);
+   if (!key || typeof document === 'undefined') return;
+   requestAnimationFrame(() => {
+     const el = document.querySelector<HTMLElement>(`[data-order-field="${key}"]`);
+     if (!el) return;
+     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+     el.classList.add('ux-field-highlight');
+     window.setTimeout(() => el.classList.remove('ux-field-highlight'), 1800);
+     if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+       el.focus({ preventScroll: true });
+     }
+   });
+ };
+ const requiredMark = (
+   <span className="ms-1.5 rounded-full bg-[#C2410C] px-1.5 py-px text-[9px] font-black text-white align-middle">
+     {lang === 'ar' ? 'مطلوب' : 'Required'}
+   </span>
+ );
+
  // Step 1 validation: template (M2 gate) + store name + slug.
  const validateStep1 = () => {
    const errors: { [key: string]: string } = {};
@@ -1095,6 +1121,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
          : 'This link is already used by another store — choose a different one.';
    }
    setStepErrors(errors);
+   if (Object.keys(errors).length > 0) focusFirstError(errors);
    return Object.keys(errors).length === 0;
  };
 
@@ -1117,6 +1144,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
      errors.customerEmail = t('order.042');
    }
    setStepErrors(errors);
+   if (Object.keys(errors).length > 0) focusFirstError(errors);
    return Object.keys(errors).length === 0;
  };
 
@@ -1169,6 +1197,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
          ? 'لازم توافق على الشروط والأحكام عشان تكمل الطلب.'
          : 'Please accept the Terms & Conditions to complete your order.',
      });
+     focusFirstError({ terms: 'x' });
      return;
    }
    if (!receiptBase64 || !receiptFile || !selectedTemplate) {
@@ -1177,6 +1206,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
      setStepErrors({
        receipt: t(selectedPaymentMethod === 'vodafone_cash' ? 'order.166' : 'order.043'),
      });
+     focusFirstError({ receipt: 'x' });
      return;
    }
    if (turnstileLocalBlock('order_submit', turnstileTokenRef.current)) {
@@ -1385,7 +1415,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
          saved.breakdown.amount !== displayedAmount
        ) {
          serverWarnings.push(
-           `تنبيه: الإجمالي المؤكد من السيرفر ${formatCurrencyEGP(saved.breakdown.amount)} — مختلف عن المعروض ${formatCurrencyEGP(displayedAmount)}. المعتمد هو مبلغ السيرفر.`,
+           `تنبيه: الإجمالي المؤكد من السيرفر ${formatCurrency(saved.breakdown.amount, lang === 'en' ? 'en' : 'ar')} — مختلف عن المعروض ${formatCurrency(displayedAmount, lang === 'en' ? 'en' : 'ar')}. المعتمد هو مبلغ السيرفر.`,
          );
        }
        if (saved.breakdown?.amount != null) {
@@ -1460,7 +1490,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    const normalizedPhone = normalizeEgyptianPhone(formData.whatsapp) || formData.whatsapp;
    const message = `${t('order.144')}
 ${t('order.145')} (${generatedOrderId || orderIdRef.current}):
-- ${t('order.146')}: ${currentPlan.name} (${authoritativeAmount != null ? formatCurrencyEGP(authoritativeAmount) : totalPriceDisplay})${appliedPromo && promoTotals ? `\n- ${t('promo.discountLine', { code: appliedPromo.code })}: -${formatCurrencyEGP(promoTotals.discountAmountEgp)} (${formatNum(appliedPromo.discountPct)}٪)` : ''}
+- ${t('order.146')}: ${currentPlan.name} (${authoritativeAmount != null ? formatCurrency(authoritativeAmount, lang === 'en' ? 'en' : 'ar') : totalPriceDisplay})${appliedPromo && promoTotals ? `\n- ${t('promo.discountLine', { code: appliedPromo.code })}: -${formatCurrency(promoTotals.discountAmountEgp, lang === 'en' ? 'en' : 'ar')} (${formatNum(appliedPromo.discountPct)}٪)` : ''}
 - ${t('order.147')}: ${formData.fullName}${formData.customerEmail ? `\n${t('order.143', { email: formData.customerEmail })}` : ''}
 - ${t('order.148')}: ${formData.storeName}
 - القالب: ${selectedTemplate ? templateDisplayName(selectedTemplate.nameEn) : '—'}
@@ -1654,6 +1684,7 @@ ${t('order.155')}`;
 
  {/* M2 visual template picker — no default template, متابعة is
      gated until the client picks one. */}
+ <div data-order-field="template">
  <TemplatePicker
    key={selectedTemplateId ?? 'none'}
    selectedId={selectedTemplateId}
@@ -1661,6 +1692,7 @@ ${t('order.155')}`;
    onOpenStudio={handleOpenStudio}
    error={stepErrors.template}
  />
+ </div>
  {formData.customStoreConfig &&
    selectedTemplateId &&
    formData.customStoreConfig.templateId !== selectedTemplateId && (
@@ -1727,13 +1759,15 @@ ${t('order.155')}`;
  {/* Store Name & Subdomain */}
  <div className="space-y-3 pt-1">
  <div>
- <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-white/70">{t('order.072')}</label>
+ <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-white/70">{t('order.072')}{requiredMark}</label>
  <div className="relative">
  <Store className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-[#0F0F0F]/50 dark:text-white/50" />
  <input
  type="text"
  maxLength={120}
  placeholder="مثال: متجر سترة للأزياء"
+ data-order-field="storeName"
+ aria-required="true"
  value={formData.storeName}
  onChange={(e) => {
  setFormData({ ...formData, storeName: e.target.value });
@@ -1761,7 +1795,7 @@ ${t('order.155')}`;
 
  <div>
  <div className="flex items-center justify-between mb-1">
- <label className="text-xs font-black text-[#0F0F0F] dark:text-white/70">{t('order.073')}</label>
+ <label className="text-xs font-black text-[#0F0F0F] dark:text-white/70">{t('order.073')}{requiredMark}</label>
  <span className="text-[10px] text-[#C2410C] dark:text-[#E88B4D] font-bold flex items-center gap-1 whitespace-nowrap shrink-0">
  <Sparkles className="w-3 h-3" />{t('order.074')}</span>
  </div>
@@ -1773,6 +1807,8 @@ ${t('order.155')}`;
  <input
  type="text"
  placeholder="مثال: sitra-store"
+ data-order-field="subdomain"
+ aria-required="true"
  value={desiredSubdomain}
  maxLength={32}
  onChange={(e) => {
@@ -1798,6 +1834,37 @@ ${t('order.155')}`;
  <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {stepErrors.subdomain}
  </p>
  )}
+ {/* UX24 explicit slug mode toggle */}
+ <div className="mt-2 flex items-center justify-between gap-2">
+   <span className="text-[11px] font-black text-[#0F0F0F]/70 dark:text-white/70">
+     {lang === 'ar' ? 'تعديل اللينك يدويًا' : 'Edit link manually'}
+   </span>
+   <button
+     type="button"
+     role="switch"
+     aria-checked={slugManual}
+     aria-label={lang === 'ar' ? 'تعديل اللينك يدويًا' : 'Edit link manually'}
+     onClick={() => {
+       playClick();
+       if (slugManual) {
+         setSlugManual(false);
+         setDesiredSubdomain(generateStoreSlug(formData.storeName));
+       } else {
+         setSlugManual(true);
+       }
+     }}
+     className={`relative h-6 w-11 shrink-0 rounded-full border-2 border-[#141517] transition-colors ${slugManual ? 'bg-[#C2410C]' : 'bg-black/15 dark:bg-white/20'}`}
+   >
+     <span className={`absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-full bg-white shadow transition-all ${slugManual ? 'start-[22px]' : 'start-[3px]'}`} />
+   </button>
+ </div>
+ {cleanSubdomain && (cleanSubdomain.length < 3 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanSubdomain) || RESERVED_SLUGS.has(cleanSubdomain)) ? (
+   <p className="mt-1.5 text-[11px] font-black text-red-600 dark:text-red-400" role="alert">
+     {RESERVED_SLUGS.has(cleanSubdomain)
+       ? (lang === 'ar' ? 'اللينك ده محجوز — غيّره قبل المتابعة.' : 'This link is reserved — change it before continuing.')
+       : (lang === 'ar' ? 'اللينك غير صالح: حروف إنجليزية صغيرة وأرقام وشرطات فقط، 3 حروف على الأقل.' : 'Invalid link: lowercase English letters, numbers and dashes only, at least 3 characters.')}
+   </p>
+ ) : null}
  {slugManual ? (
  <button
  type="button"
@@ -1861,9 +1928,9 @@ ${t('order.155')}`;
  <button
  type="button"
  onClick={handleGoToStep2}
- disabled={!selectedTemplateId}
+ aria-disabled={!selectedTemplateId}
  title={!selectedTemplateId ? 'اختر قالب متجرك أولاً للمتابعة' : undefined}
- className="btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! w-full text-base py-3 font-heading flex items-center justify-center gap-2 -rotate-1 disabled:opacity-40 disabled:pointer-events-none"
+ className={`btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! w-full text-base py-3 font-heading flex items-center justify-center gap-2 -rotate-1 ${!selectedTemplateId ? 'opacity-60' : ''}`}
  >
  <span>{t('order.076')}</span>
  <ArrowLeft className="w-4 h-4" />
@@ -1953,7 +2020,7 @@ ${t('order.155')}`;
 
  {/* Verified Email Field */}
  <div>
-   <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-white/70">{t('order.084')}</label>
+   <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-white/70">{t('order.084')}{requiredMark}</label>
    <div className="relative">
      <Mail className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-[#0F0F0F]/50 dark:text-white/50" />
      <input
@@ -1961,6 +2028,8 @@ ${t('order.155')}`;
        required
        dir="ltr"
        placeholder="name@gmail.com"
+ data-order-field="customerEmail"
+ aria-required="true"
        value={formData.customerEmail || ''}
        onChange={(e) => {
          setFormData({ ...formData, customerEmail: e.target.value, isGoogleVerified: false });
@@ -1982,11 +2051,13 @@ ${t('order.155')}`;
  
  {/* Full Name */}
  <div>
- <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-white/70">{t('order.085')}</label>
+ <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-white/70">{t('order.085')}{requiredMark}</label>
  <input
  type="text"
  required
  placeholder={t('order.048')}
+ data-order-field="fullName"
+ aria-required="true"
  value={formData.fullName}
  onChange={(e) => {
  setFormData({ ...formData, fullName: e.target.value });
@@ -2007,7 +2078,7 @@ ${t('order.155')}`;
 
  {/* WhatsApp Phone with Live Validation */}
  <div>
- <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-white/70">{t('order.086')}</label>
+ <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-white/70">{t('order.086')}{requiredMark}</label>
  <div className="relative">
  <Phone className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-[#0F0F0F]/50 dark:text-white/50" />
  <input
@@ -2016,6 +2087,8 @@ ${t('order.155')}`;
  autoComplete="tel"
  dir="ltr"
  placeholder="مثال: 01012345678"
+ data-order-field="whatsapp"
+ aria-required="true"
  value={formData.whatsapp}
  onChange={(e) => {
  setFormData({ ...formData, whatsapp: e.target.value });
@@ -2153,7 +2226,7 @@ ${t('order.155')}`;
             </span>
             {promoTotals ? (
               <span className="text-xs font-black tabular-nums text-[#0F0F0F]/65 dark:text-white/70 line-through block">
-                {formatCurrencyEGP(promoTotals.originalEgp)}
+                {formatCurrency(promoTotals.originalEgp, lang === 'en' ? 'en' : 'ar')}
               </span>
             ) : null}
             <span className="text-[10px] block font-bold text-[#0F0F0F]/65 dark:text-white/70">{t('order.094')}</span>
@@ -2298,7 +2371,7 @@ ${t('order.155')}`;
 
  {/* Receipt Upload Box */}
  <div>
- <label className="block text-xs font-black mb-1.5 text-[#0F0F0F]/60 dark:text-white/70">{t(selectedPaymentMethod === 'vodafone_cash' ? 'order.167' : 'order.104')}</label>
+ <label className="block text-xs font-black mb-1.5 text-[#0F0F0F]/60 dark:text-white/70">{t(selectedPaymentMethod === 'vodafone_cash' ? 'order.167' : 'order.104')}{requiredMark}</label>
  {receiptError ? (<div className="text-xs font-black text-red-600 dark:text-red-400 p-2 border border-red-300 rounded-xl bg-red-50 dark:bg-red-950/40">{receiptError}</div>) : null}
  {stepErrors.receipt ? (<div className="text-xs font-black text-red-600 dark:text-red-400 p-2 border border-red-300 rounded-xl bg-red-50 dark:bg-red-950/40">{stepErrors.receipt}</div>) : null}
  {receiptBase64 ? (
@@ -2335,6 +2408,7 @@ ${t('order.155')}`;
  const file = e.dataTransfer.files?.[0];
  if (file && !receiptCompressing) void handleReceiptFile(file);
  }}
+ data-order-field="receipt"
  className={`flex flex-col items-center justify-center gap-2 px-4 py-6 text-center border-2 border-dashed border-[#0F0F0F]/50 dark:border-white/30 sketch-border-tag bg-white dark:bg-[#1C1C1C] hover:border-[#D9722B] hover:bg-[#D9722B]/[0.07] transition-colors ${receiptCompressing ? 'opacity-60 pointer-events-none' : 'cursor-pointer'}`}
  >
  <span className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-[#0F0F0F]/25 dark:border-white/25 text-[#0F0F0F] dark:text-white">
@@ -2424,11 +2498,11 @@ ${t('order.155')}`;
  <div className="space-y-1 text-sm font-bold text-[#0F0F0F]/80 dark:text-white/70 pb-2 mb-2 border-b border-dashed border-[#0F0F0F]/30 dark:border-[#333333]">
  <div className="flex items-center justify-between">
  <span>{t('promo.originalPrice')}</span>
- <span className="tabular-nums line-through tabular-nums">{formatCurrencyEGP(promoTotals.originalEgp)}</span>
+ <span className="tabular-nums line-through tabular-nums">{formatCurrency(promoTotals.originalEgp, lang === 'en' ? 'en' : 'ar')}</span>
  </div>
  <div className="flex items-center justify-between text-[#C2410C] dark:text-[#E88B4D]">
  <span>{t('promo.discountLine', { code: appliedPromo.code })}</span>
- <span className="tabular-nums">-{formatCurrencyEGP(promoTotals.discountAmountEgp)}</span>
+ <span className="tabular-nums">-{formatCurrency(promoTotals.discountAmountEgp, lang === 'en' ? 'en' : 'ar')}</span>
  </div>
  </div>
  ) : null}
@@ -2518,7 +2592,7 @@ ${t('order.155')}`;
 
  {/* Module 4: required terms acceptance */}
  <div>
- <label className="flex items-start gap-2.5 p-3 border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] cursor-pointer">
+ <label data-order-field="terms" className="flex items-start gap-2.5 p-3 border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] cursor-pointer">
  <input
  type="checkbox"
  checked={termsAccepted}
@@ -2583,8 +2657,27 @@ ${t('order.155')}`;
 
  <button
  type="submit"
- disabled={isSubmitting || receiptCompressing || !termsAccepted || !turnstileReady || (brandUploadMayBeNeeded && !brandTurnstileReady)}
- className="btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! w-2/3 text-sm sm:text-base py-3.5 -rotate-1 font-heading flex items-center justify-center gap-2 disabled:opacity-50 disabled:pointer-events-none"
+ disabled={isSubmitting || receiptCompressing}
+ aria-disabled={!termsAccepted || !turnstileReady || (brandUploadMayBeNeeded && !brandTurnstileReady)}
+ onClick={(e) => {
+   // UX24: never a silent dead CTA — name the blocker + scroll to it.
+   if (!termsAccepted) {
+     e.preventDefault();
+     const errors = { terms: lang === 'ar' ? 'لازم توافق على الشروط والأحكام عشان تكمل الطلب.' : 'Please accept the Terms & Conditions to complete your order.' };
+     setStepErrors(errors);
+     focusFirstError(errors);
+   } else if (!receiptBase64 || !receiptFile) {
+     e.preventDefault();
+     const errors = { receipt: t(selectedPaymentMethod === 'vodafone_cash' ? 'order.166' : 'order.043') };
+     setStepErrors(errors);
+     focusFirstError(errors);
+   } else if (!turnstileReady || (brandUploadMayBeNeeded && !brandTurnstileReady)) {
+     e.preventDefault();
+     setSubmitError(lang === 'ar' ? 'استنى ثواني لحد ما التحقق الأمني يخلص، وبعدين دوس تأكيد الطلب.' : 'Wait a few seconds for the security check, then tap confirm.');
+     setSubmitStage('error');
+   }
+ }}
+ className={`btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! w-2/3 text-sm sm:text-base py-3.5 -rotate-1 font-heading flex items-center justify-center gap-2 disabled:opacity-50 ${!termsAccepted || !turnstileReady ? 'opacity-70' : ''}`}
  >
  {isSubmitting ? (
    <Loader2 className="w-4 h-4 animate-spin" />
@@ -2600,6 +2693,30 @@ ${t('order.155')}`;
  </div>
  )}
 
+ {/* UX24 sticky footer: plan + total + CTA always reachable */}
+ <div data-order-sticky-footer className="sticky bottom-0 z-20 -mx-1 mt-4 flex items-center gap-2 border-t-2 border-[#141517] bg-[#FAF9F6]/95 px-2 py-2.5 backdrop-blur dark:border-[#333333] dark:bg-[#1C1C1C]/95">
+   <div className="min-w-0 flex-1">
+     <div className="truncate text-[11px] font-black text-[#0F0F0F]/70 dark:text-white/70">{currentPlan.name}</div>
+     <div className="text-base font-black tabular-nums text-[#C2410C] dark:text-[#E88B4D]">{totalPriceDisplay}</div>
+   </div>
+   {currentStep > 1 && (
+     <button type="button" onClick={() => { playClick(); setCurrentStep((currentStep - 1) as 1 | 2 | 3); }} className="btn-sketch shrink-0 px-3 py-2.5 text-xs font-heading">
+       {t('order.090')}
+     </button>
+   )}
+   <button
+     type="button"
+     disabled={isSubmitting || receiptCompressing}
+     onClick={() => {
+       if (currentStep === 1) handleGoToStep2();
+       else if (currentStep === 2) handleGoToStep3();
+       else void handleSubmit();
+     }}
+     className="btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! shrink-0 px-4 py-2.5 text-sm font-heading disabled:opacity-50"
+   >
+     {currentStep === 3 ? (isSubmitting ? submitStageLabel : t('order.112')) : t(currentStep === 1 ? 'order.076' : 'order.091')}
+   </button>
+ </div>
  </form>
  ) : (
  /* ======================================================== */
@@ -2623,7 +2740,7 @@ ${t('order.155')}`;
  <span dir="ltr">#{generatedOrderId}</span> <Check className="w-6 h-6 inline text-[#C2410C] dark:text-[#E88B4D]" />
  </div>
  <div className="text-xs font-bold mt-2 text-[#0F0F0F]/80 dark:text-white/70">
- {t('order.158', { date: stampDate, plan: currentPlan.name, price: authoritativeAmount != null ? formatCurrencyEGP(authoritativeAmount) : totalPriceDisplay })}
+ {t('order.158', { date: stampDate, plan: currentPlan.name, price: authoritativeAmount != null ? formatCurrency(authoritativeAmount, lang === 'en' ? 'en' : 'ar') : totalPriceDisplay })}
  </div>
  <div className="text-xs tabular-nums font-bold mt-2 text-[#C2410C] dark:text-[#E88B4D] bg-black/[0.04] dark:bg-white/[0.06] py-1 px-3 rounded-md border border-black/15 dark:border-[#D9722B] break-all" dir="ltr">
  https://{SITE_HOST}/store/{cleanSubdomain}
@@ -2656,7 +2773,7 @@ ${t('order.155')}`;
  onClick={handleOpenMySites}
  className="btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! w-full sm:w-auto text-xs sm:text-sm py-2.5 px-6 -rotate-1 flex items-center justify-center gap-2"
  >
- <span>متابعة حالة متجري في «مواقعي» ←</span>
+ <span>متابعة حالة متجري في «متاجري» ←</span>
  </button>
 
  {ADMIN_WHATSAPP_NUMBER ? (

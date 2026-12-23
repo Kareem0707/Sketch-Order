@@ -69,6 +69,8 @@ export const portalPath = (slug?: string): string =>
 export const trackPath = (): string => '/track';
 export const termsPath = (): string => '/terms';
 export const privacyPath = (): string => '/privacy';
+export const shippingPath = (): string => '/shipping';
+export const returnsPath = (): string => '/returns';
 export const adminGatePath = (): string => '/secret-admin';
 
 // --- Absolute builders (share / copy / email / invoice links) ------
@@ -139,6 +141,8 @@ const SIMPLE_HASH_ROUTES: Record<string, string> = {
   partner: '/partner',
   terms: '/terms',
   privacy: '/privacy',
+  shipping: '/shipping',
+  returns: '/returns',
   demo: '/templates',
   'secret-admin': '/secret-admin',
   'admin-vault': '/secret-admin',

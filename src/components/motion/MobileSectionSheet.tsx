@@ -9,6 +9,7 @@ import React from 'react';
 import { Drawer } from 'vaul';
 import { Check, ChevronLeft } from 'lucide-react';
 import type { MobileSection } from './MobileScrollExperience';
+import { useOverlayHistory } from '../../hooks/useOverlayHistory';
 
 interface MobileSectionSheetProps {
   open: boolean;
@@ -26,7 +27,9 @@ export const MobileSectionSheet: React.FC<MobileSectionSheetProps> = ({
   sections,
   activeId,
   onJump,
-}) => (
+}) => {
+  useOverlayHistory(open, () => onOpenChange(false));
+  return (
   <Drawer.Root open={open} onOpenChange={onOpenChange}>
     <Drawer.Portal>
       <Drawer.Overlay className="fixed inset-0 z-[75] bg-black/45 backdrop-blur-[2px]" />
@@ -62,7 +65,7 @@ export const MobileSectionSheet: React.FC<MobileSectionSheetProps> = ({
                 <span
                   className={`flex h-8 w-10 shrink-0 items-center justify-center rounded-full text-xs font-black ${
                     isActive
-                      ? 'bg-[#F97316] text-white'
+                      ? 'bg-[#C2410C] text-white'
                       : 'bg-[#141517]/8 text-[#141517]/70 dark:bg-white/10 dark:text-white/70'
                   }`}
                 >
@@ -89,4 +92,5 @@ export const MobileSectionSheet: React.FC<MobileSectionSheetProps> = ({
       </Drawer.Content>
     </Drawer.Portal>
   </Drawer.Root>
-);
+  );
+};

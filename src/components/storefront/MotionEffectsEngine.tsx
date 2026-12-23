@@ -164,8 +164,10 @@ export const MotionEffectsRoot: React.FC<{
   opts?: MotionEffectsOptions;
   className?: string;
   style?: React.CSSProperties;
+  /** UX24: 'store' shields the subtree from platform html.dark. */
+  dataSurface?: string;
   children: React.ReactNode;
-}> = ({ effects, accent, opts, className, style, children }) => {
+}> = ({ effects, accent, opts, className, style, dataSurface, children }) => {
   const rootRef = useRef<HTMLDivElement>(null);
   useMotionEffects(rootRef, effects, opts);
   const attrs = motionRootAttrs(effects, accent, opts);
@@ -173,6 +175,7 @@ export const MotionEffectsRoot: React.FC<{
     <div
       ref={rootRef}
       {...attrs}
+      data-surface={dataSurface}
       className={className}
       style={{ ...attrs.style, ...style }}
     >

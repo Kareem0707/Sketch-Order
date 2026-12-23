@@ -62,7 +62,22 @@ export function formatCurrencyEGP(
   value: number | null | undefined,
   options?: Intl.NumberFormatOptions,
 ): string {
-  return `${formatNum(value, options)} ج.م`;
+  return formatCurrency(value, 'ar', options);
+}
+
+/**
+ * UX24 unified currency: Arabic "1,250 ج.م", English "EGP 1,250",
+ * Western digits in both. Platform chrome must use this (with the
+ * platform language) instead of ad-hoc `ج.م` suffixes; merchant
+ * storefront currency labels stay merchant-owned.
+ */
+export function formatCurrency(
+  value: number | null | undefined,
+  lang: 'ar' | 'en' = 'ar',
+  options?: Intl.NumberFormatOptions,
+): string {
+  const amount = formatNum(value, options);
+  return lang === 'en' ? `EGP ${amount}` : `${amount} ج.م`;
 }
 
 export interface FormatPercentOptions extends Intl.NumberFormatOptions {

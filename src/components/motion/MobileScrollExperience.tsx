@@ -313,7 +313,7 @@ export const MobileSectionPill: React.FC<{ rtl: boolean }> = ({ rtl }) => {
               tabIndex={headlineNear ? -1 : undefined}
               className={`${headlineNear ? 'pointer-events-none' : 'pointer-events-auto'} flex items-center gap-2 rounded-full border border-[#141517]/15 bg-white/85 py-1.5 pe-3 ps-1.5 shadow-[0_10px_28px_rgba(20,21,23,0.18)] backdrop-blur-xl backdrop-saturate-150 transition-transform active:scale-95 dark:border-white/15 dark:bg-[#1C1C1C]/85`}
             >
-              <span className="flex h-6 min-w-8 items-center justify-center rounded-full bg-[#F97316] px-1.5 text-[11px] font-black text-white">
+              <span className="flex h-6 min-w-8 items-center justify-center rounded-full bg-[#C2410C] px-1.5 text-[11px] font-black text-white">
                 {active.num}
               </span>
               <span className="relative block h-5 min-w-14 overflow-hidden text-start">

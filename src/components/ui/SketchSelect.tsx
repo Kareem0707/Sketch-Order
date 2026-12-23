@@ -427,7 +427,7 @@ export const SketchSelect: React.FC<SketchSelectProps> = ({
                         <span className="min-w-0 flex-1 leading-snug">{option.label}</span>
                         {isSelected && (
                           <Check
-                            className={`h-4 w-4 shrink-0 ${accentColor ? '' : 'text-[#D9722B]'}`}
+                            className={`h-4 w-4 shrink-0 ${accentColor ? '' : 'text-[#C2410C]'}`}
                             style={accentColor ? { color: accentColor } : undefined}
                             aria-hidden="true"
                           />

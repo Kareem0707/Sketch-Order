@@ -9,17 +9,56 @@
 @theme {
   --font-sans: 'Cairo', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --color-ink: #141517;
-  --color-accent: #D9722B;
+  --color-accent: #C2410C;
   --color-muted: #5A5E68;
 }
 
-@custom-variant dark (&:where(.dark, .dark *));
+/* UX24 P0-2: platform dark theme must never bleed into a merchant
+   store surface (live store / demo / Studio preview / template
+   cover). dark: utilities simply do not match inside
+   [data-surface="store"] — the store keeps its own scheme in both
+   platform themes. Platform chrome around the surface (card
+   footer, capsule, Studio rail) is outside the attribute and
+   still flips normally. */
+@custom-variant dark (&:where(.dark, .dark *):not(:where([data-surface="store"], [data-surface="store"] *)));
 
 @layer base {
   :root {
     --ink: #0F0F0F;
     --paper: #FFFFFF;
     --paper-soft: #FBFBFB;
+    /* UX24 P0-3 WCAG AA tokens (measured, scripts/audit-real-user-ux.mjs):
+       white on #D9722B was 3.29:1 (fail); white on CTA #C2410C is
+       5.18:1, #C2410C text on paper 5.18:1 / on #FAF9F6 4.92:1,
+       muted #5A5E68 on white 6.49:1. Dark surfaces use #FB923C
+       accent text (8.48:1 on #0D0F12), never #C2410C text there. */
+    --cta-bg: #C2410C;
+    --cta-bg-hover: #9A3412;
+    --cta-ink: #FFFFFF;
+    --accent-ink: #C2410C;
+    --muted-ink: #5A5E68;
+    --badge-bg: #C2410C;
+    --badge-ink: #FFFFFF;
+    --step-bg: #C2410C;
+    --step-ink: #FFFFFF;
+  }
+  html.dark {
+    --accent-ink: #FB923C;
+    --muted-ink: #A1A1AA;
+  }
+  /* Store surfaces own their scheme: native controls/scrollbars
+     inside follow the store, not the platform theme. */
+  [data-surface="store"] {
+    color-scheme: light;
+  }
+  html.dark [data-surface="store"] h1,
+  html.dark [data-surface="store"] h2,
+  html.dark [data-surface="store"] h3,
+  html.dark [data-surface="store"] h4,
+  html.dark [data-surface="store"] h5,
+  html.dark [data-surface="store"] h6,
+  html.dark [data-surface="store"] p {
+    color: inherit;
   }
 
   body {
@@ -491,3 +530,19 @@ header.sticky.top-0 {
 
 /* Direct text edit affordance (2026-12-23) */
 @media (hover:hover){.inline-preview-editor h1:hover,.inline-preview-editor h2:hover,.inline-preview-editor h3:hover,.inline-preview-editor p:hover{outline:2px dashed #D9722B;outline-offset:2px;cursor:text}}
+
+/* UX24 pressed state: every tap answers instantly (same frame),
+   even while a lazy modal chunk is still streaming in. Filter
+   only — no transform, so layout/positioning never shifts. */
+button:not(:disabled):active,
+a:active,
+[role='button']:active {
+  filter: brightness(0.92);
+}
+
+/* UX24 field highlight after a blocked checkout CTA tap. */
+.ux-field-highlight {
+  outline: 3px solid #C2410C !important;
+  outline-offset: 2px;
+  border-radius: 12px;
+}

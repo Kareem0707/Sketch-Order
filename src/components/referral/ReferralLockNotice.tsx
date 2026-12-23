@@ -41,7 +41,7 @@ export const ReferralLockNotice: React.FC<ReferralLockNoticeProps> = ({
       role="note"
     >
       <p className="flex items-center gap-1.5 font-black">
-        <Lock className="w-4 h-4 shrink-0 text-[#D9722B]" aria-hidden="true" />
+        <Lock className="w-4 h-4 shrink-0 text-[#C2410C]" aria-hidden="true" />
         {ar
           ? 'تعديل الهيكل مقفول لحد ما تفتحه بالإحالات'
           : 'Structure editing is locked until you unlock it with referrals'}

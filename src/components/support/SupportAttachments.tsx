@@ -4,6 +4,7 @@
 // with a download link. URLs are short-lived signed URLs into the
 // PRIVATE bucket (minted by the API) — never public links.
 import React, { useEffect, useState } from 'react';
+import { useOverlayHistory } from '../../hooks/useOverlayHistory';
 import { Download, FileArchive, FileSpreadsheet, FileText, X } from 'lucide-react';
 import {
   formatFileSize,
@@ -24,6 +25,7 @@ export const SupportAttachments: React.FC<{
   tone?: 'customer' | 'admin';
 }> = ({ attachments, tone = 'admin' }) => {
   const [lightbox, setLightbox] = useState<SupportAttachmentView | null>(null);
+  useOverlayHistory(!!lightbox, () => setLightbox(null));
 
   useEffect(() => {
     if (!lightbox) return;

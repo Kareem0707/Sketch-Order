@@ -35,6 +35,8 @@ export interface FloatingStoreCartProps {
   cartTotal: number;
   currency: string;
   onOpenCart?: () => void;
+  /** UX24: empty cart CTA browses products (label تصفح المنتجات). */
+  onBrowseProducts?: () => void;
   accent: string;
   onAccent: string;
   /** Auto-hide safety: true whenever a Module 1 bottom bar is active. */
@@ -56,6 +58,7 @@ export const FloatingStoreCart: React.FC<FloatingStoreCartProps> = ({
   cartTotal,
   currency,
   onOpenCart,
+  onBrowseProducts,
   accent,
   onAccent,
   hidden = false,
@@ -70,16 +73,17 @@ export const FloatingStoreCart: React.FC<FloatingStoreCartProps> = ({
       layout
       onClick={() => {
         buzz();
-        onOpenCart?.();
+        if (hasItems) onOpenCart?.();
+        else (onBrowseProducts ?? onOpenCart)?.();
       }}
-      aria-label={hasItems ? `${st('السلة')} — ${cartCount}` : st('السلة')}
+      aria-label={hasItems ? `${st('السلة')} — ${cartCount}` : st('تصفح المنتجات')}
       initial={false}
       animate={{
-        width: hasItems ? 'auto' : 44,
+        width: 'auto',
         backgroundColor: hasItems ? accent : 'rgba(255,255,255,0.72)',
       }}
       transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-      className={`flex h-11 items-center justify-center gap-2 overflow-hidden rounded-full shadow-xl backdrop-blur-xl ${hasItems ? 'px-[18px]' : ''} ${className}`}
+      className={`flex h-11 items-center justify-center gap-2 overflow-hidden rounded-full shadow-xl backdrop-blur-xl px-[18px] ${className}`}
       style={
         hasItems
           ? { color: onAccent, boxShadow: '0 0 0 1px rgba(255,255,255,0.25), 0 12px 28px rgba(0,0,0,0.28)' }
@@ -92,6 +96,9 @@ export const FloatingStoreCart: React.FC<FloatingStoreCartProps> = ({
       data-floating-cart={hasItems ? 'pill' : 'badge'}
     >
       <ShoppingBag className="h-5 w-5 shrink-0" strokeWidth={2} />
+      {!hasItems && (
+        <span className="whitespace-nowrap text-[13px] font-black">{st('تصفح المنتجات')}</span>
+      )}
       {hasItems && (
         <>
           <motion.span

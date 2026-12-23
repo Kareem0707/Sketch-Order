@@ -131,7 +131,7 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
                 playClick();
                 setPreviewMeta(selected);
               }}
-              className="inline-flex items-center justify-center gap-1 text-xs font-black px-3 py-2 rounded-lg border-2 border-[#D9722B]/70 bg-orange-500/5 dark:bg-[#D9722B]/10 text-[#D9722B] dark:text-[#E88B4D] hover:bg-orange-500/10 transition-colors"
+              className="inline-flex items-center justify-center gap-1 text-xs font-black px-3 py-2 rounded-lg border-2 border-[#D9722B]/70 bg-orange-500/5 dark:bg-[#D9722B]/10 text-[#C2410C] dark:text-[#E88B4D] hover:bg-orange-500/10 transition-colors"
             >
               معاينة <ArrowUpLeft className="w-3.5 h-3.5" strokeWidth={2.5} />
             </button>
@@ -172,7 +172,7 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
               onClick={() => setNicheFilter('all')}
               className={`shrink-0 whitespace-nowrap text-[11px] font-black px-2.5 py-1 rounded-full border-2 transition-colors ${
                 nicheFilter === 'all'
-                  ? 'bg-[#D9722B] text-white border-[#D9722B]'
+                  ? 'bg-[#C2410C] text-white border-[#D9722B]'
                   : 'bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-slate-200 border-[#0F0F0F]/25 dark:border-[#333333]'
               }`}
             >
@@ -185,7 +185,7 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
                 onClick={() => setNicheFilter(cat.id)}
                 className={`shrink-0 whitespace-nowrap text-[11px] font-black px-2.5 py-1 rounded-full border-2 transition-colors ${
                   nicheFilter === cat.id
-                    ? 'bg-[#D9722B] text-white border-[#D9722B]'
+                    ? 'bg-[#C2410C] text-white border-[#D9722B]'
                     : 'bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-slate-200 border-[#0F0F0F]/25 dark:border-[#333333]'
                 }`}
               >
@@ -227,7 +227,7 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
                     </span>
                   </button>
                   {isSelected && (
-                    <span className="absolute top-8 start-2.5 z-10 text-[11px] font-black px-1.5 py-0.5 rounded-full bg-[#D9722B] text-white flex items-center gap-0.5 shadow">
+                    <span className="absolute top-8 start-2.5 z-10 text-[11px] font-black px-1.5 py-0.5 rounded-full bg-[#C2410C] text-white flex items-center gap-0.5 shadow">
                       <Check className="w-3 h-3" strokeWidth={3.5} /> محدد
                     </span>
                   )}
@@ -238,7 +238,7 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
                       setPreviewMeta(meta);
                     }}
                     aria-label={`معاينة ${templateDisplayName(meta.nameEn)}`}
-                    className="absolute bottom-1.5 end-1.5 z-10 inline-flex items-center gap-0.5 text-[11px] font-black px-2 py-1 rounded-full border border-[#D9722B]/60 bg-white/90 dark:bg-[#1C1C1C]/90 backdrop-blur-sm text-[#D9722B] dark:text-[#E88B4D] shadow-sm hover:bg-orange-50 dark:hover:bg-[#2E2E2E] active:scale-95 transition"
+                    className="absolute bottom-1.5 end-1.5 z-10 inline-flex items-center gap-0.5 text-[11px] font-black px-2 py-1 rounded-full border border-[#D9722B]/60 bg-white/90 dark:bg-[#1C1C1C]/90 backdrop-blur-sm text-[#C2410C] dark:text-[#E88B4D] shadow-sm hover:bg-orange-50 dark:hover:bg-[#2E2E2E] active:scale-95 transition"
                   >
                     معاينة <ArrowUpLeft className="w-3 h-3" strokeWidth={2.5} />
                   </button>
@@ -258,7 +258,7 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
               playClick();
               onOpenStudio();
             }}
-            className="w-full text-xs font-black px-3 py-2 rounded-full border-2 border-dashed border-[#D9722B]/70 text-[#D9722B] dark:text-[#E88B4D] bg-orange-500/5 dark:bg-[#D9722B]/10 hover:bg-orange-500/10 transition-colors"
+            className="w-full text-xs font-black px-3 py-2 rounded-full border-2 border-dashed border-[#D9722B]/70 text-[#C2410C] dark:text-[#E88B4D] bg-orange-500/5 dark:bg-[#D9722B]/10 hover:bg-orange-500/10 transition-colors"
           >
             أو افتح الاستوديو لتخصيص قالب أولاً ↗
           </button>

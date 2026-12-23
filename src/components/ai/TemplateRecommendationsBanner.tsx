@@ -170,7 +170,7 @@ export function TemplateRecommendationsBanner({
       className={`${aiRootCls} max-w-full overflow-hidden rounded-[24px] border-[1.5px] border-[#141517] bg-[#FAF9F6] p-4 shadow-[3px_3px_0_#141517] dark:border-white/20 dark:bg-[#14171E] dark:shadow-none`}
     >
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#D9722B] text-white" aria-hidden="true">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#C2410C] text-white" aria-hidden="true">
           <Sparkles size={20} />
         </span>
         <span className="min-w-0 flex-1">

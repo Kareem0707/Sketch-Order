@@ -414,7 +414,7 @@ export const PreviewBackLink: React.FC<{
     } ${
       variant === 'dark'
         ? 'text-white/85 hover:bg-white/10 hover:text-white'
-        : 'text-[#0F0F0F]/80 hover:bg-black/5 hover:text-[#D9722B]'
+        : 'text-[#0F0F0F]/80 hover:bg-black/5 hover:text-[#C2410C]'
     }`}
   >
     <ArrowRight className="h-4 w-4 shrink-0" />
@@ -642,7 +642,7 @@ export const StudioLivePreviewShell: React.FC<StudioLivePreviewShellProps> = ({
               playClick();
               onOwnStore();
             }}
-            className="fx-btn flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-[#D9722B] px-3.5 text-xs leading-none font-black whitespace-nowrap text-white transition-colors hover:bg-[#C25E1D] active:scale-95"
+            className="fx-btn flex h-8 shrink-0 items-center gap-1.5 rounded-full bg-[#C2410C] px-3.5 text-xs leading-none font-black whitespace-nowrap text-white transition-colors hover:bg-[#9A3412] active:scale-95"
           >
             <span>{t('studio.168')}</span>
             <span aria-hidden="true">←</span>

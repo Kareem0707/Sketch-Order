@@ -16,6 +16,7 @@
 //        turnstileToken } (credentials: include; may set a cookie
 //        and/or return a token kept in sessionStorage only)
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { PageSkeleton, useSlowLoading } from '../components/common/PageSkeleton';
 import {
   AlertCircle,
   BadgePercent,
@@ -39,7 +40,7 @@ import { TurnstileWidget } from '../components/security/TurnstileWidget';
 import { turnstileLocalBlock } from '../utils/turnstile-loader';
 import { GOOGLE_CREDENTIAL_KEY } from '../lib/userScope';
 import { getStoredGoogleProfile } from '../services/googleAuthService';
-import { formatCurrencyEGP, formatDateArLatin, formatNum } from '../utils/format-numbers';
+import { formatCurrency, formatDateArLatin, formatNum } from '../utils/format-numbers';
 
 const PARTNER_PIN_ACTION = 'partner_pin_login' as const;
 
@@ -348,6 +349,7 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
 
   const [phase, setPhase] = useState<Phase>('loading');
+  const slowLoading = useSlowLoading(phase === 'loading');
   const [dashboard, setDashboard] = useState<PartnerDashboard | null>(null);
   const [gateError, setGateError] = useState('');
   const [tab, setTab] = useState<'google' | 'pin'>('google');
@@ -360,7 +362,7 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
   const copiedTimer = useRef<number | null>(null);
   const loadSeq = useRef(0);
 
-  const egp = useCallback((v: number) => formatCurrencyEGP(Math.round(v)), []);
+  const egp = useCallback((v: number) => formatCurrency(Math.round(v), lang === 'en' ? 'en' : 'ar'), [lang]);
   const cairoDate = useCallback(
     (iso: string) =>
       iso
@@ -586,7 +588,7 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
   const inputCls =
     'w-full px-3 py-2.5 text-sm font-bold text-[#141517] dark:text-white bg-white dark:bg-[#1C1C1C] border border-[#E6E3DC] dark:border-[#333333] rounded-xl outline-none focus:border-[#F97316] placeholder:text-[#5A5E68]/70 placeholder:font-normal';
   const btnAccent =
-    'inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#F97316] hover:bg-[#EA580C] text-white text-sm font-black border-[1.5px] border-[#141517] shadow-[2px_2px_0_#141517] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-50 disabled:pointer-events-none';
+    'inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-sm font-black border-[1.5px] border-[#141517] shadow-[2px_2px_0_#141517] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-50 disabled:pointer-events-none';
   const btnGhost =
     'inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#1C1C1C] hover:bg-[#FAF9F6] dark:hover:bg-[#222222] text-[#141517] dark:text-white text-xs font-black border border-[#E6E3DC] dark:border-[#333333] transition-colors disabled:opacity-50 disabled:pointer-events-none';
 
@@ -596,7 +598,7 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-2xl sm:text-3xl font-black flex items-center gap-2">
-              <Share2 className="w-6 h-6 text-[#F97316] shrink-0" />
+              <Share2 className="w-6 h-6 text-[#C2410C] shrink-0" />
               {s.title}
             </h1>
             <p className="text-sm font-bold text-[#5A5E68] dark:text-white/60 mt-1">{s.subtitle}</p>
@@ -623,9 +625,15 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
         </header>
 
         {phase === 'loading' && (
-          <div className={`${cardCls} mt-8 p-10 text-center text-sm font-bold text-[#5A5E68] dark:text-white/60`}>
-            <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#F97316]" />
-            {s.loading}
+          <div className="mt-8 overflow-hidden rounded-3xl">
+            <PageSkeleton
+              compact
+              label={s.loading}
+              slow={slowLoading}
+              slowLabel={lang === 'ar' ? 'التحميل طول شوية — اتأكد من النت وحاول تاني.' : 'This is taking longer than usual. Check your connection and retry.'}
+              retryLabel={lang === 'ar' ? 'حاول تاني' : 'Retry'}
+              onRetry={() => void loadDashboard({ silentGate: true })}
+            />
           </div>
         )}
 
@@ -670,7 +678,7 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
             {tab === 'google' ? (
               <div className="mt-5 space-y-3 text-center">
                 <p className="text-sm font-bold text-[#5A5E68] dark:text-white/60 flex items-center justify-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-[#F97316]" /> {s.googleHint}
+                  <ShieldCheck className="w-4 h-4 text-[#C2410C]" /> {s.googleHint}
                 </p>
                 <div className="flex justify-center min-h-[44px]">
                   <ClientGoogleSignIn

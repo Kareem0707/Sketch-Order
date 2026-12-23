@@ -135,7 +135,7 @@ export const CopyTextsPanel: React.FC<{
   const chipCls = (active: boolean) =>
     `shrink-0 rounded-full border-2 px-3 py-1 text-[11px] font-black transition-colors ${
       active
-        ? 'border-[#D9722B] bg-[#D9722B] text-white'
+        ? 'border-[#D9722B] bg-[#C2410C] text-white'
         : dark
           ? 'border-zinc-600 text-zinc-200'
           : 'border-black/30 text-zinc-700'
@@ -168,7 +168,7 @@ export const CopyTextsPanel: React.FC<{
         والمنتجات بيتعدلوا من أقسامهم الأساسية.
       </p>
       <div className="flex items-center gap-2">
-        <span className="shrink-0 rounded-full bg-[#D9722B]/15 px-2.5 py-1 text-[11px] font-black text-[#D9722B]">
+        <span className="shrink-0 rounded-full bg-[#D9722B]/15 px-2.5 py-1 text-[11px] font-black text-[#C2410C]">
           معدّلة {editedCount} من {totalCount}
         </span>
         {editedCount > 0 && (
@@ -206,7 +206,7 @@ export const CopyTextsPanel: React.FC<{
         </button>
       </div>
 
-      <p className="rounded-xl bg-[#D9722B]/10 px-3 py-2 text-[11px] font-black leading-relaxed text-[#D9722B]">
+      <p className="rounded-xl bg-[#D9722B]/10 px-3 py-2 text-[11px] font-black leading-relaxed text-[#C2410C]">
         وضع تعديل النصوص المباشر شغال: اضغط على أي نص في المعاينة لتعديله فوراً.
       </p>
       {!advanced && !query.trim() && lang === 'all' && (

@@ -3,6 +3,7 @@ import '../platform.css';
 import { ShieldCheck, Lock, Eye, EyeOff, KeyRound, CheckCircle2, Copy, Check, AlertCircle, X, Loader2 } from 'lucide-react';
 import { playCashSound, playClick } from '../utils/soundEffects';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
+import { useOverlayHistory } from '../hooks/useOverlayHistory';
 import {
   initGoogleIdentity,
   renderGoogleOfficialButton,
@@ -128,6 +129,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
   // stays mounted (it returns null when closed), so locking
   // unconditionally would lock the whole page from the moment it loads.
   useBodyScrollLock(isOpen);
+  useOverlayHistory(isOpen, onClose);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -317,7 +319,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
           {/* Top Header Badge */}
           <div className="flex items-center justify-between pb-4 border-b border-dashed border-zinc-700/30">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-10 h-10 shrink-0 rounded-2xl bg-[#F97316]/15 border-2 border-[#F97316] flex items-center justify-center text-[#D9722B] sketch-border-circle shadow-inner">
+              <div className="w-10 h-10 shrink-0 rounded-2xl bg-[#F97316]/15 border-2 border-[#F97316] flex items-center justify-center text-[#C2410C] sketch-border-circle shadow-inner">
                 <Lock className="w-5 h-5 animate-pulse" />
               </div>
               <div className="min-w-0">
@@ -362,7 +364,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
               {/* Neutral owner-access copy (no email anywhere). */}
               <div className="p-3.5 rounded-2xl bg-[#F97316]/10 border border-[#F97316]/25 text-[#9A3412] dark:text-[#FDBA74]">
                 <div className="flex items-start gap-2">
-                  <ShieldCheck className="w-4 h-4 text-[#D9722B] shrink-0 mt-0.5" />
+                  <ShieldCheck className="w-4 h-4 text-[#C2410C] shrink-0 mt-0.5" />
                   <p className="text-xs font-bold w-full min-w-0 text-start leading-relaxed">{t('gate.011')}</p>
                 </div>
               </div>
@@ -476,7 +478,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
                   <button
                     type="submit"
                     disabled={loginBusy || !turnstileToken || retryAfterSec > 0}
-                    className="w-full py-3 px-4 bg-[#D9722B] hover:bg-[#C2410C] active:scale-98 text-white font-black rounded-2xl border-2 border-[#9A3412] shadow-md transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full py-3 px-4 bg-[#C2410C] hover:bg-[#C2410C] active:scale-98 text-white font-black rounded-2xl border-2 border-[#9A3412] shadow-md transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <KeyRound className="w-4 h-4 shrink-0" />
                     <span className="min-w-0 leading-relaxed">{t('gate.017')}</span>
@@ -491,7 +493,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
                   <button
                     type="button"
                     onClick={handleCopySecretLink}
-                    className="shrink-0 text-[#D9722B] hover:text-[#C2410C] flex items-center gap-1 text-[11px]"
+                    className="shrink-0 text-[#C2410C] hover:text-[#C2410C] flex items-center gap-1 text-[11px]"
                   >
                     {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
                     <span>{copiedLink ? t('portal.063') : t('gate.005')}</span>

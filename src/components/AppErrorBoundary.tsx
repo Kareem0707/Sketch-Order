@@ -75,7 +75,7 @@ export class AppErrorBoundary extends React.Component<
               <button
                 type="button"
                 onClick={forceChunkReload}
-                className="px-5 py-3 rounded-xl bg-[#D9722B] hover:bg-[#C25E1D] text-white font-black text-sm"
+                className="px-5 py-3 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-black text-sm"
               >
                 تحديث الصفحة ↻
               </button>

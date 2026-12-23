@@ -216,14 +216,14 @@ export const HorizontalCategoryScroller: React.FC<HorizontalCategoryScrollerProp
   const StartIcon = rtl ? ChevronRight : ChevronLeft;
   const EndIcon = rtl ? ChevronLeft : ChevronRight;
 
-  const arrowClass = `flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full border backdrop-blur-md transition-all duration-200 active:scale-95 ${
+  const arrowClass = `flex h-11 w-11 shrink-0 items-center justify-center rounded-full border backdrop-blur-md transition-all duration-200 active:scale-95 ${
     isDarkMode
       ? 'border-[#333333] bg-[#1C1C1C]/85 text-white shadow-[0_4px_14px_rgba(0,0,0,0.45)] hover:bg-[#262626]'
       : 'border-[#E6E3DC] bg-white/85 text-[#141517] shadow-[0_4px_14px_rgba(20,21,23,0.14)] hover:bg-white'
   }`;
   // Reserved outside slots: fixed width whether the arrow is usable
   // or not, so the pills never shift and never slide under an arrow.
-  const slotClass = 'flex w-[38px] shrink-0 items-center justify-center';
+  const slotClass = 'flex w-12 shrink-0 items-center justify-center';
 
   return (
     <div className={`flex items-center ${className}`} data-category-scroller-row>
@@ -251,7 +251,7 @@ export const HorizontalCategoryScroller: React.FC<HorizontalCategoryScrollerProp
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
           onClickCapture={onClickCapture}
-          className={`no-scrollbar w-full overflow-x-auto scroll-smooth px-1 py-1 select-none ${
+          className={`no-scrollbar w-full overflow-x-auto scroll-smooth scroll-px-4 px-2 py-2 select-none ${
             isDragging ? 'cursor-grabbing' : 'cursor-grab'
           }`}
         >
