@@ -5,7 +5,7 @@
 // colorway compare switcher. Mobile native: swipe carousel one pair
 // per swipe with tint morph to the colorway, thumb size ribbon
 // EU/US, 1-tap cart dock. Cart/COD = shared special sheets.
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MerchantLogoMark } from './BrandLogoMark';
 import { ShoppingBag, Zap } from 'lucide-react';
 import type { CustomProduct } from '../../types';
@@ -86,6 +86,18 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
   const tokens = deriveSpecialAccentTokens(accent || '#FF4D00', { bg: BG, card: CARD });
   const ctx = useStoreLanguage();
   const [lang, setLang] = useState<StoreLanguage>(initialLang ?? ctx.lang ?? 'ar');
+  // Controlled sync (2026-12-23): Studio/demo/live external language
+  // changes must flip this template instantly. Ref guard: only a
+  // CHANGE of the incoming prop/context syncs, so en covers with no
+  // provider and internal pill flips are never fought.
+  const langSyncRef = useRef(initialLang ?? ctx.lang);
+  useEffect(() => {
+    const incoming = initialLang ?? ctx.lang;
+    if (incoming && incoming !== langSyncRef.current) {
+      langSyncRef.current = incoming;
+      setLang(incoming);
+    }
+  }, [initialLang, ctx.lang]);
   const t = COPY[lang];
   const dir = lang === 'ar' ? 'rtl' : 'ltr';
   const rootRef = useRef<HTMLDivElement>(null);

@@ -14,6 +14,7 @@
 // restores, for integrations whose draft shape differs.
 
 import { useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { CheckCircle2, RotateCcw, Wand2 } from 'lucide-react';
 import type { CustomStoreConfig } from '../../types';
 import { aiErrorMessageAr, postAiJson } from '../../lib/aiClient';
@@ -254,9 +255,11 @@ export function StudioAiCopilotDrawer({
     setMessages((prev) => [...prev, newAiMessage('assistant', 'رجعنا لنسخة المتجر قبل آخر تطبيق.')]);
   };
 
-  return (
+  if (typeof document === 'undefined') return null;
+  return createPortal(
     <div
-      className="fixed inset-0 z-[80] flex justify-start bg-black/40"
+      data-studio-ai-drawer
+      className="fixed inset-0 z-[85] flex items-end justify-start bg-black/50 backdrop-blur-[2px] md:items-stretch"
       role="presentation"
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -269,7 +272,7 @@ export function StudioAiCopilotDrawer({
         aria-label="مساعد الاستوديو الذكي"
         dir="rtl"
         style={{ fontFamily: AI_FONT }}
-        className={`${aiRootCls} flex h-full max-h-[100dvh] w-[min(420px,100vw)] flex-col overflow-hidden bg-[#FAF9F6] shadow-[0_24px_64px_rgba(20,21,23,0.35)] dark:bg-[#111318]`}
+        className={`${aiRootCls} flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-[#FAF9F6] pb-[env(safe-area-inset-bottom,16px)] shadow-[0_24px_64px_rgba(20,21,23,0.35)] dark:bg-[#141517] md:h-full md:max-h-[100dvh] md:w-[min(420px,100vw)] md:rounded-none md:pb-0`}
       >
         <AiHeader
           title="مساعد الاستوديو"
@@ -382,7 +385,8 @@ export function StudioAiCopilotDrawer({
           busy={busy}
         />
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

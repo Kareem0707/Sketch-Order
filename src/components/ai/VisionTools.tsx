@@ -239,7 +239,7 @@ export function VisionTools({
     setBusy(true);
     setStatus(null);
     try {
-      const result = await callVisionGated('logo-dna', logoImage, {});
+      const result = await callVisionGated('logo_dna', logoImage, {});
       const dnaRecord = asRecord(result.dna ?? result);
       const palette = pickStringArray(dnaRecord, ['palette', 'colors'], 6, 7)
         .map((hex) => cleanHex(hex))
@@ -271,7 +271,7 @@ export function VisionTools({
     setBusy(true);
     setStatus(null);
     try {
-      const result = await callVisionGated('photo-product', productImage, {
+      const result = await callVisionGated('photo_to_product', productImage, {
         hint: productHint.trim().slice(0, 300) || undefined,
       });
       const src = asRecord(result.product ?? result);
@@ -304,7 +304,7 @@ export function VisionTools({
     setBusy(true);
     setStatus(null);
     try {
-      const result = await callVisionGated('inspiration', inspirationImage, {
+      const result = await callVisionGated('match_inspiration', inspirationImage, {
         brief: brief.trim().slice(0, 600),
         limit: 5,
       });

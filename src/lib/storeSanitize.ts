@@ -55,6 +55,7 @@ import type { TemplateSanitizeEntry } from './templateSanitizeIndex';
 import { stripSpecialLockedOverrides } from '../../config/template-tiers';
 import { sanitizeCopyOverrides } from '../../config/copy-overrides';
 import { sanitizeImageOverrides } from '../../config/image-overrides';
+import { normalizeLogoFrameStyle } from '../../config/logo-frame';
 
 export const ECONOMY_MAX_CATEGORIES = 4;
 export const ECONOMY_MAX_PRODUCTS = 40;
@@ -458,6 +459,7 @@ export function sanitizeStoreConfig(
   // Every stored category was foreign (or none stored): fall back to
   // the own template's defaults so the filter bar still works.
   if (
+    !config.canvasCleared &&
     index &&
     categories.filter((c) => c !== ALL_CATEGORY).length === 0 &&
     index.ownCategories.size > 0
@@ -520,6 +522,8 @@ export function sanitizeStoreConfig(
     // absent/empty/invalid, so clean configs carry no key.
     copyOverrides: sanitizeCopyOverrides(config.copyOverrides),
     imageOverrides: sanitizeImageOverrides(config.imageOverrides),
+    logoFrameStyle: normalizeLogoFrameStyle(config.logoFrameStyle),
+    canvasCleared: config.canvasCleared === true ? true : undefined,
   };
   // Planner-plan fields (integration G): whitelist on every
   // load/save/merge — a stored config can never carry plan keys
@@ -604,6 +608,7 @@ async function topUpStoreProducts(
   store: TenantStoreAccount,
 ): Promise<TenantStoreAccount> {
   const existing = store.storeConfig?.products ?? [];
+  if (store.storeConfig?.canvasCleared) return store;
   if (existing.length >= LIVE_STORE_PRODUCT_TARGET) return store;
   let templateProducts: CustomProduct[] | undefined;
   try {

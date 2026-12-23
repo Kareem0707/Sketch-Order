@@ -9,6 +9,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { BRAND_MARKS, brandMarkFor, type BrandMarkId } from '../../config/brand-logos';
 import { SmartStoreImage } from './SmartStoreImage';
+import type { LogoFrameStyleId } from '../../../config/logo-frame';
 
 export interface BrandLogoMarkProps {
   templateSlug?: string | null;
@@ -30,6 +31,7 @@ export interface BrandLogoMarkProps {
   surfaceColor?: string;
   /** Corner radius in px; default = rounded emblem (size * 0.3). */
   radius?: number;
+  frameStyle?: LogoFrameStyleId;
   className?: string;
   title?: string;
 }
@@ -140,30 +142,64 @@ export const BrandLogoMark: React.FC<BrandLogoMarkProps> = ({
   borderColor,
   surfaceColor,
   radius,
+  frameStyle: frameStyleProp,
   className = '',
   title,
 }) => {
-  const r = radius ?? Math.round(size * 0.3);
+  const brandCtx = useContext(StoreBrandContext);
+  const frameStyle = frameStyleProp ?? brandCtx.logoFrameStyle ?? 'auto';
   const plate = useLogoPlate(customLogoUrl, background, surfaceColor);
-  const frameStyle: React.CSSProperties = {
-    width: size,
+  // Wide wordmarks expand horizontally (max 140px) instead of being
+  // crushed into the square emblem box.
+  const [aspect, setAspect] = useState(1);
+  useEffect(() => {
+    setAspect(1);
+    if (!customLogoUrl) return;
+    let cancelled = false;
+    const img = new Image();
+    img.onload = () => {
+      if (!cancelled && img.naturalHeight > 0) {
+        setAspect(img.naturalWidth / img.naturalHeight);
+      }
+    };
+    img.src = customLogoUrl;
+    return () => { cancelled = true; };
+  }, [customLogoUrl]);
+  const wide = Boolean(customLogoUrl) && aspect > 1.6 && frameStyle !== 'circle';
+  const boxW = wide ? Math.min(140, Math.round(size * aspect)) : size;
+  const r =
+    radius ??
+    (frameStyle === 'circle'
+      ? Math.round(size / 2)
+      : frameStyle === 'soft'
+        ? Math.round(size * 0.32)
+        : Math.round(size * 0.3));
+  // auto: frameless unless the contrast plate is needed, then a
+  // whisper-thin adaptive pill. soft: subtle ring + padding.
+  // circle: clean avatar ring. Never a thick cartoon border.
+  const framed = frameStyle !== 'auto' || Boolean(plate);
+  const frameCss: React.CSSProperties = {
+    width: boxW,
     height: size,
     borderRadius: r,
-    backgroundColor: plate ?? background,
-    border: plate
-      ? `1px solid ${plate === '#FFFFFF' ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.22)'}`
-      : borderColor
-        ? `1px solid ${borderColor}`
-        : undefined,
+    backgroundColor: framed ? (plate ?? background) : undefined,
+    border: framed
+      ? plate
+        ? `1px solid ${plate === '#FFFFFF' ? 'rgba(0,0,0,0.06)' : 'rgba(255,255,255,0.12)'}`
+        : borderColor
+          ? `1px solid ${borderColor}`
+          : '1px solid rgba(0,0,0,0.06)'
+      : undefined,
+    boxShadow: framed ? '0 1px 4px rgba(0,0,0,0.08)' : undefined,
     color,
   };
   if (customLogoUrl) {
     return (
       <span
-        data-brand-logo="custom"
+        data-brand-logo="custom" data-logo-frame={frameStyle}
         data-logo-plate={plate ? 'contrast' : undefined}
         className={`inline-flex shrink-0 items-center justify-center overflow-hidden ${className}`}
-        style={frameStyle}
+        style={frameCss}
         role="img"
         aria-label={title ?? storeName ?? 'شعار المتجر'}
       >
@@ -178,7 +214,7 @@ export const BrandLogoMark: React.FC<BrandLogoMarkProps> = ({
     <span
       data-brand-logo={markId}
       className={`inline-flex shrink-0 items-center justify-center ${className}`}
-      style={frameStyle}
+      style={frameCss}
       role="img"
       aria-label={title ?? storeName ?? 'شعار المتجر'}
     >
@@ -219,6 +255,7 @@ export const BrandLogoMark: React.FC<BrandLogoMarkProps> = ({
 export interface StoreBrand {
   logoUrl?: string | null;
   showStoreNameWithLogo?: boolean;
+  logoFrameStyle?: LogoFrameStyleId;
 }
 
 const StoreBrandContext = createContext<StoreBrand>({});
@@ -273,6 +310,7 @@ export const MerchantLogoMark: React.FC<{
       surfaceColor={surfaceColor}
       background={background}
       radius={radius}
+      frameStyle={brand.logoFrameStyle}
       className={className}
     />
   );

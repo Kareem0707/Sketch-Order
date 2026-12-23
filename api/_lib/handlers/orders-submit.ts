@@ -107,6 +107,7 @@ import { sanitizeStoreConfigPaymentUrls } from '../payment-url-guard.ts';
 import { rejectOversizedStoreConfig } from '../payload.ts';
 import { decodeBase64Upload, sniffReceiptType, verifyBrandPreviewImagesInConfig, MAX_RECEIPT_BYTES } from '../upload-validation.ts';
 import { sanitizeImageOverrides } from '../../../config/image-overrides.ts';
+import { normalizeLogoFrameStyle } from '../../../config/logo-frame.ts';
 import { adminNotificationEmail, senderPath } from '../email.ts';
 import {
   normalizeEmail,
@@ -355,6 +356,9 @@ export function validate(body: Record<string, unknown>): {
   const storeConfigClean: Record<string, unknown> = { ...storeConfig };
   if (sanitizedImageOverrides) storeConfigClean.imageOverrides = sanitizedImageOverrides;
   else delete storeConfigClean.imageOverrides;
+  const logoFrameStyle = normalizeLogoFrameStyle(storeConfigClean.logoFrameStyle);
+  if (logoFrameStyle) storeConfigClean.logoFrameStyle = logoFrameStyle;
+  else delete storeConfigClean.logoFrameStyle;
   // Integration G: planner-plan fields whitelist server-side too
   // (same shared normalizer as the client) — a crafted payload
   // cannot persist junk/oversized plan or custom-media entries.

@@ -551,6 +551,34 @@ export const InlinePreviewEditor: React.FC<{
         undefined;
       return { dir, lang: lang ?? undefined };
     };
+    const pressOnText = (el: Element): boolean => {
+      if (mediaOriginalOf(el, imageOverrides)) return false;
+      if (FIELD_TAGS.has(el.tagName) || INLINE_TAGS.has(el.tagName)) {
+        return Boolean((el.textContent ?? '').trim());
+      }
+      return Array.from(el.childNodes).some(
+        (n) => n.nodeType === 3 && Boolean(n.textContent?.trim()),
+      );
+    };
+    const openText = (
+      resolved: { field: Element; original: string; current: string },
+      x: number,
+      y: number,
+    ) => {
+      suppressClickUntil.current = Date.now() + 700;
+      pauseTrack(trackOf(resolved.field));
+      textAnchor.current = resolved.field;
+      setError(null);
+      const { dir, lang } = storeDirOf(resolved.field);
+      setTextEdit({
+        original: resolved.original,
+        value: resolved.current,
+        x: Math.max(8, Math.min(x, window.innerWidth - 308)),
+        y: Math.max(8, Math.min(y, window.innerHeight - 228)),
+        dir,
+        lang,
+      });
+    };
     const onClick = (e: MouseEvent) => {
       const target = e.target as Element;
       // Editor UI (cancel/save/sheet) always receives its clicks —
@@ -561,10 +589,20 @@ export const InlinePreviewEditor: React.FC<{
       if (Date.now() < suppressClickUntil.current) {
         e.preventDefault();
         e.stopPropagation();
+        return;
       }
-      // Text editing is press-and-hold now (Kareem 2026-12-19), same
-      // gesture as images — a plain tap/click passes through to the
-      // storefront (nav, categories, products) untouched.
+      // Single-tap text editing (Kareem 2026-12-23): a tap directly
+      // on non-interactive editable text opens its editor and never
+      // falls through to the image underneath. Interactive elements
+      // (nav/CTA/category buttons, links) keep tap-to-navigate;
+      // their labels remain long-press editable via openAt below.
+      if (target.closest(INTERACTIVE_SELECTOR + ',input,textarea,select')) return;
+      if (!pressOnText(target)) return;
+      const resolved = resolveText(target);
+      if (!resolved) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openText(resolved, e.clientX, e.clientY);
     };
     const openImage = (original: string) => {
       suppressClickUntil.current = Date.now() + 700;
@@ -576,6 +614,7 @@ export const InlinePreviewEditor: React.FC<{
     const onDbl = (e: MouseEvent) => {
       const target = e.target as Element;
       if (target.closest('[data-inline-ui]')) return;
+      if (pressOnText(target) && resolveText(target)) return;
       const original = imageOriginalAt(
         target,
         root,
@@ -590,35 +629,31 @@ export const InlinePreviewEditor: React.FC<{
         openImage(original);
       }
     };
-    // Open the editor for a press at (x, y): image sheet wins,
-    // else the whole-sentence text editor. Shared by the 450ms
-    // timer and the contextmenu fallback (desktop right-click /
-    // iOS long-press callout path when pointer events are eaten).
+    // Open the editor for a press at (x, y). Priority (2026-12-23):
+    // text directly under the press wins over any image beneath it;
+    // interactive elements are never hijacked by the image probe
+    // (long-press on a button label edits that label; a plain tap
+    // still navigates). Bare image area -> image sheet. Shared by
+    // the 450ms timer and the contextmenu fallback.
     const openAt = (x: number, y: number, pressEl: Element): boolean => {
       const hit = document.elementFromPoint(x, y);
       const hitEl = hit && root.contains(hit) ? hit : pressEl;
+      const interactive = hitEl.closest(INTERACTIVE_SELECTOR);
+      const resolved = resolveText(hitEl);
+      if (resolved && (pressOnText(hitEl) || interactive)) {
+        openText(resolved, x, y);
+        return true;
+      }
+      if (interactive) return false;
+      if (hitEl.closest('[data-studio-editable-text],button,a,input,[role="button"]')) return false;
       const original = imageOriginalAt(hitEl, root, x, y, imageOverrides);
       if (original) {
         pauseTrack(trackOf(hitEl));
         openImage(original);
         return true;
       }
-      if (hitEl.closest(INTERACTIVE_SELECTOR)) return false;
-      const resolved = resolveText(hitEl);
       if (!resolved) return false;
-      suppressClickUntil.current = Date.now() + 700;
-      pauseTrack(trackOf(resolved.field));
-      textAnchor.current = resolved.field;
-      setError(null);
-      const { dir, lang } = storeDirOf(resolved.field);
-      setTextEdit({
-        original: resolved.original,
-        value: resolved.current,
-        x: Math.max(8, Math.min(x, window.innerWidth - 308)),
-        y: Math.max(8, Math.min(y, window.innerHeight - 228)),
-        dir,
-        lang,
-      });
+      openText(resolved, x, y);
       return true;
     };
     const cancelPress = () => {
@@ -935,8 +970,8 @@ export const InlinePreviewEditor: React.FC<{
         dir="rtl"
       >
         <div data-inline-ui data-inline-help-note className="space-y-2 text-sm font-bold leading-relaxed">
-          <p>✏️ دوسة مطولة (نص ثانية) على أي نص في المعاينة عشان تعدّل الجملة كلها مكانها على طول.</p>
-          <p>🖼️ دوسة مطولة على أي صورة — حتى صورة الهيرو الكبيرة — أو دوسة مزدوجة / كليك يمين عشان تبدّلها بصورة من عندك.</p>
+          <p>✏️ دوسة واحدة على أي نص في المعاينة عشان تعدّل الجملة كلها مكانها على طول (أزرار التنقل: دوسة مطولة).</p>
+          <p>🖼️ دوسة مطولة على الصورة نفسها — حتى صورة الهيرو الكبيرة — عشان تبدّلها بصورة من عندك.</p>
           <button type="button" onClick={dismissHint} className="mt-2 min-h-11 w-full rounded-xl bg-black px-4 font-black text-white">فهمت</button>
         </div>
       </AccessibleModal>

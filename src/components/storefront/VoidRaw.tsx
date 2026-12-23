@@ -5,7 +5,7 @@
 // layer picked from the real catalog, added together). Desktop is
 // a wide lab bench; mobile is a thumb-zone stack with snap rows.
 // Cart/COD = shared special sheets. Prop-driven layout only.
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FlaskConical, Layers, Plus } from 'lucide-react';
 import type { CustomProduct } from '../../types';
 import { deriveActiveCategories, filterByActiveCategory } from '../../lib/activeCategories';
@@ -87,6 +87,18 @@ export const VoidRaw: React.FC<VoidRawProps> = (props) => {
   const tokens = deriveSpecialAccentTokens(accent || '#BFFF00', { bg: BG, card: CARD });
   const ctx = useStoreLanguage();
   const [lang, setLang] = useState<StoreLanguage>(initialLang ?? ctx.lang ?? 'ar');
+  // Controlled sync (2026-12-23): Studio/demo/live external language
+  // changes must flip this template instantly. Ref guard: only a
+  // CHANGE of the incoming prop/context syncs, so en covers with no
+  // provider and internal pill flips are never fought.
+  const langSyncRef = useRef(initialLang ?? ctx.lang);
+  useEffect(() => {
+    const incoming = initialLang ?? ctx.lang;
+    if (incoming && incoming !== langSyncRef.current) {
+      langSyncRef.current = incoming;
+      setLang(incoming);
+    }
+  }, [initialLang, ctx.lang]);
   const raw = COPY[lang];
   const t: TrioCopy = { ...raw, total: raw.total2 };
   const dir = lang === 'ar' ? 'rtl' : 'ltr';

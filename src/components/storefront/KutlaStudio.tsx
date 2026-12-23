@@ -7,7 +7,7 @@
 // full-bleed upper fold + sandstone thumb sheet. Signature:
 // Drape Scrubber (fabric caliper) + silhouette + fit finder.
 // Locked layout; brand/copy/images/accent/font/text editable.
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Ruler, Scale } from 'lucide-react';
 import { useStoreLanguage, type StoreLanguage } from './storeLanguage';
 import { deriveSpecialAccentTokens } from '../../utils/special-color-tokens';
@@ -124,6 +124,18 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
   const tokens = deriveSpecialAccentTokens(accent || '#444734', { bg: BG, card: CARD });
   const ctx = useStoreLanguage();
   const [lang, setLang] = useState<StoreLanguage>(initialLang ?? ctx.lang ?? 'ar');
+  // Controlled sync (2026-12-23): Studio/demo/live external language
+  // changes must flip this template instantly. Ref guard: only a
+  // CHANGE of the incoming prop/context syncs, so en covers with no
+  // provider and internal pill flips are never fought.
+  const langSyncRef = useRef(initialLang ?? ctx.lang);
+  useEffect(() => {
+    const incoming = initialLang ?? ctx.lang;
+    if (incoming && incoming !== langSyncRef.current) {
+      langSyncRef.current = incoming;
+      setLang(incoming);
+    }
+  }, [initialLang, ctx.lang]);
   const raw = COPY[lang];
   const t: TrioCopy = raw;
   const dir = lang === 'ar' ? 'rtl' : 'ltr';

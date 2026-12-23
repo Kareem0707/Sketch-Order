@@ -4,7 +4,7 @@
 // 3-card fit-check deck, shop-the-look hotspots on the hero look,
 // and a community strip with generic look labels (no handles).
 // Desktop is a wide collage wall; mobile is a thumb deck + dock.
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, MapPin } from 'lucide-react';
 import { useStoreLanguage, type StoreLanguage } from './storeLanguage';
 import { deriveSpecialAccentTokens } from '../../utils/special-color-tokens';
@@ -80,6 +80,18 @@ export const NoiseStreet: React.FC<NoiseStreetProps> = (props) => {
   const tokens = deriveSpecialAccentTokens(accent || '#D90429', { bg: BG, card: CARD });
   const ctx = useStoreLanguage();
   const [lang, setLang] = useState<StoreLanguage>(initialLang ?? ctx.lang ?? 'ar');
+  // Controlled sync (2026-12-23): Studio/demo/live external language
+  // changes must flip this template instantly. Ref guard: only a
+  // CHANGE of the incoming prop/context syncs, so en covers with no
+  // provider and internal pill flips are never fought.
+  const langSyncRef = useRef(initialLang ?? ctx.lang);
+  useEffect(() => {
+    const incoming = initialLang ?? ctx.lang;
+    if (incoming && incoming !== langSyncRef.current) {
+      langSyncRef.current = incoming;
+      setLang(incoming);
+    }
+  }, [initialLang, ctx.lang]);
   const raw = COPY[lang];
   const t: TrioCopy = raw;
   const dir = lang === 'ar' ? 'rtl' : 'ltr';

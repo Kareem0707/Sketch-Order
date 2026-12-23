@@ -54,6 +54,7 @@ export interface ParadigmProps {
    *  without geometry changes. */
   logoUrl?: string | null;
   showStoreNameWithLogo?: boolean;
+  logoFrameStyle?: import('../../../config/logo-frame').LogoFrameStyleId;
   textHighlights?: TextHighlightRule[];
   onBackToHome?: () => void;
   /** Inferno only: mount language + pill sync + cover extraction. */
@@ -142,7 +143,7 @@ export const ParadigmStorefront: React.FC<{
     PARADIGM_COMPONENTS.dispenserBox;
   return (
     <StoreBrandProvider
-      brand={{ logoUrl: props.logoUrl, showStoreNameWithLogo: props.showStoreNameWithLogo }}
+      brand={{ logoUrl: props.logoUrl, showStoreNameWithLogo: props.showStoreNameWithLogo, logoFrameStyle: props.logoFrameStyle }}
     >
       <StoreContactProvider contact={props.storeContact}>
         <Suspense fallback={fallback}>

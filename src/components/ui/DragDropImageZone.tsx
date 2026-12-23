@@ -179,6 +179,7 @@ export interface DragDropImageZoneProps {
   compact?: boolean;
   /** Studio logo only — see header. Never set in Brand Preview. */
   allowSvg?: boolean;
+  previewFit?: 'cover' | 'contain';
   /** Input size cap in bytes, shared by single + multi. Default 10MB. */
   maxBytes?: number;
 }
@@ -205,6 +206,7 @@ export const DragDropImageZone: React.FC<DragDropImageZoneProps> = ({
   onActivate,
   compact = false,
   allowSvg = false,
+  previewFit = 'cover',
   maxBytes = DRAG_DROP_DEFAULT_MAX_BYTES,
 }) => {
   const { lang } = useLanguage();
@@ -404,7 +406,7 @@ export const DragDropImageZone: React.FC<DragDropImageZoneProps> = ({
           <img
             src={previewUrl}
             alt={label}
-            className="absolute inset-0 h-full w-full object-cover"
+            className={previewFit === 'contain' ? 'absolute inset-0 h-full w-full object-contain p-4' : 'absolute inset-0 h-full w-full object-cover'} data-preview-fit={previewFit}
             draggable={false}
           />
         ) : (

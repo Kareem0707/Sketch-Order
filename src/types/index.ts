@@ -615,6 +615,9 @@ export interface CustomStoreConfig {
   // them. Absent on old configs -> treated as "very old".
   configUpdatedAt?: string;
   deletedProductIds?: string[];
+  /** Blank-canvas mode: demo content cleared by merchant; blocks
+   *  category/product resurrection in sanitize + live top-up. */
+  canvasCleared?: boolean;
   customDomain: string;
   currency: string;
   whatsappNumber: string;
@@ -753,6 +756,8 @@ export interface CustomStoreConfig {
    *  Travels Studio -> order -> approval -> live store inside
    *  store_config like the other brand fields. */
   showStoreNameWithLogo?: boolean;
+  /** Logo frame: auto (frameless/adaptive) | soft | circle. */
+  logoFrameStyle?: import('../../config/logo-frame').LogoFrameStyleId;
   // NOTE: persistent storage must move to a database (Supabase) in the next phase, not localStorage.
 }
 

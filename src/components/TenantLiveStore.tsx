@@ -1127,6 +1127,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
          niche={storeConfig.niche}
          storeName={storeConfig.storeName}
          customLogoUrl={storeLogoImg}
+         frameStyle={storeConfig.logoFrameStyle}
          size={34}
          background="var(--acc,#D9722B)"
          color="var(--on-acc,#FFFFFF)"
@@ -1299,6 +1300,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
        niche={storeConfig.niche}
        storeName={storeConfig.storeName}
        customLogoUrl={storeLogoImg}
+         frameStyle={storeConfig.logoFrameStyle}
        size={28}
        background="var(--acc,#D9722B)"
        color="var(--on-acc,#FFFFFF)"
@@ -2192,6 +2194,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  tagline: storeConfig.tagline,
  logoUrl: storeConfig.images?.logo ?? null,
  showStoreNameWithLogo: storeConfig.showStoreNameWithLogo,
+ logoFrameStyle: storeConfig.logoFrameStyle,
  textHighlights: storeConfig.textHighlights,
  onBackToHome,
  // M2: paradigm checkout/contact shows the MERCHANT's own numbers
