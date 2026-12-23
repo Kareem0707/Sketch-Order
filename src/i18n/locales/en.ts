@@ -217,7 +217,7 @@ export const en: LocaleDict = {
   "studio.072": "Add to cart",
   "studio.073": "Store offers",
   "studio.074": "Before & after comparison",
-  "studio.075": "Subscribe and get 10% off",
+  "studio.075": "Subscribe for new arrivals & exclusive updates",
   "studio.076": "Subscribe to our newsletter to get all the latest news and exclusive offers.",
   "studio.077": "Your email",
   "studio.078": "Type the product name",

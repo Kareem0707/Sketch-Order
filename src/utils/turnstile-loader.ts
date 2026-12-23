@@ -31,6 +31,7 @@ export const TURNSTILE_FAILED_AR =
 
 export type TurnstileAction =
   | 'admin_login'
+  | 'partner_pin_login'
   | 'order_submit'
   | 'order_resend'
   | 'custom_quote'
@@ -45,6 +46,7 @@ export type TurnstileAction =
 
 export const TURNSTILE_CLIENT_ACTIONS: readonly TurnstileAction[] = [
   'admin_login',
+  'partner_pin_login',
   'order_submit',
   'order_resend',
   'custom_quote',

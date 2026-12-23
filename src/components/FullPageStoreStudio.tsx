@@ -175,6 +175,8 @@ import { CopyTextsPanel } from './studio/CopyTextsPanel';
 import { CopyOverrideBoundary } from './storefront/CopyOverrideBoundary';
 import { ImageOverrideBoundary } from './storefront/ImageOverrideBoundary';
 import { InlinePreviewEditor, INLINE_HELP_EVENT } from './studio/InlinePreviewEditor';
+import { SmartTooltip } from './common/SmartTooltip';
+import { ToastContainer } from './common/ToastContainer';
 import { StorefrontCarousel } from './storefront/StorefrontCarousel';
 import { resolveStoreLanguage, storeLangAttrs, StoreLanguagePill, StoreLanguageProvider, StoreLanguageToggle, useStoreLanguage, type StoreLanguage } from './storefront/storeLanguage';
 import { ComparisonBlock } from './storefront/ComparisonBlock';
@@ -958,14 +960,16 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
     },
     [onAddToCartProp, showPreviewToast],
   );
+  // Toasts render through the portalled ToastContainer: clamped to an
+  // 8px gutter + safe-area, wrapping instead of running off-screen
+  // (the old fixed nowrap pill clipped at the viewport edge), lifted
+  // 96px so it clears the preview bottom bar, auto-flipping to the
+  // top on short viewports.
   const previewToastEl = previewToast ? (
-    <div
-      role="status"
-      data-preview-toast
-      className="pointer-events-none fixed bottom-24 left-1/2 z-[95] -translate-x-1/2 rounded-full bg-[#16A34A] px-5 py-3 text-sm font-black whitespace-nowrap text-white shadow-2xl"
-    >
-      {previewToast}
-    </div>
+    <ToastContainer
+      bottomOffset={96}
+      toasts={[{ id: 'preview-toast', message: <span data-preview-toast>{previewToast}</span>, tone: 'success' }]}
+    />
   ) : null;
   // Fix 4 cart payment choice (preview checkout): COD vs prepaid
   // InstaPay/Vodafone −5% with live total recalc; confirming is a
@@ -3139,7 +3143,11 @@ const PreviewChromeNew: React.FC<{
   // (absolutely positioned over the track), so the 'container' mode
   // would never see a container and never hide.
   mode?: 'viewport' | 'container' | 'always';
-}> = ({ cart, cartCount, cartTotal, currency, screen, showFloatingCart, onNavigate, onSearch, accent, cardBg, textColor, dark, mode = 'always' }) => {
+  /** Paradigm/Special templates render their own dock/bar inside the
+   *  preview stage (now contained by .preview-stage-trap); the studio
+   *  chrome would double up over it, so it is suppressed for them. */
+  suppressed?: boolean;
+}> = ({ suppressed, cart, cartCount, cartTotal, currency, screen, showFloatingCart, onNavigate, onSearch, accent, cardBg, textColor, dark, mode = 'always' }) => {
   const { t } = useLanguage();
   const tabs: BottomBarTab[] = [
     { id: 'home', label: t('hero.003'), icon: 'home' },
@@ -3147,6 +3155,7 @@ const PreviewChromeNew: React.FC<{
     { id: 'products', label: t('studio.031'), icon: 'grid' },
   ];
   const openCart = () => onNavigate('cart');
+  if (suppressed) return null;
   if (screen === 'cart' && cart !== 'bottom-nav') return null;
   if (cart === 'floating' && showFloatingCart) {
     // The pill sits on the END side (left in RTL): `justify-end` in
@@ -4459,23 +4468,26 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // row, so the two locks never read as the same thing. Text inherits
   // the Studio chrome colour (dark-safe); the label stays English per
   // the tier name, the explanation follows the Studio language.
+  // Compact (2026-12-23): one label row + one short line — the old
+  // tall orange box ate the top of the mobile controls column. The
+  // lock semantics are unchanged, just said in fewer words.
   const specialNotice = isSpecial ? (
     <div
       data-studio-special-notice
-      className="rounded-xl border-2 border-[#D9722B] bg-[#D9722B]/15 px-3 py-2.5 shadow-[3px_3px_0_rgba(217,114,43,0.45)]"
+      className="rounded-xl border-2 border-[#D9722B] bg-[#D9722B]/10 px-2.5 py-2"
     >
       <p className="flex items-center gap-1.5 text-[11px] font-black tracking-wide text-[#D9722B]">
         <Flame className="h-3.5 w-3.5 shrink-0" strokeWidth={2.25} />
         <span dir="ltr">Special Templates</span>
       </p>
-      <p className="mt-1 text-[11px] font-bold leading-relaxed">
+      <p className="mt-0.5 text-[11px] font-bold leading-snug">
         {fontHighlightOpen
           ? (lang === 'ar'
-            ? 'القالب ده من القوالب الخاصة — الهيكل والمسافات والحركة مقفولة كإخراج فني ثابت، واللي تقدر تعدّله هو الهوية والنصوص والصور ولون التمييز والخط وتنسيق الكلمات والمنتجات وبيانات التواصل.'
-            : 'This is a Special template — layout, spacing and animation are locked art direction. Brand, copy, images, accent, font, word styling, products and contact details are editable.')
+            ? 'الهيكل والحركة مقفولة كإخراج فني — عدّل الهوية والنصوص والصور ولون التمييز والخط وتنسيق الكلمات والمنتجات والتواصل.'
+            : 'Layout, spacing and animation are locked — edit brand, copy, images, accent, font, word styling, products and contact details.')
           : (lang === 'ar'
-            ? 'القالب ده من القوالب الخاصة — الهيكل والخطوط والمسافات والحركة مقفولة كإخراج فني ثابت، واللي تقدر تعدّله هو الهوية والنصوص والصور ولون التمييز والمنتجات وبيانات التواصل بس.'
-            : 'This is a Special template — layout, typography, spacing and animation are locked art direction. Only brand, copy, images, accent colour, products and contact details are editable.')}
+            ? 'الهيكل والخطوط والحركة مقفولة كإخراج فني — عدّل الهوية والنصوص والصور ولون التمييز والمنتجات والتواصل.'
+            : 'Layout, typography, spacing and animation are locked — edit brand, copy, images, accent, products and contact details only.')}
       </p>
     </div>
   ) : null;
@@ -4491,6 +4503,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   const previewCartCount = cart.reduce((s, i) => s + i.quantity, 0);
   const previewCartTotal = cart.reduce((s, i) => s + i.price * i.quantity, 0);
   const previewChromeProps = {
+    suppressed: isParadigmTemplate,
     cart: previewAxes.cart,
     cartCount: previewCartCount,
     cartTotal: previewCartTotal,
@@ -4644,89 +4657,63 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           dark ? 'bg-[#111111]/95 border-zinc-700' : 'bg-[#FAF8F5]/95 border-black'
         } backdrop-blur-sm`}
       >
-        {/* Mobile Studio toolbar (<1024): ONE 50px line, horizontally
-            scrollable — الرئيسية | template pill (picker sheet) |
-            device toggle | حفظ | معاينة كاملة | امتلكه | theme.
-            No tabs, no second row (split-screen supersedes them). */}
+        {/* Mobile Studio toolbar (<1024, 2026-12-23): ONE sticky
+            h-14 row, max 4 nowrap pills — [back + template] |
+            مساعد AI | معاينة | امتلكه. Nothing scrolls sideways and
+            nothing wraps: the template name truncates, every other
+            pill is shrink-0 nowrap. The old bar crammed 8 controls
+            (incl. the two long AI buttons) into a scrollable strip
+            and clipped their labels. Re-homed, not deleted: device
+            toggle / حفظ / ؟ live in the controls-column strip below
+            the split handle; أدوات الصور الذكية lives inside the
+            «صور المتجر» accordion. */}
         <div data-studio-mobile-header className="lg:hidden">
           <div
             data-studio-mobile-toolbar
-            className="scrollbar-none flex h-[50px] flex-nowrap items-center gap-2 overflow-x-auto px-3 [touch-action:pan-x]"
+            className="flex h-14 flex-nowrap items-center gap-1 overflow-hidden px-2"
           >
-            <button
-              type="button"
-              onClick={() => {
-                playClick();
-                onBackToHome();
-              }}
-              className={`${topBtn} h-9`}
-              title={t('studio.080')}
-            >
-              <ArrowRight className="w-4 h-4" />
-              <span>{t('hero.003')}</span>
-            </button>
-            <button
-              type="button"
-              data-studio-template-pill
-              onClick={() => {
-                playClick();
-                setPickerOpen(true);
-              }}
-              className="sketch-btn-sm flex h-9 max-w-[148px] shrink-0 items-center gap-1.5 bg-white px-3 py-1.5 text-xs font-black text-[#0F0F0F]"
-              aria-haspopup="dialog"
-              title={t('studio.081')}
-            >
-              <Layers className="h-4 w-4 shrink-0 text-[#D9722B]" />
-              <span className="min-w-0 truncate text-start" dir="ltr">
-                {pickerTemplateName(meta.nameEn)}
-              </span>
-              <ChevronDown className="h-4 w-4 shrink-0 opacity-60" />
-            </button>
-            <div
-              data-studio-device-toggle
-              className="sketch-seg-frame flex shrink-0 items-center overflow-hidden bg-white"
-              role="group"
-              aria-label={t('studio.083')}
-            >
-              {(
-                [
-                  { id: 'mobile', label: t('studio.084'), icon: <Smartphone className="w-4 h-4" /> },
-                  { id: 'desktop', label: t('studio.086'), icon: <Monitor className="w-4 h-4" /> },
-                ] as const
-              ).map((d) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  data-studio-device={d.id}
-                  aria-pressed={viewportMode === d.id}
-                  aria-label={d.label}
-                  onClick={() => {
-                    playClick();
-                    setViewportMode(d.id);
-                  }}
-                  className={`flex h-9 items-center px-3 text-xs font-black ${
-                    viewportMode === d.id ? 'bg-[#D9722B] text-white' : 'text-[#0F0F0F] hover:bg-zinc-100'
-                  }`}
-                  title={d.label}
-                >
-                  {d.icon}
-                </button>
-              ))}
+            <div className="sketch-btn-sm flex h-11 min-w-0 flex-1 items-center overflow-hidden bg-white p-0 text-[#0F0F0F]">
+              <button
+                type="button"
+                data-studio-mobile-back
+                onClick={() => {
+                  playClick();
+                  onBackToHome();
+                }}
+                className="flex h-11 w-8 shrink-0 items-center justify-center"
+                title={t('studio.080')}
+                aria-label={t('hero.003')}
+              >
+                <ArrowRight className="h-4 w-4" />
+              </button>
+              <span aria-hidden="true" className="h-5 w-px shrink-0 bg-black/15" />
+              <button
+                type="button"
+                data-studio-template-pill
+                onClick={() => {
+                  playClick();
+                  setPickerOpen(true);
+                }}
+                className="flex h-11 min-w-0 flex-1 items-center gap-0.5 px-1.5 text-xs font-black"
+                aria-haspopup="dialog"
+                title={t('studio.081')}
+              >
+                
+                <span className="min-w-0 flex-1 truncate text-start whitespace-nowrap" dir="ltr">
+                  {pickerTemplateName(meta.nameEn)}
+                </span>
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-60" />
+              </button>
             </div>
-            <button
-              type="button"
-              data-studio-mobile-save
-              onClick={() => saveStudioDraft(true)}
-              className={
-                saveFlash
-                  ? 'sketch-btn-sm flex h-9 shrink-0 items-center justify-center gap-1.5 border-emerald-500 bg-emerald-500 px-3 text-xs font-black whitespace-nowrap text-white'
-                  : `${topBtn} h-9 justify-center`
-              }
-              title={t('studio.089')}
-            >
-              {saveFlash ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
-              <span>{saveFlash ? t('studio.090') : t('studio.091')}</span>
-            </button>
+            <Suspense fallback={null}>
+              <StudioAiSurface
+                config={storeConfig}
+                isSpecial={isSpecialTemplate(selectedTemplateId)}
+                onConfig={setStoreConfig}
+                variant="assistant"
+                triggerClassName="sketch-btn-sm flex h-10 shrink-0 items-center gap-1 bg-[#EA580C] px-2 text-xs font-black whitespace-nowrap text-white"
+              />
+            </Suspense>
             <button
               type="button"
               data-studio-mobile-preview
@@ -4735,23 +4722,12 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 setScreen('home');
                 setLivePreview(true);
               }}
-              className={`${topBtn} h-9 justify-center`}
+              className="sketch-btn-sm flex h-10 shrink-0 items-center justify-center gap-1 bg-white px-2 text-xs font-black whitespace-nowrap text-[#0F0F0F]"
               title={t('studio.092')}
             >
-              <Eye className="w-4 h-4" />
-              <span>معاينة كاملة</span>
+              <Eye className="h-4 w-4 shrink-0" />
+              <span className="whitespace-nowrap">{lang === 'ar' ? 'معاينة' : 'Preview'}</span>
             </button>
-            <button
-              type="button"
-              data-studio-mobile-help
-              onClick={() => { playClick(); window.dispatchEvent(new Event(INLINE_HELP_EVENT)); }}
-              className={`${topBtn} h-9 justify-center`}
-              title="طريقة التعديل"
-              aria-label="طريقة التعديل"
-            >
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-black text-[13px] font-black text-white">؟</span>
-            </button>
-            <Suspense fallback={null}><StudioAiSurface config={storeConfig} isSpecial={isSpecialTemplate(selectedTemplateId)} onConfig={setStoreConfig} /></Suspense>
             <button
               type="button"
               data-studio-mobile-own
@@ -4759,15 +4735,19 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 playClick();
                 onBuyAndDeploy(storeConfig);
               }}
-              className="sketch-btn-sm sketch-btn--accent flex h-9 shrink-0 items-center justify-center gap-1.5 px-3 text-xs font-black whitespace-nowrap"
+              className="sketch-btn-sm sketch-btn--accent flex h-10 shrink-0 items-center justify-center gap-1 px-2 text-xs font-black whitespace-nowrap"
               title={t('studio.093')}
             >
-              <Rocket className="w-4 h-4" />
-              <span>امتلكه</span>
+              <Rocket className="h-4 w-4 shrink-0" />
+              <span className="whitespace-nowrap">{lang === 'ar' ? 'امتلكه' : 'Own it'}</span>
             </button>
           </div>
         </div>
-        <div data-studio-toolbar="" className="flex h-full flex-wrap items-center gap-2 overflow-x-auto px-3 py-2 max-lg:hidden lg:flex-nowrap lg:py-0">
+        {/* Desktop toolbar (2026-12-23): three zones on ONE nowrap
+            line — identity/back | mode/tools | save/preview/own.
+            No horizontal scroll, no wrap; selects truncate. */}
+        <div data-studio-toolbar="" className="flex h-full flex-nowrap items-center justify-between gap-3 overflow-hidden px-3 max-lg:hidden">
+          <div data-studio-toolbar-zone="identity" className="flex min-w-0 items-center gap-2">
           <button
             type="button"
             onClick={() => {
@@ -4787,7 +4767,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               playClick();
               setStudioNicheFilter(v);
             }}
-            className={`${topBtn} max-w-40 cursor-pointer`}
+            className={`${topBtn} max-w-36 cursor-pointer`}
             wrapperClassName="w-auto shrink-0"
             theme="light"
             title={t('categories.all', { count: visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides) })}
@@ -4810,7 +4790,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           <SketchSelect
             value={selectedTemplateId}
             onChange={(v) => handleSelectTemplate(v as TemplateId)}
-            className={`${topBtn} max-w-44 cursor-pointer`}
+            className={`${topBtn} max-w-40 cursor-pointer`}
             wrapperClassName="w-auto shrink-0"
             theme="light"
             title={t('studio.081')}
@@ -4853,6 +4833,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             </button>
           )}
 
+          </div>
+          <div data-studio-toolbar-zone="tools" className="flex shrink-0 items-center gap-2">
           <div
             className="sketch-seg-frame flex items-center overflow-hidden shrink-0 bg-white"
             role="group"
@@ -4878,12 +4860,37 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 title={d.label}
               >
                 {d.icon}
-                <span className="hidden sm:inline">{d.label}</span>
+                <span className="hidden min-[1280px]:inline">{d.label}</span>
               </button>
             ))}
           </div>
 
 
+            <Suspense fallback={null}>
+              <StudioAiSurface
+                config={storeConfig}
+                isSpecial={isSpecialTemplate(selectedTemplateId)}
+                onConfig={setStoreConfig}
+                variant="assistant"
+                triggerClassName="sketch-btn-sm flex min-h-8 shrink-0 items-center gap-1.5 bg-[#EA580C] px-2.5 py-1 text-xs font-black whitespace-nowrap text-white"
+              />
+            </Suspense>
+          {/* Help affordance (Kareem 2026-12-18): the in-preview «؟»
+              disappeared on PC (scaled/clipped frame), so the top
+              bar carries a permanent visible help button. */}
+          <SmartTooltip label="طريقة التعديل: دوس على أي نص، ودوسة مطولة على أي صورة">
+          <button
+            type="button"
+            data-studio-help
+            onClick={() => { playClick(); window.dispatchEvent(new Event(INLINE_HELP_EVENT)); }}
+            className={topBtn}
+            aria-label="طريقة التعديل"
+          >
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-black text-[13px] font-black text-white">؟</span>
+          </button>
+          </SmartTooltip>
+          </div>
+          <div data-studio-toolbar-zone="actions" className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={() => saveStudioDraft(true)}
@@ -4897,7 +4904,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             {saveFlash ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
             <span>{saveFlash ? t('studio.090') : t('studio.091')}</span>
             {lastSavedAt && !saveFlash && (
-              <span className="hidden md:inline opacity-60 text-[11px]">{t('studio.189', { time: lastSavedAt })}</span>
+              <span className="hidden min-[1440px]:inline opacity-60 text-[11px]">{t('studio.189', { time: lastSavedAt })}</span>
             )}
           </button>
 
@@ -4915,20 +4922,6 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             <span>{t('studio.150')}</span>
           </button>
 
-          {/* Help affordance (Kareem 2026-12-18): the in-preview «؟»
-              disappeared on PC (scaled/clipped frame), so the top
-              bar carries a permanent visible help button. */}
-          <button
-            type="button"
-            data-studio-help
-            onClick={() => { playClick(); window.dispatchEvent(new Event(INLINE_HELP_EVENT)); }}
-            className={topBtn}
-            title="طريقة التعديل: دوس على أي نص، ودوسة مطولة على أي صورة"
-            aria-label="طريقة التعديل"
-          >
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-black text-[13px] font-black text-white">؟</span>
-            <span>طريقة التعديل</span>
-          </button>
 
           <button
             type="button"
@@ -4942,6 +4935,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             <Rocket className="w-4 h-4" />
             <span>{t('studio.151')}</span>
           </button>
+          </div>
         </div>
       </header>
 
@@ -5045,9 +5039,16 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                data-studio-natural-preview: the index.css rules under
                that name pin the header 154px down for the old
                page-scroll layout.) */
-            <div data-studio-split-preview className="relative w-full shrink-0 self-stretch px-3 pb-3 pt-2.5">
-              <div className="relative w-full overflow-clip rounded-[24px] border-2 border-black bg-white shadow-[4px_4px_0_#000]">
-                <StorefrontPreview {...previewProps} idPrefix="studio" />
+            <div data-studio-split-preview className="relative flex min-h-0 w-full flex-1 self-stretch px-3 pb-3 pt-2.5">
+              {/* Containing-block trap sized to the split pane: the
+                  storefront scrolls in the inner box and its fixed
+                  bottom bar (e.g. Monolith lime CTA) pins to the
+                  card bottom instead of escaping over the editor
+                  below. See .preview-stage-trap in index.css. */}
+              <div data-preview-stage-trap="" className="preview-stage-trap relative min-h-0 w-full flex-1 overflow-hidden rounded-[24px] border-2 border-black bg-white shadow-[4px_4px_0_#000]">
+                <div className="h-full overflow-y-auto overscroll-contain" data-studio-split-scroll="">
+                  <StorefrontPreview {...previewProps} idPrefix="studio" />
+                </div>
               </div>
             </div>
           ) : viewportMode === 'mobile' ? (
@@ -5141,7 +5142,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               )}
               <div dir="ltr" className="mx-auto" style={{ width: Math.round(deviceWidth * previewScale), height: Math.round((effectiveFrameHeight + 28) * previewScale) }}>
                 <div
-                  className="border-2 border-black rounded-2xl bg-white overflow-hidden shadow-[4px_4px_0_#000]"
+                  data-preview-stage-trap=""
+                  className="border-2 border-black rounded-2xl bg-white overflow-hidden shadow-[4px_4px_0_#000] isolate [contain:layout_paint]"
                   style={{ width: deviceWidth, height: effectiveFrameHeight + 28, transform: `scale(${previewScale})`, transformOrigin: 'top left' }}
                 >
                   {/* Browser frame chrome (FIX14) */}
@@ -5180,7 +5182,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           this file) is a separate view and is untouched. No state was owned by the
           peek: cart/screen/category/expanded state is all parent-owned
           and still drives the one remaining Studio preview.) */}
-          <p className="mt-2 text-center text-[11px] font-bold opacity-60 max-lg:hidden">{t('studio.152')}</p>
+          {/* Bottom live-preview hint removed (2026-12-23): it sat
+              sliced at the stage's bottom edge; the ؟ help modal and
+              the preview itself already say this. */}
           </div>
           {/* Split-screen bottom chrome (<768, mobile mode): pinned to
               the preview pane's bottom edge, above the card. */}
@@ -5223,6 +5227,67 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         {/* Controls (right column ≥1024; accordion list on mobile —
             overflow-anchor none so expanding a panel never jumps). */}
         <div data-studio-controls className={`studio-panel-scroll order-3 w-full min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-[calc(16px+env(safe-area-inset-bottom))] pt-3 [overflow-anchor:none] lg:order-1 lg:h-full lg:flex-none lg:p-2.5 lg:[scrollbar-gutter:stable] ${sideHidden ? 'lg:hidden' : ''}`}>
+          {/* Mobile secondary strip (<1024): حفظ / ؟ / device toggle
+              re-homed here when the top bar went to 4 pills — same
+              handlers, same data hooks, one nowrap row. */}
+          <div data-studio-mobile-tools className="flex flex-nowrap items-center gap-2 overflow-hidden lg:hidden">
+            <button
+              type="button"
+              data-studio-mobile-save
+              onClick={() => saveStudioDraft(true)}
+              className={
+                saveFlash
+                  ? 'sketch-btn-sm flex h-9 shrink-0 items-center justify-center gap-1.5 border-emerald-500 bg-emerald-500 px-3 text-xs font-black whitespace-nowrap text-white'
+                  : `${topBtn} h-9 justify-center`
+              }
+              title={t('studio.089')}
+            >
+              {saveFlash ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
+              <span className="whitespace-nowrap">{saveFlash ? t('studio.090') : t('studio.091')}</span>
+            </button>
+            <button
+              type="button"
+              data-studio-mobile-help
+              onClick={() => { playClick(); window.dispatchEvent(new Event(INLINE_HELP_EVENT)); }}
+              className={`${topBtn} h-9 justify-center`}
+              title="طريقة التعديل"
+              aria-label="طريقة التعديل"
+            >
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-black text-[13px] font-black text-white">؟</span>
+              <span className="whitespace-nowrap">طريقة التعديل</span>
+            </button>
+            <div
+              data-studio-device-toggle
+              className="sketch-seg-frame ms-auto flex shrink-0 items-center overflow-hidden bg-white"
+              role="group"
+              aria-label={t('studio.083')}
+            >
+              {(
+                [
+                  { id: 'mobile', label: t('studio.084'), icon: <Smartphone className="w-4 h-4" /> },
+                  { id: 'desktop', label: t('studio.086'), icon: <Monitor className="w-4 h-4" /> },
+                ] as const
+              ).map((d) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  data-studio-device={d.id}
+                  aria-pressed={viewportMode === d.id}
+                  aria-label={d.label}
+                  onClick={() => {
+                    playClick();
+                    setViewportMode(d.id);
+                  }}
+                  className={`flex h-9 items-center px-3 text-xs font-black ${
+                    viewportMode === d.id ? 'bg-[#D9722B] text-white' : 'text-[#0F0F0F] hover:bg-zinc-100'
+                  }`}
+                  title={d.label}
+                >
+                  {d.icon}
+                </button>
+              ))}
+            </div>
+          </div>
           {specialNotice}
           <Panel
             title={t('studio.097')}
@@ -6186,6 +6251,17 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             dark={dark}
             onToggle={() => toggleStudioSection('images')}
           >
+            {/* أدوات الصور الذكية re-homed from the top bar (2026-12-23):
+                same VisionTools panel + apply handlers, opened from
+                the images accordion where image work already lives. */}
+            <Suspense fallback={null}>
+              <StudioAiSurface
+                config={storeConfig}
+                isSpecial={isSpecialTemplate(selectedTemplateId)}
+                onConfig={setStoreConfig}
+                variant="vision"
+              />
+            </Suspense>
             <div>
               <span className="block text-xs font-black mb-1">{t('studio.161')}</span>
               <ImageUpload
@@ -6320,38 +6396,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               ))}
             </div>
 
-            <div className={`rounded-2xl border-2 p-3 shadow-[3px_3px_0_#000] space-y-2 ${dark ? 'border-zinc-600 bg-zinc-900' : 'border-black bg-white'}`}>
-              <p className={`text-[11px] font-black ${railHeadCls}`}>إجراءات سريعة</p>
-              <button
-                type="button"
-                onClick={() => saveStudioDraft(true)}
-                className="w-full px-3 py-2 rounded-xl border-2 border-black/60 text-xs font-black flex items-center justify-center gap-1.5 hover:border-[#D9722B] hover:text-[#D9722B]"
-              >
-                {saveFlash ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
-                {saveFlash ? t('studio.090') : t('studio.091')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  playClick();
-                  setScreen('home');
-                  setLivePreview(true);
-                }}
-                className="w-full px-3 py-2 rounded-xl border-2 border-black/60 text-xs font-black flex items-center justify-center gap-1.5 hover:border-[#D9722B] hover:text-[#D9722B]"
-              >
-                <Eye className="w-4 h-4" />{t('studio.150')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  playClick();
-                  onBuyAndDeploy(storeConfig);
-                }}
-                className="w-full px-3 py-2 rounded-xl bg-[#D9722B] text-white text-xs font-black flex items-center justify-center gap-1.5 hover:bg-[#C25E1D]"
-              >
-                <Rocket className="w-4 h-4" />{t('studio.151')}
-              </button>
-            </div>
+            {/* إجراءات سريعة card removed (2026-12-23): it duplicated
+                حفظ/معاينة/امتلكه from the top bar's actions zone. */}
 
             {/* Tip box — same solid treatment as the other rail cards
             (Item B): solid 2px border + hard shadow + full-opacity text,

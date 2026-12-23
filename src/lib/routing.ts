@@ -17,6 +17,7 @@ export type ParsedRoute =
   | { kind: 'privacy' }
   | { kind: 'terms' }
   | { kind: 'track' }
+  | { kind: 'partner' }
   | { kind: 'admin' }
   | { kind: 'portal'; slug: string }
   | { kind: 'store'; slug: string }
@@ -93,6 +94,9 @@ export function parseRoute(
       case '/track':
       case 'track':
         return { kind: 'track' };
+      case '/partner':
+      case 'partner':
+        return { kind: 'partner' };
       case '/privacy':
       case 'privacy':
         return { kind: 'privacy' };
@@ -148,6 +152,8 @@ export function parseRoute(
         return { kind: 'studio' };
       case '/track':
         return { kind: 'track' };
+      case '/partner':
+        return { kind: 'partner' };
       case '/privacy':
         return { kind: 'privacy' };
       case '/terms':

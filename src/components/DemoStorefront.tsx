@@ -339,9 +339,16 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
              no toolbar offset, no phone/desktop frame, native
              responsive layout on desktop and mobile alike. The
              @container wrapper keeps container queries identical
-             to the preview frames. */
-          <div className="@container min-h-0 flex-1 overflow-y-auto" data-public-storefront="">
-            <TemplateLiveStorefront template={template} interactive motionEffects={BALANCED_MOTION_EFFECTS} storeLangHint={storeLang} onStoreLangChange={setStoreLang} copyOverrides={copyOverrides} />
+             to the preview frames. Containing-block trap
+             (demo/template-fallback only — the real tenant store
+             renders TenantLiveStore, never this): fixed bars pin
+             to the demo stage rect, which here coincides with the
+             viewport, so public demo geometry is unchanged while
+             preview-chrome stages stay contained. */
+          <div data-preview-stage-trap="" className="preview-stage-trap relative min-h-0 flex-1 overflow-hidden">
+            <div className="@container h-full overflow-y-auto" data-public-storefront="">
+              <TemplateLiveStorefront template={template} interactive motionEffects={BALANCED_MOTION_EFFECTS} storeLangHint={storeLang} onStoreLangChange={setStoreLang} copyOverrides={copyOverrides} />
+            </div>
           </div>
         ) : mode === 'desktop' ? (
           /* M1: desktop mode is ALWAYS a desktop layout — native

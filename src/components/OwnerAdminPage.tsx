@@ -1,5 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 const AdminAiSurface = React.lazy(() => import('./ai/AiSurfaces').then((m) => ({ default: m.AdminAiSurface })));
+
+// Module 3: partner-coupons panel — lazy, rendered under PricingModule
+// in the pricing section (existing promo CRUD lives in PricingModule).
+const AdminCouponsPanel = React.lazy(() =>
+  import('./admin/AdminCouponsPanel').then((m) => ({ default: m.AdminCouponsPanel })),
+);
 import '../platform.css';
 import {
   normalizeStoreSections,
@@ -1664,9 +1670,16 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
      />
    )}
    {adminSection === 'pricing' && (
-     <PricingModule
-       onToast={(message, ok) => (ok ? showSuccess(message) : showError(message))}
-     />
+     <>
+       <PricingModule
+         onToast={(message, ok) => (ok ? showSuccess(message) : showError(message))}
+       />
+       <React.Suspense fallback={null}>
+         <AdminCouponsPanel
+           onToast={(message, ok) => (ok ? showSuccess(message) : showError(message))}
+         />
+       </React.Suspense>
+     </>
    )}
    {adminSection === 'backups' && (
      <BackupsModule

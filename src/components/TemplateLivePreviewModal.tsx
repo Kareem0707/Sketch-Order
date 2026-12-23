@@ -409,8 +409,13 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
               data-mobile-native=""
               className="relative flex min-h-0 flex-1 flex-col"
             >
-              <div className="min-h-0 flex-1 overflow-y-auto">
-                <TemplateLiveStorefront template={template} fill interactive />
+              {/* Containing-block trap: fixed storefront bars pin to
+                  the modal stage (above the use-now row), not the
+                  viewport bottom. */}
+              <div data-preview-stage-trap="" className="preview-stage-trap relative min-h-0 flex-1 overflow-hidden">
+                <div className="h-full overflow-y-auto">
+                  <TemplateLiveStorefront template={template} fill interactive />
+                </div>
               </div>
               <div className="flex shrink-0 items-center justify-center border-t border-black/5 px-4 py-2.5">
                 <button

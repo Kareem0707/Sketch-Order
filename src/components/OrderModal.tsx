@@ -121,6 +121,46 @@ const GoogleGIcon = () => (
   </svg>
 );
 
+// Module 3: partner share links land on / or /templates with
+// ?promo=CODE. Capture it into sessionStorage (survives in-tab
+// navigation to checkout), autofill the promo field on open, and
+// auto-validate through the existing validatePromoCode path when the
+// buyer reaches step 3 (slug/email/plan settled by then). The stored
+// code is cleared once it applies successfully.
+const PROMO_LINK_STORAGE_KEY = 'sketch_promo_code';
+
+const normalizePromoLinkCode = (raw: string | null | undefined): string => {
+  const code = (raw ?? '').trim().toUpperCase().replace(/\s+/g, '');
+  return /^[A-Z0-9][A-Z0-9_-]{1,31}$/.test(code) ? code : '';
+};
+
+const capturePromoFromUrl = (): string => {
+  try {
+    const { pathname, search, hash } = window.location;
+    const path = pathname.replace(/\/+$/, '') || '/';
+    const onShareLanding =
+      path === '/' || path === '/templates' || /^#\/?templates\b/.test(hash);
+    if (onShareLanding) {
+      const fromUrl = normalizePromoLinkCode(
+        new URLSearchParams(search).get('promo'),
+      );
+      if (fromUrl) {
+        try {
+          sessionStorage.setItem(PROMO_LINK_STORAGE_KEY, fromUrl);
+        } catch {}
+        return fromUrl;
+      }
+    }
+    return normalizePromoLinkCode(sessionStorage.getItem(PROMO_LINK_STORAGE_KEY));
+  } catch {
+    return '';
+  }
+};
+
+// Runs when this lazy chunk first loads (first checkout open): if the
+// share-link param is still in the URL it is persisted immediately.
+capturePromoFromUrl();
+
 interface OrderModalProps {
  isOpen: boolean;
  onClose: () => void;
@@ -573,6 +613,9 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  const [promoError, setPromoError] = useState('');
  const [promoChecking, setPromoChecking] = useState(false);
  const promoSeqRef = useRef(0);
+ // Module 3: share-link code awaiting one auto-validation at step 3.
+ const pendingAutoPromoRef = useRef('');
+ const promoApplyRef = useRef<((code?: string) => Promise<void>) | null>(null);
  const receiptSeqRef = useRef(0);
  // Real slug availability (the old badge claimed "available" for every
  // slug with no check behind it). 'free' = no live store uses it;
@@ -620,7 +663,11 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    setReceiptError('');
    setReceiptCompressed(false);
    setTermsAccepted(false);
-   setPromoInput('');
+   // Module 3: autofill a partner share-link code (?promo=CODE,
+   // persisted in sessionStorage); validated at step 3 below.
+   const promoLinkCode = capturePromoFromUrl();
+   pendingAutoPromoRef.current = promoLinkCode;
+   setPromoInput(promoLinkCode);
    setAppliedPromo(null);
    setPromoError('');
    setPromoChecking(false);
@@ -748,6 +795,18 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    };
  }, [isOpen, cleanSubdomain]);
 
+ // Module 3: auto-validate the share-link code once, when the buyer
+ // reaches step 3 (promo field) with slug/email/plan settled. Runs
+ // through handleApplyPromo -> validatePromoCode, the existing path;
+ // on failure the code stays in the input with the usual error copy.
+ useEffect(() => {
+   if (!isOpen || currentStep !== 3) return;
+   const code = pendingAutoPromoRef.current;
+   if (!code || appliedPromo || promoChecking) return;
+   pendingAutoPromoRef.current = '';
+   void promoApplyRef.current?.(code);
+ }, [isOpen, currentStep, appliedPromo, promoChecking]);
+
  // Lock scrolling only while the modal is actually open. The component
  // stays mounted (it returns null when closed), so locking
  // unconditionally would lock the whole page from the moment it loads.
@@ -773,7 +832,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  const totalPriceDisplay = promoTotals
    ? formatCurrencyEGP(promoTotals.totalEgp)
    : currentPlan.priceDisplay;
- const handleApplyPromo = async () => {
+ const handleApplyPromo = async (codeOverride?: string) => {
    if (typeof currentPlan.price !== 'number') {
      setPromoError(t('promo.customPlan'));
      return;
@@ -786,7 +845,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    };
    setPromoChecking(true);
    setPromoError('');
-   const result = await validatePromoCode(promoInput, {
+   const result = await validatePromoCode(codeOverride ?? promoInput, {
      slug: snapshot.slug,
      email: snapshot.email,
    });
@@ -804,6 +863,12 @@ export const OrderModal: React.FC<OrderModalProps> = ({
        validatedEmail: snapshot.email,
        validatedPlan: snapshot.plan,
      });
+     // Module 3: share-link code consumed — don't autofill it again.
+     try {
+       if (sessionStorage.getItem(PROMO_LINK_STORAGE_KEY) === result.code) {
+         sessionStorage.removeItem(PROMO_LINK_STORAGE_KEY);
+       }
+     } catch {}
      playCashSound();
      return;
    }
@@ -828,6 +893,8 @@ export const OrderModal: React.FC<OrderModalProps> = ({
            ),
    );
  };
+
+ promoApplyRef.current = handleApplyPromo;
 
  // Slug is a structured field (M1) that auto-populates from the brand
  // name until edited by hand; cleanSubdomain is derived above (the

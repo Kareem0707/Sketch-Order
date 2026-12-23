@@ -278,7 +278,7 @@ export const STORE_EN: Record<string, string> = {
   'الدفع عند الاستلام مش متاح في المتجر ده — كمّل طلبك من السلة واختار طريقة الدفع المتاحة':
     'Cash on delivery is not available in this store — complete your order from the cart and pick an available payment method',
   'بالدفع المسبق (−5%)': 'by prepaying (−5%)',
-  'اشترك واحصل على خصم 10%': 'Subscribe and get 10% off',
+  'اشترك ليصلك أحدث المنتجات والعروض الحصرية': 'Subscribe for new arrivals & exclusive updates',
   'اشترك ليصلك جديد المتجر والخصومات': 'Subscribe for store news and discounts',
   'حذف': 'Remove',
   'عرض سريع —': 'Quick view —',
@@ -444,7 +444,7 @@ export const STORE_EN: Record<string, string> = {
   // Interactive demo chrome (templateCardComposition drawer/search/
   // newsletter/empty states) that bypassed st().
   'اشترك': 'Subscribe',
-  'البريد الإلكتروني للنشرة — خصم 10%': 'Newsletter email — 10% off',
+  'البريد الإلكتروني للنشرة — ليصلك الجديد أولاً بأول': 'Newsletter email — get the latest updates first',
   'البريد الإلكتروني للنشرة': 'Newsletter email',
   'لا توجد منتجات مطابقة': 'No matching products',
   'جرّب تصنيفاً آخر أو امسح البحث.': 'Try another category or clear the search.',

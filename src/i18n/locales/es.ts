@@ -1544,7 +1544,7 @@ export const es: LocaleDict = {
   "studio.072": "Añadir al carrito",
   "studio.073": "Ofertas de la tienda",
   "studio.074": "Comparación de antes y después",
-  "studio.075": "Suscríbete y obtén un 10 % de descuento",
+  "studio.075": "Suscríbete para recibir novedades y ofertas exclusivas",
   "studio.076": "Suscríbete a nuestro boletín para recibir todas las novedades y ofertas exclusivas.",
   "studio.077": "Tu correo electrónico",
   "studio.078": "Escribe el nombre del producto",

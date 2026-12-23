@@ -267,8 +267,15 @@ export const Realistic3DIPhoneFrame: React.FC<Realistic3DIPhoneFrameProps> = ({
                     </div>
                   </div>
                 )}
-                {/* Scrollable screen content. */}
-                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
+                {/* Scrollable screen content, inside a non-scrolling
+                    containing-block trap sized to the screen viewport:
+                    fixed storefront bars/docks pin to the screen
+                    bottom (above the home indicator), never escape
+                    to the host viewport (Studio caption / editor,
+                    preview-modal chrome). See .preview-stage-trap. */}
+                <div data-preview-stage-trap="" className="preview-stage-trap relative min-h-0 flex-1 overflow-hidden">
+                  <div className="h-full overflow-y-auto overscroll-contain">{children}</div>
+                </div>
                 {/* Home-indicator safe-area. */}
                 <div className="flex h-[20px] shrink-0 items-center justify-center">
                   <div aria-hidden="true" className={homePillClass} />

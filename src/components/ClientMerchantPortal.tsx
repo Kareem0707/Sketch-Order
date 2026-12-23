@@ -73,6 +73,13 @@ import {
   ssoPassThroughPending,
   type PortalSsoStatus,
 } from './merchant/portalSso';
+import {
+  buildPortalUrl,
+  portalSlugFromPath,
+  portalTabFromUrl,
+  PORTAL_TAB_PARAM,
+  type PortalTab,
+} from './merchant/portalTabUrl';
 import type { Session } from '@supabase/supabase-js';
 import {
  addDomainToVercel,
@@ -254,6 +261,13 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // identity/state must never overwrite a newer gate resolution.
  const gateRunRef = useRef(0);
  const chosenSlugRef = useRef<string | null>(null);
+ // Module 1 (tab snap-back): mirrors for callbacks/effects that must
+ // know the CURRENT gate/store list without re-subscribing (popstate
+ // reconcile, same-store re-open guard in openStore).
+ const gateRef = useRef(gate);
+ gateRef.current = gate;
+ const myStoresRef = useRef<TenantStoreAccount[]>([]);
+ myStoresRef.current = myStores;
  // An authenticated orders read that fails must NOT look like "no
  // orders" — the error is surfaced in the Orders tab instead.
  const [ordersError, setOrdersError] = useState<string | null>(null);
@@ -498,8 +512,41 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    // eslint-disable-next-line react-hooks/exhaustive-deps
  }, [ssoPending, profileEmail]);
 
- // Tabs inside merchant portal (Analytics is Pro/Custom only — see plan gating below)
- const [activeTab, setActiveTab] = useState<'overview' | 'orders' | 'products' | 'categories' | 'customers' | 'analytics' | 'referrals' | 'settings'>('overview');
+ // Tabs inside merchant portal (Analytics is Pro/Custom only — see plan gating below).
+ // Module 1: the tab is merchant navigation state, NOT per-store
+ // transient state. It is seeded once from ?tab= on mount and after
+ // that changes ONLY on an explicit tab click / popstate — never on
+ // a data refresh, poll, auth-token refresh, or store reconcile
+ // (the old transientReset forced 'overview' on every gate re-run,
+ // which the 20s lifecycle poll -> hydrate -> google-change event
+ // triggered constantly: the tab snap-back bug).
+ const [activeTab, setActiveTab] = useState<PortalTab>(() =>
+   portalTabFromUrl(window.location.search, window.location.hash) ?? 'overview',
+ );
+ const activeTabRef = useRef(activeTab);
+ activeTabRef.current = activeTab;
+ // Canonical /portal/<slug>?tab=<tab> via replaceState ONLY: no
+ // history entry, no hashchange/popstate, so App's router never
+ // remounts the portal for a tab click or a slug correction, and
+ // the write is a no-op when the URL already matches (an unowned
+ // slug like /portal/kaira is corrected to the owned store exactly
+ // once, then every later reconcile sees a matching URL).
+ const syncPortalUrl = (slug: string | null, tab: PortalTab) => {
+   if (!slug) return;
+   try {
+     const { pathname, search, hash } = window.location;
+     // Never strip an in-flight Supabase auth hash before the
+     // session bootstrap consumes it; the next reconcile syncs.
+     if (hash.includes('access_token') || hash.includes('error=')) return;
+     if (pathname !== '/' && !pathname.toLowerCase().startsWith('/portal')) return;
+     const target = buildPortalUrl(slug, tab, search);
+     if (pathname + search !== target) {
+       window.history.replaceState(null, '', target);
+     }
+   } catch {
+     // URL sync is cosmetic; the portal state is already correct.
+   }
+ };
  // Plan PREVIEW (never changes the real plan; ?plan=
  // deep-links a preview for demos/support) + OS local state.
  const [previewPlan, setPreviewPlan] = useState<MerchantPlanId | null>(() => {
@@ -762,6 +809,26 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // not even with the subdomain — gets in, and no store data is loaded
  // before the check passes.
  const openStore = (store: TenantStoreAccount, asAdmin = false) => {
+ // Module 1: re-opening the store ALREADY on screen is a reconcile,
+ // not a navigation. runGate re-runs on every identity/session/
+ // profile-object change (20s poll hydrate dispatch, token refresh,
+ // storage events); it must never wipe orders/drafts, close the
+ // drawer, or reset the active tab. Only correct the URL slug once
+ // (e.g. /portal/kaira -> the owned /portal/nbt?tab=<current>).
+ if (
+   gateRef.current === 'open' &&
+   activeSubdomainRef.current === store.subdomain
+ ) {
+   setIsAdminEntry(
+     asAdmin &&
+       !(
+         gateEmail &&
+         (store.ownerEmail || '').trim().toLowerCase() === gateEmail
+       ),
+   );
+   syncPortalUrl(store.subdomain, activeTabRef.current);
+   return;
+ }
  transientResetRef.current();
  activeSubdomainRef.current = store.subdomain;
  setActiveSubdomain(store.subdomain);
@@ -785,6 +852,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  setSettingsDraft(store.storeConfig.merchantSettings ?? {});
  setPaymentsDraft(resolvePaymentSettings(store.storeConfig));
  setPortalNavOpen(false);
+ // First open / explicit store switch: canonical slug in the URL,
+ // active tab KEPT (switching stores never resets the section).
+ syncPortalUrl(store.subdomain, activeTabRef.current);
  void loadOrders(store.subdomain);
  };
 
@@ -817,7 +887,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // never open the gate when Supabase is configured.
  const googleEmail = gateEmail;
  const storedCandidate = localStorage.getItem('sketch_logged_merchant') || '';
- const candidateSub = (chosenSlugRef.current || initialSubdomain || storedCandidate)
+ // Module 1: the store already open wins over the (possibly stale)
+ // initialSubdomain prop — App still holds 'kaira' after the portal
+ // replaceState-corrected the URL to the owned slug, and preferring
+ // the prop made every reconcile miss the candidate, fall back to
+ // the owner list, and re-open (resetting the tab). An explicit
+ // external slug change is handled by the prop-change/popstate
+ // reconcile below, which sets chosenSlugRef before opening.
+ const candidateSub = (chosenSlugRef.current || activeSubdomainRef.current || initialSubdomain || storedCandidate)
  .trim()
  .toLowerCase();
  let candidate = candidateSub
@@ -941,8 +1018,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  Object.values(allStores).find((s) => s.subdomain.toLowerCase() === wanted);
  if (!store) return;
  chosenSlugRef.current = store.subdomain;
- const targetHash = `#/portal/${encodeURIComponent(store.subdomain)}`;
- if (window.location.hash !== targetHash) window.location.hash = targetHash;
+ // Module 1: no location.hash assignment — that fired App's
+ // hashchange canonicalizer/router on every store switch. openStore
+ // replaceState-syncs /portal/<slug>?tab=<current> on success only,
+ // so a denied switch never rewrites the URL either.
  const ownerEmail = (store.ownerEmail || '').trim().toLowerCase();
  const googleEmail = gateEmail;
  if (ownerEmail && googleEmail && ownerEmail === googleEmail) {
@@ -958,6 +1037,62 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  setGate('denied');
  setGateNote(t('portal.010'));
  };
+
+ // Module 1: external slug reconcile. While the portal is open the
+ // URL slug can still change WITHOUT a remount: App pushState from
+ // مواقعي/navbar (initialSubdomain prop change, no popstate), or
+ // browser back/forward (popstate; the prop may not change at all
+ // when App's stale slug equals the history slug). An owned slug
+ // switches stores KEEPING the active tab; an unowned/unknown slug
+ // replaceState-corrects back to the owned store exactly once.
+ // Our own syncPortalUrl replaceState fires neither signal and
+ // never changes the prop, so this cannot loop.
+ const reconcileExternalSlug = (slug: string, tabOverride?: PortalTab) => {
+   const openSlug = activeSubdomainRef.current;
+   if (gateRef.current !== 'open' || !openSlug) return;
+   const tab = tabOverride ?? activeTabRef.current;
+   const wanted = slug.trim().toLowerCase();
+   if (!wanted || wanted === openSlug) {
+     syncPortalUrl(openSlug, tab);
+     return;
+   }
+   const store =
+     myStoresRef.current.find((st) => st.subdomain.toLowerCase() === wanted) ??
+     Object.values(allStoresRef.current).find(
+       (st) => st.subdomain.toLowerCase() === wanted,
+     );
+   const ownerEmail = (store?.ownerEmail || '').trim().toLowerCase();
+   if (store && ((gateEmail && ownerEmail === gateEmail) || cookieIsAdminRef.current)) {
+     chosenSlugRef.current = store.subdomain;
+     openStore(store, cookieIsAdminRef.current && ownerEmail !== gateEmail);
+     syncPortalUrl(store.subdomain, tab);
+     return;
+   }
+   // Unowned/unknown: stay on the owned store, fix the URL once.
+   syncPortalUrl(openSlug, tab);
+ };
+ const reconcileExternalSlugRef = useRef(reconcileExternalSlug);
+ reconcileExternalSlugRef.current = reconcileExternalSlug;
+ const prevInitialSubdomainRef = useRef(initialSubdomain);
+ useEffect(() => {
+   if (prevInitialSubdomainRef.current === initialSubdomain) return;
+   prevInitialSubdomainRef.current = initialSubdomain;
+   reconcileExternalSlugRef.current(initialSubdomain ?? '');
+ }, [initialSubdomain]);
+ useEffect(() => {
+   const onPopState = () => {
+     const { pathname, search, hash } = window.location;
+     if (!pathname.toLowerCase().startsWith('/portal')) return;
+     const tab = portalTabFromUrl(search, hash);
+     if (tab) setActiveTab(tab);
+     reconcileExternalSlugRef.current(
+       portalSlugFromPath(pathname),
+       tab ?? undefined,
+     );
+   };
+   window.addEventListener('popstate', onPopState);
+   return () => window.removeEventListener('popstate', onPopState);
+ }, []);
 
  // Load the stores on mount, and again after an account switch
  // resets storesReady (the new account's cloud stores only).
@@ -985,7 +1120,20 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  // Keep the Google profile in sync when sign-in/out happens elsewhere.
  useEffect(() => {
- const refresh = () => setGoogleProfile(getStoredGoogleProfile());
+ // Identity-stable: getStoredGoogleProfile() parses a NEW object on
+ // every call, and this fires on every hydrate/poll dispatch — a
+ // fresh object re-ran the gate effect (and, pre-Module-1, reset
+ // the tab) even though the signed-in account never changed.
+ const refresh = () =>
+   setGoogleProfile((prev) => {
+     const next = getStoredGoogleProfile();
+     if (!prev || !next) return next;
+     return prev.email === next.email &&
+       prev.name === next.name &&
+       prev.picture === next.picture
+       ? prev
+       : next;
+   });
  window.addEventListener('storage', refresh);
  window.addEventListener(CLIENT_GOOGLE_CHANGE_EVENT, refresh);
  return () => {
@@ -1044,7 +1192,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  if (switchingAccount) return;
  playClick();
  setSwitchingAccount(true);
- const returnHash = activeSubdomain ? `#/portal/${activeSubdomain}` : '#/portal';
+ const returnHash = activeSubdomain
+   ? `#/portal/${activeSubdomain}?tab=${PORTAL_TAB_PARAM[activeTabRef.current]}`
+   : '#/portal';
  void switchGoogleAccount({ returnHash }).then((result) => {
  if (result.ok) return; // navigating to Google's chooser
  setSwitchingAccount(false);
@@ -1483,7 +1633,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  setReferralCopied(false);
  setIsPlanUpgradeOpen(false);
  setPreviewPlan(null);
- setActiveTab('overview');
+ // Module 1: activeTab deliberately NOT reset here. This reset runs
+ // on store open/close, sign-out and account switch; the section
+ // the merchant is looking at survives all of them (only an explicit
+ // tab click / ?tab= deep link / popstate changes it).
  setPromoDraft({ code: '', discountPct: '10' });
  setExpenseDraft({ label: '', amount: '' });
  setDrawerOrderId(null);
@@ -1742,6 +1895,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    const plan = gatedPlanOf(effectiveIsAdminEntry ? previewPlan : null, merchantPlanOf(currentStore.planTier ?? currentStore.storeConfig.planTier));
    if (productQuota(plan, currentStore.storeConfig.products.length).atLimit) {
      setActiveTab('products');
+     syncPortalUrl(activeSubdomainRef.current, 'products');
      return;
    }
  }
@@ -2829,6 +2983,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    playClick();
    setActiveTab(tab);
    setPortalNavOpen(false);
+   // ?tab= follows the click via replaceState (no history spam, no
+   // router remount); a reload/deep link reopens this exact section.
+   syncPortalUrl(activeSubdomainRef.current, tab);
  };
  const portalNavItem = (
    tab: typeof activeTab,
