@@ -467,7 +467,7 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
 
       {/* ---------- masthead ---------- */}
       <header className="sticky top-0 z-30 w-full border-b" style={{ backgroundColor: 'rgba(247,243,235,0.96)', borderColor: 'rgba(28,26,23,0.25)' }}>
-        <div className="mx-auto w-full max-w-5xl px-3 pt-3 @[40rem]:px-4">
+        <div className="mx-auto w-full max-w-[1380px] px-4 pt-3 @[40rem]:px-8">
           <div className="flex items-center justify-between gap-2 text-[11px] font-bold" style={{ color: '#6B645A' }}>
             <span className="tabular-nums">{todayAr}</span>
             <span className="hidden @[40rem]:inline">{NASAQ_CONFIG.issueLabel}</span>
@@ -524,7 +524,7 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl px-3 pb-28 pt-5 @[40rem]:px-4">
+      <main className="mx-auto w-full max-w-[1380px] px-4 pb-28 pt-5 @[40rem]:px-8">
         {/* ---------- cover story ---------- */}
         <section aria-label="قصة الغلاف">
           <p className="flex items-center gap-2 text-xs font-black tracking-widest" style={{ color: '#9B1B1B' }}>
@@ -546,7 +546,7 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
               />
             </button>
             <div className="flex flex-col">
-              <h1 className="text-3xl font-black leading-snug @[40rem]:text-4xl">
+              <h1 className="text-[32px] font-black leading-[1.18] @[40rem]:text-[clamp(3rem,5cqw,4.75rem)]">
                 معطف الشتاء الذي يليق بغلافٍ كامل
               </h1>
               <p className="mt-2 text-sm font-bold leading-relaxed" style={{ color: '#6B645A' }}>
@@ -655,7 +655,7 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
                 <button
                   type="button"
                   onClick={() => openDrawer('bundle')}
-                  className="mt-4 w-full rounded-full py-3.5 text-sm font-black text-white shadow-lg transition-transform active:scale-95"
+                  className="mt-4 w-full rounded-full min-h-[46px] @[40rem]:min-h-[52px] py-3 text-[15px] font-black text-white shadow-lg transition-transform active:scale-95"
                   style={{ backgroundColor: accent, color: onAccText }}
                 >
                   اطلب الإطلالة الكاملة — <CountUp value={bundle.total} format={formatPrice} />
@@ -927,7 +927,7 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
               /* ---------- checkout form ---------- */
               <div>
                 <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-black">إتمام الطلب</h2>
+                  <h2 className="text-[22px] font-black @[40rem]:text-[28px]">إتمام الطلب</h2>
                   <button
                     type="button"
                     onClick={closeDrawer}
@@ -1150,7 +1150,7 @@ export const NasaqBroadsheet: React.FC<NasaqBroadsheetProps> = (props) => {
                   <button
                     type="submit"
                     disabled={submitting || drawerOrder.lines.length === 0 || !codTurnstileReady}
-                    className="w-full rounded-full py-3.5 text-sm font-black text-white shadow-lg transition-transform active:scale-95 disabled:opacity-50"
+                    className="w-full rounded-full min-h-[46px] @[40rem]:min-h-[52px] py-3 text-[15px] font-black text-white shadow-lg transition-transform active:scale-95 disabled:opacity-50"
                     style={{ backgroundColor: accent, color: onAccText }}
                   >
                     {submitting

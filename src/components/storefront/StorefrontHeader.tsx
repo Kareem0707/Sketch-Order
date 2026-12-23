@@ -247,7 +247,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
         <span className="min-w-0 flex-1">
           <span
             data-store-name=""
-            className={`block truncate font-black leading-tight ${size === 'mobile' ? 'min-w-0 max-w-[140px] text-[15px]' : 'max-w-[220px] text-xl'}`}
+            className={`block truncate font-black leading-tight ${size === 'mobile' ? 'min-w-0 max-w-[140px] text-[15px]' : 'max-w-[240px] text-[22px]'}`}
             style={{ color: barText }}
           >
             <bdi>{storeName}</bdi>
@@ -277,7 +277,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
                 else onCategory?.(it.label);
               }}
               aria-current={active ? 'page' : undefined}
-              className="relative shrink-0 whitespace-nowrap text-sm font-semibold"
+              className="relative shrink-0 whitespace-nowrap text-[15px] font-semibold"
               style={{ color: active ? accent : barText, opacity: active ? 1 : 0.8 }}
             >
               {it.label}
@@ -301,7 +301,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
           buzz();
           onSearch?.();
         }}
-        className={`flex h-10 w-full items-center gap-2 rounded-full border px-3.5 text-xs font-bold ${preset === 'command-search-header' ? 'max-w-[520px] h-11 text-[13px] shadow-[0_8px_24px_-12px_rgba(0,0,0,0.35)]' : 'max-w-[240px]'}`}
+        className={`flex h-11 w-full items-center gap-2 rounded-full border px-3.5 text-[13px] font-bold ${preset === 'command-search-header' ? 'max-w-[520px] h-11 text-[13px] shadow-[0_8px_24px_-12px_rgba(0,0,0,0.35)]' : 'max-w-[240px]'}`}
         style={{
           borderColor: isDarkPreset ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.15)',
           color: barText,
@@ -342,7 +342,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
       aria-label={t('studio.027')}
       data-header-cart={size}
       className={`relative flex shrink-0 items-center justify-center gap-1.5 rounded-full font-black ${
-        size === 'mobile' ? 'h-8 w-8 text-[12px]' : 'h-10 px-4 text-[13px]'
+        size === 'mobile' ? 'h-8 w-8 text-[12px]' : 'h-11 px-4 text-sm'
       }`}
       style={{ backgroundColor: accent, color: onAccent, boxShadow: '0 4px 14px rgba(0,0,0,0.18)' }}
     >
@@ -445,7 +445,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
       case 'apple-liquid-glass':
         return (
           <div className={`${desktopShow} ${stickyCls} h-[68px] items-center ${bandPad}`}>
-            <div className="mx-auto flex h-14 w-full max-w-[1216px] items-center gap-6 rounded-full border border-white/50 px-5 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.65)]" style={glassStyle}>
+            <div className="mx-auto flex h-14 w-full max-w-[1316px] items-center gap-6 rounded-full border border-white/50 px-5 shadow-[0_18px_40px_-18px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.65)]" style={glassStyle}>
               <div className="flex shrink-0 items-center">{brand('desktop')}</div>
               <div className="flex min-w-0 flex-1 items-center justify-center">{navLinks()}</div>
               <div className="flex shrink-0 items-center gap-2">{searchTrigger('desktop')}{cartPill('desktop')}{waBtn}</div>
@@ -454,7 +454,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
         );
       case 'split-dynamic-island':
         return (
-          <div className={`${desktopShow} ${stickyCls} h-[68px] items-center gap-3 ${bandPad}`}>
+          <div className={`${desktopShow} ${stickyCls} mx-auto h-[68px] w-full max-w-[1380px] items-center gap-3 ${bandPad}`}>
             <div className="flex h-12 shrink-0 items-center gap-2 rounded-full border border-black/10 px-4 shadow-[0_14px_30px_-16px_rgba(0,0,0,0.4)]" style={glassStyle}>{menuBtn}{brand('desktop')}</div>
             <div className="mx-auto flex h-12 items-center rounded-full border border-black/10 px-6 shadow-[0_14px_30px_-16px_rgba(0,0,0,0.4)]" style={glassStyle}>{navLinks()}</div>
             <div className="flex h-12 shrink-0 items-center gap-2 rounded-full border border-black/10 px-3 shadow-[0_14px_30px_-16px_rgba(0,0,0,0.4)]" style={glassStyle}>{searchTrigger('desktop')}{cartPill('desktop')}{waBtn}</div>
@@ -463,7 +463,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
       case 'frosted-edge-glass':
         return (
           <div className={`${desktopShow} ${stickyCls} h-[68px] items-center border-b border-white/40 shadow-[0_10px_30px_-18px_rgba(0,0,0,0.35)]`} style={glassStyle}>
-            <div className={`mx-auto flex w-full max-w-[1280px] items-center gap-6 ${bandPad}`}>
+            <div className={`mx-auto flex w-full max-w-[1380px] items-center gap-6 ${bandPad}`}>
               <div className="flex shrink-0 items-center">{brand('desktop')}</div>
               <div className="flex min-w-0 flex-1 items-center justify-center">{navLinks()}</div>
               <div className="flex shrink-0 items-center gap-2">{searchTrigger('desktop')}{cartPill('desktop')}{waBtn}</div>
@@ -473,7 +473,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
       case 'obsidian-floating-bar':
         return (
           <div className={`${desktopShow} ${stickyCls} h-[68px] items-center ${bandPad}`}>
-            <div className="mx-auto flex h-14 w-full max-w-[1216px] items-center gap-6 rounded-[20px] border border-white/10 px-5 shadow-[0_22px_44px_-18px_rgba(0,0,0,0.65)]" style={obsidianStyle}>
+            <div className="mx-auto flex h-14 w-full max-w-[1316px] items-center gap-6 rounded-[20px] border border-white/10 px-5 shadow-[0_22px_44px_-18px_rgba(0,0,0,0.65)]" style={obsidianStyle}>
               <div className="flex shrink-0 items-center">{brand('desktop')}</div>
               <div className="flex min-w-0 flex-1 items-center justify-center">{navLinks()}</div>
               <div className="flex shrink-0 items-center gap-2">{searchTrigger('desktop')}{cartPill('desktop')}{waBtn}</div>
@@ -483,7 +483,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
       case 'luxury-centered-editorial':
         return (
           <div className={`${desktopShow} ${stickyCls} h-[68px] items-center border-y border-double`} style={{ ...barStyle, borderColor: hexA(textColor, 0.35), borderTopWidth: 3, borderBottomWidth: 3 }}>
-            <div className={`mx-auto grid w-full max-w-[1280px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-6 ${bandPad}`}>
+            <div className={`mx-auto grid w-full max-w-[1380px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-6 ${bandPad}`}>
               <div className="flex min-w-0 items-center justify-start tracking-[0.14em] uppercase">{navLinks(4)}</div>
               <div className="flex shrink-0 items-center justify-center tracking-[0.22em] uppercase">{brand('desktop')}</div>
               <div className="flex shrink-0 items-center justify-end gap-2">{searchTrigger('desktop')}{cartPill('desktop')}{waBtn}</div>
@@ -493,7 +493,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
       case 'announcement-ticker-glass':
         return (
           <div className={`${desktopShow} ${stickyCls} h-[68px] items-center border-b border-white/40`} style={glassStyle}>
-            <div className={`mx-auto flex w-full max-w-[1280px] items-center gap-6 ${bandPad}`}>
+            <div className={`mx-auto flex w-full max-w-[1380px] items-center gap-6 ${bandPad}`}>
               <div className="flex shrink-0 items-center">{brand('desktop')}</div>
               <div className="flex min-w-0 flex-1 items-center justify-center">{navLinks()}</div>
               <div className="flex shrink-0 items-center gap-2">{searchTrigger('desktop')}{cartPill('desktop')}{waBtn}</div>
@@ -503,7 +503,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
       case 'command-search-header':
         return (
           <div className={`${desktopShow} ${stickyCls} h-[68px] items-center border-b`} style={{ ...barStyle, borderColor: 'rgba(0,0,0,0.08)' }}>
-            <div className={`mx-auto flex w-full max-w-[1280px] items-center gap-5 ${bandPad}`}>
+            <div className={`mx-auto flex w-full max-w-[1380px] items-center gap-5 ${bandPad}`}>
               <div className="flex shrink-0 items-center">{brand('desktop')}</div>
               <div className="flex min-w-0 flex-1 items-center justify-center">{searchTrigger('desktop')}</div>
               <div className="flex shrink-0 items-center gap-4">{navLinks(2)}{cartPill('desktop')}{waBtn}</div>
@@ -513,19 +513,19 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
       case 'broadsheet-ink-masthead':
         return (
           <div className={`${desktopShow} ${stickyCls} h-[68px] flex-col justify-center gap-1 border-b-[3px] border-t-[6px] border-double`} style={{ ...barStyle, borderColor: textColor }}>
-            <div className={`mx-auto grid w-full max-w-[1280px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-6 ${bandPad}`}>
+            <div className={`mx-auto grid w-full max-w-[1380px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-6 ${bandPad}`}>
               <div className="flex min-w-0 overflow-hidden items-center justify-start text-[11px] font-bold tracking-[0.18em] uppercase opacity-80">{_tagline ? <span className="truncate">{_tagline}</span> : navLinks(2)}</div>
               <div className="flex shrink-0 items-center justify-center" style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>{brand('desktop')}</div>
               <div className="flex shrink-0 items-center justify-end gap-2">{searchTrigger('desktop')}{cartPill('desktop')}{waBtn}</div>
             </div>
-            <div className={`mx-auto flex w-full max-w-[1280px] items-center justify-center border-t ${bandPad}`} style={{ borderColor: hexA(textColor, 0.3) }}>{navLinks(4)}</div>
+            <div className={`mx-auto flex w-full max-w-[1380px] items-center justify-center border-t ${bandPad}`} style={{ borderColor: hexA(textColor, 0.3) }}>{navLinks(4)}</div>
           </div>
         );
       case 'transparent-overlay-hero':
         return (
           <div className={`${desktopShow} ${stickyCls} h-[68px] items-center transition-all duration-300 ${scrolled ? 'border-b border-white/40 shadow-[0_14px_34px_-20px_rgba(0,0,0,0.45)]' : ''}`}
             style={scrolled ? glassStyle : { backgroundColor: 'transparent', color: textColor }} data-header-scrolled={scrolled || undefined}>
-            <div className={`mx-auto flex w-full max-w-[1280px] items-center gap-6 ${bandPad}`}>
+            <div className={`mx-auto flex w-full max-w-[1380px] items-center gap-6 ${bandPad}`}>
               <div className="flex shrink-0 items-center">{brand('desktop')}</div>
               <div className="flex min-w-0 flex-1 items-center justify-center">{navLinks()}</div>
               <div className="flex shrink-0 items-center gap-2">{searchTrigger('desktop')}{cartPill('desktop')}{waBtn}</div>
@@ -534,7 +534,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
         );
       case 'minimal-corner-docks':
         return (
-          <div className={`${desktopShow} ${stickyCls} h-[68px] items-center justify-between ${bandPad}`} style={{ color: textColor }}>
+          <div className={`${desktopShow} ${stickyCls} mx-auto h-[68px] w-full max-w-[1380px] items-center justify-between ${bandPad}`} style={{ color: textColor }}>
             <div className="flex h-12 shrink-0 items-center gap-2 rounded-2xl border border-black/10 px-4 shadow-[0_14px_30px_-18px_rgba(0,0,0,0.4)]" style={glassStyle}>{menuBtn}{brand('desktop')}</div>
             <div className="flex min-w-0 items-center justify-center">{navLinks()}</div>
             <div className="flex h-12 shrink-0 items-center gap-2 rounded-2xl border border-black/10 px-3 shadow-[0_14px_30px_-18px_rgba(0,0,0,0.4)]" style={glassStyle}>{searchTrigger('desktop')}{cartPill('desktop')}{waBtn}</div>
@@ -659,7 +659,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
       {!isStyle && (preset === 'minimal-glass' ? (
         <div className={`${desktopShow} ${stickyCls} h-[68px] items-center ${bandPad}`}>
           <div
-            className="mx-auto flex h-14 w-full max-w-[1216px] items-center gap-6 rounded-full border px-5 shadow-[0_12px_32px_-16px_rgba(0,0,0,0.35)]"
+            className="mx-auto flex h-14 w-full max-w-[1316px] items-center gap-6 rounded-full border px-5 shadow-[0_12px_32px_-16px_rgba(0,0,0,0.35)]"
             style={{ ...barStyle, borderColor: 'rgba(0,0,0,0.10)' }}
           >
             <div className="flex shrink-0 items-center">{brand('desktop')}</div>
@@ -687,7 +687,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
           className={`${desktopShow} ${stickyCls} h-[68px] items-center border-b`}
           style={{ ...barStyle, borderColor: isDarkPreset ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)' }}
         >
-          <div className={`mx-auto grid w-full max-w-[1280px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-6 ${bandPad}`}>
+          <div className={`mx-auto grid w-full max-w-[1380px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-6 ${bandPad}`}>
             <div className="flex min-w-0 items-center justify-start">{navLinks(4)}</div>
             <div className="flex shrink-0 items-center justify-center">{brand('desktop')}</div>
             <div className="flex shrink-0 items-center justify-end gap-2">
@@ -713,7 +713,7 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
           className={`${desktopShow} ${stickyCls} h-[68px] items-center border-b`}
           style={{ ...barStyle, borderColor: 'rgba(0,0,0,0.08)' }}
         >
-          <div className={`mx-auto flex w-full max-w-[1280px] items-center gap-6 ${bandPad}`}>
+          <div className={`mx-auto flex w-full max-w-[1380px] items-center gap-6 ${bandPad}`}>
             <div className="flex shrink-0 items-center">{brand('desktop')}</div>
             <div className="flex min-w-0 flex-1 items-center justify-center">{navLinks()}</div>
             <div className="flex shrink-0 items-center gap-2">

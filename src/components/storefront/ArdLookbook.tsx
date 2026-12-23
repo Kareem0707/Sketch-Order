@@ -191,7 +191,7 @@ const ARD_CSS = `
 .ard-sheet{position:absolute;inset:0;display:flex;flex-direction:column;padding:20px 22px 18px;background:${CHALK};overflow-y:auto}
 .ard-folio{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10.5px;font-weight:700;color:${MUTED};letter-spacing:.04em;border-bottom:1px solid rgba(25,34,43,.12);padding-bottom:10px}
 .ard-folio b{color:${OLIVE}}
-.ard-title{font-size:26px;font-weight:900;line-height:1.25;margin:14px 0 6px}
+.ard-title{font-size:clamp(28px,2.8vw,38px);font-weight:900;line-height:1.25;margin:14px 0 6px}
 .ard-material{font-size:12.5px;font-weight:700;color:${MUTED};line-height:1.7}
 .ard-price-row{display:flex;align-items:baseline;gap:10px;margin-top:10px}
 .ard-price{font-size:24px;font-weight:900;color:${TERRA}}

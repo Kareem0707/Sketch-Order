@@ -12,7 +12,7 @@ import {
   isChunkLoadError,
   reloadOnceForChunkError,
 } from '../lib/chunkReload';
-import { reportClientError } from '../lib/telemetry';
+import { reportClientError, scrubTelemetryText } from '../lib/telemetry';
 
 interface AppErrorBoundaryState {
   error: Error | null;
@@ -29,16 +29,22 @@ export class AppErrorBoundary extends React.Component<
     return { error, reloading: false };
   }
 
-  componentDidCatch(error: Error): void {
+  componentDidCatch(error: Error, info?: React.ErrorInfo): void {
     // TEL-1: scrubbed telemetry (name/message/stack scrubbed of
-    // PII, coarse route kind only) + console signal.
-    reportClientError(isChunkLoadError(error) ? 'chunk' : 'render', error);
+    // PII, coarse route kind only) + console signal. The console
+    // line is scrubbed too — raw messages can carry emails/phones/
+    // tokens from form state, and screenshots of the console get
+    // shared. Chunk-load and runtime crashes are reported (and
+    // worded below) as the different failures they are.
+    const chunk = isChunkLoadError(error);
+    reportClientError(chunk ? 'chunk' : 'render', error, info?.componentStack);
     console.error(
       '[AppErrorBoundary]',
-      error.name,
-      error.message.slice(0, 200),
+      chunk ? 'chunk-load' : 'runtime',
+      scrubTelemetryText(error.name).slice(0, 60),
+      scrubTelemetryText(error.message).slice(0, 200),
     );
-    if (isChunkLoadError(error) && reloadOnceForChunkError()) {
+    if (chunk && reloadOnceForChunkError()) {
       this.setState({ reloading: true });
     }
   }
@@ -62,7 +68,9 @@ export class AppErrorBoundary extends React.Component<
             <>
               <p className="text-3xl font-black leading-snug">حصلت مشكلة في تحميل الصفحة</p>
               <p className="font-bold text-zinc-600 dark:text-zinc-300 leading-relaxed">
-                ممكن تكون نسخة جديدة نزلت وانت فاتح الصفحة. حدّث الصفحة وهيشتغل كل حاجة زي ما كانت — بياناتك المحفوظة مش هتضيع.
+                {isChunkLoadError(error)
+                  ? 'ممكن تكون نسخة جديدة نزلت وانت فاتح الصفحة. حدّث الصفحة وهيشتغل كل حاجة زي ما كانت — بياناتك المحفوظة مش هتضيع.'
+                  : 'حصل خطأ غير متوقع ووقفنا الصفحة قبل ما أي حاجة تبوظ. حدّث الصفحة وحاول تاني — بياناتك المحفوظة مش هتضيع، ولو المشكلة اتكررت كلمنا.'}
               </p>
               <button
                 type="button"

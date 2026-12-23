@@ -136,19 +136,41 @@ export const StorefrontFirstFold: React.FC<StorefrontFirstFoldProps> = (props) =
   const [containerMobile, setContainerMobile] = useState(
     () => typeof window === 'undefined' || window.innerWidth < 768,
   );
+  // True only after a real container measure <768 (never the
+  // initial viewport guess — a desktop miniature on a phone must
+  // not flash the mobile tree before its 1280 measure lands).
+  const [measuredNarrow, setMeasuredNarrow] = useState(false);
+  const isCover = !!heroProps.isCover;
   useEffect(() => {
-    if (layout !== 'responsive') return;
+    // Measure for 'responsive' AND for the narrow-container guard
+    // below. contentRect is the UNSCALED layout width, so a 1280px
+    // desktop miniature scaled onto a phone still reads 1280.
+    if (layout === 'mobile' || isCover) return;
     const el = foldRef.current;
     if (!el) return;
     return observeCoverResize(el, (width) => {
-      if (width > 0) setContainerMobile(width < 768);
+      if (width > 0) { setContainerMobile(width < 768); setMeasuredNarrow(width < 768); }
     });
-  }, [layout]);
-  const effectiveMobile = layout === 'mobile' || (layout === 'responsive' && containerMobile);
-  const isCover = !!heroProps.isCover;
+  }, [layout, isCover]);
+  // Hero-collapse guard (2026-12-23): a caller forcing layout=
+  // 'desktop' into a genuinely narrow container (public demo on a
+  // phone: compact=false) squeezed the desktop tree into 393px —
+  // 3-panel runway / 12-col bento at phone width, AutoFit headline
+  // crushed to ~15px. Non-cover desktop in a <768px container
+  // renders the mobile tree instead. Covers (isCover, native
+  // 1280/390 canvas) and scaled desktop miniatures (layout width
+  // 1280) are untouched, so cover == live first fold holds.
+  const narrowGuard = layout === 'desktop' && !isCover && measuredNarrow;
+  const effectiveLayout = narrowGuard ? 'mobile' : layout;
+  const effectiveMobile = effectiveLayout === 'mobile' || (effectiveLayout === 'responsive' && containerMobile);
   const floating = heroProps.variant === 'fullbleed-cinema-center';
-  const surface =
-    layout === 'desktop' ? 'desktop-cover' : layout === 'mobile' ? 'mobile-cover' : 'live';
+  const surface = narrowGuard
+    ? 'live'
+    : layout === 'desktop'
+      ? 'desktop-cover'
+      : layout === 'mobile'
+        ? 'mobile-cover'
+        : 'live';
 
   const header = externalHeader ? null : (
     <StorefrontHeader
@@ -200,7 +222,7 @@ export const StorefrontFirstFold: React.FC<StorefrontFirstFoldProps> = (props) =
     <div
       ref={foldRef}
       data-first-fold={heroProps.variant}
-      data-first-fold-layout={layout}
+      data-first-fold-layout={effectiveLayout}
       aria-hidden={isCover || undefined}
       className={`relative flex w-full flex-col overflow-hidden ${
         isCover ? 'h-full' : ''
@@ -212,8 +234,8 @@ export const StorefrontFirstFold: React.FC<StorefrontFirstFoldProps> = (props) =
         {...heroProps}
         logoUrl={logoUrl}
         surface={surface}
-        viewportMode={layout}
-        layout={layout}
+        viewportMode={effectiveLayout}
+        layout={effectiveLayout}
         hideHeader
         onCta={isCover ? undefined : heroProps.onCta}
         onSearch={isCover ? undefined : heroProps.onSearch}

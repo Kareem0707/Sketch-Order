@@ -14,7 +14,7 @@ interface BundleBarProps {
 }
 
 export const BundleBar: React.FC<BundleBarProps> = ({ text, cta, accent, onCta }) => (
-  <section className="@container max-w-7xl mx-auto pt-4"><div className="px-4 @[40rem]:px-6">
+  <section className="@container max-w-[1380px] mx-auto pt-4"><div className="px-4 @[40rem]:px-6">
     <div
       className="rounded-3xl px-4 py-3.5 flex flex-col @[40rem]:flex-row items-center gap-3 justify-between text-white"
       style={{ backgroundColor: accent }}

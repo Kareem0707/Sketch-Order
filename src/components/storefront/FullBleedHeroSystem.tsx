@@ -195,11 +195,11 @@ const Cta: React.FC<{ ctx: Ctx; label?: string; className?: string; style?: Reac
 }) => {
   const raw = label ?? ctx.copy.cta;
   const text = /[←→]\s*$/.test(raw) ? raw : `${raw} ${ctx.lang === 'en' ? '→' : '←'}`;
-  const classes = `inline-flex min-w-0 shrink-0 items-center justify-center gap-1 rounded-full px-6 py-3 text-sm font-black whitespace-nowrap transition-transform duration-300 hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:transform-none ${className}`;
+  const classes = `inline-flex min-w-0 shrink-0 items-center justify-center gap-1 rounded-full font-black whitespace-nowrap ${ctx.mode === 'mobile' ? 'h-[46px] px-6 text-sm' : 'h-[52px] px-7 text-[15px]'}` + ` transition-transform duration-300 hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:transform-none ${className}`;
   if (ctx.props.onCta && !ctx.props.isCover) {
-    return <button type="button" onClick={ctx.props.onCta} className={classes} style={style}>{text}</button>;
+    return <button type="button" data-hero-cta onClick={ctx.props.onCta} className={classes} style={style}>{text}</button>;
   }
-  return <span aria-hidden="true" className={classes} style={style}>{text}</span>;
+  return <span aria-hidden="true" data-hero-cta className={classes} style={style}>{text}</span>;
 };
 
 const Chip: React.FC<{ ctx: Ctx; label: string; className?: string; style?: React.CSSProperties }> = ({
@@ -217,16 +217,35 @@ const Chip: React.FC<{ ctx: Ctx; label: string; className?: string; style?: Reac
 };
 
 const Headline: React.FC<{ ctx: Ctx; className?: string; style?: React.CSSProperties }> = ({ ctx, className = '', style }) => (
-  /* AutoFit: ceiling = the variant's class size (24-64px), shrink
+  /* AutoFit: ceiling = the variant's class size (29-64px), shrink
      only when the merchant headline wraps past 3 lines or a word
-     overflows — long store-name headlines no longer clip. */
+     overflows — long store-name headlines no longer clip.
+     Semantics (2026-12-23 proportions): the hero headline IS the
+     page h1 on every live surface (demo / preview / bought store —
+     no other h1 renders there; the store-gate page is separate).
+     Covers keep h2: they are aria-hidden/inert miniatures inside
+     gallery pages that must not sprout dozens of h1s, and the
+     scaled canvas stays byte-identical. hardFloor + mode floor
+     (40 desktop / 26 mobile) make the old soft-floor collapse
+     (3-15px headlines in squeezed containers) impossible live:
+     a long headline wraps at a readable size instead. Inside
+     covers hardFloor is suspended by AutoFitStaticContext and the
+     soft search result is floor-independent, so covers fit
+     exactly as before. */
   <AutoFitText
-    as="h2"
+    as={ctx.props.isCover ? 'h2' : 'h1'}
     maxLines={3}
-    minPx={17}
+    minPx={ctx.mode === 'mobile' ? 26 : 40}
+    hardFloor={!ctx.props.isCover}
     data-hero-headline
     data-display-font={ctx.font}
-    className={`min-w-0 font-black text-balance ${className}`}
+    // w-full: a fit-content headline (mx-auto max-w-[820px] in a
+    // flex column) gives AutoFit an avail width equal to its own
+    // text width, so the 4px safety margin failed at every size
+    // and the search shrank to the floor (Sitra 48 -> 40px).
+    // Definite width (capped by each variant's max-w) is the real
+    // container the headline must fit.
+    className={`w-full min-w-0 font-black text-balance ${className}`}
     style={{ fontFamily: ctx.fontStack, ...style }}
   >
     <StyledRichHeadline text={ctx.copy.headline} rules={ctx.props.highlights} />
@@ -235,12 +254,12 @@ const Headline: React.FC<{ ctx: Ctx; className?: string; style?: React.CSSProper
 
 const Eyebrow: React.FC<{ ctx: Ctx; className?: string; style?: React.CSSProperties }> = ({ ctx, className = '', style }) =>
   ctx.copy.eyebrow ? (
-    <p className={`text-xs font-black tracking-[0.18em] break-words ${className}`} style={style}>{ctx.copy.eyebrow}</p>
+    <p className={`${ctx.mode === 'mobile' ? 'text-xs' : 'text-[13px]'} font-black tracking-[0.18em] break-words ${className}`} style={style}>{ctx.copy.eyebrow}</p>
   ) : null;
 
 const Subtitle: React.FC<{ ctx: Ctx; className?: string; style?: React.CSSProperties }> = ({ ctx, className = '', style }) =>
   ctx.copy.subtitle ? (
-    <p className={`line-clamp-2 min-w-0 text-base leading-relaxed font-bold break-words ${className}`} style={style}>
+    <p data-hero-subtitle className={`line-clamp-2 min-w-0 ${ctx.mode === 'mobile' ? 'text-sm' : 'text-[17px]'} leading-relaxed font-bold break-words ${className}`} style={style}>
       {ctx.copy.subtitle}
     </p>
   ) : null;
@@ -264,7 +283,7 @@ const FloatingHeader: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
   return (
     <header
       data-hero-header="floating"
-      className={`absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 py-5 text-white ${mode === 'desktop' ? 'px-12' : 'px-4'}`}
+      className={`absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 py-5 text-white ${mode === 'desktop' ? 'sf-stage-pad' : 'px-4'}`}
     >
       <span className="flex min-w-0 items-center gap-2">
         <BrandLogoMark templateSlug={props.slug} niche={props.niche} storeName={props.name} customLogoUrl={props.logoUrl} size={34} color="#FFFFFF" background={props.accent} surfaceColor="#101014" />
@@ -297,9 +316,13 @@ const Cinema: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
     <div className="relative flex flex-1 flex-col overflow-hidden bg-[#080808]">
       <Img ctx={ctx} src={ctx.props.heroImage} className="absolute inset-0 h-full w-full object-cover object-center" />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(72%_62%_at_50%_50%,rgba(0,0,0,0.55),rgba(0,0,0,0.18)_70%,rgba(0,0,0,0.6))]" />
-      <div className={`relative z-10 flex flex-1 flex-col items-center justify-center text-center text-white ${m ? 'px-4 py-16' : 'px-12 py-24'}`}>
+      {/* Desktop content column is a real max-w-[1380px] box
+          (geometry-identical to sf-stage-pad: 1380 stage + 32px
+          rhythm; inert on the 1280 cover canvas), not padding on a
+          full-bleed box — the inner hero container is explicit. */}
+      <div className={`relative z-10 mx-auto flex w-full flex-1 flex-col items-center justify-center text-center text-white ${m ? 'px-4 py-16' : 'max-w-[1380px] px-8 py-24'}`}>
         <Eyebrow ctx={ctx} style={{ color: GOLD }} />
-        <Headline ctx={ctx} className={`${SHADOW} mt-3 ${m ? 'text-[28px] leading-[1.22]' : 'text-[56px] leading-[1.08]'}`} />
+        <Headline ctx={ctx} className={`${SHADOW} mt-3 ${m ? 'text-[30px] leading-[1.2]' : 'text-[56px] leading-[1.08]'}`} />
         <Subtitle ctx={ctx} className={`mt-3 max-w-[560px] text-white/80 ${SHADOW}`} />
         <Cta ctx={ctx} className="mt-6 text-white" style={{ backgroundColor: ctx.props.accent }} />
         {m && (
@@ -327,14 +350,14 @@ const Focal: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
         <div className="flex min-w-0 flex-col items-center text-center">
           <Eyebrow ctx={ctx} style={{ color: dark ? GOLD : '#2F5D3A' }} />
           <div className="relative mt-4 w-[88%] max-w-[320px] overflow-hidden rounded-t-[180px] rounded-b-[20px]">
-            <Img ctx={ctx} src={ctx.props.heroImage} className="aspect-[4/5] w-full object-cover object-center" />
+            <Img ctx={ctx} src={ctx.props.heroImage} className="aspect-square w-full object-cover object-center" />
             <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(16,36,25,0.28),transparent_45%)]" />
           </div>
           <Headline ctx={ctx} className="mt-5 w-full max-w-full px-4 text-[30px] leading-[1.2]" style={{ color: ink }} />
           <Subtitle ctx={ctx} className="mt-2 px-4 text-sm" style={{ color: sub }} />
         </div>
         <div className="mt-5 flex w-full min-w-0 flex-col items-center gap-3">
-          <Cta ctx={ctx} className="w-full py-3.5 text-white" style={{ backgroundColor: dark ? ctx.props.accent : '#1E4630' }} />
+          <Cta ctx={ctx} className="w-full text-white" style={{ backgroundColor: dark ? ctx.props.accent : '#1E4630' }} />
           <div className="flex w-full items-center justify-between gap-2 text-[11px] font-black" style={{ color: sub }}>
             <span>إضاءة طبيعية</span><span aria-hidden="true">•</span>
             <span>توصيل آمن</span><span aria-hidden="true">•</span>
@@ -345,7 +368,9 @@ const Focal: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
     );
   }
   return (
-    <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden px-12 py-16 text-center" style={{ backgroundColor: bg, color: ink }}>
+    <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden py-16 text-center" style={{ backgroundColor: bg, color: ink }}>
+      {/* Explicit 1380 content column (see Cinema note). */}
+      <div className="mx-auto flex w-full max-w-[1380px] flex-col items-center px-8">
       <Eyebrow ctx={ctx} style={{ color: dark ? GOLD : '#2F5D3A' }} />
       <div className="relative mt-6 w-[min(520px,60%)] overflow-hidden rounded-t-[999px] rounded-b-[24px]">
         <Img ctx={ctx} src={ctx.props.heroImage} className="aspect-[4/3] w-full object-cover object-center" />
@@ -356,6 +381,7 @@ const Focal: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
       <Cta ctx={ctx} className="mt-6 text-white" style={{ backgroundColor: dark ? ctx.props.accent : '#1E4630' }} />
       <div className="mt-6 flex items-center gap-3 text-xs font-black" style={{ color: sub }}>
         <span>إضاءة طبيعية</span><span aria-hidden="true">•</span><span>توصيل آمن</span><span aria-hidden="true">•</span><span>دليل عناية</span>
+      </div>
       </div>
     </div>
   );
@@ -369,23 +395,23 @@ const Colorblock: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
     return (
       <div className="flex flex-1 flex-col overflow-hidden px-4 pt-7 pb-6 text-[#FFF7EA]" style={{ backgroundColor: bg }}>
         <Eyebrow ctx={ctx} style={{ color: GOLD }} />
-        <Headline ctx={ctx} className="mt-3 w-full max-w-full text-[28px] leading-[1.22]" />
+        <Headline ctx={ctx} className="mt-3 w-full max-w-full text-[30px] leading-[1.2]" />
         <Subtitle ctx={ctx} className="mt-2 text-sm text-[#FFF7EA]/75" />
         <div className="mt-5 w-full overflow-hidden rounded-t-[160px] rounded-b-[20px] border border-white/15">
           <Img ctx={ctx} src={ctx.props.heroImage} className="aspect-[4/3] w-full object-cover object-center" />
         </div>
-        <Cta ctx={ctx} className="mt-5 w-full rounded-[2px] border bg-transparent py-3.5 tracking-[0.12em]" style={{ borderColor: GOLD, color: GOLD }} />
+        <Cta ctx={ctx} className="mt-5 w-full rounded-[2px] border bg-transparent tracking-[0.12em]" style={{ borderColor: GOLD, color: GOLD }} />
       </div>
     );
   }
   return (
     <div className="grid flex-1 grid-cols-12 overflow-hidden text-[#FFF7EA]" style={{ backgroundColor: bg }}>
-      <div className="col-span-6 flex min-w-0 flex-col justify-center px-14 py-16">
+      <div className="col-span-6 flex min-w-0 flex-col justify-center sf-stage-pad-start py-16">
         <Eyebrow ctx={ctx} style={{ color: GOLD }} />
         <Headline ctx={ctx} className="mt-4 text-[50px] leading-[1.15]" />
         <Subtitle ctx={ctx} className="mt-4 max-w-[480px] text-[#FFF7EA]/75" />
         <div className="mt-8">
-          <Cta ctx={ctx} className="rounded-[2px] border bg-transparent px-8 py-3.5 tracking-[0.12em]" style={{ borderColor: GOLD, color: GOLD }} />
+          <Cta ctx={ctx} className="rounded-[2px] border bg-transparent px-8 tracking-[0.12em]" style={{ borderColor: GOLD, color: GOLD }} />
         </div>
       </div>
       <div className="relative col-span-6 min-w-0 overflow-hidden">
@@ -410,7 +436,7 @@ const Bento: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
           </span>
         </div>
         <div className="w-full min-w-0 rounded-2xl border border-white/[0.08] bg-[#121A24] p-4">
-          <Headline ctx={ctx} className="w-full max-w-full text-[24px] leading-[1.22]" />
+          <Headline ctx={ctx} className="w-full max-w-full text-[29px] leading-[1.2]" />
           <Subtitle ctx={ctx} className="mt-2 text-sm text-white/65" />
           <Cta ctx={ctx} className="mt-4 w-full text-white" style={{ backgroundColor: ctx.props.accent }} />
         </div>
@@ -425,7 +451,7 @@ const Bento: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
     );
   }
   return (
-    <div className="grid flex-1 grid-cols-12 gap-4 overflow-hidden bg-[#0B1016] p-6 text-white">
+    <div className="grid flex-1 grid-cols-12 gap-4 overflow-hidden bg-[#0B1016] sf-stage-pad py-6 text-white">
       <div className="col-span-7 flex min-w-0 flex-col justify-center rounded-3xl border border-white/[0.08] bg-[#121A24] px-12 py-14">
         <Eyebrow ctx={ctx} className="text-emerald-300" />
         <Headline ctx={ctx} className="mt-4 text-[48px] leading-[1.15]" />
@@ -462,14 +488,18 @@ const Monolith: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
   return (
     <div className={`relative flex flex-1 flex-col items-center justify-center overflow-hidden text-center ${m ? 'px-4 py-10' : 'px-12 py-16'}`} style={{ backgroundColor: bg, color: ink }}>
       <div aria-hidden="true" className="pointer-events-none absolute inset-3 border" style={{ borderColor: warm ? 'rgba(26,24,22,0.18)' : 'rgba(198,161,91,0.45)' }} />
+      {/* Explicit 1380 content column (see Cinema note); children
+          are max-w capped + centered, so geometry is unchanged. */}
+      <div className="relative mx-auto flex w-full max-w-[1380px] flex-col items-center">
       <Eyebrow ctx={ctx} className="relative tracking-[0.3em]" style={{ color: GOLD }} />
       <div className={`relative mt-5 overflow-hidden ${m ? 'w-[72%] max-w-[280px]' : 'w-[min(420px,42%)]'}`}>
         <Img ctx={ctx} src={ctx.props.heroImage} className="aspect-[4/5] w-full object-cover object-center" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(70% 60% at 50% 45%, transparent 55%, ${bg} 100%)` }} />
       </div>
-      <Headline ctx={ctx} className={`relative mt-6 max-w-[720px] tracking-[0.04em] ${m ? 'w-full px-4 text-[26px] leading-[1.22]' : 'text-[44px] leading-[1.15]'}`} />
-      <Subtitle ctx={ctx} className="relative mt-3 max-w-[520px] text-sm" style={{ color: warm ? 'rgba(26,24,22,0.66)' : 'rgba(255,255,255,0.68)' }} />
+      <Headline ctx={ctx} className={`relative mt-6 max-w-[720px] tracking-[0.04em] ${m ? 'w-full px-4 text-[29px] leading-[1.2]' : 'text-[48px] leading-[1.12]'}`} />
+      <Subtitle ctx={ctx} className="relative mt-3 max-w-[520px]" style={{ color: warm ? 'rgba(26,24,22,0.66)' : 'rgba(255,255,255,0.68)' }} />
       <Cta ctx={ctx} className="relative mt-6 rounded-[2px] border bg-transparent px-8 tracking-[0.16em]" style={{ borderColor: GOLD, color: warm ? '#8A6A2F' : GOLD }} />
+      </div>
     </div>
   );
 };
@@ -486,7 +516,7 @@ const Swiss: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
         <div className="flex items-center justify-between border-y-2 border-[#141517] py-2 text-[11px] font-black tracking-[0.14em]">
           <span>العدد 2026</span><span>{ctx.copy.eyebrow ?? 'مختارات تحريرية'}</span><span>01</span>
         </div>
-        <Headline ctx={ctx} className="mt-4 w-full max-w-full text-[26px] leading-[1.22]" />
+        <Headline ctx={ctx} className="mt-4 w-full max-w-full text-[29px] leading-[1.2]" />
         <Subtitle ctx={ctx} className="mt-2 text-sm text-black/60" />
         <div className="relative mt-5 w-full overflow-hidden">
           <Img ctx={ctx} src={imgs[0]} className="aspect-[4/3] w-full object-cover object-center" />
@@ -502,13 +532,13 @@ const Swiss: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
     );
   }
   return (
-    <div className="flex flex-1 flex-col overflow-hidden px-12 py-10 text-[#141517]" style={{ backgroundColor: bg }}>
+    <div className="flex flex-1 flex-col overflow-hidden sf-stage-pad py-10 text-[#141517]" style={{ backgroundColor: bg }}>
       <div className="flex items-center justify-between border-y-2 border-[#141517] py-3 text-xs font-black tracking-[0.18em]">
         <span>العدد 2026</span><span>{ctx.copy.eyebrow ?? 'مختارات تحريرية'}</span><span>01 / 2026</span>
       </div>
       <div className="mt-8 grid flex-1 grid-cols-12 gap-6">
         <div className="col-span-5 flex min-w-0 flex-col justify-center">
-          <Headline ctx={ctx} className="text-[46px] leading-[1.15]" />
+          <Headline ctx={ctx} className="text-[50px] leading-[1.12]" />
           <Subtitle ctx={ctx} className="mt-4 text-black/60" />
           <div className="mt-7">
             <Cta ctx={ctx} className="rounded-[2px] bg-[#141517] text-white" />
@@ -536,12 +566,12 @@ const Runway: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
     return (
       <div className="flex flex-1 flex-col overflow-hidden px-4 pt-6 pb-6 text-center text-[#1A1816]" style={{ backgroundColor: bg }}>
         <Eyebrow ctx={ctx} className="text-black/50" />
-        <Headline ctx={ctx} className="mt-2 w-full max-w-full px-4 text-[26px] leading-[1.22]" />
+        <Headline ctx={ctx} className="mt-2 w-full max-w-full px-4 text-[29px] leading-[1.2]" />
         <Subtitle ctx={ctx} className="mt-2 text-sm text-black/60" />
         <div className="mt-5 flex w-full snap-x gap-3 overflow-x-auto pb-2">
           {imgs.map((src, i) => (
             <div key={i} className="w-[72%] shrink-0 snap-center overflow-hidden rounded-[4px]">
-              <Img ctx={ctx} src={src} kind={i === 0 ? 'hero' : 'product'} className="aspect-[3/4] w-full object-cover object-center" />
+              <Img ctx={ctx} src={src} kind={i === 0 ? 'hero' : 'product'} className="aspect-[4/5] w-full object-cover object-center" />
             </div>
           ))}
         </div>
@@ -550,9 +580,11 @@ const Runway: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
     );
   }
   return (
-    <div className="flex flex-1 flex-col overflow-hidden px-12 py-10 text-center text-[#1A1816]" style={{ backgroundColor: bg }}>
+    <div className="flex flex-1 flex-col overflow-hidden py-10 text-center text-[#1A1816]" style={{ backgroundColor: bg }}>
+      {/* Explicit 1380 content column (see Cinema note). */}
+      <div className="mx-auto flex min-h-0 w-full max-w-[1380px] flex-1 flex-col px-8">
       <Eyebrow ctx={ctx} className="text-black/50" />
-      <Headline ctx={ctx} className="mx-auto mt-2 max-w-[820px] text-[44px] leading-[1.15]" />
+      <Headline ctx={ctx} className="mx-auto mt-2 max-w-[820px] text-[48px] leading-[1.12]" />
       <Subtitle ctx={ctx} className="mx-auto mt-2 max-w-[560px] text-black/60" />
       <div className="mt-6">
         <Cta ctx={ctx} className="bg-[#1A1816] text-white" />
@@ -563,6 +595,7 @@ const Runway: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
             <Img ctx={ctx} src={src} kind={i === 0 ? 'hero' : 'product'} className="absolute inset-0 h-full w-full object-cover object-center" />
           </div>
         ))}
+      </div>
       </div>
     </div>
   );
@@ -583,9 +616,9 @@ const Street: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
             <Img ctx={ctx} src={ctx.props.heroImage} className="aspect-[4/3] w-full object-cover object-center" />
             <span className="absolute bottom-3 end-3 rounded-full bg-black/70 px-3 py-1 text-[11px] font-black">#033 / 100</span>
           </div>
-          <Headline ctx={ctx} className="mt-4 w-full max-w-full text-[28px] leading-[1.22]" />
+          <Headline ctx={ctx} className="mt-4 w-full max-w-full text-[30px] leading-[1.2]" />
           <Subtitle ctx={ctx} className="mt-2 text-sm text-white/70" />
-          <Cta ctx={ctx} className="mt-4 w-full rounded-[2px] bg-[#F97316] py-3.5 text-black" />
+          <Cta ctx={ctx} className="mt-4 w-full rounded-[2px] bg-[#F97316] text-black" />
         </div>
       </div>
     );
@@ -597,11 +630,12 @@ const Street: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
       <div className="relative z-10 overflow-hidden bg-[#F97316] py-2 text-xs font-black tracking-[0.16em] text-black">
         <span className="block truncate px-6">{ticker.repeat(4)}</span>
       </div>
-      <div className="relative z-10 mt-auto px-12 pb-12">
+      {/* Explicit 1380 content column (see Cinema note). */}
+      <div className="relative z-10 mx-auto mt-auto w-full max-w-[1380px] px-8 pb-12">
         <span className="text-xs font-black tracking-[0.2em] text-[#F97316]">SEASON 04 / 2026</span>
         <Headline ctx={ctx} className={`${SHADOW} mt-2 max-w-[900px] text-[64px] leading-[1.05]`} />
         <Subtitle ctx={ctx} className="mt-3 max-w-[560px] text-white/80" />
-        <Cta ctx={ctx} className="mt-6 rounded-[2px] bg-[#F97316] px-8 py-3.5 text-black" />
+        <Cta ctx={ctx} className="mt-6 rounded-[2px] bg-[#F97316] px-8 text-black" />
       </div>
     </div>
   );
@@ -632,9 +666,10 @@ const Checklist: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
     return (
       <div className="flex flex-1 flex-col overflow-hidden px-4 pt-5 pb-6" style={{ backgroundColor: bg, color: ink }}>
         <Eyebrow ctx={ctx} className="opacity-60" />
-        <Headline ctx={ctx} className="mt-2 w-full max-w-full text-[26px] leading-[1.22]" />
+        <Headline ctx={ctx} className="mt-2 w-full max-w-full text-[29px] leading-[1.2]" />
+        <Subtitle ctx={ctx} className="mt-2 opacity-70" />
         <div className="relative mt-4 w-full overflow-hidden rounded-[20px]">
-          <Img ctx={ctx} src={ctx.props.heroImage} className="aspect-[4/5] w-full object-cover object-center" />
+          <Img ctx={ctx} src={ctx.props.heroImage} className="aspect-[4/3] w-full object-cover object-center" />
           {['top-[18%] start-[30%]', 'top-[48%] start-[62%]', 'top-[74%] start-[38%]'].map((pos, i) => (
             <span key={i} className={`absolute ${pos} flex h-6 w-6 items-center justify-center rounded-full bg-black/65 text-[11px] font-black text-white`}>
               {`0${i + 1}`}
@@ -657,7 +692,7 @@ const Checklist: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
       </div>
       <div className="col-span-5 flex min-w-0 flex-col justify-center px-10 py-14">
         <Eyebrow ctx={ctx} className="opacity-60" />
-        <Headline ctx={ctx} className="mt-3 text-[42px] leading-[1.15]" />
+        <Headline ctx={ctx} className="mt-3 text-[46px] leading-[1.12]" />
         <Subtitle ctx={ctx} className="mt-3 opacity-70" />
         <div className="mt-7">{list}</div>
       </div>
@@ -702,13 +737,17 @@ const Dual: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
     </div>
   );
   return (
-    <div className={`flex flex-1 flex-col overflow-hidden text-center ${m ? 'px-4 pt-6 pb-6' : 'px-12 py-12'}`} style={{ backgroundColor: bg, color: ink }}>
+    <div className={`flex flex-1 flex-col overflow-hidden text-center ${m ? 'px-4 pt-6 pb-6' : 'py-12'}`} style={{ backgroundColor: bg, color: ink }}>
+      {/* Explicit 1380 content column on desktop (see Cinema
+          note); mobile keeps its px-4 root, wrapper is inert. */}
+      <div className={`mx-auto flex min-h-0 w-full flex-1 flex-col ${m ? '' : 'max-w-[1380px] px-8'}`}>
       <Eyebrow ctx={ctx} className="opacity-60" />
-      <Headline ctx={ctx} className={`mx-auto mt-2 ${m ? 'w-full max-w-full px-4 text-[26px] leading-[1.22]' : 'max-w-[820px] text-[46px] leading-[1.15]'}`} />
-      <Subtitle ctx={ctx} className="mx-auto mt-2 max-w-[560px] text-sm opacity-70" />
+      <Headline ctx={ctx} className={`mx-auto mt-2 ${m ? 'w-full max-w-full px-4 text-[29px] leading-[1.2]' : 'max-w-[820px] text-[50px] leading-[1.12]'}`} />
+      <Subtitle ctx={ctx} className="mx-auto mt-2 max-w-[560px] opacity-70" />
       <div className={`mx-auto w-full ${m ? 'mt-5' : 'mt-8 max-w-[880px] flex-1'}`}>{cards}</div>
       <div className="mt-5 flex justify-center">
         <Cta ctx={ctx} className={`text-white ${m ? 'w-full' : ''}`} style={{ backgroundColor: ctx.props.accent }} />
+      </div>
       </div>
     </div>
   );
@@ -803,7 +842,7 @@ export const FullBleedHeroSystem: React.FC<FullBleedHeroSystemProps> = (props) =
       data-hero-polarity={polarity}
       data-display-font={font}
       dir={lang === 'en' ? 'ltr' : 'rtl'}
-      className={`group/hero relative flex w-full min-w-0 flex-col overflow-hidden ${heightCls} ${props.className ?? ''}`}
+      className={`@container group/hero relative flex w-full min-w-0 flex-col overflow-hidden ${heightCls} ${props.className ?? ''}`}
       style={{ fontFamily: `'Tajawal', 'Cairo', sans-serif` }}
     >
       <Tree ctx={ctx} />

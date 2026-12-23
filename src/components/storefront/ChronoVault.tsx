@@ -142,9 +142,9 @@ export const ChronoVault: React.FC<ChronoVaultProps> = (props) => {
   );
 
   const header = (
-    <header className={`absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 py-4 ${desktop ? 'px-10' : 'px-5'}`}
+    <header className={`absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 py-4 ${desktop ? 'px-[max(56px,calc((100%_-_1380px)/2_+_56px))]' : 'px-5'}`}
       style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
-      <span className="flex min-w-0 items-center gap-2.5"><MerchantLogoMark size={36} background={tokens.accentStrong} /><p className="flex min-w-0 items-center gap-2 text-lg font-black tracking-[0.26em]" data-paradigm-wordmark>
+      <span className="flex min-w-0 items-center gap-2.5"><MerchantLogoMark size={36} background={tokens.accentStrong} /><p className={`flex min-w-0 items-center gap-2 font-black tracking-[0.2em] ${desktop ? 'text-[20px]' : 'text-[17px]'}`} data-paradigm-wordmark>
         <Gem size={19} className="shrink-0" style={{ color: tokens.accentText }} />
         <span className="min-w-0 truncate">{storeName}</span>
       </p></span>
@@ -165,7 +165,7 @@ export const ChronoVault: React.FC<ChronoVaultProps> = (props) => {
   );
 
   const hero = (
-    <section className="relative overflow-hidden" style={{ minHeight: '100dvh' }}>
+    <section className="relative overflow-hidden" style={{ minHeight: '100svh' }}>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0"
         style={{
           background: `radial-gradient(ellipse 70% 52% at 50% 38%, ${tokens.glow} 0%, transparent 62%), radial-gradient(ellipse 120% 90% at 50% 110%, #241C10 0%, ${BG} 60%)`,
@@ -173,17 +173,17 @@ export const ChronoVault: React.FC<ChronoVaultProps> = (props) => {
         }} />
       {header}
       {desktop ? (
-        <div className="relative grid min-h-[100dvh] grid-cols-12 items-center gap-8 px-14 pb-14 pt-28">
-          <div className="ch-rise col-span-6">
+        <div className="relative grid min-h-[100svh] grid-cols-12 items-center gap-8 px-[max(56px,calc((100%_-_1380px)/2_+_56px))] pb-14 pt-28">
+          <div className="ch-rise col-span-6 max-w-[560px]">
             <p className="text-xs font-black tracking-[0.34em]" style={{ color: tokens.accentText }}>{t.kicker}</p>
-            <AutoFitText as="h1" maxLines={2} minPx={42}
-              className="mt-5 text-[92px] font-black leading-[1.0] tracking-tight">
+            <AutoFitText as="h1" maxLines={2} minPx={42} hardFloor
+              className="mt-5 text-[84px] font-black leading-[1.08] tracking-tight">
               {t.headlineA}<br />
               <span style={{ color: tokens.accentText }}>{t.headlineB}</span>
             </AutoFitText>
-            <p className="mt-6 max-w-md text-lg leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
+            <p className="mt-6 max-w-[520px] text-[17px] leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
             <button type="button" onClick={scrollToPieces}
-              className="sp-tap sp-focus mt-8 rounded-full px-8 py-3.5 text-sm font-black tracking-widest"
+              className="sp-tap sp-focus mt-8 inline-flex h-[52px] items-center rounded-full px-8 text-sm font-black tracking-widest"
               style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
               {t.shop}
             </button>
@@ -209,10 +209,10 @@ export const ChronoVault: React.FC<ChronoVaultProps> = (props) => {
           </div>
         </div>
       ) : (
-        <div className="relative flex min-h-[100dvh] flex-col px-5 pb-36 pt-24">
-          <p className="ch-rise text-[11px] font-black tracking-[0.3em]" style={{ color: tokens.accentText }}>{t.kicker}</p>
-          <AutoFitText as="h1" maxLines={2} minPx={29}
-            className="ch-rise mt-3 text-[54px] font-black leading-[1.02]">
+        <div className="relative flex min-h-[100svh] flex-col px-5 pb-36 pt-[76px]">
+          <p className="ch-rise text-xs font-black tracking-[0.3em]" style={{ color: tokens.accentText }}>{t.kicker}</p>
+          <AutoFitText as="h1" maxLines={2} minPx={29} hardFloor
+            className="ch-rise mt-3 text-[44px] font-black leading-[1.12]">
             {t.headlineA} <span style={{ color: tokens.accentText }}>{t.headlineB}</span>
           </AutoFitText>
           <div className="ch-rise mt-6">
@@ -221,9 +221,9 @@ export const ChronoVault: React.FC<ChronoVaultProps> = (props) => {
             </ClipFrame>
           </div>
           <p className="mt-4 text-sm font-bold" style={{ color: tokens.mutedText }}>{t.loupe}</p>
-          <p className="mt-3 text-[15px] leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
+          <p className="mt-3 line-clamp-2 text-[15px] leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
           <button type="button" onClick={scrollToPieces}
-            className="sp-tap sp-focus mt-6 rounded-full py-3.5 text-sm font-black tracking-widest"
+            className="sp-tap sp-focus mt-6 inline-flex h-[46px] items-center justify-center rounded-full text-sm font-black tracking-widest"
             style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
             {t.shop}
           </button>
@@ -251,8 +251,8 @@ export const ChronoVault: React.FC<ChronoVaultProps> = (props) => {
 
       {/* Fan-out collection (desktop) */}
       {desktop ? (
-        <section className="relative px-14 py-20">
-          <h2 className="text-center text-4xl font-black">{t.collection}</h2>
+        <section className="relative px-[max(56px,calc((100%_-_1380px)/2_+_56px))] py-20">
+          <h2 className="text-center text-[36px] font-black">{t.collection}</h2>
           <div className="relative mx-auto mt-14 flex max-w-5xl items-end justify-center">
             {visible.slice(0, 5).map((p, i) => (
               <button key={p.id} type="button" onClick={() => commerce.openQuickAdd(p)}
@@ -304,8 +304,8 @@ export const ChronoVault: React.FC<ChronoVaultProps> = (props) => {
       )}
 
       <section data-ch-section="pieces"
-        className={desktop ? 'px-14 py-16' : 'px-3.5 py-14'}>
-        <h2 className={`font-black ${desktop ? 'text-6xl' : 'text-4xl'}`}>{t.pieces}</h2>
+        className={desktop ? 'px-[max(56px,calc((100%_-_1380px)/2_+_56px))] py-16' : 'px-3.5 py-14'}>
+        <h2 className={`font-black ${desktop ? 'text-[42px]' : 'text-[28px]'}`}>{t.pieces}</h2>
         <div className="mt-7 flex flex-wrap gap-2" role="tablist" aria-label={t.pieces}>
           {categories.map((c) => (
             <button key={c} type="button" role="tab" aria-selected={activeFilter === c}
@@ -327,7 +327,7 @@ export const ChronoVault: React.FC<ChronoVaultProps> = (props) => {
         </div>
       </section>
 
-      <footer className={`pt-8 text-center ${desktop ? 'px-14 pb-16' : 'px-5 pb-36'}`}>
+      <footer className={`pt-8 text-center ${desktop ? 'px-[max(56px,calc((100%_-_1380px)/2_+_56px))] pb-16' : 'px-5 pb-36'}`}>
         <div className="mx-auto mb-8 h-px w-40" style={{ background: tokens.hairlineStrong }} />
         <p className="mx-auto min-w-0 max-w-full truncate text-xl font-black tracking-[0.24em]">{storeName}</p>
         <p className="mt-2 text-sm" style={{ color: tokens.mutedText }}>{t.footer}</p>

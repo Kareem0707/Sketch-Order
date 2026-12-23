@@ -278,7 +278,8 @@ const COPY = {
     home: 'HOME',
     story: 'STORY',
     menu: 'MENU',
-    explore: 'Explore Menu',
+    explore: 'Order Your Pizza',
+    heroSub: 'Brick-oven pies, 72-hour dough and artisan mozzarella — order now, pay on delivery.',
     heritageEyebrow: 'OUR HERITAGE',
     heritageTitleA: 'Born from',
     heritageTitleFire: 'Fire',
@@ -340,7 +341,8 @@ const COPY = {
     home: 'الرئيسية',
     story: 'حكايتنا',
     menu: 'المنيو',
-    explore: 'اكتشف المنيو',
+    explore: 'اطلب البيتزا',
+    heroSub: 'بيتزا من فرن الطوب، عجينة مخمرة 72 ساعة وموزاريلا حرفية — اطلب دلوقتي وادفع عند الاستلام.',
     heritageEyebrow: 'تراثنا',
     heritageTitleA: 'وُلدت من',
     heritageTitleFire: 'النار',
@@ -786,20 +788,20 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
         style={{ borderBottomColor: 'var(--special-hairline)' }}
       >
         {desktop ? (
-          <div className="mx-auto flex h-[68px] w-full max-w-[1280px] items-center justify-between gap-3 px-8">
+          <div className="mx-auto flex h-[68px] w-full max-w-[1380px] items-center justify-between gap-3 px-14">
             <span className="flex shrink-0 items-center gap-2.5">
               <MerchantLogoMark size={36} background="#E63926" surfaceColor="#101014" />
             <button
               type="button"
               onClick={() => scrollTo('home')}
-              className="flex shrink-0 items-baseline gap-1 text-lg font-extrabold tracking-[0.18em] text-white" data-paradigm-wordmark
+              className="flex shrink-0 items-baseline gap-1 text-[21px] font-extrabold tracking-[0.14em] text-white" data-paradigm-wordmark
               aria-label={storeName || 'Inferno'}
             >
               <span className="min-w-0 max-w-[220px] truncate">{storeName && storeName !== 'Inferno' ? storeName : 'INFERNO'}</span>
               <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: CRIMSON }} />
             </button>
             </span>
-            <nav className="flex items-center gap-10 text-[13px] font-bold tracking-[0.14em] text-white/85">
+            <nav className="flex items-center gap-10 text-sm font-bold tracking-[0.12em] text-white/85">
               {(
                 [
                   ['home', t.home],
@@ -838,7 +840,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
         ) : (
           <div
             data-header-mobile=""
-            className="grid h-[52px] w-full grid-cols-[auto_1fr_auto] items-center gap-2 overflow-hidden px-3"
+            className="grid h-[60px] w-full grid-cols-[auto_1fr_auto] items-center gap-2 overflow-hidden px-4"
           >
             <span className="flex min-w-0 items-center gap-2">
               <MerchantLogoMark size={28} background="#E63926" surfaceColor="#101014" />
@@ -846,7 +848,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
               type="button"
               onClick={() => scrollTo('home')}
               data-header-brand="mobile" data-paradigm-wordmark
-              className="flex max-w-[140px] min-w-0 items-baseline gap-1 overflow-hidden text-[15px] font-extrabold tracking-[0.12em] text-white"
+              className="flex max-w-[150px] min-w-0 items-baseline gap-1 overflow-hidden text-[17px] font-extrabold tracking-[0.1em] text-white"
               aria-label={storeName || 'Inferno'}
             >
               <span className="min-w-0 truncate">{storeName && storeName !== 'Inferno' ? storeName : 'INFERNO'}</span>
@@ -946,7 +948,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
         data-inferno-section="home"
         data-inferno-hero-blend
         className={`relative flex flex-col items-center justify-end overflow-hidden bg-[#080808] bg-cover bg-center px-4 text-center ${
-          firstFoldOnly ? 'min-h-0 flex-1 pb-10' : 'min-h-[88vh] pb-14'
+          firstFoldOnly ? 'min-h-0 flex-1 pb-10' : desktop ? 'min-h-[92svh] pb-14' : 'min-h-[88svh] pb-12'
         }`}
       >
         <SmartStoreImage slot="hero-desktop"
@@ -990,17 +992,20 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
           className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] bg-gradient-to-t from-[#080808] via-[#080808]/72 to-transparent"
         />
         <div
-          className={`relative z-10 w-full max-w-[880px] px-2 ${desktop ? 'min-h-[190px]' : 'min-h-[150px]'}`}
+          className={`relative z-10 w-full max-w-[920px] px-2 ${desktop ? 'min-h-[232px]' : 'min-h-[168px]'}`}
         >
           {(brandAdapted ? [0] : [0, 1]).map((i) => (
             <AutoFitText
-              as="h1"
+              // Only the active slide is the page h1; the inactive
+              // crossfade layer is a plain div (no duplicate h1).
+              as={slide === i ? 'h1' : 'div'}
               key={i}
               aria-hidden={slide !== i}
               maxLines={3}
-              minPx={desktop ? 34 : 22}
-              className={`absolute inset-x-0 bottom-0 font-extrabold leading-[1.08] tracking-tight [text-shadow:0_2px_24px_rgba(0,0,0,0.9)] transition-all duration-700 ${
-                desktop ? 'text-[50px]' : 'text-[32px]'
+              minPx={desktop ? 40 : 30}
+              hardFloor
+              className={`absolute inset-x-0 bottom-0 font-extrabold leading-[1.12] tracking-tight [text-shadow:0_2px_24px_rgba(0,0,0,0.9)] transition-all duration-700 ${
+                desktop ? 'text-[64px]' : 'text-[40px]'
               } ${
                 slide === i
                   ? 'translate-y-0 opacity-100'
@@ -1011,11 +1016,9 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
             </AutoFitText>
           ))}
         </div>
-        {brandAdapted && (props.brandSubtitle || props.tagline) ? (
-          <p className="relative z-10 mt-3 max-w-[640px] text-sm font-semibold text-white/85 [text-shadow:0_2px_18px_rgba(0,0,0,0.9)]">
-            {props.brandSubtitle || props.tagline}
-          </p>
-        ) : null}
+        <p data-hero-subtitle className={`relative z-10 mt-4 max-w-[640px] font-semibold leading-relaxed text-white/85 [text-shadow:0_2px_18px_rgba(0,0,0,0.9)] ${desktop ? 'text-[17px]' : 'line-clamp-2 text-[15px]'}`}>
+          {(brandAdapted && (props.brandSubtitle || props.tagline)) || t.heroSub}
+        </p>
         {!brandAdapted ? (
         <div className="relative z-10 mt-4 flex items-center gap-2" role="tablist" aria-label="Hero slides">
           {(brandAdapted ? [0] : [0, 1]).map((i) => (
@@ -1037,11 +1040,13 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
         ) : null}
         <button
           type="button"
+          data-hero-cta
           onClick={() => scrollTo('menu')}
-          className="group relative z-10 mt-6 flex flex-col items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-[0.22em] text-white/80 transition-colors hover:text-white"
+          className={`group relative z-10 mt-6 inline-flex items-center gap-2 rounded-full px-8 text-sm font-extrabold tracking-[0.14em] text-white transition-transform hover:scale-[1.03] ${desktop ? 'h-[52px]' : 'h-[46px]'}`}
+          style={{ backgroundColor: CRIMSON }}
         >
           {brandAdapted ? 'تسوّق التشكيلة' : t.explore}
-          <ChevronDown className="inferno-cue h-5 w-5" style={{ color: BASIL }} />
+          <ChevronDown className="inferno-cue h-5 w-5" />
         </button>
       </section>
 
@@ -1062,7 +1067,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
           style={{ backgroundColor: withAlphaHex(palette.primary, 0.13) }}
         />
         <div
-          className={`relative mx-auto grid w-full max-w-[1180px] items-center gap-12 ${
+          className={`relative mx-auto grid w-full max-w-[1380px] items-center gap-12 ${
             desktop ? 'grid-cols-2 px-4' : 'grid-cols-1'
           }`}
         >
@@ -1075,7 +1080,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
             </p>
             <h2
               className={`mt-4 font-extrabold leading-[1.12] tracking-tight ${
-                desktop ? 'text-[48px]' : 'text-[34px]'
+                desktop ? 'text-[42px]' : 'text-[28px]'
               }`}
             >
               {brandAdapted ? (props.brandHeadline || props.tagline || 'تشكيلة مختارة') : t.heritageTitleA}{' '}
@@ -1135,7 +1140,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
 
       {/* ---------- Menu ---------- */}
       <section data-inferno-section="menu" className="bg-[#080808] px-4 py-20">
-        <div className="mx-auto w-full max-w-[1280px]">
+        <div className="mx-auto w-full max-w-[1380px]">
           <div className="text-center">
             <h2 className={`font-extrabold tracking-tight ${desktop ? 'text-[44px]' : 'text-[32px]'}`}>
               {brandAdapted ? 'التشكيلة' : t.menuTitle}
@@ -1217,7 +1222,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
       {/* ---------- Footer ---------- */}
       <footer className="border-t border-white/[0.07] bg-[#070708] px-4 pb-8 pt-16">
         <div
-          className={`mx-auto grid w-full max-w-[1280px] gap-10 ${
+          className={`mx-auto grid w-full max-w-[1380px] gap-10 ${
             desktop ? 'grid-cols-3 px-4' : 'grid-cols-1'
           }`}
         >
@@ -1294,7 +1299,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
             </ul>
           </div>
         </div>
-        <div className="mx-auto mt-12 flex w-full max-w-[1280px] flex-wrap items-center justify-between gap-3 overflow-visible border-t border-white/[0.07] pt-7">
+        <div className="mx-auto mt-12 flex w-full max-w-[1380px] flex-wrap items-center justify-between gap-3 overflow-visible border-t border-white/[0.07] pt-7">
           <p className="text-[12px]" style={{ color: MUTED }}>
             {brandAdapted ? `© 2026 ${storeName || 'المتجر'}. جميع الحقوق محفوظة.` : t.rights}
           </p>

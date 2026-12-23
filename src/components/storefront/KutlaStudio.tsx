@@ -174,11 +174,11 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
       <div className="grid" style={{ minHeight: '100dvh', gridTemplateColumns: '40% 60%' }}>
         <div className="kt-slab kt-grain-light relative flex flex-col justify-end"
           style={{ paddingInline: 56, paddingTop: 120, paddingBottom: 0, color: SAND }}>
-          <p className="text-[11px] font-black tracking-[0.34em]" style={{ color: HAIR }}>
+          <p className="text-xs font-black tracking-[0.34em]" style={{ color: HAIR }}>
             {raw.kicker}
           </p>
-          <AutoFitText as="h1" maxLines={2} maxPx={118} minPx={48}
-            className="mt-4 font-black leading-[0.95]"
+          <AutoFitText as="h1" maxLines={2} maxPx={96} minPx={44} hardFloor
+            className="mt-4 font-black leading-[1.02]"
             style={{ fontFamily: DISPLAY, letterSpacing: '-0.02em' }}>
             {raw.headlineA}<br />
             <span style={{ color: tokens.accentText }}>{raw.headlineB}</span>
@@ -187,7 +187,7 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
             <TrioTagline text={tagline} highlights={textHighlights}
               className="mt-4 text-base font-black" style={{ color: HAIR }} />
           ) : null}
-          <p className="mt-5 leading-loose" style={{ color: HAIR, fontSize: 16, maxWidth: 430 }}>
+          <p className="mt-5 leading-loose" style={{ color: HAIR, fontSize: 17, maxWidth: 480 }}>
             {raw.sub}
           </p>
           <div className="mt-8" style={{ borderTop: `1px solid ${HAIR}` }}>
@@ -201,7 +201,7 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
             ) : null}
           </div>
           <button type="button" onClick={() => go('pieces')}
-            className="sp-tap sp-focus -mx-14 mt-2 py-5 text-sm font-black tracking-[0.22em]"
+            className="sp-tap sp-focus -mx-14 mt-2 flex h-[54px] items-center justify-center text-sm font-black tracking-[0.22em]"
             style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
             {raw.shop}
           </button>
@@ -226,16 +226,16 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
 
   const heroMobile = (
     <section className="relative overflow-hidden" style={{ background: BASALT }}>
-      <div className="relative" style={{ height: '68dvh', minHeight: 460 }}>
+      <div className="relative" style={{ height: '62svh', minHeight: 440 }}>
         <SmartStoreImage src={MOBILE_IMG} alt={storeName}
           className="absolute inset-0 h-full w-full object-cover" />
         <div aria-hidden="true" className="absolute inset-0"
           style={{ background: 'linear-gradient(180deg, rgba(28,27,25,0.42), transparent 34%, transparent 62%, rgba(28,27,25,0.55))' }} />
         {header}
         <div className="kt-slab absolute inset-x-0 bottom-0" style={{ paddingInline: 20, paddingBottom: 18, color: SAND }}>
-          <p className="text-[11px] font-black tracking-[0.3em]" style={{ color: HAIR }}>{raw.kicker}</p>
-          <AutoFitText as="h1" maxLines={2} maxPx={64} minPx={32}
-            className="mt-2 font-black leading-[0.95]"
+          <p className="text-xs font-black tracking-[0.3em]" style={{ color: HAIR }}>{raw.kicker}</p>
+          <AutoFitText as="h1" maxLines={2} maxPx={48} minPx={30} hardFloor
+            className="mt-2 font-black leading-[1.08]"
             style={{ fontFamily: DISPLAY }}>
             {raw.headlineA} <span style={{ color: tokens.accentText }}>{raw.headlineB}</span>
           </AutoFitText>
@@ -246,7 +246,7 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
           <TrioTagline text={tagline} highlights={textHighlights}
             className="text-sm font-black" style={{ color: tokens.accentText }} />
         ) : null}
-        <p className="mt-2 text-[15px] font-bold leading-loose" style={{ color: tokens.mutedText }}>
+        <p className="mt-2 line-clamp-2 text-[15px] font-bold leading-loose" style={{ color: tokens.mutedText }}>
           {raw.sub}
         </p>
         {featured ? (
@@ -331,7 +331,7 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
       {hero}
 
       <section data-trio-section="drape" className="kt-grain"
-        style={{ paddingInline: desktop ? 56 : 20, paddingBlock: desktop ? 72 : 48 }}>
+        style={{ paddingInline: desktop ? 'max(56px, calc((100% - 1380px) / 2 + 56px))' : 20, paddingBlock: desktop ? 72 : 48 }}>
         <div className="grid items-center" style={{
           gridTemplateColumns: desktop ? '0.9fr 1.1fr' : '1fr', gap: desktop ? 56 : 28,
         }}>
@@ -379,8 +379,8 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
       </section>
 
       <section data-trio-section="silhouette"
-        style={{ paddingInline: desktop ? 56 : 20, paddingBlock: desktop ? 64 : 44, borderTop: `1px solid ${HAIR}` }}>
-        <h2 className="font-black" style={{ fontFamily: DISPLAY, fontSize: desktop ? 42 : 30 }}>
+        style={{ paddingInline: desktop ? 'max(56px, calc((100% - 1380px) / 2 + 56px))' : 20, paddingBlock: desktop ? 64 : 44, borderTop: `1px solid ${HAIR}` }}>
+        <h2 className="font-black" style={{ fontFamily: DISPLAY, fontSize: desktop ? 42 : 28 }}>
           {raw.silhouette}
         </h2>
         <div className="mt-6 grid" style={{
@@ -411,7 +411,7 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
 
       {apparelFeatured ? (
       <section data-trio-section="fit"
-        style={{ paddingInline: desktop ? 56 : 20, paddingBlock: desktop ? 64 : 44 }}>
+        style={{ paddingInline: desktop ? 'max(56px, calc((100% - 1380px) / 2 + 56px))' : 20, paddingBlock: desktop ? 64 : 44 }}>
         <div className="grid items-center" style={{
           gridTemplateColumns: desktop ? '1.2fr 0.8fr' : '1fr', gap: desktop ? 48 : 24,
           background: CARD, border: `1px solid ${HAIR}`, padding: desktop ? 40 : 24,

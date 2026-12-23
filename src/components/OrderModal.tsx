@@ -822,6 +822,44 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  overlayRef.current?.scrollTo({ top: 0 });
  }, [isOpen, currentStep, isSubmitted]);
 
+ // CRITICAL (2026-12-23 crash, React #300): this effect MUST stay
+ // above the `if (!isOpen) return null` early return. It previously
+ // sat below it, so the hook count changed between open and closed
+ // renders and closing the buy modal threw "Rendered fewer hooks
+ // than expected" into AppErrorBoundary («حصلت مشكلة في تحميل
+ // الصفحة») on / and /?tab=referral. Every hook in this component
+ // belongs above the early return — no exceptions.
+ // Escape closes like the × (never mid-submit, never while a
+ // nested modal — Google sign-in / custom quote — owns the
+ // Escape). Backdrop click is wired on the overlay below.
+ useEffect(() => {
+   if (!isOpen) return;
+   const onKeyDown = (e: KeyboardEvent) => {
+     if (e.key !== 'Escape') return;
+     if (customQuoteOpen || isGoogleModalOpen) return;
+     if (
+       submitStage === 'compressing' ||
+       submitStage === 'sending' ||
+       submitStage === 'notifying'
+     ) {
+       return;
+     }
+     onClose();
+   };
+   document.addEventListener('keydown', onKeyDown);
+   return () => document.removeEventListener('keydown', onKeyDown);
+ }, [isOpen, customQuoteOpen, isGoogleModalOpen, submitStage, onClose]);
+
+ const specialSelected = isSpecialTemplate(selectedTemplateId);
+ useEffect(() => {
+   // Special templates are Pro-category only (Kareem 2026-12-18):
+   // selecting one locks the plan to Pro; switching back to a
+   // flexible template leaves the plan for the buyer to change.
+   if (specialSelected) {
+     setFormData((prev) => (prev.selectedPlan === 'pro' ? prev : { ...prev, selectedPlan: 'pro' }));
+   }
+ }, [specialSelected]);
+
  if (!isOpen) return null;
 
  const currentPlan = getPlanInfo(t, pricingState.plans, lang)[formData.selectedPlan];
@@ -913,16 +951,6 @@ export const OrderModal: React.FC<OrderModalProps> = ({
        : submitStage === 'notifying'
          ? 'جاري إشعار فريق سكتش أوردر بطلبك…'
          : '';
-
- const specialSelected = isSpecialTemplate(selectedTemplateId);
- useEffect(() => {
-   // Special templates are Pro-category only (Kareem 2026-12-18):
-   // selecting one locks the plan to Pro; switching back to a
-   // flexible template leaves the plan for the buyer to change.
-   if (specialSelected) {
-     setFormData((prev) => (prev.selectedPlan === 'pro' ? prev : { ...prev, selectedPlan: 'pro' }));
-   }
- }, [specialSelected]);
 
  const handleSelectTemplate = (templateId: string) => {
    setSelectedTemplateId(templateId);
@@ -1450,7 +1478,7 @@ ${t('order.155')}`;
  };
 
  return (
- <div ref={overlayRef} data-sketch-overlay="checkout" className="fixed inset-0 z-50 flex justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-sm overflow-y-auto overscroll-contain">
+ <div ref={overlayRef} data-sketch-overlay="checkout" onMouseDown={(e) => { if (e.target === e.currentTarget && !isSubmitting) onClose(); }} className="fixed inset-0 z-50 flex justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-sm overflow-y-auto overscroll-contain">
  <div className="relative max-w-xl w-full m-auto bg-[#FAF9F6] dark:bg-[#111111] [font-family:Cairo,sans-serif] border-3 md:border-4 border-[#0F0F0F] dark:border-[#333333] text-[#0F0F0F] dark:text-white p-5 sm:p-7 sketch-shadow-xl">
  
  {/* Close Button */}

@@ -154,9 +154,9 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
   );
 
   const header = (
-    <header className={`absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 py-4 ${desktop ? 'px-10' : 'px-5'}`}
+    <header className={`absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 py-4 ${desktop ? 'px-[max(56px,calc((100%_-_1380px)/2_+_56px))]' : 'px-5'}`}
       style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
-      <span className="flex min-w-0 items-center gap-2.5"><MerchantLogoMark size={36} background={tokens.accentStrong} /><p className="min-w-0 truncate text-lg font-black italic tracking-tight" data-paradigm-wordmark>{storeName}</p></span>
+      <span className="flex min-w-0 items-center gap-2.5"><MerchantLogoMark size={36} background={tokens.accentStrong} /><p className={`min-w-0 truncate font-black italic tracking-tight ${desktop ? 'text-[20px]' : 'text-[17px]'}`} data-paradigm-wordmark>{storeName}</p></span>
       <div className="flex shrink-0 items-center gap-2">
         <StoreLanguagePill value={lang} onChange={flipLang} />
         <button type="button" onClick={commerce.openCart} aria-label={t.cart}
@@ -175,7 +175,7 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
 
   const hero = (
     <section className="st-tint relative overflow-hidden"
-      style={{ minHeight: '100dvh', background: `linear-gradient(160deg, ${tokens.surfaceTint} 0%, ${BG} 62%)` }}>
+      style={{ minHeight: '100svh', background: `linear-gradient(160deg, ${tokens.surfaceTint} 0%, ${BG} 62%)` }}>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0"
         style={{
           background: `repeating-linear-gradient(-24deg, transparent 0 90px, ${tokens.hairline} 90px 91px)`,
@@ -183,30 +183,30 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
         }} />
       {header}
       {desktop ? (
-        <div className="relative grid min-h-[100dvh] grid-cols-12 items-center gap-6 px-14 pb-14 pt-28">
-          <div className="st-rise col-span-6">
+        <div className="relative grid min-h-[100svh] grid-cols-12 items-center gap-6 px-[max(56px,calc((100%_-_1380px)/2_+_56px))] pb-14 pt-28">
+          <div className="st-rise col-span-6 max-w-[560px]">
             <p className="inline-block -rotate-2 px-3 py-1 text-xs font-black tracking-[0.22em]"
               style={{ background: tokens.accentStrong, color: tokens.accentInk }}>{t.kicker}</p>
-            <AutoFitText as="h1" maxLines={2} minPx={42}
-              className="mt-6 text-[96px] font-black italic leading-[0.95] tracking-tight">
+            <AutoFitText as="h1" maxLines={2} minPx={42} hardFloor
+              className="mt-6 text-[84px] font-black italic leading-[1.05] tracking-tight">
               {t.headlineA}<br />
               <span style={{ color: tokens.accentText }}>{t.headlineB}</span>
             </AutoFitText>
-            <p className="mt-6 max-w-md text-lg leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
+            <p className="mt-6 max-w-[520px] text-[17px] leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <button type="button" onClick={scrollToPieces}
-                className="sp-tap sp-focus -skew-x-6 px-8 py-3.5 text-sm font-black tracking-widest"
+                className="sp-tap sp-focus inline-flex h-[52px] -skew-x-6 items-center px-8 text-sm font-black tracking-widest"
                 style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
                 {t.shop}
               </button>
               <button type="button" onClick={() => !isCover && setSpecOpen(true)}
-                className="sp-tap sp-focus rounded-full px-6 text-sm font-black"
+                className="sp-tap sp-focus inline-flex h-[52px] items-center rounded-full px-6 text-sm font-black"
                 style={{ border: `2px solid ${INK}` }}>
                 {t.specs}
               </button>
             </div>
             {/* Colorway compare switcher */}
-            <p className="mt-10 text-[11px] font-black tracking-[0.24em]" style={{ color: tokens.mutedText }}>
+            <p className="mt-10 text-xs font-black tracking-[0.24em]" style={{ color: tokens.mutedText }}>
               {t.colorways}
             </p>
             <div className="mt-3 flex gap-3">
@@ -215,7 +215,7 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
                   aria-pressed={colorway === i} aria-label={p.name}
                   className="sp-tap sp-focus overflow-hidden"
                   style={{
-                    width: 84, height: 64, clipPath: 'polygon(0 8%,100% 0,100% 92%,0 100%)',
+                    width: 64, height: 64, clipPath: 'polygon(0 8%,100% 0,100% 92%,0 100%)',
                     outline: colorway === i ? `3px solid ${tokens.accentStrong}` : 'none',
                     outlineOffset: 2,
                   }}>
@@ -224,7 +224,7 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
               ))}
             </div>
           </div>
-          <div className="relative col-span-6">
+          <div className="relative col-span-6 w-full max-w-[600px] justify-self-center">
             <TiltPedestal maxDeg={8}>
               <ClipFrame variant="slice" surface={CARD} glow>
                 <SmartStoreImage src={featured?.imageUrl ?? HERO_IMG} alt={featured?.name ?? storeName}
@@ -257,14 +257,20 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
           </div>
         </div>
       ) : (
-        <div className="relative flex min-h-[100dvh] flex-col pb-36 pt-24">
+        <div className="relative flex min-h-[100svh] flex-col pb-36 pt-[76px]">
           <div className="px-5">
-            <p className="st-rise inline-block -rotate-2 px-3 py-1 text-[11px] font-black tracking-[0.2em]"
+            <p className="st-rise inline-block -rotate-2 px-3 py-1 text-xs font-black tracking-[0.2em]"
               style={{ background: tokens.accentStrong, color: tokens.accentInk }}>{t.kicker}</p>
-            <AutoFitText as="h1" maxLines={2} minPx={30}
-              className="st-rise mt-4 text-[56px] font-black italic leading-[0.98]">
+            <AutoFitText as="h1" maxLines={2} minPx={30} hardFloor
+              className="st-rise mt-4 text-[44px] font-black italic leading-[1.08]">
               {t.headlineA} <span style={{ color: tokens.accentText }}>{t.headlineB}</span>
             </AutoFitText>
+            <p className="mt-3 line-clamp-2 text-[15px] leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
+            <button type="button" onClick={scrollToPieces}
+              className="sp-tap sp-focus mt-4 inline-flex h-[46px] -skew-x-6 items-center px-7 text-sm font-black tracking-widest"
+              style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
+              {t.shop}
+            </button>
           </div>
           {/* Swipe carousel: one pair per swipe, tint morphs via featured */}
           <div className="mt-6">
@@ -348,8 +354,8 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
           {storeName} ✦ {t.headlineA} {t.headlineB} ✦
         </span>
       </VelocityMarquee>
-      <section data-st-section="pieces" className={`py-16 ${desktop ? 'px-14' : 'px-5'}`}>
-        <h2 className={`font-black italic ${desktop ? 'text-6xl' : 'text-4xl'}`}>{t.pieces}</h2>
+      <section data-st-section="pieces" className={`py-16 ${desktop ? 'px-[max(56px,calc((100%_-_1380px)/2_+_56px))]' : 'px-5'}`}>
+        <h2 className={`font-black italic ${desktop ? 'text-[42px]' : 'text-[28px]'}`}>{t.pieces}</h2>
         <div className="mt-7 flex flex-wrap gap-2" role="tablist" aria-label={t.pieces}>
           {categories.map((c) => (
             <button key={c} type="button" role="tab" aria-selected={activeFilter === c}
@@ -368,7 +374,7 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
           {shown.map(card)}
         </div>
       </section>
-      <footer className={`pt-8 text-center ${desktop ? 'px-14 pb-16' : 'px-5 pb-36'}`}>
+      <footer className={`pt-8 text-center ${desktop ? 'px-[max(56px,calc((100%_-_1380px)/2_+_56px))] pb-16' : 'px-5 pb-36'}`}>
         <p className="mx-auto min-w-0 max-w-full truncate text-xl font-black italic">{storeName}</p>
         <p className="mt-2 text-sm" style={{ color: tokens.mutedText }}>{t.footer}</p>
         <div className="mt-8 flex justify-center"><SketchBadge /></div>

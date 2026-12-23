@@ -142,9 +142,9 @@ export const AetherGlass: React.FC<AetherGlassProps> = (props) => {
   );
 
   const header = (
-    <header className={`absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 py-4 ${desktop ? 'px-10' : 'px-5'}`}
+    <header className={`absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 py-4 ${desktop ? 'px-[max(56px,calc((100%_-_1380px)/2_+_56px))]' : 'px-5'}`}
       style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
-      <span className="flex min-w-0 items-center gap-2.5"><MerchantLogoMark size={36} background={tokens.accentStrong} /><p className="flex min-w-0 items-center gap-2 text-lg font-black tracking-[0.22em]" data-paradigm-wordmark>
+      <span className="flex min-w-0 items-center gap-2.5"><MerchantLogoMark size={36} background={tokens.accentStrong} /><p className={`flex min-w-0 items-center gap-2 font-black tracking-[0.18em] ${desktop ? 'text-[20px]' : 'text-[17px]'}`} data-paradigm-wordmark>
         <Sparkles size={19} className="shrink-0" style={{ color: tokens.accentText }} />
         <span className="min-w-0 truncate">{storeName}</span>
       </p></span>
@@ -173,27 +173,27 @@ export const AetherGlass: React.FC<AetherGlassProps> = (props) => {
   );
 
   const hero = (
-    <section className="relative overflow-hidden" style={{ minHeight: '100dvh' }}>
+    <section className="relative overflow-hidden" style={{ minHeight: '100svh' }}>
       {halo(520, '-12%', '52%')}
       {halo(340, '55%', '-8%')}
       {header}
       {desktop ? (
-        <div className="relative grid min-h-[100dvh] grid-cols-12 items-center gap-8 px-14 pb-14 pt-28">
-          <div className="ae-rise col-span-6">
+        <div className="relative grid min-h-[100svh] grid-cols-12 items-center gap-8 px-[max(56px,calc((100%_-_1380px)/2_+_56px))] pb-14 pt-28">
+          <div className="ae-rise col-span-6 max-w-[560px]">
             <p className="text-xs font-black tracking-[0.32em]" style={{ color: tokens.accentText }}>{t.kicker}</p>
-            <AutoFitText as="h1" maxLines={2} minPx={40}
-              className="mt-5 text-[88px] font-black leading-[1.02] tracking-tight">
+            <AutoFitText as="h1" maxLines={2} minPx={40} hardFloor
+              className="mt-5 text-[80px] font-black leading-[1.08] tracking-tight">
               {t.headlineA}<br />
               <span style={{ color: tokens.accentText }}>{t.headlineB}</span>
             </AutoFitText>
-            <p className="mt-6 max-w-md text-lg leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
+            <p className="mt-6 max-w-[520px] text-[17px] leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
             <button type="button" onClick={scrollToPieces}
-              className="sp-tap sp-focus mt-8 rounded-full px-8 py-3.5 text-sm font-black tracking-widest"
+              className="sp-tap sp-focus mt-8 inline-flex h-[52px] items-center rounded-full px-8 text-sm font-black tracking-widest"
               style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
               {t.shop}
             </button>
             {/* Scent-note pyramid, hover highlights */}
-            <p className="mt-12 text-[11px] font-black tracking-[0.28em]" style={{ color: tokens.mutedText }}>
+            <p className="mt-12 text-xs font-black tracking-[0.28em]" style={{ color: tokens.mutedText }}>
               {t.pyramid}
             </p>
             <div className="mt-3 space-y-2">
@@ -228,24 +228,24 @@ export const AetherGlass: React.FC<AetherGlassProps> = (props) => {
           </div>
         </div>
       ) : (
-        <div className="relative flex min-h-[100dvh] flex-col px-5 pb-36 pt-24">
-          <p className="ae-rise text-[11px] font-black tracking-[0.28em]" style={{ color: tokens.accentText }}>{t.kicker}</p>
-          <AutoFitText as="h1" maxLines={2} minPx={28}
-            className="ae-rise mt-3 text-[52px] font-black leading-[1.04]">
+        <div className="relative flex min-h-[100svh] flex-col px-5 pb-36 pt-[76px]">
+          <p className="ae-rise text-xs font-black tracking-[0.28em]" style={{ color: tokens.accentText }}>{t.kicker}</p>
+          <AutoFitText as="h1" maxLines={2} minPx={28} hardFloor
+            className="ae-rise mt-3 text-[44px] font-black leading-[1.12]">
             {t.headlineA} <span style={{ color: tokens.accentText }}>{t.headlineB}</span>
           </AutoFitText>
           <div className="ae-rise mt-6">
-            <MaskedMedia variant="blob" src={HERO_IMG} alt={storeName} aspectRatio="4 / 4.6" eager levitate />
+            <MaskedMedia variant="blob" src={HERO_IMG} alt={storeName} aspectRatio="4 / 3.4" eager levitate />
           </div>
-          <p className="mt-6 text-[15px] leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
+          <p className="mt-5 line-clamp-2 text-[15px] leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
           <div className="mt-6 flex gap-3">
             <button type="button" onClick={scrollToPieces}
-              className="sp-tap sp-focus flex-1 rounded-full py-3.5 text-sm font-black tracking-widest"
+              className="sp-tap sp-focus inline-flex h-[46px] flex-1 items-center justify-center rounded-full text-sm font-black tracking-widest"
               style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
               {t.shop}
             </button>
             <button type="button" onClick={() => !isCover && setNotesOpen(true)}
-              className="sp-tap sp-focus ae-glass rounded-full px-6 text-sm font-black" style={{ color: INK }}>
+              className="sp-tap sp-focus ae-glass inline-flex h-[46px] items-center rounded-full px-6 text-sm font-black" style={{ color: INK }}>
               {t.notesBtn}
             </button>
           </div>
@@ -301,9 +301,9 @@ export const AetherGlass: React.FC<AetherGlassProps> = (props) => {
       ) : null}
 
       <section data-ae-section="pieces"
-        className={desktop ? 'relative px-14 py-16' : 'relative px-3.5 py-14'}>
+        className={desktop ? 'relative px-[max(56px,calc((100%_-_1380px)/2_+_56px))] py-16' : 'relative px-3.5 py-14'}>
         {halo(420, '-6%', '70%')}
-        <h2 className={`relative font-black ${desktop ? 'text-6xl' : 'text-4xl'}`}>{t.pieces}</h2>
+        <h2 className={`relative font-black ${desktop ? 'text-[42px]' : 'text-[28px]'}`}>{t.pieces}</h2>
         <div className="relative mt-7 flex flex-wrap gap-2" role="tablist" aria-label={t.pieces}>
           {categories.map((c) => (
             <button key={c} type="button" role="tab" aria-selected={activeFilter === c}
@@ -325,7 +325,7 @@ export const AetherGlass: React.FC<AetherGlassProps> = (props) => {
         </div>
       </section>
 
-      <footer className={`pt-8 text-center ${desktop ? 'px-14 pb-16' : 'px-5 pb-36'}`}>
+      <footer className={`pt-8 text-center ${desktop ? 'px-[max(56px,calc((100%_-_1380px)/2_+_56px))] pb-16' : 'px-5 pb-36'}`}>
         <p className="mx-auto min-w-0 max-w-full truncate text-xl font-black tracking-[0.2em]">{storeName}</p>
         <p className="mt-2 text-sm" style={{ color: tokens.mutedText }}>{t.footer}</p>
         <div className="mt-8 flex justify-center"><SketchBadge /></div>

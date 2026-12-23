@@ -366,7 +366,7 @@ export const SarhConfigurator: React.FC<SarhConfiguratorProps> = (props) => {
         className="sarh-glass sticky top-0 z-30 w-full border-b"
         style={{ borderColor: 'rgba(14,59,46,0.10)' }}
       >
-        <div className="mx-auto w-full max-w-5xl px-3 py-3 @[40rem]:px-4">
+        <div className="mx-auto w-full max-w-[1380px] px-4 py-3 @[40rem]:px-8">
           <div className="flex flex-wrap items-center gap-2">
             <MerchantLogoMark size={34} />
             <div className="flex items-center gap-2" data-paradigm-wordmark>
@@ -407,9 +407,9 @@ export const SarhConfigurator: React.FC<SarhConfiguratorProps> = (props) => {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl px-3 pb-28 pt-5 @[40rem]:px-4">
+      <main className="mx-auto w-full max-w-[1380px] px-4 pb-28 pt-5 @[40rem]:px-8">
         {/* ---------- headline ---------- */}
-        <h1 className="text-center text-2xl font-black leading-snug @[40rem]:text-3xl">
+        <h1 className="text-center text-[29px] font-black leading-[1.2] @[40rem]:text-[clamp(2.75rem,4.5cqw,4.25rem)]">
           SARH M1 — {edition.labelAr}
         </h1>
         <p className="mt-1.5 text-center text-sm font-bold" style={{ color: '#6A655C' }}>
@@ -634,7 +634,7 @@ export const SarhConfigurator: React.FC<SarhConfiguratorProps> = (props) => {
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(true)}
-                  className="mt-4 w-full rounded-full py-3.5 text-sm font-black text-white shadow-lg transition-transform active:scale-95"
+                  className="mt-4 w-full rounded-full min-h-[46px] @[40rem]:min-h-[52px] py-3 text-[15px] font-black text-white shadow-lg transition-transform active:scale-95"
                   style={{ backgroundColor: accent, color: onAccText }}
                 >
                   اطلب ماكينتك الآن — <CountUp value={payableTotal} format={formatPrice} />
@@ -653,7 +653,7 @@ export const SarhConfigurator: React.FC<SarhConfiguratorProps> = (props) => {
             {/* ---------- Barista kit bundle card ---------- */}
             <section className="sarh-card mt-4 rounded-3xl p-4">
               <div className="flex items-center justify-between">
-                <h2 className="flex items-center gap-1.5 text-base font-black">
+                <h2 className="flex items-center gap-1.5 text-[22px] font-black @[40rem]:text-[28px]">
                   <Coffee className="h-5 w-5" style={{ color: '#0E3B2E' }} />
                   طقم الباريستا الكامل
                 </h2>
@@ -706,8 +706,8 @@ export const SarhConfigurator: React.FC<SarhConfiguratorProps> = (props) => {
         </div>
 
         {/* ---------- extra store products (shared cart) ---------- */}
-        <section className="mx-auto mt-8 w-full max-w-5xl">
-          <h2 className="flex items-center gap-1.5 text-lg font-black">
+        <section className="mx-auto mt-8 w-full max-w-[1380px]">
+          <h2 className="flex items-center gap-1.5 text-[22px] font-black @[40rem]:text-[28px]">
             <Coffee className="h-5 w-5" style={{ color: '#0E3B2E' }} />
             أكمل ركن القهوة
           </h2>
@@ -859,7 +859,7 @@ export const SarhConfigurator: React.FC<SarhConfiguratorProps> = (props) => {
               /* ---------- checkout form ---------- */
               <div>
                 <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-black">إتمام طلب الماكينة</h2>
+                  <h2 className="text-[22px] font-black @[40rem]:text-[28px]">إتمام طلب الماكينة</h2>
                   <button
                     type="button"
                     onClick={closeDrawer}
@@ -1065,7 +1065,7 @@ export const SarhConfigurator: React.FC<SarhConfiguratorProps> = (props) => {
                   <button
                     type="submit"
                     disabled={submitting || !codTurnstileReady}
-                    className="w-full rounded-full py-3.5 text-sm font-black text-white shadow-lg transition-transform active:scale-95 disabled:opacity-50"
+                    className="w-full rounded-full min-h-[46px] @[40rem]:min-h-[52px] py-3 text-[15px] font-black text-white shadow-lg transition-transform active:scale-95 disabled:opacity-50"
                     style={{ backgroundColor: accent, color: onAccText }}
                   >
                     {submitting

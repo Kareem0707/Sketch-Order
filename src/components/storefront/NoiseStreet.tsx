@@ -108,7 +108,7 @@ export const NoiseStreet: React.FC<NoiseStreetProps> = (props) => {
   const go = (id: string) => trioScrollTo(rootRef, id, reduced, isCover);
 
   const hero = (
-    <section className="relative overflow-hidden" style={{ minHeight: '100dvh' }}>
+    <section className="relative overflow-hidden" style={{ minHeight: desktop ? '100dvh' : '100svh' }}>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0"
         style={{ background: `radial-gradient(ellipse 50% 40% at 82% 18%, ${tokens.glow} 0%, transparent 60%)`, opacity: 0.5 }} />
       <TrioHeader slug="noise-street" storeName={storeName} highlights={textHighlights}
@@ -117,21 +117,21 @@ export const NoiseStreet: React.FC<NoiseStreetProps> = (props) => {
         desktop={desktop} radius={4} />
       <div className="relative grid items-center"
         style={{
-          minHeight: '100dvh',
+          minHeight: desktop ? '100dvh' : '100svh',
           gridTemplateColumns: desktop ? '1fr 0.95fr' : '1fr',
           gap: desktop ? 52 : 24,
-          paddingInline: desktop ? 56 : 20,
-          paddingTop: desktop ? 120 : 104,
+          paddingInline: desktop ? 'max(56px, calc((100% - 1380px) / 2 + 56px))' : 20,
+          paddingTop: desktop ? 120 : 84,
           paddingBottom: desktop ? 64 : 120,
         }}>
-        <div className="ns-pop">
-          <p className="inline-block -rotate-2 px-3 py-1 text-[11px] font-black tracking-[0.28em]"
+        <div className="ns-pop max-w-[560px]">
+          <p className="inline-block -rotate-2 px-3 py-1 text-xs font-black tracking-[0.28em]"
             style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
             {raw.kicker}
           </p>
-          <AutoFitText as="h1" maxLines={2} maxPx={desktop ? 110 : 64}
-            minPx={desktop ? 46 : 32}
-            className="mt-5 font-black leading-[0.95]">
+          <AutoFitText as="h1" maxLines={2} maxPx={desktop ? 88 : 48}
+            minPx={desktop ? 46 : 32} hardFloor
+            className="mt-5 font-black leading-[1.05]">
             {raw.headlineA}<br />
             <span style={{ color: tokens.accentText }}>{raw.headlineB}</span>
           </AutoFitText>
@@ -140,17 +140,17 @@ export const NoiseStreet: React.FC<NoiseStreetProps> = (props) => {
               className="mt-4 text-base font-black" style={{ color: tokens.accentText }} />
           ) : null}
           <p className="mt-5 leading-relaxed"
-            style={{ color: tokens.mutedText, fontSize: desktop ? 18 : 15, maxWidth: 520 }}>
+            style={{ color: tokens.mutedText, fontSize: desktop ? 17 : 15, maxWidth: 520 }}>
             {raw.sub}
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <button type="button" onClick={() => go('pieces')}
-              className="sp-tap sp-focus px-8 py-3.5 text-sm font-black tracking-widest"
+              className={`sp-tap sp-focus inline-flex items-center px-8 text-sm font-black tracking-widest ${desktop ? 'h-[52px]' : 'h-[46px]'}`}
               style={{ background: tokens.accentStrong, color: tokens.accentInk, borderRadius: 4, transform: 'rotate(-1deg)' }}>
               {raw.shop}
             </button>
             <button type="button" onClick={() => go('deck')}
-              className="sp-tap sp-focus px-6 py-3.5 text-sm font-black"
+              className={`sp-tap sp-focus inline-flex items-center px-6 text-sm font-black ${desktop ? 'h-[52px]' : 'h-[46px]'}`}
               style={{ border: `2px dashed ${tokens.hairlineStrong}`, color: INK, borderRadius: 4 }}>
               {raw.deck}
             </button>
@@ -206,8 +206,8 @@ export const NoiseStreet: React.FC<NoiseStreetProps> = (props) => {
       {hero}
 
       <section data-trio-section="deck"
-        style={{ paddingInline: desktop ? 56 : 20, paddingBlock: desktop ? 64 : 44 }}>
-        <h2 className="font-black" style={{ fontSize: desktop ? 46 : 32 }}>{raw.deck}</h2>
+        style={{ paddingInline: desktop ? 'max(56px, calc((100% - 1380px) / 2 + 56px))' : 20, paddingBlock: desktop ? 64 : 44 }}>
+        <h2 className="font-black" style={{ fontSize: desktop ? 42 : 28 }}>{raw.deck}</h2>
         <p className="mt-2 text-sm font-bold" style={{ color: tokens.mutedText }}>{raw.deckSub}</p>
         <div className="relative mx-auto mt-8" style={{ maxWidth: desktop ? 520 : '100%' }}>
           {deck.map((p, i) => {
@@ -270,8 +270,8 @@ export const NoiseStreet: React.FC<NoiseStreetProps> = (props) => {
         shown={shown} commerce={commerce} sectionId="pieces" />
 
       <section data-trio-section="community"
-        style={{ paddingInline: desktop ? 56 : 20, paddingBlock: desktop ? 64 : 44 }}>
-        <h2 className="font-black" style={{ fontSize: desktop ? 42 : 30 }}>{raw.community}</h2>
+        style={{ paddingInline: desktop ? 'max(56px, calc((100% - 1380px) / 2 + 56px))' : 20, paddingBlock: desktop ? 64 : 44 }}>
+        <h2 className="font-black" style={{ fontSize: desktop ? 42 : 28 }}>{raw.community}</h2>
         <p className="mt-2 text-sm font-bold" style={{ color: tokens.mutedText }}>{raw.communitySub}</p>
         <div className="mt-7 grid" style={{
           gridTemplateColumns: desktop ? 'repeat(6, minmax(0,1fr))' : 'repeat(3, minmax(0,1fr))',

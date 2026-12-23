@@ -321,7 +321,7 @@ export const SabkChapters: React.FC<SabkChaptersProps> = (props) => {
         className="sabk-glass sticky top-0 z-30 w-full border-b"
         style={{ borderColor: 'rgba(20,22,26,0.10)' }}
       >
-        <div className="mx-auto w-full max-w-5xl px-3 py-3 @[40rem]:px-4">
+        <div className="mx-auto w-full max-w-[1380px] px-4 py-3 @[40rem]:px-8">
           <div className="flex flex-wrap items-center gap-2">
             <MerchantLogoMark size={34} />
             <div className="flex items-center gap-2" data-paradigm-wordmark>
@@ -419,8 +419,8 @@ export const SabkChapters: React.FC<SabkChaptersProps> = (props) => {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl px-3 pb-28 pt-5 @[40rem]:px-4">
-        <h1 className="text-center text-2xl font-black leading-snug @[40rem]:text-3xl">
+      <main className="mx-auto w-full max-w-[1380px] px-4 pb-28 pt-5 @[40rem]:px-8">
+        <h1 className="text-center text-[29px] font-black leading-[1.2] @[40rem]:text-[clamp(2.75rem,4.5cqw,4.25rem)]">
           سَبْك كابينة {size.id} سم — {finish.labelAr}
         </h1>
         <p className="mt-1.5 text-center text-sm font-bold" style={{ color: '#5B6B7A' }}>
@@ -559,7 +559,7 @@ export const SabkChapters: React.FC<SabkChaptersProps> = (props) => {
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="mt-4 w-full rounded-full py-3.5 text-sm font-black text-white shadow-lg transition-transform active:scale-95"
+              className="mt-4 w-full rounded-full min-h-[46px] @[40rem]:min-h-[52px] py-3 text-[15px] font-black text-white shadow-lg transition-transform active:scale-95"
               style={{ backgroundColor: accent, color: onAccText }}
             >
               اطلب الآن — <CountUp value={payableTotal} format={formatPrice} />
@@ -614,8 +614,8 @@ export const SabkChapters: React.FC<SabkChaptersProps> = (props) => {
         </section>
 
         {/* ---------- extra store products (shared cart) ---------- */}
-        <section className="mx-auto mt-8 w-full max-w-5xl">
-          <h2 className="flex items-center gap-1.5 text-lg font-black">
+        <section className="mx-auto mt-8 w-full max-w-[1380px]">
+          <h2 className="flex items-center gap-1.5 text-[22px] font-black @[40rem]:text-[28px]">
             <Package className="h-5 w-5" style={{ color: '#232A31' }} />
             أكمل عدة سفرك
           </h2>
@@ -764,7 +764,7 @@ export const SabkChapters: React.FC<SabkChaptersProps> = (props) => {
               /* ---------- checkout form ---------- */
               <div>
                 <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-black">إتمام طلب سَبْك</h2>
+                  <h2 className="text-[22px] font-black @[40rem]:text-[28px]">إتمام طلب سَبْك</h2>
                   <button
                     type="button"
                     onClick={closeDrawer}
@@ -977,7 +977,7 @@ export const SabkChapters: React.FC<SabkChaptersProps> = (props) => {
                   <button
                     type="submit"
                     disabled={submitting || !codTurnstileReady}
-                    className="w-full rounded-full py-3.5 text-sm font-black text-white shadow-lg transition-transform active:scale-95 disabled:opacity-50"
+                    className="w-full rounded-full min-h-[46px] @[40rem]:min-h-[52px] py-3 text-[15px] font-black text-white shadow-lg transition-transform active:scale-95 disabled:opacity-50"
                     style={{ backgroundColor: accent, color: onAccText }}
                   >
                     {submitting

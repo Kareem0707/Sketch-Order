@@ -96,6 +96,7 @@ export function buildTelemetryReport(
   error: unknown,
   route: string = coarseRouteKind(),
   lang: string = typeof document !== 'undefined' ? document.documentElement.lang || 'ar' : 'ar',
+  componentStack?: string | null,
 ): TelemetryReport {
   const err = error instanceof Error ? error : new Error(String(error ?? 'unknown'));
   const stack = (err.stack ?? '')
@@ -104,11 +105,24 @@ export function buildTelemetryReport(
     .map((line) => scrubTelemetryText(line.trim()))
     .join('\n')
     .slice(0, 800);
+  // React component stack (boundary catches): component names only,
+  // scrubbed + capped like everything else — it pinpoints WHICH
+  // subtree crashed (the 2026-12-23 hooks crash had no component
+  // attribution in telemetry, only a minified frame list).
+  const componentFrames = (componentStack ?? '')
+    .split('\n')
+    .map((line) => scrubTelemetryText(line.trim()))
+    .filter(Boolean)
+    .slice(0, 8)
+    .join('\n')
+    .slice(0, 400);
   return {
     kind,
     name: scrubTelemetryText(err.name || 'Error').slice(0, 60),
     message: scrubTelemetryText(err.message || ''),
-    ...(stack ? { stack } : {}),
+    ...(stack || componentFrames
+      ? { stack: [stack, componentFrames].filter(Boolean).join('\n').slice(0, 1000) }
+      : {}),
     route,
     lang: /^[a-z]{2}$/.test(lang) ? lang : 'ar',
     ua: uaFamily(),
@@ -120,10 +134,17 @@ export function buildTelemetryReport(
 export function reportClientError(
   kind: TelemetryReport['kind'],
   error: unknown,
+  componentStack?: string | null,
 ): void {
   try {
     if (sent >= MAX_REPORTS_PER_LOAD) return;
-    const report = buildTelemetryReport(kind, error);
+    const report = buildTelemetryReport(
+      kind,
+      error,
+      coarseRouteKind(),
+      undefined,
+      componentStack,
+    );
     const key = `${report.kind}|${report.name}|${report.message}|${report.route}`;
     if (seen.has(key)) return;
     seen.add(key);

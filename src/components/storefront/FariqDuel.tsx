@@ -528,7 +528,7 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
 
       {/* ---------- sticky VS header ---------- */}
       <header className="fariq-glass sticky top-0 z-30 w-full border-b" style={{ borderColor: 'rgba(242,245,249,0.10)' }}>
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-2 px-3 py-3 @[40rem]:px-4">
+        <div className="mx-auto flex w-full max-w-[1380px] flex-wrap items-center gap-2 px-4 py-3 @[40rem]:px-8">
           <MerchantLogoMark size={34} />
           <div className="flex items-center gap-2" data-paradigm-wordmark>
             <span
@@ -584,8 +584,8 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl px-3 pb-28 pt-5 @[40rem]:px-4">
-        <h1 className="text-center text-2xl font-black leading-snug @[40rem]:text-3xl">
+      <main className="mx-auto w-full max-w-[1380px] px-4 pb-28 pt-5 @[40rem]:px-8">
+        <h1 className="text-center text-[29px] font-black leading-[1.2] @[40rem]:text-[clamp(2.75rem,4.5cqw,4.25rem)]">
           ألترا برو <span style={{ color: VOLT }}>ضد</span> لايت 2 — مين يكسب؟ 
         </h1>
         <p className="mt-1.5 text-center text-sm font-bold" style={{ color: MUTED }}>
@@ -653,7 +653,7 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
         {/* ---------- spec comparison table ---------- */}
         <section className="mx-auto mt-8 w-full max-w-4xl">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-1.5 text-lg font-black">
+            <h2 className="flex items-center gap-1.5 text-[22px] font-black @[40rem]:text-[28px]">
               <Zap className="h-5 w-5" style={{ color: VOLT }} />
               جدول المواصفات — الفائز مضيء تلقائياً
             </h2>
@@ -732,7 +732,7 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
 
         {/* ---------- bundle: watch + strap + fast charger ---------- */}
         <section className="mx-auto mt-8 w-full max-w-4xl">
-          <h2 className="flex items-center gap-1.5 text-lg font-black">
+          <h2 className="flex items-center gap-1.5 text-[22px] font-black @[40rem]:text-[28px]">
             <Zap className="h-5 w-5" style={{ color: VOLT }} />
             باقة المواجهة الكاملة — وفّر {formatPrice(bundle.save)}
           </h2>
@@ -794,8 +794,8 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
 
         {/* ---------- extra products (shared cart) ---------- */}
         {extraProducts.length > 0 && (
-          <section className="mx-auto mt-8 w-full max-w-6xl">
-            <h2 className="flex items-center gap-1.5 text-lg font-black">
+          <section className="mx-auto mt-8 w-full max-w-[1380px]">
+            <h2 className="flex items-center gap-1.5 text-[22px] font-black @[40rem]:text-[28px]">
               <Watch className="h-5 w-5" style={{ color: VOLT }} />
               أكمل تشكيلتك — إكسسوارات وأجهزة
             </h2>
@@ -893,7 +893,7 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
             style={{ backgroundColor: PANEL, color: IVORY }}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-black">سلة التسوق ({cartCount})</h2>
+              <h2 className="text-[22px] font-black @[40rem]:text-[28px]">سلة التسوق ({cartCount})</h2>
               <button
                 type="button"
                 onClick={() => setCartOpen(false)}
@@ -967,7 +967,7 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
                 <button
                   type="button"
                   onClick={() => openOrder('cart')}
-                  className="mt-4 w-full rounded-full py-3.5 text-sm font-black text-black shadow-lg transition-transform active:scale-95"
+                  className="mt-4 w-full rounded-full min-h-[46px] @[40rem]:min-h-[52px] py-3 text-[15px] font-black text-black shadow-lg transition-transform active:scale-95"
                   style={{ backgroundColor: VOLT }}
                 >
                   إتمام طلب السلة — {formatPrice(props.grandTotal)} ←
@@ -1024,7 +1024,7 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
             ) : (
               <div>
                 <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-black">إتمام الطلب — {orderTitle}</h2>
+                  <h2 className="text-[22px] font-black @[40rem]:text-[28px]">إتمام الطلب — {orderTitle}</h2>
                   <button
                     type="button"
                     onClick={closeDrawer}
@@ -1225,7 +1225,7 @@ export const FariqDuel: React.FC<FariqDuelProps> = (props) => {
                   <button
                     type="submit"
                     disabled={submitting || orderLines.length === 0 || !codTurnstileReady}
-                    className="w-full rounded-full py-3.5 text-sm font-black text-black shadow-lg transition-transform active:scale-95 disabled:opacity-50"
+                    className="w-full rounded-full min-h-[46px] @[40rem]:min-h-[52px] py-3 text-[15px] font-black text-black shadow-lg transition-transform active:scale-95 disabled:opacity-50"
                     style={{ backgroundColor: VOLT }}
                   >
                     {submitting

@@ -227,6 +227,21 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
     };
   }, [isOpen, sessionCheck, isDarkMode, lang, t]);
 
+  // Escape closes like the × (never mid-login / on the success
+  // beat). Backdrop click is wired on the overlay below.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !loginBusy && !isSuccess) {
+        onCloseRef.current();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, loginBusy, isSuccess]);
+
   if (!isOpen) return null;
 
   const handlePasswordSubmit = (e: React.FormEvent) => {
@@ -283,7 +298,12 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
   }`;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-center overflow-y-auto overscroll-contain p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200">
+    <div
+      className="fixed inset-0 z-50 flex justify-center overflow-y-auto overscroll-contain p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget && !loginBusy && !isSuccess) onClose();
+      }}
+    >
       <div
         className={`w-full max-w-[420px] m-auto py-6 sm:py-8 rounded-3xl border-3 sketch-border-2 shadow-2xl relative transition-all ${
           isDarkMode
@@ -314,6 +334,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
               }}
               className="shrink-0 text-zinc-400 hover:text-zinc-700 dark:hover:text-white p-1 rounded-xl transition-colors"
               title={t('gate.003')}
+              aria-label={t('gate.003')}
             >
               <X className="w-5 h-5" />
             </button>

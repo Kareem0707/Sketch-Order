@@ -1508,7 +1508,7 @@ export const HalProofStage: React.FC<HalProofStageProps> = ({
 
       {/* Main: desktop 2-col (proof right ~58% / deck left ~38%), mobile stacked */}
       <main
-        className="grid gap-4 p-3 w-full max-w-7xl mx-auto items-start"
+        className="grid gap-4 p-3 w-full max-w-[1380px] mx-auto items-start"
         style={
           isDesktop
             ? { gridTemplateColumns: '58% 38%', justifyContent: 'space-between' }

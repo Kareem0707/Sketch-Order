@@ -21,7 +21,12 @@ import {
   switchGoogleAccount,
 } from '../lib/userSync';
 import { safeLocalSet } from '../lib/safe';
-import { setDeviceAdminAuthenticated } from '../lib/adminSession';
+import {
+  ADMIN_UNAUTHORIZED_EVENT,
+  adminLogoutViaApi,
+  exchangeGoogleSsoSession,
+  setDeviceAdminAuthenticated,
+} from '../lib/adminSession';
 import {
   ACCOUNT_SWITCHED_EVENT,
   GOOGLE_CREDENTIAL_KEY,
@@ -102,7 +107,68 @@ export const wipeAccountRoles = (): void => {
   rolesEpoch += 1;
   rolesCache = null;
   rolesInflight = null;
+  exchangeDoneFor = null;
+  exchangeInflight = null;
   notifyRolesSubscribers();
+};
+
+// ---------------------------------------------------------------------------
+// Seamless SSO exchange (Worker D Module 2): once per identity per
+// page load, present the tab's Google proof (GIS id_token and/or
+// Supabase Google access token) to POST /api/auth/exchange-session.
+// Owner -> HttpOnly admin cookie minted server-side (shield +
+// «لوحة الأدمن» appear with no gate/Turnstile/password); non-owner
+// -> stale admin cookie cleared server-side. The answer also seeds
+// the roles cache, so the dropdown needs no second round-trip.
+// ---------------------------------------------------------------------------
+
+let exchangeDoneFor: string | null = null;
+let exchangeInflight: Promise<void> | null = null;
+
+export const runSsoExchange = (): Promise<void> => {
+  const identityKey = rolesIdentityKey();
+  if (!identityKey || exchangeDoneFor === identityKey) {
+    return Promise.resolve();
+  }
+  if (exchangeInflight) return exchangeInflight;
+  const epoch = rolesEpoch;
+  exchangeInflight = (async (): Promise<void> => {
+    try {
+      let idToken = '';
+      try {
+        idToken = sessionStorage.getItem(GOOGLE_CREDENTIAL_KEY) ?? '';
+      } catch {
+        idToken = '';
+      }
+      let accessToken = '';
+      try {
+        const { data } = (await supabase?.auth.getSession()) ?? {
+          data: { session: null },
+        };
+        accessToken = data.session?.access_token ?? '';
+      } catch {
+        accessToken = '';
+      }
+      if (!idToken && !accessToken) return;
+      const result = await exchangeGoogleSsoSession({ idToken, accessToken });
+      if (epoch !== rolesEpoch || rolesIdentityKey() !== identityKey) return;
+      if (result.ok) {
+        exchangeDoneFor = identityKey;
+        rolesCache = {
+          identityKey,
+          roles: { isAdmin: result.isAdmin, isPartner: result.isPartner },
+        };
+        notifyRolesSubscribers();
+      }
+      // Failure is NOT marked done: a later menu open / identity
+      // event retries (roles self-heal is the second chance).
+    } catch {
+      // Exchange is best-effort UX; the gate path still exists.
+    } finally {
+      exchangeInflight = null;
+    }
+  })();
+  return exchangeInflight;
 };
 
 /**
@@ -127,6 +193,18 @@ export const fetchAccountRoles = (): Promise<AccountRoles> => {
   }
   const promise = (async (): Promise<AccountRoles> => {
     try {
+      // Supabase Google session rides along too: roles self-heal
+      // mints the admin cookie for the owner even when the GIS
+      // credential is gone (portal OAuth sign-in, new tab).
+      let accessToken = '';
+      try {
+        const { data } = (await supabase?.auth.getSession()) ?? {
+          data: { session: null },
+        };
+        accessToken = data.session?.access_token ?? '';
+      } catch {
+        accessToken = '';
+      }
       const res = await fetch('/api/auth/roles', {
         method: 'GET',
         credentials: 'include',
@@ -134,6 +212,9 @@ export const fetchAccountRoles = (): Promise<AccountRoles> => {
         headers: {
           Accept: 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(accessToken
+            ? { 'x-supabase-access-token': accessToken }
+            : {}),
         },
       });
       const data = (await res.json().catch(() => null)) as {
@@ -188,6 +269,12 @@ const installRolesListeners = (): void => {
   window.addEventListener(ACCOUNT_SWITCHED_EVENT, () => {
     wipeAccountRoles();
   });
+  // Admin API 401 (cookie expired/revoked): clean reauth state —
+  // roles + exchange memo wiped so the shield hides and the next
+  // identity event / menu open re-exchanges from the Google proof.
+  window.addEventListener(ADMIN_UNAUTHORIZED_EVENT, () => {
+    wipeAccountRoles();
+  });
   window.addEventListener(CLIENT_GOOGLE_CHANGE_EVENT, () => {
     const identityKey = rolesIdentityKey();
     if (!identityKey) {
@@ -199,7 +286,7 @@ const installRolesListeners = (): void => {
       rolesInflight?.identityKey !== identityKey
     ) {
       wipeAccountRoles();
-      void fetchAccountRoles();
+      void runSsoExchange().then(() => fetchAccountRoles());
     }
   });
   // No admin-session listener on purpose: a gate login after the
@@ -228,6 +315,11 @@ installRolesListeners();
  * after the identity that minted it signed out.
  */
 export const signOutClientGoogleAccount = (): void => {
+  // SSO bridge: Google sign-out ends the admin session on THIS
+  // device (cookie cleared server-side, keepalive) and wipes the
+  // roles cache — the next account must not inherit the shield.
+  // Device scope only: the owner's other devices stay signed in.
+  void adminLogoutViaApi({ scope: 'device' }).catch(() => undefined);
   if (supabase) {
     void supabase.auth.signOut().catch(() => {});
   }
@@ -286,9 +378,10 @@ export const ClientGoogleSignIn: React.FC<{
       safeLocalSet('sketch_client_email', p.email);
     } catch {}
     // Roles belong to the previous identity until proven otherwise:
-    // wipe, then ask the server once for this account.
+    // wipe, then exchange the fresh Google proof (owner gets the
+    // admin cookie minted seamlessly) and ask for roles once.
     wipeAccountRoles();
-    void fetchAccountRoles();
+    void runSsoExchange().then(() => fetchAccountRoles());
     setProfile(p);
     window.dispatchEvent(new CustomEvent(CLIENT_GOOGLE_CHANGE_EVENT, { detail: p }));
     onAuthChange?.(p);
@@ -309,10 +402,10 @@ export const ClientGoogleSignIn: React.FC<{
     onAuthChange?.(null);
   };
 
-  // Boot: ask the server once which dropdown rows this identity
-  // may see (deduped/cached in fetchAccountRoles itself).
+  // Boot: exchange any surviving Google proof once (owner cookie
+  // re-minted if it lapsed), then ask which dropdown rows show.
   useEffect(() => {
-    void fetchAccountRoles();
+    void runSsoExchange().then(() => fetchAccountRoles());
   }, []);
 
   // Initialise GIS once and render the official Google button.

@@ -56,7 +56,7 @@ export const BundleCalculator: React.FC<BundleCalculatorProps> = ({
   }, [product.price, pairs]);
 
   return (
-    <section id="kicks-deal" className="@container max-w-7xl mx-auto pt-4"><div className="px-4 @[40rem]:px-6">
+    <section id="kicks-deal" className="@container max-w-[1380px] mx-auto pt-4"><div className="px-4 @[40rem]:px-6">
       <div
         className="rounded-3xl overflow-hidden border border-black/10"
         style={{ backgroundColor: '#EEF1F6' }}

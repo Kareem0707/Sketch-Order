@@ -357,7 +357,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
         className="sticky top-0 z-30 w-full border-b"
         style={{ backgroundColor: 'rgba(22,19,15,0.94)', borderColor: 'rgba(242,237,227,0.12)' }}
       >
-        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-2 px-3 py-3 @[40rem]:px-4">
+        <div className="mx-auto flex w-full max-w-[1380px] flex-wrap items-center gap-2 px-4 py-3 @[40rem]:px-8">
           <MerchantLogoMark size={34} />
           <div className="flex items-center gap-2" data-paradigm-wordmark>
             <span
@@ -396,7 +396,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl px-3 pb-28 pt-5 @[40rem]:px-4">
+      <main className="mx-auto w-full max-w-[1380px] px-4 pb-28 pt-5 @[40rem]:px-8">
         {/* ---------- hero frame: NOIR 04 ---------- */}
         <section className="kadr-frame overflow-hidden rounded-3xl">
           <div className="kadr-sprocket" aria-hidden />
@@ -422,7 +422,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
               <p className="flex items-center gap-1.5 text-xs font-black" style={{ color: '#D9A441' }}>
                 <Film className="h-4 w-4" /> أرشيف كادر — شتاء 2026
               </p>
-              <h1 className="text-2xl font-black leading-snug @[40rem]:text-3xl">{hero.name}</h1>
+              <h1 className="text-[29px] font-black leading-[1.2] @[40rem]:text-[clamp(2.75rem,4.5cqw,4.25rem)]">{hero.name}</h1>
               <p className="text-sm font-bold leading-relaxed" style={{ color: '#B9AE9C' }}>
                 جاكيت جلد طبيعي بتصميم راكب الدراجة — القصة الأيقونية في أرشيف كادر،
                 بعدسة 2.5x تقدر تفحص كل غرزة قبل ما تطلب.
@@ -473,7 +473,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
         {/* ---------- contact-sheet filmstrip: frames 01–18 ---------- */}
         <section className="mt-8">
           <div className="flex items-end justify-between gap-2">
-            <h2 className="flex items-center gap-1.5 text-lg font-black">
+            <h2 className="flex items-center gap-1.5 text-[22px] font-black @[40rem]:text-[28px]">
               <Film className="h-5 w-5" style={{ color: '#D9A441' }} />
               شريط الفيلم — {KADR_CONFIG.frameCount} كادر
             </h2>
@@ -515,7 +515,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
         {selected && (
           <section id="kadr-inspector" className="kadr-card mt-6 scroll-mt-24 rounded-3xl p-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-1.5 text-lg font-black">
+              <h2 className="flex items-center gap-1.5 text-[22px] font-black @[40rem]:text-[28px]">
                 <ZoomIn className="h-5 w-5" style={{ color: '#D9A441' }} />
                 غرفة الفحص — كادر {frameNo(selectedIndex)}
               </h2>
@@ -664,7 +664,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
 
         {/* ---------- kits: NOIR 04 + INDIGO 02 ---------- */}
         <section className="mt-8">
-          <h2 className="flex items-center gap-1.5 text-lg font-black">
+          <h2 className="flex items-center gap-1.5 text-[22px] font-black @[40rem]:text-[28px]">
             <Aperture className="h-5 w-5" style={{ color: '#D9A441' }} />
             طقم الكادر — جاكيت + تيشيرت ثقيل
           </h2>
@@ -771,7 +771,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
 
         {/* ---------- archive grid ---------- */}
         <section className="mt-8">
-          <h2 className="flex items-center gap-1.5 text-lg font-black">
+          <h2 className="flex items-center gap-1.5 text-[22px] font-black @[40rem]:text-[28px]">
             <Film className="h-5 w-5" style={{ color: '#D9A441' }} />
             الأرشيف الكامل — {products.length} قطعة
           </h2>
@@ -954,7 +954,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
               /* ---------- checkout form ---------- */
               <div>
                 <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-black">إتمام الطلب</h2>
+                  <h2 className="text-[22px] font-black @[40rem]:text-[28px]">إتمام الطلب</h2>
                   <button
                     type="button"
                     onClick={closeDrawer}
@@ -1164,7 +1164,7 @@ export const KadrFilmstrip: React.FC<KadrFilmstripProps> = (props) => {
                   <button
                     type="submit"
                     disabled={submitting || order.lines.length === 0 || !codTurnstileReady}
-                    className="w-full rounded-full py-3.5 text-sm font-black shadow-lg transition-transform active:scale-95 disabled:opacity-50"
+                    className="w-full rounded-full min-h-[46px] @[40rem]:min-h-[52px] py-3 text-[15px] font-black shadow-lg transition-transform active:scale-95 disabled:opacity-50"
                     style={{ backgroundColor: accent, color: onAccText }}
                   >
                     {submitting

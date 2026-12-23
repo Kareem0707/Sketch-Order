@@ -14,6 +14,7 @@
 // sheets), focus restores to the opener on unmount, backdrop click
 // closes only when the click lands on the backdrop itself.
 import React, { useEffect, useRef } from 'react';
+import { useBodyScrollLock } from '../../utils/bodyScrollLock';
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -53,6 +54,10 @@ export const AccessibleModal: React.FC<AccessibleModalProps> = ({
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+
+  // Refcounted body scroll lock for the modal's lifetime (hosts
+  // that already lock compose safely; the last close unlocks).
+  useBodyScrollLock(true);
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;

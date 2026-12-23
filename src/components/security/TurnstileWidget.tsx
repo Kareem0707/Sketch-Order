@@ -13,7 +13,7 @@
 // exact Arabic retry prompt with a working «إعادة المحاولة» button
 // (window.turnstile.reset(widgetId), or a remount when no widget
 // exists yet). Nothing here ever lets a form submit tokenless.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
   TURNSTILE_FAILED_AR,
   TURNSTILE_SITE_KEY,
@@ -47,6 +47,10 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
+  // True only while a token has actually been handed to the owner;
+  // cleanup clears the owner's token only then, so unmounting a
+  // never-ready widget cannot setState on a closing/unmounting form.
+  const tokenIssuedRef = useRef(false);
   const onTokenRef = useRef(onToken);
   onTokenRef.current = onToken;
   // Missing site key = failed from the start (fail-closed UI).
@@ -54,12 +58,14 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
   const [retrySeq, setRetrySeq] = useState(0);
 
   const fail = () => {
+    tokenIssuedRef.current = false;
     onTokenRef.current(null);
     console.warn(`[turnstile-client] widget-failed action=${action}`);
     setFailed(true);
   };
 
   const handleRetry = () => {
+    tokenIssuedRef.current = false;
     onTokenRef.current(null);
     setFailed(!TURNSTILE_SITE_KEY);
     if (widgetIdRef.current && window.turnstile) {
@@ -73,25 +79,40 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
     setRetrySeq((n) => n + 1);
   };
 
-  useEffect(() => {
+  // Layout effect, not passive: its cleanup runs during React's
+  // mutation phase, BEFORE React deletes this subtree from the DOM.
+  // Turnstile mutates the container (iframe + hidden input) outside
+  // React's knowledge; calling turnstile.remove() from a passive
+  // cleanup raced that deletion (container already detached) and
+  // could throw NotFoundError/removeChild inside api.js or leave a
+  // live iframe behind. Removing the widget while the container is
+  // still connected keeps every DOM mutation on nodes React is
+  // about to delete in a known-empty state.
+  useLayoutEffect(() => {
     if (!TURNSTILE_SITE_KEY) {
+      tokenIssuedRef.current = false;
       onTokenRef.current(null);
       setFailed(true);
       if (resetRef) {
         resetRef.current = () => {
+          tokenIssuedRef.current = false;
           onTokenRef.current(null);
           setRetrySeq((n) => n + 1);
         };
       }
       return () => {
         if (resetRef) resetRef.current = null;
-        onTokenRef.current(null);
+        if (tokenIssuedRef.current) {
+          tokenIssuedRef.current = false;
+          onTokenRef.current(null);
+        }
       };
     }
     let cancelled = false;
     setFailed(false);
     if (resetRef) {
       resetRef.current = () => {
+        tokenIssuedRef.current = false;
         onTokenRef.current(null);
         if (widgetIdRef.current && window.turnstile) {
           try {
@@ -117,7 +138,10 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
           }
           widgetIdRef.current = null;
         }
-        containerRef.current.innerHTML = '';
+        // Container children are Turnstile-owned (iframe/input),
+        // never React children: clear them imperatively so a
+        // re-render (retry/theme/language) starts from empty.
+        containerRef.current.replaceChildren();
         widgetIdRef.current = api.render(containerRef.current, {
           sitekey: TURNSTILE_SITE_KEY,
           action,
@@ -132,6 +156,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
           callback: (token) => {
             if (cancelled) return;
             setFailed(false);
+            tokenIssuedRef.current = true;
             onTokenRef.current(token);
           },
           'expired-callback': () => {
@@ -151,8 +176,14 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
     return () => {
       cancelled = true;
       if (resetRef) resetRef.current = null;
-      // Never leave a stale token behind for a remounted form.
-      onTokenRef.current(null);
+      // Never leave a stale token behind for a remounted form —
+      // but only notify when one was actually issued (see
+      // tokenIssuedRef): a tokenless unmount must not setState on
+      // the owner mid-close.
+      if (tokenIssuedRef.current) {
+        tokenIssuedRef.current = false;
+        onTokenRef.current(null);
+      }
       if (widgetIdRef.current && window.turnstile) {
         try {
           window.turnstile.remove(widgetIdRef.current);
@@ -160,6 +191,14 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
           // already gone
         }
         widgetIdRef.current = null;
+      }
+      // Belt-and-braces: whatever api.js left in the container
+      // (iframe/input) goes now, while it is still connected, so
+      // React's deletion sees the empty node it rendered.
+      try {
+        containerRef.current?.replaceChildren();
+      } catch {
+        // container already detached by a route-branch swap
       }
     };
     // theme/language changes re-render the widget in place.

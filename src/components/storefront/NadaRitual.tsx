@@ -349,7 +349,7 @@ export const NadaRitual: React.FC<NadaRitualProps> = (props) => {
         className="nada-glass sticky top-0 z-30 w-full border-b"
         style={{ borderColor: 'rgba(107,29,58,0.10)' }}
       >
-        <div className="mx-auto w-full max-w-5xl px-3 py-3 @[40rem]:px-4">
+        <div className="mx-auto w-full max-w-[1380px] px-4 py-3 @[40rem]:px-8">
           <div className="flex flex-wrap items-center gap-2">
             <MerchantLogoMark size={34} />
             <div className="flex items-center gap-2" data-paradigm-wordmark>
@@ -438,9 +438,9 @@ export const NadaRitual: React.FC<NadaRitualProps> = (props) => {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl px-3 pb-28 pt-5 @[40rem]:px-4">
+      <main className="mx-auto w-full max-w-[1380px] px-4 pb-28 pt-5 @[40rem]:px-8">
         {/* ---------- personalised headline ---------- */}
-        <h1 className="text-center text-2xl font-black leading-snug @[40rem]:text-3xl">
+        <h1 className="text-center text-[29px] font-black leading-[1.2] @[40rem]:text-[clamp(2.75rem,4.5cqw,4.25rem)]">
           روتينك المخصص للبشرة {skinType.labelAr} — {goal.labelAr}
         </h1>
         <p className="mt-1.5 text-center text-sm font-bold" style={{ color: '#6A535C' }}>
@@ -623,7 +623,7 @@ export const NadaRitual: React.FC<NadaRitualProps> = (props) => {
               type="button"
               onClick={() => setDrawerOpen(true)}
               disabled={includedCount === 0}
-              className="mt-4 w-full rounded-full py-3.5 text-sm font-black text-white shadow-lg transition-transform active:scale-95 disabled:opacity-50"
+              className="mt-4 w-full rounded-full min-h-[46px] @[40rem]:min-h-[52px] py-3 text-[15px] font-black text-white shadow-lg transition-transform active:scale-95 disabled:opacity-50"
               style={{ backgroundColor: accent, color: onAccText }}
             >
               اطلب روتينك الآن — <CountUp value={payableTotal} format={formatPrice} />
@@ -667,8 +667,8 @@ export const NadaRitual: React.FC<NadaRitualProps> = (props) => {
         )}
 
         {/* ---------- extra store products (shared cart) ---------- */}
-        <section className="mx-auto mt-8 w-full max-w-5xl">
-          <h2 className="flex items-center gap-1.5 text-lg font-black">
+        <section className="mx-auto mt-8 w-full max-w-[1380px]">
+          <h2 className="flex items-center gap-1.5 text-[22px] font-black @[40rem]:text-[28px]">
             <Leaf className="h-5 w-5" style={{ color: '#6B1D3A' }} />
             أكمل روتينك من المتجر
           </h2>
@@ -828,7 +828,7 @@ export const NadaRitual: React.FC<NadaRitualProps> = (props) => {
               /* ---------- checkout form ---------- */
               <div>
                 <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-black">إتمام طلب الروتين</h2>
+                  <h2 className="text-[22px] font-black @[40rem]:text-[28px]">إتمام طلب الروتين</h2>
                   <button
                     type="button"
                     onClick={closeDrawer}
@@ -1038,7 +1038,7 @@ export const NadaRitual: React.FC<NadaRitualProps> = (props) => {
                   <button
                     type="submit"
                     disabled={submitting || includedCount === 0 || !codTurnstileReady}
-                    className="w-full rounded-full py-3.5 text-sm font-black text-white shadow-lg transition-transform active:scale-95 disabled:opacity-50"
+                    className="w-full rounded-full min-h-[46px] @[40rem]:min-h-[52px] py-3 text-[15px] font-black text-white shadow-lg transition-transform active:scale-95 disabled:opacity-50"
                     style={{ backgroundColor: accent, color: onAccText }}
                   >
                     {submitting

@@ -85,7 +85,7 @@ export const BentoHero: React.FC<BentoHeroProps> = ({
   };
 
   return (
-    <section className="@container mx-auto w-full max-w-[1280px] space-y-4 px-[clamp(16px,3.125cqw,40px)] pt-6">
+    <section className="@container mx-auto w-full max-w-[1380px] space-y-4 px-[clamp(16px,3.125cqw,48px)] pt-6">
       <div className="grid grid-cols-1 gap-4 @[40rem]:grid-cols-5">
         {/* Media tile: hero product + demo button + deal badge. */}
         <div className="relative min-h-[280px] overflow-hidden rounded-3xl border border-slate-200 bg-white @sm:min-h-[360px] @[40rem]:col-span-3">
@@ -127,10 +127,10 @@ export const BentoHero: React.FC<BentoHeroProps> = ({
           >
             وداعاً لكركبة الأسلاك
           </span>
-          <h1 className="text-xl leading-tight font-extrabold text-slate-900 @sm:text-3xl">
+          <h1 className="text-[28px] leading-[1.2] font-extrabold text-slate-900 @[40rem]:text-[clamp(2.25rem,3.2cqw,3rem)]">
             اشحن موبايلك وساعتك وسماعتك في مكان واحد — بدون كابل واحد
           </h1>
-          <p className="line-clamp-2 text-xs leading-relaxed font-bold text-slate-600 @sm:text-sm">
+          <p className="line-clamp-2 text-sm leading-relaxed font-bold text-slate-600 @[40rem]:text-base">
             شاحن تيكو المغناطيسي 3 في 1 القابل للطي بقوة 25W وشحن سريع آمن
           </p>
           <p className="text-xs font-black text-slate-500 tabular-nums">
@@ -151,7 +151,7 @@ export const BentoHero: React.FC<BentoHeroProps> = ({
             <button
               type="button"
               onClick={() => onOpenProduct(product)}
-              className="h-11 min-w-0 flex-1 rounded-xl px-4 text-sm font-black whitespace-nowrap text-white shadow-lg transition-transform active:scale-95 @[40rem]:flex-none @[40rem]:px-5"
+              className="h-[46px] min-w-0 flex-1 rounded-xl @[40rem]:h-[52px] px-4 text-sm font-black whitespace-nowrap text-white shadow-lg transition-transform active:scale-95 @[40rem]:flex-none @[40rem]:px-5"
               style={{ backgroundColor: accent, color: onAccText }}
             >
               اطلب الآن — الدفع عند الاستلام
@@ -159,7 +159,7 @@ export const BentoHero: React.FC<BentoHeroProps> = ({
             <button
               type="button"
               onClick={scrollToCompare}
-              className="h-11 rounded-xl border-2 px-5 text-sm font-black whitespace-nowrap transition-transform active:scale-95"
+              className="h-[46px] rounded-xl border-2 @[40rem]:h-[52px] px-5 text-sm font-black whitespace-nowrap transition-transform active:scale-95"
               style={{ borderColor: accent, color: accent }}
             >
               شوف المقارنة

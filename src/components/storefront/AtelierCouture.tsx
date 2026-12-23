@@ -10,7 +10,7 @@
 // vertical exhibition rail. Desktop: hall composition with a glass
 // wall-label plaque carrying headline + CTA. Mobile native: stacked
 // colonnade portals full-bleed, giant type, frosted thumb dock,
-// slide-up size-guide sheet, 100dvh + safe-area + 44px targets.
+// slide-up size-guide sheet, 100svh + safe-area + 44px targets.
 // Cart/COD = shared special commerce sheets. Accent = WCAG engine
 // derived on the dark surfaces, so accentText/mutedText stay AA for
 // any merchant accent. Cover = demo = Studio: firstFoldOnly renders
@@ -147,7 +147,7 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
       ?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
   };
   const flipLang = (next: StoreLanguage) => { setLang(next); onLangChange?.(next); };
-  const heroH = firstFoldOnly ? (desktop ? 800 : 844) : '100dvh';
+  const heroH = firstFoldOnly ? (desktop ? 800 : 844) : '100svh';
 
   /* One arch portal of the colonnade. `slice` fragments the hero
    * garment across the middle portals (background-position steps);
@@ -204,10 +204,13 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
             Nº {String(index + 1).padStart(2, '0')}
           </span>
         </div>
-        <p className="absolute inset-x-1 bottom-[13%] truncate text-center text-[10px] font-black tracking-[0.2em]"
+        {/* Decorative plaque label inside an aria-hidden portal:
+            a span, never a <p> (it is not body copy and must not
+            read as the hero subtitle). */}
+        <span className="absolute inset-x-1 bottom-[13%] block truncate text-center text-[10px] font-black tracking-[0.2em]"
           style={{ color: INK, textShadow: '0 1px 10px rgba(0,0,0,.9)' }}>
           {label}
-        </p>
+        </span>
       </div>
       </div>
     </div>
@@ -217,7 +220,7 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
     <div aria-hidden="true"
       className={`pointer-events-none relative select-none px-5 text-center ${desktop ? '' : '-mx-5'}`}
       style={{ lineHeight: 0.82 }}>
-      <AutoFitText text={storeName} maxPx={desktop ? 88 : 48} minPx={22}
+      <AutoFitText text={storeName} maxPx={desktop ? 104 : 52} minPx={26}
         className="font-black uppercase"
         style={{ letterSpacing: '-0.01em', color: INK }}>
         <span className="relative block">
@@ -238,9 +241,9 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
   );
 
   const header = (
-    <header className={`absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 py-4 ${desktop ? 'px-10' : 'px-5'}`}
+    <header className={`absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 py-4 ${desktop ? 'px-[max(56px,calc((100%_-_1380px)/2_+_56px))]' : 'px-5'}`}
       style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
-      <span className="flex min-w-0 items-center gap-2.5"><MerchantLogoMark size={36} background={tokens.accentStrong} /><p className="min-w-0 truncate text-[15px] font-black tracking-[0.3em] uppercase" data-paradigm-wordmark>{storeName}</p></span>
+      <span className="flex min-w-0 items-center gap-2.5"><MerchantLogoMark size={36} background={tokens.accentStrong} /><p className={`min-w-0 truncate font-black tracking-[0.18em] uppercase ${desktop ? 'text-[20px]' : 'text-[17px]'}`} data-paradigm-wordmark>{storeName}</p></span>
       {desktop ? (
         <p aria-hidden="true" className="text-[11px] font-black tracking-[0.42em] tabular-nums"
           style={{ color: tokens.accentText }}>
@@ -299,7 +302,7 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
 
           {/* THE COLONNADE — five arch portals, asymmetric skyline */}
           <div className="absolute bottom-[15%] top-[12%] flex items-end gap-4"
-            style={{ insetInlineStart: '27%', insetInlineEnd: '6.5%' }}>
+            style={{ insetInlineStart: 'max(27%, calc((100% - 1380px) / 2 + 400px))', insetInlineEnd: 'max(6.5%, calc((100% - 1380px) / 2 + 56px))' }}>
             {portal('p1', 0, 66, visible[0]?.imageUrl ?? SILK_IMG, null,
               visible[0]?.category ?? t.hall)}
             {portal('p2', 1, 96, HERO_IMG, 8, t.hall)}
@@ -316,9 +319,9 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
             }} />
 
           {/* wall-label plaque: headline + CTA, museum label style */}
-          <div className="at-rise absolute z-20 w-[330px] p-6"
+          <div className="at-rise absolute z-20 w-[360px] p-6"
             style={{
-              insetInlineStart: 40, top: '23%',
+              insetInlineStart: 'max(56px, calc((100% - 1380px) / 2 + 56px))', top: '23%',
               background: 'color-mix(in srgb, #171208 86%, transparent)',
               border: `1px solid ${tokens.hairlineStrong}`,
               backdropFilter: 'blur(14px)',
@@ -331,15 +334,16 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
               <span className="text-[10px] font-black tracking-[0.3em]"
                 style={{ color: tokens.mutedText }}>{t.hall}</span>
             </div>
-            <p className="mt-5 text-[11px] font-black tracking-[0.32em]"
+            <p className="mt-5 text-xs font-black tracking-[0.32em]"
               style={{ color: tokens.accentText }}>{t.kicker}</p>
-            <h1 className="mt-3 text-[46px] font-black leading-[1.04]">
+            <AutoFitText as="h1" maxLines={2} minPx={40} hardFloor
+              className="mt-3 text-[52px] font-black leading-[1.1]">
               {t.headlineA}<br />
               <span style={{ color: tokens.accentText }}>{t.headlineB}</span>
-            </h1>
-            <p className="mt-4 text-[14px] leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
+            </AutoFitText>
+            <p className="mt-4 text-base leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
             <button type="button" onClick={() => scrollTo('pieces')}
-              className="sp-tap sp-focus mt-6 flex w-full items-center justify-center gap-2 px-6 py-3.5 text-[13px] font-black tracking-[0.18em]"
+              className="sp-tap sp-focus mt-6 flex h-[52px] w-full items-center justify-center gap-2 px-6 text-[13px] font-black tracking-[0.18em]"
               style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
               {t.shop}
               <ArrowUpRight size={16} aria-hidden="true"
@@ -391,12 +395,15 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
               <span aria-hidden="true" className="h-px w-10" style={{ background: tokens.hairlineStrong }} />
               <span style={{ color: tokens.mutedText }}>{t.hall}</span>
             </p>
-            <h1 className="mt-3 text-[42px] font-black leading-[1.05]">
+            <AutoFitText as="h1" maxLines={2} minPx={30} hardFloor
+              className="mt-3 text-[42px] font-black leading-[1.12]">
               {t.headlineA}{' '}
               <span style={{ color: tokens.accentText }}>{t.headlineB}</span>
-            </h1>
-            <p className="mt-2 text-[11px] font-black tracking-[0.28em]"
-              style={{ color: tokens.mutedText }}>{t.kicker}</p>
+            </AutoFitText>
+            {/* Eyebrow/kicker: span, not <p> — the subtitle <p>
+                below the colonnade is the hero's body copy. */}
+            <span className="mt-2 block text-[11px] font-black tracking-[0.28em]"
+              style={{ color: tokens.mutedText }}>{t.kicker}</span>
           </div>
 
           {/* stacked colonnade: hero fragmented across three portals */}
@@ -411,10 +418,10 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
           <div className="relative z-20 -mt-9">
             {giantWord()}
           </div>
-          <p className="mt-3 line-clamp-2 text-center text-[13.5px] leading-relaxed"
+          <p className="mt-3 line-clamp-2 text-center text-[15px] leading-relaxed"
             style={{ color: tokens.mutedText }}>{t.sub}</p>
           <button type="button" onClick={() => scrollTo('pieces')}
-            className="sp-tap sp-focus mt-4 flex w-full items-center justify-center gap-2 py-3.5 text-sm font-black tracking-[0.16em]"
+            className="sp-tap sp-focus mt-4 flex h-[46px] w-full items-center justify-center gap-2 text-sm font-black tracking-[0.16em]"
             style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
             {t.shop} <ArrowDown size={16} aria-hidden="true" />
           </button>
@@ -533,7 +540,7 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
         <p className="text-[10px] font-black tracking-[0.36em] tabular-nums"
           style={{ color: tokens.accentText }}>{t.exhibit} Nº {num}</p>
         <AutoFitText as="h2" text={title} maxLines={2}
-          maxPx={desktop ? 48 : 30} minPx={desktop ? 28 : 19}
+          maxPx={desktop ? 42 : 28} minPx={desktop ? 30 : 22}
           className="mt-1 font-black leading-tight" />
       </div>
       <span aria-hidden="true" className={`mb-3 h-px flex-1 ${desktop ? 'block' : 'hidden'}`}
@@ -559,7 +566,7 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
       {hero}
 
       {/* Hall Nº 02 — the maison story as numbered wall plaques */}
-      <section data-at-section="story" className={`relative overflow-hidden py-20 ${desktop ? 'px-16' : 'px-5'}`}>
+      <section data-at-section="story" className={`relative overflow-hidden py-20 ${desktop ? 'px-[max(56px,calc((100%_-_1380px)/2_+_56px))]' : 'px-5'}`}>
         <div aria-hidden="true" className="at-grid pointer-events-none absolute inset-0 opacity-60" />
         <div className="relative">
           {sectionHead('02', t.story)}
@@ -643,7 +650,7 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
 
       {/* Hall Nº 03 — the pieces, each in its own arch portal */}
       <section data-at-section="pieces"
-        className={desktop ? 'relative px-16 py-20' : 'relative px-3.5 py-14'}>
+        className={desktop ? 'relative px-[max(56px,calc((100%_-_1380px)/2_+_56px))] py-20' : 'relative px-3.5 py-14'}>
         <div className="flex flex-wrap items-end justify-between gap-4">
           {sectionHead('03', t.pieces)}
           <button type="button" onClick={() => !isCover && setGuideOpen(true)}
@@ -674,7 +681,7 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
         </div>
       </section>
 
-      <footer className={`relative overflow-hidden pt-16 text-center ${desktop ? 'px-16 pb-16' : 'px-5 pb-36'}`}
+      <footer className={`relative overflow-hidden pt-16 text-center ${desktop ? 'px-[max(56px,calc((100%_-_1380px)/2_+_56px))] pb-16' : 'px-5 pb-36'}`}
         style={{ borderTop: `1px solid ${tokens.hairline}` }}>
         <div aria-hidden="true" className="at-grid pointer-events-none absolute inset-0 opacity-50" />
         <div className="relative">

@@ -201,14 +201,14 @@ export function SmartHeroBanner({
         type="button"
         data-primary-cta
         onClick={onCta}
-        className={`hero-cascade-160 mt-1 ${ctaDisplay} h-12 min-h-[42px] w-fit items-center rounded-full px-7 text-[15px] font-black whitespace-nowrap shadow-lg`}
+        className={`hero-cascade-160 mt-1 ${ctaDisplay} ${isDesktop ? 'h-[52px]' : 'h-[46px]'} w-fit items-center rounded-full px-7 text-[15px] font-black whitespace-nowrap shadow-lg`}
         style={{ backgroundColor: palette.accentStrong, color: palette.accentInk }}
       >
         {ctaLabel}
       </button>
     ) : (
       <span
-        className={`hero-cascade-160 mt-1 ${ctaDisplay} h-12 min-h-[42px] w-fit items-center rounded-full px-7 text-[15px] font-black whitespace-nowrap shadow-lg`}
+        className={`hero-cascade-160 mt-1 ${ctaDisplay} ${isDesktop ? 'h-[52px]' : 'h-[46px]'} w-fit items-center rounded-full px-7 text-[15px] font-black whitespace-nowrap shadow-lg`}
         style={{ backgroundColor: palette.accentStrong, color: palette.accentInk }}
       >
         {ctaLabel}
@@ -241,10 +241,10 @@ export function SmartHeroBanner({
       <AutoFitText
         as="div"
         maxLines={2}
-        minPx={isDesktop ? 28 : 15}
+        minPx={isDesktop ? 28 : 22}
         data-fx-headline=""
         className={`hero-cascade-0 w-full max-w-full font-heading font-black leading-[1.15] ${
-          isDesktop ? 'text-[44px]' : 'text-[19px] leading-[1.2]'
+          isDesktop ? 'text-[clamp(2.75rem,4cqw,4.5rem)]' : 'text-[clamp(1.75rem,8.5cqw,2.75rem)] leading-[1.18]'
         } ${onImage ? 'text-white drop-shadow-sm' : ''}`}
         style={onImage ? undefined : { color: palette.text }}
       >
@@ -253,7 +253,7 @@ export function SmartHeroBanner({
       {subtitle ? (
         <p
           className={`hero-cascade-90 line-clamp-2 font-bold ${
-            isDesktop ? 'max-w-xl text-lg leading-relaxed' : 'max-w-[260px] text-[11.5px] leading-[1.45]'
+            isDesktop ? 'max-w-xl text-[17px] leading-relaxed' : 'max-w-[320px] text-sm leading-[1.5]'
           } ${onImage ? 'text-white/85' : ''} ${subtitleClassName}`}
           style={onImage ? undefined : { color: palette.muted }}
         >
@@ -336,7 +336,7 @@ export function SmartHeroBanner({
         ? 'absolute inset-x-0 bottom-0 z-10 flex max-h-full flex-col items-start gap-1 overflow-hidden p-2.5 pt-14 @[64rem]:gap-2 @[64rem]:p-8 @[64rem]:pt-20'
         : 'absolute inset-0 z-10 flex flex-col items-start justify-center gap-1 overflow-hidden p-2.5 pt-14 pb-4 @[64rem]:gap-2 @[64rem]:p-8 @[64rem]:pt-20 @[64rem]:pb-20';
 
-  const frameStyle: CSSProperties = { backgroundColor: surface };
+  const frameStyle: CSSProperties = isDesktop ? { backgroundColor: surface } : { backgroundColor: surface, minHeight: 320 };
   return (
     <div
       ref={frameRef}

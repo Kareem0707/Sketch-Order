@@ -26,10 +26,28 @@
 //  - Results memoized module-wide by (text, DOM structure, direction,
 //    width, font signature, min/max/maxLines); ResizeObserver is
 //    rAF-throttled and a measure with an unchanged key is a no-op.
-//  - Fitting is a HARD constraint with a 4px safety margin
-//    (avail - 4): minPx is only a preferred floor — when even minPx
-//    spills, the search keeps shrinking below it rather than letting
-//    the wordmark overflow its container.
+//  - Fitting uses a 4px safety margin (avail - 4). By default
+//    minPx is only a preferred floor — when even minPx spills, the
+//    search keeps shrinking below it rather than letting the
+//    wordmark overflow its container. With `hardFloor` (live hero
+//    headlines) minPx is a HARD floor: the search never goes below
+//    it, and if the floor still spills the text wraps / overflows
+//    visibly at a readable size instead of collapsing. Inside a
+//    cover (AutoFitStaticContext) hardFloor is suspended — the
+//    scaled cover canvas keeps fitting below the floor so covers
+//    stay 1:1 with the designed first fold.
+//  - Measurement is TEXT-rect based, never the range union rect:
+//    (a) block children (span.block headline lines) make the union
+//    width equal the full container width at EVERY size, so a
+//    union-width check fails scale-invariantly and the search ran
+//    to the 1px absolute minimum (Monolith/Inferno h1 = 1px);
+//    (b) the union height uses font ink metrics (~1.02-1.04em per
+//    Cairo line) while tight display leading is 0.92-0.98, so a
+//    height check against lhRatio*size*maxLines also failed at
+//    every size (Stride h1 = 11.5px, where the +2px slack finally
+//    absorbed the ratio). Width = widest text line fragment (plus
+//    offset-layer extent); height = count of distinct text line
+//    tops vs maxLines.
 //  - SSR/headless safe: initial render uses maxPx (or the class
 //    size), layout effect degrades to useEffect without window,
 //    ResizeObserver absence falls back to a window resize listener,
@@ -90,6 +108,10 @@ export interface AutoFitTextProps
   maxPx?: number;
   /** Preferred floor in px. Fitting wins: shrinks below it if needed. Default 12. */
   minPx?: number;
+  /** Live hero headlines: never shrink below minPx (wrap/overflow
+   *  visibly instead of collapsing). Suspended inside covers
+   *  (AutoFitStaticContext), which keep fitting below the floor. */
+  hardFloor?: boolean;
   /** 1 = nowrap wordmark; >1 = wrap, shrink past this many lines. */
   maxLines?: number;
   className?: string;
@@ -145,6 +167,7 @@ export const AutoFitText: React.FC<AutoFitTextProps> = React.memo(
     as: Tag = 'span',
     maxPx,
     minPx = 12,
+    hardFloor = false,
     maxLines = 1,
     className = '',
     style,
@@ -168,7 +191,10 @@ export const AutoFitText: React.FC<AutoFitTextProps> = React.memo(
       const padX =
         (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
       const avail = el.clientWidth - padX;
-      if (!(avail > 0)) return; // hidden / headless: defer to RO.
+      // Hidden / headless / degenerate container: never shrink on a
+      // meaningless width — keep the designed size and refit when
+      // the container gains real size (RO / resize).
+      if (!(avail >= 40)) return;
       const fitAvail = Math.max(1, avail - SAFETY_PX);
 
       // Ceiling: explicit maxPx, else the class-driven size. Clear
@@ -201,6 +227,9 @@ export const AutoFitText: React.FC<AutoFitTextProps> = React.memo(
         (cs as CSSStyleDeclaration & { fontStretch?: string }).fontStretch ?? '',
         structureSig(inner),
       ].join('|');
+      // Effective hard floor: live heroes only. Covers keep fitting
+      // below minPx (scaled canvas must stay 1:1).
+      const hard = hardFloor && !staticCover;
       const key = [
         inner.textContent ?? '',
         Math.round(fitAvail * 2) / 2,
@@ -208,6 +237,7 @@ export const AutoFitText: React.FC<AutoFitTextProps> = React.memo(
         floor,
         ceiling,
         maxLines,
+        hard ? 'hard' : 'soft',
       ].join('␟');
       if (key === lastKeyRef.current) return;
       lastKeyRef.current = key;
@@ -218,42 +248,64 @@ export const AutoFitText: React.FC<AutoFitTextProps> = React.memo(
         return;
       }
 
-      // Line-height ratio at the ceiling (unitless leading scales
-      // with font-size; a px leading is treated as its ratio too,
-      // which matches how the fitted element will render since the
-      // class leading is unitless in every call site).
-      inner.style.fontSize = `${ceiling}px`;
-      const lhRaw = window.getComputedStyle(inner).lineHeight;
-      const lhPx = parseFloat(lhRaw);
-      const lhRatio =
-        Number.isFinite(lhPx) && lhPx > 0 ? lhPx / ceiling : 1.2;
-
-      // Range rect, not scrollWidth: centered nowrap text overflows
-      // both sides and scrollWidth undercounts the left spill in
-      // LTR (the Atelier wordmark is centered). The range union
-      // also covers block children (full-width block = avail, its
-      // overflowing text extends the union past avail) and layered
-      // offset outlines (counted, so they never clip).
+      // Text-node rects, NOT the range union rect (see header):
+      // block children pin the union width to the container width
+      // and font ink metrics pin the union height above tight
+      // display leading — both fail at every size and collapsed
+      // live heroes to 1-11px. Per text node, getClientRects gives
+      // one fragment per rendered line: width = widest fragment
+      // (offset outline layers widen the extent, so they still
+      // count), lines = distinct fragment tops.
+      const textNodes: Text[] = [];
+      const walker = document.createTreeWalker(inner, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        if ((n.textContent ?? '').trim()) textNodes.push(n as Text);
+      }
       const range = document.createRange();
-      range.selectNodeContents(inner);
       const fits = (size: number): boolean => {
         inner.style.fontSize = `${size}px`;
-        const rect = range.getBoundingClientRect();
-        if (rect.width > fitAvail) return false;
-        if (maxLines > 1 && rect.height > lhRatio * size * maxLines + 2) {
-          return false;
+        let widest = 0;
+        let minLeft = Infinity;
+        let maxRight = -Infinity;
+        const tops: number[] = [];
+        for (const node of textNodes) {
+          range.selectNodeContents(node);
+          for (const rect of range.getClientRects()) {
+            if (!(rect.width > 0)) continue;
+            if (rect.width > widest) widest = rect.width;
+            if (rect.left < minLeft) minLeft = rect.left;
+            if (rect.right > maxRight) maxRight = rect.right;
+            // Cluster tops: same line = same top (superscripts /
+            // diacritic fragments sit within half an em); real
+            // lines are a full leading apart.
+            if (!tops.some((t) => Math.abs(t - rect.top) < size * 0.5)) {
+              tops.push(rect.top);
+            }
+          }
         }
+        if (widest === 0) return true; // no text: nothing to fit
+        // Extent covers offset layers (Atelier outline +7px) and
+        // centered spill; widest covers a single long line. For
+        // same-alignment multi-line heroes extent == widest line.
+        const needed = Math.max(widest, maxRight - minLeft);
+        if (needed > fitAvail) return false;
+        if (maxLines > 1 && tops.length > maxLines) return false;
         return true;
       };
 
       let result: number;
       if (fits(ceiling)) {
         result = ceiling;
+      } else if (hard && !fits(floor)) {
+        // Hard floor (live hero): readable size wins over perfect
+        // fit — wrap / overflow visibly, never collapse.
+        result = floor;
       } else {
-        // Binary search on the 0.5px grid: lo fits, hi does not.
-        // minPx (floor) is a preference, not a hard stop: when it
-        // still spills, keep shrinking below it — a small wordmark
-        // beats a clipped one. Only ABSOLUTE_MIN_PX stops the search.
+        // Binary search on the 0.5px grid: lo fits, hi does not —
+        // the largest fitting size, i.e. the gentlest step-down.
+        // Soft floor: when minPx still spills, keep shrinking
+        // below it — a small wordmark beats a clipped one. Only
+        // ABSOLUTE_MIN_PX stops the search.
         const searchFloor = fits(floor)
           ? floor
           : Math.min(floor, ABSOLUTE_MIN_PX);
@@ -275,7 +327,7 @@ export const AutoFitText: React.FC<AutoFitTextProps> = React.memo(
       if (fitCache.size >= FIT_CACHE_MAX) fitCache.clear();
       fitCache.set(key, result);
       setFitted((cur) => (cur === result ? cur : result));
-    }, [maxPx, minPx, maxLines, style?.fontSize]);
+    }, [maxPx, minPx, hardFloor, staticCover, maxLines, style?.fontSize]);
 
     const measure = useCallback(() => {
       if (measuringRef.current) return; // re-entrancy guard
@@ -285,7 +337,7 @@ export const AutoFitText: React.FC<AutoFitTextProps> = React.memo(
       } finally {
         measuringRef.current = false;
       }
-    }, [maxPx, minPx, maxLines, style?.fontSize]);
+    }, [maxPx, minPx, hardFloor, staticCover, maxLines, style?.fontSize]);
 
     // Fit before paint on mount and whenever the content/ceiling
     // inputs change. `children` identity changes per parent render,
@@ -305,6 +357,7 @@ export const AutoFitText: React.FC<AutoFitTextProps> = React.memo(
           className,
           maxPx ?? '',
           minPx,
+          hardFloor ? 'hard' : 'soft',
           maxLines,
           JSON.stringify(style ?? {}),
           (rest as Record<string, unknown>).dir ?? '',

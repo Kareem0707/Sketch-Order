@@ -394,7 +394,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
 
       {/* ---------- header ---------- */}
       <header className="riwaq-glass sticky top-0 z-30 w-full border-b" style={{ borderColor: 'rgba(34,28,21,0.10)' }}>
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-2 px-3 py-3 @[40rem]:px-4">
+        <div className="mx-auto flex w-full max-w-[1380px] flex-wrap items-center gap-2 px-4 py-3 @[40rem]:px-8">
           <MerchantLogoMark size={34} />
           <div className="flex items-center gap-2" data-paradigm-wordmark>
             <span
@@ -433,7 +433,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
         </div>
 
         {/* ribbon nav */}
-        <div className="mx-auto w-full max-w-6xl px-3 pb-2.5 @[40rem]:px-4">
+        <div className="mx-auto w-full max-w-[1380px] px-4 pb-2.5 @[40rem]:px-8">
           <div className="flex gap-1.5 overflow-x-auto">
             {ribbonGroups.map(({ def }) => {
               const Icon = RIBBON_ICONS[def.id] ?? Sparkles;
@@ -458,7 +458,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl px-3 pb-28 pt-5 @[40rem]:px-4">
+      <main className="mx-auto w-full max-w-[1380px] px-4 pb-28 pt-5 @[40rem]:px-8">
         {/* ---------- hero: LUNA 01 ---------- */}
         {/* Module 6 (Worker C): detailed spotlight stacks on mobile —
             gate on the layout prop, not @[48rem]: viewport (Studio phone
@@ -476,7 +476,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
 
           <div className="rounded-3xl p-4 @[40rem]:p-5" style={{ backgroundColor: CARD, border: '1px solid rgba(34,28,21,0.10)', boxShadow: '0 10px 30px rgba(34,28,21,0.08)' }}>
             <p className="text-[11px] font-black tracking-widest" style={{ color: BRONZE }}>RIWAQ // HERO — LUNA 01</p>
-            <h1 className="mt-1 text-2xl font-black leading-snug @[40rem]:text-3xl">{hero.name}</h1>
+            <h1 className="mt-1 text-[29px] font-black leading-[1.2] @[40rem]:text-[clamp(2.75rem,4.5cqw,4.25rem)]">{hero.name}</h1>
             <p className="mt-1.5 text-sm font-bold leading-relaxed" style={{ color: MUTED }}>
               {hero.description ?? 'مصباح طاولة رخام وبرونز — ضوء دافئ معماري يرسم ظلالاً هادئة على رفك أو طاولة السفرة.'}
             </p>
@@ -849,7 +849,7 @@ export const RiwaqRibbons: React.FC<RiwaqRibbonsProps> = (props) => {
             style={{ backgroundColor: 'rgba(244,238,227,0.97)' }}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-black">سلة رِواق</h2>
+              <h2 className="text-[22px] font-black @[40rem]:text-[28px]">سلة رِواق</h2>
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}

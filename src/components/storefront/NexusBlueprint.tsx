@@ -169,9 +169,9 @@ export const NexusBlueprint: React.FC<NexusBlueprintProps> = (props) => {
   );
 
   const header = (
-    <header className={`absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 py-4 ${desktop ? 'px-10' : 'px-5'}`}
+    <header className={`absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 py-4 ${desktop ? 'px-[max(56px,calc((100%_-_1380px)/2_+_56px))]' : 'px-5'}`}
       style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
-      <span className="flex min-w-0 items-center gap-2.5"><MerchantLogoMark size={36} background={tokens.accentStrong} /><p className="flex min-w-0 items-center gap-2 font-mono text-lg font-black tracking-widest" data-paradigm-wordmark>
+      <span className="flex min-w-0 items-center gap-2.5"><MerchantLogoMark size={36} background={tokens.accentStrong} /><p className={`flex min-w-0 items-center gap-2 font-mono font-black tracking-widest ${desktop ? 'text-[20px]' : 'text-[17px]'}`} data-paradigm-wordmark>
         <Cpu size={20} className="shrink-0" style={{ color: tokens.accentText }} />
         <span className="min-w-0 truncate">{storeName}</span>
       </p></span>
@@ -195,7 +195,7 @@ export const NexusBlueprint: React.FC<NexusBlueprintProps> = (props) => {
   );
 
   const hero = (
-    <section data-nx-section="system" className="relative overflow-hidden" style={{ minHeight: '100dvh' }}>
+    <section data-nx-section="system" className="relative overflow-hidden" style={{ minHeight: '100svh' }}>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0"
         style={{
           backgroundImage: `linear-gradient(${tokens.hairline} 1px, transparent 1px), linear-gradient(90deg, ${tokens.hairline} 1px, transparent 1px)`,
@@ -206,17 +206,17 @@ export const NexusBlueprint: React.FC<NexusBlueprintProps> = (props) => {
       <CornerCrosshairs inset={18} />
       {header}
       {desktop ? (
-        <div className="relative grid min-h-[100dvh] grid-cols-12 items-center gap-8 px-14 pb-14 pt-28">
-          <div className="nx-rise col-span-6">
+        <div className="relative grid min-h-[100svh] grid-cols-12 items-center gap-8 px-[max(56px,calc((100%_-_1380px)/2_+_56px))] pb-14 pt-28">
+          <div className="nx-rise col-span-6 max-w-[560px]">
             <p className="font-mono text-xs font-black tracking-[0.3em]" style={{ color: tokens.accentText }}>{t.kicker}</p>
-            <AutoFitText as="h1" maxLines={2} minPx={40}
-              className="mt-5 text-[88px] font-black leading-[1.0] tracking-tight">
+            <AutoFitText as="h1" maxLines={2} minPx={40} hardFloor
+              className="mt-5 text-[80px] font-black leading-[1.08] tracking-tight">
               {t.headlineA}<br />
               <span style={{ color: tokens.accentText }}>{t.headlineB}</span>
             </AutoFitText>
-            <p className="mt-6 max-w-md text-lg leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
+            <p className="mt-6 max-w-[520px] text-[17px] leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
             <button type="button" onClick={() => scrollTo('devices')}
-              className="sp-tap sp-focus mt-8 px-8 py-3.5 font-mono text-sm font-black tracking-widest"
+              className="sp-tap sp-focus mt-8 inline-flex h-[52px] items-center px-8 font-mono text-sm font-black tracking-widest"
               style={{
                 background: tokens.accentStrong, color: tokens.accentInk,
                 clipPath: 'polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)',
@@ -254,12 +254,18 @@ export const NexusBlueprint: React.FC<NexusBlueprintProps> = (props) => {
           </div>
         </div>
       ) : (
-        <div className="relative flex min-h-[100dvh] flex-col px-5 pb-40 pt-24">
-          <p className="nx-rise font-mono text-[11px] font-black tracking-[0.28em]" style={{ color: tokens.accentText }}>{t.kicker}</p>
-          <AutoFitText as="h1" maxLines={2} minPx={28}
-            className="nx-rise mt-3 text-[52px] font-black leading-[1.02]">
+        <div className="relative flex min-h-[100svh] flex-col px-5 pb-40 pt-[76px]">
+          <p className="nx-rise font-mono text-xs font-black tracking-[0.28em]" style={{ color: tokens.accentText }}>{t.kicker}</p>
+          <AutoFitText as="h1" maxLines={2} minPx={28} hardFloor
+            className="nx-rise mt-3 text-[44px] font-black leading-[1.12]">
             {t.headlineA} <span style={{ color: tokens.accentText }}>{t.headlineB}</span>
           </AutoFitText>
+          <p className="mt-3 line-clamp-2 text-[15px] leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
+          <button type="button" onClick={() => scrollTo('devices')}
+            className="sp-tap sp-focus mt-4 inline-flex h-[46px] items-center self-start px-7 font-mono text-sm font-black tracking-widest"
+            style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
+            {t.shop}
+          </button>
           <div className="nx-rise mt-6">
             <ClipFrame variant="octagon" surface={CARD} glow>
               <div className="relative" style={{ aspectRatio: '4/3.4' }}>
@@ -315,8 +321,8 @@ export const NexusBlueprint: React.FC<NexusBlueprintProps> = (props) => {
       ) : null}
 
       {/* Bento spec grid + scroll spec bars */}
-      <section ref={specRef} data-nx-section="specs" className={`py-16 ${desktop ? 'px-14' : 'px-5'}`}>
-        <h2 className={`font-mono font-black tracking-wide ${desktop ? 'text-5xl' : 'text-3xl'}`}>{t.bento}</h2>
+      <section ref={specRef} data-nx-section="specs" className={`py-16 ${desktop ? 'px-[max(56px,calc((100%_-_1380px)/2_+_56px))]' : 'px-5'}`}>
+        <h2 className={`font-mono font-black tracking-wide ${desktop ? 'text-[40px]' : 'text-[28px]'}`}>{t.bento}</h2>
         <div className={`mt-8 grid gap-4 ${desktop ? 'grid-cols-4' : 'grid-cols-2'}`}>
           {t.bars.map(([label, v]) => (
             <div key={label as string} className="p-5" style={{ border: `1px solid ${tokens.hairline}`, background: CARD }}>
@@ -355,8 +361,8 @@ export const NexusBlueprint: React.FC<NexusBlueprintProps> = (props) => {
         </div>
       </section>
 
-      <section data-nx-section="devices" className={`py-16 ${desktop ? 'px-14' : 'px-5'}`}>
-        <h2 className={`font-black ${desktop ? 'text-6xl' : 'text-4xl'}`}>{t.pieces}</h2>
+      <section data-nx-section="devices" className={`py-16 ${desktop ? 'px-[max(56px,calc((100%_-_1380px)/2_+_56px))]' : 'px-5'}`}>
+        <h2 className={`font-black ${desktop ? 'text-[42px]' : 'text-[28px]'}`}>{t.pieces}</h2>
         <div className="mt-7 flex flex-wrap gap-2" role="tablist" aria-label={t.pieces}>
           {categories.map((c) => (
             <button key={c} type="button" role="tab" aria-selected={activeFilter === c}
@@ -377,7 +383,7 @@ export const NexusBlueprint: React.FC<NexusBlueprintProps> = (props) => {
         </div>
       </section>
 
-      <footer className={`pt-8 text-center ${desktop ? 'px-14 pb-16' : 'px-5 pb-40'}`}>
+      <footer className={`pt-8 text-center ${desktop ? 'px-[max(56px,calc((100%_-_1380px)/2_+_56px))] pb-16' : 'px-5 pb-40'}`}>
         <p className="mx-auto min-w-0 max-w-full truncate font-mono text-xl font-black tracking-widest">{storeName}</p>
         <p className="mt-2 text-sm" style={{ color: tokens.mutedText }}>{t.footer}</p>
         <div className="mt-8 flex justify-center"><SketchBadge /></div>

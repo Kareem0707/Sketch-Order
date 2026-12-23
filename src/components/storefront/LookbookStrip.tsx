@@ -43,7 +43,7 @@ export const LookbookStrip: React.FC<LookbookStripProps> = ({
   };
 
   return (
-    <section className="@container max-w-7xl mx-auto pt-4"><div className="px-4 @[40rem]:px-6">
+    <section className="@container max-w-[1380px] mx-auto pt-4"><div className="px-4 @[40rem]:px-6">
       <div className="flex items-center justify-between mb-2">
         <h3 className="font-black text-lg">{title}</h3>
         <span className="flex items-center gap-2">

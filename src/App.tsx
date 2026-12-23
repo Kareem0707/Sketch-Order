@@ -18,6 +18,7 @@ import { STUDIO_DRAFT_KEY } from './components/studioDataLite';
 import type { StudioTemplateMeta } from './components/studioData';
 import {
   adminLogoutViaApi,
+  fetchAdminSession,
   isDeviceAdminAuthenticated,
   setDeviceAdminAuthenticated,
 } from './lib/adminSession';
@@ -428,7 +429,28 @@ export const App: React.FC = () => {
             setIsAdminAuthenticated(true);
             setViewMode('owner_admin');
           } else {
-            setIsSecretGateOpen(true);
+            // Instant entry: a live HttpOnly cookie (gate login or
+            // Google SSO bridge) enters directly — probe the
+            // session endpoint before showing the gate. 401 (no /
+            // expired / revoked cookie) falls to the gate modal,
+            // whose Turnstile + rate-limit + generic-error flow is
+            // untouched. Guarded so a fast navigation away from
+            // /secret-admin is never hijacked by the late answer.
+            void fetchAdminSession(true)
+              .then((session) => {
+                if (window.location.pathname !== adminGatePath()) return;
+                if (session.authenticated) {
+                  setIsAdminAuthenticated(true);
+                  setViewMode('owner_admin');
+                } else {
+                  setIsSecretGateOpen(true);
+                }
+              })
+              .catch(() => {
+                if (window.location.pathname === adminGatePath()) {
+                  setIsSecretGateOpen(true);
+                }
+              });
           }
           return;
         case 'anchor':
@@ -724,7 +746,24 @@ export const App: React.FC = () => {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       setViewMode('owner_admin');
     } else {
-      setIsSecretGateOpen(true);
+      // Same instant-entry probe as the /secret-admin route: a
+      // live cookie (incl. SSO-bridge minted) skips the gate.
+      void fetchAdminSession(true)
+        .then((session) => {
+          if (window.location.pathname !== adminGatePath()) return;
+          if (session.authenticated) {
+            setIsAdminAuthenticated(true);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            setViewMode('owner_admin');
+          } else {
+            setIsSecretGateOpen(true);
+          }
+        })
+        .catch(() => {
+          if (window.location.pathname === adminGatePath()) {
+            setIsSecretGateOpen(true);
+          }
+        });
     }
   };
 

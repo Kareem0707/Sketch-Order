@@ -496,7 +496,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
                   </span>
                   <h2
                     className="athar-anim relative font-black leading-tight"
-                    style={{ color: IVORY, fontSize: 'clamp(30px, 3.4cqw, 52px)', animation: isActive ? `athar-rise 550ms ${LUXURY_EASE} 0.33s both` : 'none' }}
+                    style={{ color: IVORY, fontSize: 'clamp(34px, 4.2cqw, 64px)', animation: isActive ? `athar-rise 550ms ${LUXURY_EASE} 0.33s both` : 'none' }}
                   >
                     {entry.blind.nameAr}
                     <span className="block text-lg @[64rem]:text-xl font-bold tracking-[0.3em] mt-1" style={{ color: GOLD }}>
@@ -504,13 +504,13 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
                     </span>
                   </h2>
                   <p
-                    className="athar-anim relative text-sm font-bold leading-relaxed"
+                    className="athar-anim relative text-base font-bold leading-relaxed"
                     style={{ color: 'rgba(244,239,230,0.72)', animation: isActive ? `athar-rise 550ms ${LUXURY_EASE} 0.375s both` : 'none' }}
                   >
                     {entry.product.description ?? ''}
                   </p>
                   <p
-                    className="athar-anim relative text-xs font-bold leading-relaxed"
+                    className="athar-anim relative text-sm font-bold leading-relaxed"
                     style={{ color: 'rgba(244,239,230,0.55)', animation: isActive ? `athar-rise 550ms ${LUXURY_EASE} 0.42s both` : 'none' }}
                   >
                     {entry.blind.notesTop} • {entry.blind.notesHeart} • {entry.blind.notesBase}
@@ -1096,7 +1096,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
   const belowFold = (
     <div style={{ backgroundColor: OBSIDIAN, color: IVORY }}>
       {restProducts.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 @[40rem]:px-6 py-10">
+        <section className="max-w-[1380px] mx-auto px-4 @[40rem]:px-6 py-10">
           <div className="flex items-end justify-between gap-3 mb-5">
             <div>
               <p className="text-[11px] font-black tracking-[0.3em]" style={{ color: GOLD }}>THE FULL COLLECTION</p>
@@ -1139,7 +1139,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
 
       {/* Verified reviews strip */}
       <section className="border-t" style={{ borderColor: BRONZE }}>
-        <div className="max-w-7xl mx-auto px-4 @[40rem]:px-6 py-10">
+        <div className="max-w-[1380px] mx-auto px-4 @[40rem]:px-6 py-10">
           <div className="flex flex-col @[40rem]:flex-row @[40rem]:items-center gap-4 @[40rem]:gap-8">
             <div className="shrink-0">
               <p className="font-black text-4xl" style={{ color: GOLD }}>
@@ -1180,7 +1180,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
 
       {/* Minimal luxury footer */}
       <footer className="border-t" style={{ borderColor: BRONZE }}>
-        <div className="max-w-7xl mx-auto px-4 @[40rem]:px-6 py-8 flex flex-col @[40rem]:flex-row items-center justify-between gap-4">
+        <div className="max-w-[1380px] mx-auto px-4 @[40rem]:px-6 py-8 flex flex-col @[40rem]:flex-row items-center justify-between gap-4">
           <div className="text-center @[40rem]:text-start">
             <p className="font-black text-xl">
               أَثَر <span className="text-xs font-bold tracking-[0.3em]" style={{ color: GOLD }}>ATHAR</span>
@@ -1240,7 +1240,7 @@ export const AtharBlinds: React.FC<AtharBlindsProps> = ({
           {header}
           <div className="px-4 pt-2 pb-4">
             <p className="text-[11px] font-black tracking-[0.3em]" style={{ color: GOLD }}>ATHAR // LUXURY PERFUME</p>
-            <h1 className="font-black text-3xl mt-1 leading-tight">عطور تترك أثراً</h1>
+            <h1 className="font-black text-[29px] @[40rem]:text-[clamp(2.75rem,4.5cqw,4.25rem)] mt-1 leading-[1.2]">عطور تترك أثراً</h1>
             <p className="text-xs font-bold mt-1.5 leading-relaxed" style={{ color: 'rgba(244,239,230,0.6)' }}>
               خمسة عطور شرقية فاخرة بثبات يدوم طوال اليوم — اختر عطرك واطلب، والدفع عند الاستلام.
             </p>

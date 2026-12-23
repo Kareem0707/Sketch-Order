@@ -74,6 +74,7 @@ const COPY = {
     headlineB: 'بتلبس',
     sub: 'ستريت وير مصري بقصّات أوفرسايز وخامات تقيلة. كل دروب كمية محدودة، ولما يخلص مش بيرجع.',
     shop: 'تسوق تشكيلة الدروب',
+    from: 'يبدأ من',
     lookbook: 'اللوك بوك',
     manifesto: 'مانيفستو',
     products: 'كل القطع',
@@ -105,6 +106,7 @@ const COPY = {
     headlineB: 'YOU WEAR',
     sub: 'Egyptian streetwear, oversized cuts, heavyweight fabric. Every drop is limited — when it is gone, it is gone.',
     shop: 'SHOP THE DROP',
+    from: 'FROM',
     lookbook: 'LOOKBOOK',
     manifesto: 'MANIFESTO',
     products: 'ALL PIECES',
@@ -152,7 +154,7 @@ const MONO_CSS = `
 
 export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
   const {
-    products, currency, accent, formatPrice, layout, cart, onAddToCart,
+    products, accent, formatPrice, layout, cart, onAddToCart,
     onUpdateQty, onRemoveFromCart, cartSubtotal, shippingFee, grandTotal,
     onCodSubmit, storeName, initialLang, onLangChange,
     firstFoldOnly = false, isCover = false,
@@ -278,9 +280,9 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
   );
 
   const header = (
-    <header className={`absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 py-4 ${desktop ? 'px-10' : 'px-5'}`}
+    <header className={`absolute inset-x-0 top-0 z-40 flex items-center justify-between gap-3 py-4 ${desktop ? 'px-[max(56px,calc((100%_-_1380px)/2_+_56px))]' : 'px-5'}`}
       style={{ paddingTop: 'max(16px, env(safe-area-inset-top))' }}>
-      <span className="flex min-w-0 items-center gap-2.5"><MerchantLogoMark size={36} background={tokens.accentStrong} /><span className="flex min-w-0 items-baseline text-lg font-black tracking-[0.22em]" style={{ color: INK }} data-paradigm-wordmark>
+      <span className="flex min-w-0 items-center gap-2.5"><MerchantLogoMark size={desktop ? 36 : 32} background={tokens.accentStrong} /><span className={`flex min-w-0 items-baseline font-black tracking-[0.18em] ${desktop ? 'text-[20px]' : 'text-[17px]'}`} style={{ color: INK }} data-paradigm-wordmark>
         <span className="min-w-0 truncate">{(storeName || 'MONOLITH').toUpperCase()}</span>
         <span className="shrink-0" style={{ color: tokens.accentText }}>▮</span>
       </span></span>
@@ -301,19 +303,19 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
 
   const heroCopy = (
     <div className="mono-rise">
-      <p className="inline-flex items-center gap-2 px-3 py-1.5 text-[11px] font-black tracking-[0.2em]"
+      <p className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-black tracking-[0.2em]"
         style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
         {t.drop} · {visible.length} {t.pieces}
       </p>
-      <AutoFitText as="h1" maxLines={2} minPx={desktop ? 48 : 34}
-        className="mt-4 font-black uppercase leading-[0.92]"
-        style={{ color: INK, fontSize: desktop ? 'clamp(56px,7.5vw,118px)' : 'clamp(44px,13vw,64px)', letterSpacing: '-0.01em' }}>
+      <AutoFitText as="h1" maxLines={2} minPx={desktop ? 48 : 32} hardFloor
+        className={`mt-4 font-black uppercase ${desktop ? 'leading-[1.02]' : 'leading-[1.1]'}`}
+        style={{ color: INK, fontSize: desktop ? 'clamp(56px,6vw,104px)' : 'clamp(38px,10.5vw,48px)', letterSpacing: '-0.01em' }}>
         {t.headlineA}
         <span className="block" style={{ color: 'transparent', WebkitTextStroke: `2px ${tokens.accentText}` }}>{t.headlineB}</span>
       </AutoFitText>
-      <p className="mt-4 max-w-md text-[15px] font-semibold leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
+      <p className={`mt-4 max-w-[520px] font-semibold leading-relaxed ${desktop ? 'text-[17px]' : 'line-clamp-2 text-[15px]'}`} style={{ color: tokens.mutedText }}>{t.sub}</p>
       <button type="button" onClick={() => scrollTo('pieces')}
-        className="mono-tap mono-focus mt-6 inline-flex items-center gap-2 px-7 text-sm font-black tracking-wider"
+        className={`mono-tap mono-focus mt-6 inline-flex items-center gap-2 px-7 text-sm font-black tracking-wider ${desktop ? 'h-[52px]' : 'h-[46px]'}`}
         style={{ background: tokens.accentStrong, color: tokens.accentInk, clipPath: 'polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px)' }}>
         {t.shop} <ArrowDown className="h-4 w-4" aria-hidden="true" />
       </button>
@@ -322,26 +324,27 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
 
   const hero = desktop ? (
     <section data-mono-section="drop" className="relative overflow-hidden" style={{ minHeight: firstFoldOnly ? 800 : '100dvh', background: BG }}>
-      <div className="absolute inset-y-0 end-0 w-[58%]" style={{ clipPath: 'polygon(18% 0,100% 0,100% 100%,0 100%)' }}>
+      <div className="absolute inset-y-0 end-0" style={{ width: 'min(58%, 980px)', clipPath: 'polygon(18% 0,100% 0,100% 100%,0 100%)' }}>
         {heroImg ? <SmartStoreImage slot="hero-desktop" src={heroImg} alt="" className="h-full w-full object-cover" fetchPriority="high" /> : null}
         <div className="absolute inset-0" style={{ background: `linear-gradient(to ${dir === 'rtl' ? 'left' : 'right'}, ${BG} 4%, transparent 46%)` }} />
       </div>
       <div aria-hidden="true" className="absolute inset-y-0 end-[52%] w-px rotate-[9deg]" style={{ background: tokens.hairlineStrong }} />
       {header}
-      <div className="relative z-10 flex min-h-[inherit] items-center px-16" style={{ minHeight: firstFoldOnly ? 800 : '100dvh' }}>
-        <div className="w-[46%]">{heroCopy}</div>
+      <div className="relative z-10 flex min-h-[inherit] items-center px-[max(56px,calc((100%_-_1380px)/2_+_56px))]" style={{ minHeight: firstFoldOnly ? 800 : '100dvh' }}>
+        <div className="w-[46%] max-w-[620px]">{heroCopy}</div>
       </div>
-      <p aria-hidden="true" className="absolute bottom-6 start-10 z-10 text-[11px] font-black tracking-[0.3em]" style={{ color: tokens.mutedText }}>
-        01 / DROP — {visible.length} PIECES — {currency}
+      <p aria-hidden="true" className="absolute bottom-6 z-10 text-[13px] font-black tracking-[0.24em]"
+        style={{ color: tokens.mutedText, insetInlineStart: 'max(56px, calc((100% - 1380px) / 2 + 56px))' }}>
+        01 / DROP — {visible.length} {t.pieces}{visible.length ? ` — ${t.from} ${formatPrice(Math.min(...visible.map((p) => p.price)))}` : ''}
       </p>
     </section>
   ) : (
-    <section data-mono-section="drop" className="relative overflow-hidden" style={{ minHeight: firstFoldOnly ? 844 : '100dvh', background: BG }}>
+    <section data-mono-section="drop" className="relative overflow-hidden" style={{ minHeight: firstFoldOnly ? 844 : '100svh', background: BG }}>
       {heroImg ? <SmartStoreImage slot="hero-desktop" src={heroImg} alt="" className="absolute inset-0 h-full w-full object-cover" fetchPriority="high" style={{ aspectRatio: '9/16' }} /> : null}
       <div className="absolute inset-0" style={{ background: `linear-gradient(to top, ${BG} 26%, transparent 62%)` }} />
       <div aria-hidden="true" className="absolute inset-x-0 top-[54%] h-px -rotate-6" style={{ background: tokens.hairlineStrong }} />
       {header}
-      <div className="relative z-10 flex flex-col justify-end px-5" style={{ minHeight: firstFoldOnly ? 844 : '100dvh', paddingBottom: 'max(96px, calc(env(safe-area-inset-bottom) + 88px))' }}>
+      <div className="relative z-10 flex flex-col justify-end px-5" style={{ minHeight: firstFoldOnly ? 844 : '100svh', paddingBottom: 'max(96px, calc(env(safe-area-inset-bottom) + 88px))' }}>
         {heroCopy}
       </div>
     </section>
@@ -452,8 +455,8 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
         />
       ) : null}
 
-      <section data-mono-section="lookbook" className={desktop ? 'px-16 py-12' : 'px-5 py-12'}>
-        <h2 className={`font-black uppercase tracking-tight ${desktop ? 'text-5xl' : 'text-3xl'}`} style={{ color: INK }}>
+      <section data-mono-section="lookbook" className={desktop ? 'px-[max(56px,calc((100%_-_1380px)/2_+_56px))] py-12' : 'px-5 py-12'}>
+        <h2 className={`font-black uppercase tracking-tight ${desktop ? 'text-[42px]' : 'text-[28px]'}`} style={{ color: INK }}>
           02 — {t.lookbook}
         </h2>
         {desktop ? (
@@ -474,9 +477,9 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
       </section>
 
       <section data-mono-section="pieces"
-        className={desktop ? 'px-16 py-12' : 'px-3.5 py-12'}
+        className={desktop ? 'px-[max(56px,calc((100%_-_1380px)/2_+_56px))] py-12' : 'px-3.5 py-12'}
         style={{ background: tokens.surfaceTint }}>
-        <h2 className={`font-black uppercase tracking-tight ${desktop ? 'text-5xl' : 'text-3xl'}`} style={{ color: INK }}>
+        <h2 className={`font-black uppercase tracking-tight ${desktop ? 'text-[42px]' : 'text-[28px]'}`} style={{ color: INK }}>
           03 — {t.products}
         </h2>
         <div className="mt-6 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label={t.products}>
@@ -495,9 +498,9 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
         </div>
       </section>
 
-      <section data-mono-section="manifesto" className={desktop ? 'px-16 py-16' : 'px-5 py-16'}>
+      <section data-mono-section="manifesto" className={desktop ? 'px-[max(56px,calc((100%_-_1380px)/2_+_56px))] py-16' : 'px-5 py-16'}>
         <p className="text-[11px] font-black tracking-[0.3em]" style={{ color: tokens.accentText }}>04 — {t.manifesto}</p>
-        <p className={`mt-4 max-w-3xl font-black leading-tight ${desktop ? 'text-5xl' : 'text-3xl'}`} style={{ color: INK }}>{t.footer}</p>
+        <p className={`mt-4 max-w-3xl font-black leading-tight ${desktop ? 'text-[42px]' : 'text-[28px]'}`} style={{ color: INK }}>{t.footer}</p>
         <div className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t pt-6" style={{ borderColor: tokens.hairline }}>
           <span className="min-w-0 max-w-full truncate text-sm font-black tracking-[0.22em]">{(storeName || 'MONOLITH').toUpperCase()}▮</span>
           <SketchBadge />

@@ -143,7 +143,7 @@ const CHROMA_CSS = `
 .chroma-hero-wrap{position:relative;flex:1;display:flex;align-items:center;justify-content:center;min-height:0;padding:8px 0}
 .chroma-halo{position:absolute;width:280px;height:280px;border-radius:50%;background:radial-gradient(circle,rgba(0,240,255,.32),rgba(139,92,246,.22) 55%,transparent 72%);filter:blur(10px);pointer-events:none}
 .chroma-hero-img{position:relative;width:min(78%,300px);aspect-ratio:1;object-fit:cover;border-radius:22px;display:block;box-shadow:0 30px 50px -20px rgba(0,0,0,.8);transform:rotate(-2deg)}
-.chroma-title{font-weight:900;font-size:23px;line-height:1.25;margin:0}
+.chroma-title{font-weight:900;font-size:clamp(26px,2.6vw,36px);line-height:1.25;margin:0}
 .chroma-hook{font-size:13px;font-weight:700;color:rgba(245,247,250,.65);margin:6px 0 0}
 .chroma-price-row{display:flex;align-items:baseline;gap:10px;margin-top:12px}
 .chroma-price{font-weight:900;font-size:26px;color:#00F0FF}

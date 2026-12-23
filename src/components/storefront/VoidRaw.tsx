@@ -129,7 +129,7 @@ export const VoidRaw: React.FC<VoidRawProps> = (props) => {
   const gsmDesc = gsm === '320' ? raw.gsm320d : gsm === '480' ? raw.gsm480d : raw.gsm400d;
 
   const hero = (
-    <section className="relative overflow-hidden" style={{ minHeight: '100dvh' }}>
+    <section className="relative overflow-hidden" style={{ minHeight: desktop ? '100dvh' : '100svh' }}>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0"
         style={{ background: `radial-gradient(ellipse 60% 45% at 80% 20%, ${tokens.glow} 0%, transparent 60%)`, opacity: 0.5 }} />
       <TrioHeader slug="void-raw" storeName={storeName} highlights={textHighlights}
@@ -138,21 +138,21 @@ export const VoidRaw: React.FC<VoidRawProps> = (props) => {
         desktop={desktop} radius={0} />
       <div className="relative grid items-center"
         style={{
-          minHeight: '100dvh',
+          minHeight: desktop ? '100dvh' : '100svh',
           gridTemplateColumns: desktop ? '1.05fr 0.95fr' : '1fr',
           gap: desktop ? 48 : 24,
-          paddingInline: desktop ? 56 : 20,
-          paddingTop: desktop ? 120 : 104,
+          paddingInline: desktop ? 'max(56px, calc((100% - 1380px) / 2 + 56px))' : 20,
+          paddingTop: desktop ? 120 : 84,
           paddingBottom: desktop ? 64 : 120,
         }}>
-        <div className="vd-rise">
-          <p className="inline-block px-3 py-1 text-[11px] font-black tracking-[0.3em]"
+        <div className="vd-rise max-w-[560px]">
+          <p className="inline-block px-3 py-1 text-xs font-black tracking-[0.3em]"
             style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
             {raw.kicker}
           </p>
-          <AutoFitText as="h1" maxLines={2} maxPx={desktop ? 104 : 58}
-            minPx={desktop ? 44 : 30}
-            className="mt-5 font-black leading-[0.95]">
+          <AutoFitText as="h1" maxLines={2} maxPx={desktop ? 88 : 48}
+            minPx={desktop ? 44 : 30} hardFloor
+            className="mt-5 font-black leading-[1.05]">
             {raw.headlineA}<br />
             <span style={{ color: tokens.accentText }}>{raw.headlineB}</span>
           </AutoFitText>
@@ -161,22 +161,22 @@ export const VoidRaw: React.FC<VoidRawProps> = (props) => {
               className="mt-4 text-base font-black" style={{ color: tokens.accentText }} />
           ) : null}
           <p className="mt-5 leading-relaxed"
-            style={{ color: tokens.mutedText, fontSize: desktop ? 18 : 15, maxWidth: 520 }}>
+            style={{ color: tokens.mutedText, fontSize: desktop ? 17 : 15, maxWidth: 520 }}>
             {raw.sub}
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <button type="button" onClick={() => go('pieces')}
-              className="sp-tap sp-focus px-8 py-3.5 text-sm font-black tracking-widest"
+              className={`sp-tap sp-focus inline-flex items-center px-8 text-sm font-black tracking-widest ${desktop ? 'h-[52px]' : 'h-[46px]'}`}
               style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
               {raw.shop}
             </button>
             <button type="button" onClick={() => go('builder')}
-              className="sp-tap sp-focus flex items-center gap-2 px-6 py-3.5 text-sm font-black"
+              className={`sp-tap sp-focus flex items-center gap-2 px-6 text-sm font-black ${desktop ? 'h-[52px]' : 'h-[46px]'}`}
               style={{ border: `2px solid ${tokens.hairlineStrong}`, color: INK }}>
               <Layers size={16} /> {raw.builder}
             </button>
           </div>
-          <p className="mt-8 text-xs font-black tracking-[0.3em]" style={{ color: tokens.mutedText }}>
+          <p className="mt-8 text-[13px] font-black tracking-[0.3em]" style={{ color: tokens.mutedText }}>
             {raw.specimen} — 320 / 400 / 480 GSM
           </p>
         </div>
@@ -259,7 +259,7 @@ export const VoidRaw: React.FC<VoidRawProps> = (props) => {
       {hero}
 
       <section data-trio-section="lab"
-        style={{ paddingInline: desktop ? 56 : 20, paddingBlock: desktop ? 64 : 44 }}>
+        style={{ paddingInline: desktop ? 'max(56px, calc((100% - 1380px) / 2 + 56px))' : 20, paddingBlock: desktop ? 64 : 44 }}>
         <h2 className="flex items-center gap-3 font-black" style={{ fontSize: desktop ? 44 : 30 }}>
           <FlaskConical size={desktop ? 34 : 26} style={{ color: tokens.accentText }} />
           {raw.lab}
@@ -288,7 +288,7 @@ export const VoidRaw: React.FC<VoidRawProps> = (props) => {
       </section>
 
       <section data-trio-section="builder"
-        style={{ paddingInline: desktop ? 56 : 20, paddingBlock: desktop ? 64 : 44 }}>
+        style={{ paddingInline: desktop ? 'max(56px, calc((100% - 1380px) / 2 + 56px))' : 20, paddingBlock: desktop ? 64 : 44 }}>
         <h2 className="font-black" style={{ fontSize: desktop ? 44 : 30 }}>{raw.builder}</h2>
         <p className="mt-2 text-sm font-bold" style={{ color: tokens.mutedText }}>{raw.builderSub}</p>
         <div className="mt-6 grid" style={{

@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useBodyScrollLock } from '../../utils/bodyScrollLock';
 
 /**
  * AccessibleModal — the one dialog shell for Studio chrome popups.
@@ -31,6 +32,11 @@ export const AccessibleModal: React.FC<{
   const restoreFocusRef = useRef<Element | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+
+  // Refcounted scroll lock (nested modals safe): the contract
+  // above promises the page behind never scrolls, but nothing
+  // enforced it before — the backdrop is fixed, the page was not.
+  useBodyScrollLock(open);
 
   useEffect(() => {
     if (!open) return;

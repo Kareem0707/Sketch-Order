@@ -1730,7 +1730,7 @@ const DIYASTYLE = `
 /* ---- Track B shared ---- */
 .diya-intro{margin-bottom:14px}
 .diya-intro-eyebrow{font-size:11px;font-weight:900;letter-spacing:.16em;color:var(--diya-terra);margin:0 0 6px}
-.diya-intro h2{font-size:26px;font-weight:900;line-height:1.25;margin:0 0 6px}
+.diya-intro h2{font-size:clamp(29px,3.4cqw,44px);font-weight:900;line-height:1.25;margin:0 0 6px}
 .diya-intro-sub{font-size:13px;line-height:1.8;color:rgba(20,20,19,.65);margin:0;max-width:52ch}
 .diya-filter-bar{position:sticky;top:-22px;z-index:5;display:flex;gap:8px;overflow-x:auto;padding:10px 2px;background:var(--diya-bg);scrollbar-width:none}
 .diya-filter-bar::-webkit-scrollbar{display:none}
@@ -1868,7 +1868,7 @@ const DIYASTYLE = `
 .diya-m-banner-row h2{font-size:17px;font-weight:900;line-height:1.3;margin:0}
 .diya-m-banner-price{font-size:19px;font-weight:900;white-space:nowrap;margin:0}
 .diya-m-catalog{padding:18px 14px 30px}
-.diya-m-catalog .diya-intro h2{font-size:21px}
+.diya-m-catalog .diya-intro h2{font-size:28px}
 .diya-m-catalog .diya-filter-bar{top:54px}
 .diya-m-catalog .diya-reviews-grid{grid-template-columns:1fr}
 /* ---- bottom sheets ---- */

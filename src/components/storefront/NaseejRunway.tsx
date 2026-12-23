@@ -159,7 +159,7 @@ const NASEEJ_CSS = `
 .naseej-card{position:absolute;left:24px;bottom:24px;z-index:10;width:min(390px,calc(100% - 48px));border-radius:24px;padding:20px}
 .naseej-card-pulse{animation:naseej-card-pulse .7s ease-out}
 .naseej-mono-tag{font-size:11px;font-weight:900;letter-spacing:.12em;color:var(--naseej-accent,#C69766);margin:0 0 6px}
-.naseej-title{font-size:24px;font-weight:900;line-height:1.3;margin:0}
+.naseej-title{font-size:clamp(27px,2.6vw,36px);font-weight:900;line-height:1.3;margin:0}
 .naseej-exhale{animation:naseej-exhale .38s ease}
 .naseej-price-row{display:flex;align-items:baseline;gap:10px;margin:10px 0 4px}
 .naseej-price{font-size:26px;font-weight:900;color:#E8DACB}

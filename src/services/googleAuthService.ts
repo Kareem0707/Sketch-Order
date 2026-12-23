@@ -203,15 +203,16 @@ export const revokeGoogleGrant = (email?: string): void => {
  * End the platform-admin session on account switch (Stage 1 M5):
  * the credential is the HttpOnly cookie, so wiping web storage
  * alone would leave it alive for the next Google account on this
- * browser. POST /api/admin/logout clears the cookie server-side
- * (keepalive, so it survives the account-chooser redirect), the
- * in-memory session cache drops, and the legacy token-era keys
- * are wiped from BOTH storages. Plain client sign-out
- * deliberately keeps the admin session (the panel has its own
- * logout); switching identity does not.
+ * browser. POST /api/admin/logout {scope:'device'} clears this
+ * browser's cookie server-side (keepalive, so it survives the
+ * account-chooser redirect; other devices keep their sessions —
+ * the panel's own logout is the sign-out-all), the in-memory
+ * session cache drops, and the legacy token-era keys are wiped
+ * from BOTH storages. Plain Google sign-out does the same device
+ * logout (ClientGoogleSignIn.signOutClientGoogleAccount).
  */
 export const clearAdminSessionStorage = (): void => {
-  void adminLogoutViaApi().catch(() => undefined);
+  void adminLogoutViaApi({ scope: 'device' }).catch(() => undefined);
   for (const key of ADMIN_SESSION_STORAGE_KEYS) {
     try { localStorage.removeItem(key); } catch {}
     try { sessionStorage.removeItem(key); } catch {}

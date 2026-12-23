@@ -2497,7 +2497,15 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive, onS
     return (
       <StorefrontFirstFold
         externalHeader
-        layout={compact ? 'mobile' : 'desktop'}
+        // Responsive, never forced desktop (2026-12-23 proportions):
+        // the public demo on a real phone (compact=false) used to
+        // squeeze the desktop tree into 393px and crush the hero
+        // headline. 'responsive' measures the actual container, so
+        // a phone gets the mobile tree, a wide demo/modal the
+        // desktop tree, and a scaled 1280 miniature (layout width
+        // 1280) stays desktop. Covers never reach this branch
+        // (full = interactive only), so cover == first fold holds.
+        layout={compact ? 'mobile' : 'responsive'}
         {...heroProps}
         lang={storeLang}
         ctaLabel={heroCtaLabel(theme, storeLang)}
@@ -2512,6 +2520,56 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive, onS
             : undefined
         }
       />
+    );
+  }
+  // App-like / products-first templates (axes.hero 'none' — Safo's
+  // gallery-3, Kicks' vault preset): no full hero by design, but
+  // the interactive first fold still needs a real heading block —
+  // it previously rendered NO h1/h2, no subtitle and no CTA, so
+  // the page had no document heading at all. A slim intro band
+  // (eyebrow + h1 + subtitle + CTA, explicit 1380 column) keeps
+  // products visible in the first fold and the template's
+  // products-first character. Interactive only: covers/static
+  // mini renders keep hero 'none' byte-identical.
+  if (full && axes.hero === 'none') {
+    const intro = coverHeroProps(theme);
+    return (
+      <section
+        data-hero-intro-band
+        className="shrink-0"
+        style={{ backgroundColor: theme.bgPage, boxShadow: `inset 0 -3px 0 ${theme.accent}` }}
+      >
+        <div className="mx-auto w-full max-w-[1380px] px-4 pt-6 pb-5 @[64rem]:px-8 @[64rem]:pt-10 @[64rem]:pb-8">
+          <AccentChip theme={theme}>{theme.template.tag}</AccentChip>
+          <h1
+            data-hero-headline
+            className="mt-3 max-w-[820px] font-heading text-[30px] leading-[1.2] font-black text-balance break-words @[64rem]:text-[52px] @[64rem]:leading-[1.12]"
+            style={{ color: theme.coverTextOnPage }}
+          >
+            {intro.headline}
+          </h1>
+          {intro.subtitle ? (
+            <p
+              data-hero-subtitle
+              className="mt-2 line-clamp-2 max-w-[640px] text-[15px] leading-relaxed font-bold break-words @[64rem]:text-[17px]"
+              style={{ color: theme.muted }}
+            >
+              {intro.subtitle}
+            </p>
+          ) : null}
+          {demo ? (
+            <button
+              type="button"
+              data-hero-cta
+              onClick={() => scrollDemoTo('products')}
+              className="mt-4 inline-flex h-[46px] items-center rounded-full px-6 text-sm font-black whitespace-nowrap @[64rem]:h-[52px] @[64rem]:px-7 @[64rem]:text-[15px]"
+              style={{ backgroundColor: theme.accentStrong, color: theme.onAccent }}
+            >
+              {heroCtaLabel(theme, storeLang)} {storeLang === 'en' ? '→' : '←'}
+            </button>
+          ) : null}
+        </div>
+      </section>
     );
   }
   const img = (extra?: string) => (
@@ -5448,6 +5506,35 @@ export const TemplateMobileStage: React.FC<{
 };
 
 /**
+ * Narrow REAL viewport (2026-12-23 proportions): the public demo
+ * route renders TemplateLiveStorefront interactive with
+ * compact=false / fill=false at any width, so Special/Inferno
+ * paradigms were forced layout='desktop' on a 393px phone — the
+ * desktop tree squeezed into phone width (Kutla h1 20px, CTA below
+ * the fold). Both preview surfaces already force mobile mode on
+ * small viewports (DemoStorefront + TemplateLivePreviewModal via
+ * useSmallPreviewViewport, fill=true), and covers/admin previews
+ * are non-interactive, so interactive + !compact + !fill + narrow
+ * window is exactly the public demo. The hook is inert unless
+ * `enabled`, and covers (native 1280/390 canvas, isCover) never
+ * pass through here.
+ */
+function useNarrowRealViewport(enabled: boolean): boolean {
+  const [narrow, setNarrow] = useState<boolean>(
+    () => enabled && typeof window !== 'undefined' && window.innerWidth < 768,
+  );
+  useEffect(() => {
+    if (!enabled) { setNarrow(false); return; }
+    const mq = window.matchMedia('(max-width: 767px)');
+    const onChange = () => setNarrow(mq.matches);
+    onChange();
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [enabled]);
+  return enabled && narrow;
+}
+
+/**
  * The bare mini storefront at full size, for the preview modal only
  * (mounted when the modal opens, never in the grid). The modal wraps
  * it in a scrollable container, so it fills at least the viewport and
@@ -5504,6 +5591,12 @@ export const TemplateLiveStorefront: React.FC<{
     () => storeLangHint ?? (template.id === 'inferno' ? 'en' : ambientLang),
   );
   const onStoreLangChange = onStoreLangChangeProp ?? setLocalLang;
+  // Public demo on a real phone: Special/Inferno paradigms get the
+  // mobile tree (see useNarrowRealViewport). Standard templates
+  // resolve through MiniHero's responsive first fold instead.
+  const narrowLive = useNarrowRealViewport(interactive && !compact && !fill);
+  const paradigmLayout: 'mobile' | 'desktop' =
+    fill || compact || narrowLive ? 'mobile' : 'desktop';
   React.useSyncExternalStore(subscribeBrandPreviewLite, getBrandPreviewSnapshot, getBrandPreviewSnapshot);
   const theme = templateCardTheme(template, override);
   const demo = useDemoStore();
@@ -5540,7 +5633,7 @@ export const TemplateLiveStorefront: React.FC<{
         accent={theme.accent}
         onAccText={theme.onAccent}
         formatPrice={(n) => `${n} ج.م`}
-        layout={fill || compact ? 'mobile' : 'desktop'}
+        layout={paradigmLayout}
         cart={demo.lines.map((l): CartItem => ({ ...l.product, quantity: l.qty, selectedSize: l.size, selectedColor: l.color ?? '' }))}
         onAddToCart={(prod, size, color) => demo.addItem(prod, { size: size || 'L', color: color || null })}
         onUpdateQty={(index, delta) => { const line = demo.lines[index]; if (line) demo.updateQty(line.key, delta); }}
@@ -5565,7 +5658,7 @@ export const TemplateLiveStorefront: React.FC<{
         accent={theme.accent}
         onAccText={theme.onAccent}
         formatPrice={(n) => `${n} ج.م`}
-        layout={fill || compact ? 'mobile' : 'desktop'}
+        layout={paradigmLayout}
         cart={demo.lines.map(
           (l): CartItem => ({
             ...l.product,

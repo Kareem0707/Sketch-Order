@@ -22,7 +22,7 @@ export const ComparisonBlock: React.FC<ComparisonBlockProps> = ({
   accent,
   navy = '#0B162C',
 }) => (
-  <section id="teko-compare" className="@container max-w-7xl mx-auto pt-6"><div className="px-4 @[40rem]:px-6">
+  <section id="teko-compare" className="@container max-w-[1380px] mx-auto pt-6"><div className="px-4 @[40rem]:px-6">
     <div className="rounded-3xl bg-white border border-slate-200 overflow-hidden">
       <div className="px-4 @[40rem]:px-6 py-4 text-center" style={{ backgroundColor: navy }}>
         <h2 className="text-lg @[40rem]:text-xl font-black text-white">{title}</h2>

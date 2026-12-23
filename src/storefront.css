@@ -1249,3 +1249,42 @@
   --bg-pattern-repeat: no-repeat;
   --bg-pattern-position: 50% 0;
 }
+
+/* =====================================================================
+   PROPORTION TOKENS (Worker B, 2026-12-23) — systemic stage/type scale
+   for paradigm + standard storefronts (Specials untouched).
+   Stage: 1380px centred, px rhythm 16 mobile / 32 desktop.
+   Hero h1: desktop clamp(2.75rem,4.5cqw,5.25rem), mobile
+   clamp(1.85rem,8.5cqw,2.75rem). cqw (not vw) on purpose: covers and
+   Studio phone/desktop frames are native-size canvases inside a
+   scaled stage — vw would resolve against the viewer's window and
+   collapse/inflate the headline, cqw resolves against the canvas
+   (TPL-8 container isolation; no container ancestor => svw fallback).
+   ===================================================================== */
+:root {
+  --sf-stage: 1380px;
+  --sf-px: 1rem;
+  --sf-px-lg: 2rem;
+  --sf-hero-h1: clamp(2.75rem, 4.5cqw, 5.25rem);
+  --sf-hero-h1-m: clamp(1.85rem, 8.5cqw, 2.75rem);
+  --sf-hero-sub: 1.0625rem;
+  --sf-hero-sub-m: 0.875rem;
+  --sf-cta-h: 52px;
+  --sf-cta-h-m: 46px;
+  --sf-eyebrow: 0.8125rem;
+  --sf-h2: clamp(1.5rem, 2.2cqw, 1.875rem);
+}
+.sf-stage { width: 100%; max-width: var(--sf-stage); margin-inline: auto; padding-inline: var(--sf-px); }
+@container (min-width: 40rem) { .sf-stage { padding-inline: var(--sf-px-lg); } }
+/* Full-bleed hero content inset: background stays edge-to-edge, copy
+   aligns to the 1380 stage (+32px rhythm) on wide screens. */
+.sf-stage-pad { padding-inline: max(2rem, calc((100cqw - var(--sf-stage)) / 2 + 2rem)); }
+.sf-stage-pad-start { padding-inline-start: max(3.5rem, calc((100cqw - var(--sf-stage)) / 2 + 2rem)); padding-inline-end: 3.5rem; }
+.sf-hero-h1 { font-size: var(--sf-hero-h1); line-height: 1.12; }
+.sf-hero-h1-m { font-size: var(--sf-hero-h1-m); line-height: 1.18; }
+.sf-hero-sub { font-size: var(--sf-hero-sub); line-height: 1.6; }
+.sf-hero-sub-m { font-size: var(--sf-hero-sub-m); line-height: 1.55; }
+.sf-cta { min-height: var(--sf-cta-h); }
+.sf-cta-m { min-height: var(--sf-cta-h-m); }
+.sf-eyebrow { font-size: var(--sf-eyebrow); letter-spacing: 0.18em; }
+.sf-h2 { font-size: var(--sf-h2); line-height: 1.2; }

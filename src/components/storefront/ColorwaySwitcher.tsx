@@ -62,7 +62,7 @@ export const ColorwaySwitcher: React.FC<ColorwaySwitcherProps> = ({
   const fmt = (n: number) => (formatPrice ? formatPrice(n) : `${n} ${currency}`);
 
   return (
-    <section className="@container mx-auto w-full max-w-[1280px] px-[clamp(16px,3.125cqw,40px)] pt-4">
+    <section className="@container mx-auto w-full max-w-[1380px] px-[clamp(16px,3.125cqw,40px)] pt-4">
       <div
         className="rounded-3xl overflow-hidden border border-black/10"
         style={{ backgroundColor: '#EEF1F6' }}

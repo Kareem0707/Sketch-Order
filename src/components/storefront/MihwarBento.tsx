@@ -490,7 +490,7 @@ export const MihwarBento: React.FC<MihwarBentoProps> = (props) => {
         className="mihwar-glass sticky top-0 z-30 w-full border-b"
         style={{ borderColor: 'rgba(255,255,255,0.08)' }}
       >
-        <div className="mx-auto w-full max-w-5xl px-3 py-3 @[40rem]:px-4">
+        <div className="mx-auto w-full max-w-[1380px] px-4 py-3 @[40rem]:px-8">
           <div className="flex flex-wrap items-center gap-2">
             <MerchantLogoMark size={34} />
             <div className="flex items-center gap-2" data-paradigm-wordmark>
@@ -556,9 +556,9 @@ export const MihwarBento: React.FC<MihwarBentoProps> = (props) => {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl px-3 pb-28 pt-5 @[40rem]:px-4">
+      <main className="mx-auto w-full max-w-[1380px] px-4 pb-28 pt-5 @[40rem]:px-8">
         {/* ---------- headline ---------- */}
-        <h1 className="text-center text-2xl font-black leading-snug @[40rem]:text-3xl">
+        <h1 className="text-center text-[29px] font-black leading-[1.2] @[40rem]:text-[clamp(2.75rem,4.5cqw,4.25rem)]">
           كل يومك، في شبكة واحدة
         </h1>
         <p className="mt-1.5 text-center text-sm font-bold" style={{ color: '#9AA3B2' }}>
@@ -635,7 +635,7 @@ export const MihwarBento: React.FC<MihwarBentoProps> = (props) => {
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            className="mt-3 w-full rounded-full py-3.5 text-sm font-black shadow-lg transition-transform active:scale-95"
+            className="mt-3 w-full rounded-full min-h-[46px] @[40rem]:min-h-[52px] py-3 text-[15px] font-black shadow-lg transition-transform active:scale-95"
             style={{ backgroundColor: accent, color: onAccText }}
           >
             اطلب {bundleOn ? 'الباقة' : 'الساعة'} الآن — <CountUp value={payableTotal} format={formatPrice} />
@@ -648,7 +648,7 @@ export const MihwarBento: React.FC<MihwarBentoProps> = (props) => {
 
         {/* ---------- morphing bento grid ---------- */}
         <section className="mt-6">
-          <h2 className="flex items-center gap-1.5 text-lg font-black">
+          <h2 className="flex items-center gap-1.5 text-[22px] font-black @[40rem]:text-[28px]">
             <LayoutGrid className="h-5 w-5" style={{ color: '#D9A441' }} />
             شبكة مِحور — دوس على أي بلاطة عشان تكبّرها
           </h2>
@@ -666,7 +666,7 @@ export const MihwarBento: React.FC<MihwarBentoProps> = (props) => {
         {/* ---------- shared cart summary ---------- */}
         {cart.length > 0 && (
           <section className="mt-8 rounded-3xl p-4" style={{ backgroundColor: '#1A1D23', border: '1px solid rgba(255,255,255,0.09)' }}>
-            <h2 className="flex items-center gap-1.5 text-lg font-black">
+            <h2 className="flex items-center gap-1.5 text-[22px] font-black @[40rem]:text-[28px]">
               <ShoppingBag className="h-5 w-5" style={{ color: '#D9A441' }} />
               سلتك ({cartCount} {cartCount === 1 ? 'قطعة' : 'قطع'})
             </h2>
@@ -814,7 +814,7 @@ export const MihwarBento: React.FC<MihwarBentoProps> = (props) => {
               /* ---------- checkout form ---------- */
               <div>
                 <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-black">إتمام طلب {bundleOn ? 'الباقة' : 'الساعة'}</h2>
+                  <h2 className="text-[22px] font-black @[40rem]:text-[28px]">إتمام طلب {bundleOn ? 'الباقة' : 'الساعة'}</h2>
                   <button
                     type="button"
                     onClick={closeDrawer}
@@ -1016,7 +1016,7 @@ export const MihwarBento: React.FC<MihwarBentoProps> = (props) => {
                   <button
                     type="submit"
                     disabled={submitting || !codTurnstileReady}
-                    className="w-full rounded-full py-3.5 text-sm font-black shadow-lg transition-transform active:scale-95 disabled:opacity-50"
+                    className="w-full rounded-full min-h-[46px] @[40rem]:min-h-[52px] py-3 text-[15px] font-black shadow-lg transition-transform active:scale-95 disabled:opacity-50"
                     style={{ backgroundColor: accent, color: onAccText }}
                   >
                     {submitting

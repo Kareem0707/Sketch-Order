@@ -409,14 +409,15 @@ export const adminLoginViaApi = async (
 };
 
 /**
- * POST /api/admin/logout — sign-out-all: clears the cookie and
- * bumps the server session version so every device's cookie is
- * revoked. Local cache/legacy keys are cleared either way; the
- * result says whether the server call landed. (`signOutAll` opt
- * kept for caller compatibility; the endpoint always does it.)
+ * POST /api/admin/logout. Default = sign-out-all (panel logout):
+ * clears the cookie and bumps the server session version so
+ * every device's cookie is revoked. { scope:'device' } (Google
+ * sign-out / account switch) clears this browser's cookie only.
+ * Local cache/legacy keys are cleared either way; the result
+ * says whether the server call landed.
  */
 export const adminLogoutViaApi = async (
-  _opts: { signOutAll?: boolean } = {},
+  opts: { signOutAll?: boolean; scope?: 'device' | 'all' } = {},
 ): Promise<{ serverRevoked: boolean }> => {
   let serverRevoked = false;
   try {
@@ -425,7 +426,7 @@ export const adminLogoutViaApi = async (
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       cache: 'no-store',
-      body: JSON.stringify({}),
+      body: JSON.stringify(opts.scope === 'device' ? { scope: 'device' } : {}),
       // Survive the account-switch redirect that may follow.
       keepalive: true,
     });
@@ -438,4 +439,79 @@ export const adminLogoutViaApi = async (
   }
   clearAdminSessionCache();
   return { serverRevoked };
+};
+
+export interface SsoExchangeResult {
+  ok: boolean;
+  isAdmin: boolean;
+  isPartner: boolean;
+  minted: boolean;
+}
+
+/**
+ * Seamless Google SSO -> admin bridge (Worker D Module 2):
+ * POST /api/auth/exchange-session with the tab's GIS id_token
+ * and/or Supabase Google access token. The server verifies the
+ * proof and, for the owner only, mints the HttpOnly admin cookie
+ * (JS never sees a token); for a non-owner it clears any stale
+ * admin cookie. The in-memory session cache follows the answer:
+ * isAdmin marks authenticated (shield/dropdown light up with no
+ * gate), non-admin clears it. Fail-closed: any error = no roles
+ * change beyond clearing nothing — the gate path still exists.
+ */
+export const exchangeGoogleSsoSession = async (proof: {
+  idToken?: string | null;
+  accessToken?: string | null;
+}): Promise<SsoExchangeResult> => {
+  const idToken = (proof.idToken ?? '').trim();
+  const accessToken = (proof.accessToken ?? '').trim();
+  if (!idToken && !accessToken) {
+    return { ok: false, isAdmin: false, isPartner: false, minted: false };
+  }
+  try {
+    const res = await fetch('/api/auth/exchange-session', {
+      method: 'POST',
+      credentials: 'include',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({
+        ...(idToken ? { idToken } : {}),
+        ...(accessToken ? { accessToken } : {}),
+      }),
+    });
+    const data = (await res.json().catch(() => null)) as {
+      ok?: unknown;
+      isAdmin?: unknown;
+      isPartner?: unknown;
+      minted?: unknown;
+      expiresAt?: unknown;
+    } | null;
+    if (!res.ok || !data || data.ok !== true) {
+      return { ok: false, isAdmin: false, isPartner: false, minted: false };
+    }
+    const result: SsoExchangeResult = {
+      ok: true,
+      isAdmin: data.isAdmin === true,
+      isPartner: data.isPartner === true,
+      minted: data.minted === true,
+    };
+    if (result.isAdmin) {
+      wipeLegacyAdminStorage();
+      setCachedSession({
+        authenticated: true,
+        isOwner: true,
+        isAdmin: true,
+        email: null,
+        expiresAt: typeof data.expiresAt === 'string' ? data.expiresAt : null,
+        checkedAt: Date.now(),
+      });
+    } else {
+      // Server cleared any stale cookie; mirror it in memory so
+      // the shield/dropdown row disappear immediately.
+      clearAdminSessionCache();
+    }
+    return result;
+  } catch {
+    return { ok: false, isAdmin: false, isPartner: false, minted: false };
+  }
 };
