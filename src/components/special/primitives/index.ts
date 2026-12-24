@@ -9,4 +9,5 @@ export * from './lens';
 export * from './magnetic';
 export * from './navigation';
 export * from './sheets-decks';
+export * from './snap-deck';
 export * from './scroll-art';

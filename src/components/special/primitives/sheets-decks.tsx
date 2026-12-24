@@ -1,8 +1,10 @@
-// Bottom-sheet + horizontal snap deck (Phase 2), mobile-native.
-// Sheet reuses vaul (already in the app for cart/quick-view, so a
-// special template importing it adds no new vendor weight beyond
-// the existing lazy chunk): drag-to-dismiss, safe-area padding,
-// 44px close target, focus-trapped by radix under vaul.
+// Bottom sheet (Phase 2), mobile-native. Reuses vaul:
+// drag-to-dismiss, safe-area padding, 44px close target,
+// focus-trapped by radix under vaul.
+// STEP 4: import this ONLY through SpecialBottomSheetLazy (or a
+// React.lazy boundary) — vaul+radix is ~21 KB gz and must never
+// ride a Special store's initial JS for a closed sheet. SnapDeck
+// moved to snap-deck.tsx so deck users don't pull vaul either.
 import React from 'react';
 import { Drawer } from 'vaul';
 import './special-primitives.css';
@@ -103,38 +105,4 @@ export const SpecialBottomSheet: React.FC<{
       </Drawer.Content>
     </Drawer.Portal>
   </Drawer.Root>
-);
-
-/** Horizontal snap deck: one card per swipe on mobile, peek of the
- *  next card; logical padding so RTL starts from the right. */
-export const SnapDeck: React.FC<{
-  children: React.ReactNode;
-  itemWidth?: string;
-  ariaLabel?: string;
-  className?: string;
-}> = ({ children, itemWidth = '82%', ariaLabel, className }) => (
-  <div
-    data-special-snap-deck
-    role="region"
-    aria-label={ariaLabel}
-    className={`sp-root sp-snap-deck ${className ?? ''}`}
-    style={{
-      display: 'flex',
-      gap: 14,
-      overflowX: 'auto',
-      paddingInline: 20,
-      paddingBlock: 8,
-      scrollPaddingInlineStart: 20,
-    }}
-  >
-    {React.Children.map(children, (child, i) => (
-      <div
-        key={i}
-        className="sp-snap-item"
-        style={{ flex: `0 0 ${itemWidth}`, minWidth: 0 }}
-      >
-        {child}
-      </div>
-    ))}
-  </div>
 );
