@@ -521,15 +521,15 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             )}
             {myStoresLoading && myStores.length === 0 && (
-              <p className="px-2 py-3 text-center text-xs font-bold opacity-70">جاري تحميل متاجرك...</p>
+              <p className="px-2 py-3 text-center text-xs font-bold opacity-70">{t('nav.901')}</p>
             )}
             {myStoresError && (
               <div className="px-2 py-2 text-center space-y-2">
                 <p className="text-xs font-bold text-red-700 dark:text-red-400 leading-relaxed">{myStoresError}</p>
                 <button
                   onClick={() => { playClick(); void refreshMyStores(); }}
-                  className="px-3 py-1.5 rounded-xl border-2 border-[#C2410C] dark:border-[#E88B4D] text-[#C2410C] dark:text-[#E88B4D] text-[11px] font-black"
-                >تحديث الحالة الآن ↻</button>
+                  className="inline-flex min-h-11 items-center px-3 rounded-xl border-2 border-[#C2410C] dark:border-[#E88B4D] text-[#C2410C] dark:text-[#E88B4D] text-[11px] font-black"
+                >{t('nav.902')}</button>
               </div>
             )}
             {clientProfile && !myStoresLoading && myStores.length === 0 && unsyncedLocalOrders.length === 0 && (
@@ -541,7 +541,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     setMySitesOpen(false);
                     onOpenOrderModal();
                   }}
-                  className="w-full py-2 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-black transition-colors"
+                  className="w-full min-h-11 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-xs font-black transition-colors"
                 >{t('nav.031')}</button>
               </div>
             )}
@@ -565,8 +565,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             <a
               href="#/track"
               onClick={() => { playClick(); setMySitesOpen(false); }}
-              className="block px-2 py-2.5 text-center text-xs font-black text-[#C2410C] dark:text-[#E88B4D] hover:underline border-t border-zinc-200 dark:border-zinc-700"
-            >تتبع طلب برقم الطلب أو الرابط</a>
+              className="flex min-h-11 items-center justify-center px-2 text-center text-xs font-black text-[#C2410C] dark:text-[#E88B4D] hover:underline border-t border-zinc-200 dark:border-zinc-700"
+            >{t('nav.903')}</a>
           </div>,
           { 'data-my-stores-dropdown': '' },
         )}

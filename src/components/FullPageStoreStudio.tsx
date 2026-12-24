@@ -23,8 +23,7 @@ import { useOverlayHistory } from '../hooks/useOverlayHistory';
 // originals + 115 from 10 marketplaces (69 free + 46 paid as style refs only).
 import '../platform.css';
 import '../storefront.css';
-import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-const StudioAiSurface = React.lazy(() => import('./ai/AiSurfaces').then((m) => ({ default: m.StudioAiSurface })));
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { formatNum, formatTimeArLatin } from '../utils/format-numbers';
 import { safeImageUrl } from '../utils/safe-url';
 import { usePlatformTheme } from '../lib/platformTheme';
@@ -4715,15 +4714,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         } backdrop-blur-sm`}
       >
         {/* Mobile Studio toolbar (<1024, 2026-12-23): ONE sticky
-            h-14 row, max 4 nowrap pills — [back + template] |
-            مساعد AI | معاينة | امتلكه. Nothing scrolls sideways and
-            nothing wraps: the template name truncates, every other
-            pill is shrink-0 nowrap. The old bar crammed 8 controls
-            (incl. the two long AI buttons) into a scrollable strip
-            and clipped their labels. Re-homed, not deleted: device
-            toggle / حفظ / ؟ live in the controls-column strip below
-            the split handle; أدوات الصور الذكية lives inside the
-            «صور المتجر» accordion. */}
+            h-14 row of nowrap pills — [back + template] | معاينة |
+            امتلكه. Nothing scrolls sideways and nothing wraps: the
+            template name truncates, every other pill is shrink-0
+            nowrap. Device toggle / حفظ / ؟ live in the
+            controls-column strip below the split handle. */}
         <div data-studio-mobile-header className="lg:hidden">
           <div
             data-studio-mobile-toolbar
@@ -4762,15 +4757,6 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-60" />
               </button>
             </div>
-            <Suspense fallback={null}>
-              <StudioAiSurface
-                config={storeConfig}
-                isSpecial={isSpecialTemplate(selectedTemplateId)}
-                onConfig={setStoreConfig}
-                variant="assistant"
-                triggerClassName="sketch-btn-sm flex h-10 shrink-0 items-center gap-1 bg-[#C2410C] px-2 text-xs font-black whitespace-nowrap text-white"
-              />
-            </Suspense>
             <button
               type="button"
               data-studio-mobile-preview
@@ -4779,7 +4765,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 setScreen('home');
                 setLivePreview(true);
               }}
-              className="sketch-btn-sm flex h-10 shrink-0 items-center justify-center gap-1 bg-white px-2 text-xs font-black whitespace-nowrap text-[#0F0F0F]"
+              className="sketch-btn-sm flex h-11 shrink-0 items-center justify-center gap-1 bg-white px-2 text-xs font-black whitespace-nowrap text-[#0F0F0F]"
               title={t('studio.092')}
             >
               <Eye className="h-4 w-4 shrink-0" />
@@ -4792,7 +4778,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 playClick();
                 handleBuy();
               }}
-              className="sketch-btn-sm sketch-btn--accent flex h-10 shrink-0 items-center justify-center gap-1 px-2 text-xs font-black whitespace-nowrap"
+              className="sketch-btn-sm sketch-btn--accent flex h-11 shrink-0 items-center justify-center gap-1 px-2 text-xs font-black whitespace-nowrap"
               title={t('studio.093')}
             >
               <Rocket className="h-4 w-4 shrink-0" />
@@ -4923,15 +4909,6 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           </div>
 
 
-            <Suspense fallback={null}>
-              <StudioAiSurface
-                config={storeConfig}
-                isSpecial={isSpecialTemplate(selectedTemplateId)}
-                onConfig={setStoreConfig}
-                variant="assistant"
-                triggerClassName="sketch-btn-sm flex min-h-8 shrink-0 items-center gap-1.5 bg-[#C2410C] px-2.5 py-1 text-xs font-black whitespace-nowrap text-white"
-              />
-            </Suspense>
           {/* Help affordance (Kareem 2026-12-18): the in-preview «؟»
               disappeared on PC (scaled/clipped frame), so the top
               bar carries a permanent visible help button. */}
@@ -6138,7 +6115,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                     data-motion-preset={preset.id}
                     aria-pressed={active}
                     onClick={() => applyMotionPreset(preset.effects)}
-                    className={`rounded-full border-2 px-3 py-1.5 text-xs font-black transition-all ${
+                    className={`inline-flex min-h-11 items-center rounded-full border-2 px-3 text-xs font-black transition-all ${
                       active
                         ? 'border-[#D9722B] bg-[#C2410C] text-white shadow-[2px_2px_0_#000]'
                         : 'border-black/40 hover:border-black'
@@ -6343,17 +6320,6 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             dark={dark}
             onToggle={() => toggleStudioSection('images')}
           >
-            {/* أدوات الصور الذكية re-homed from the top bar (2026-12-23):
-                same VisionTools panel + apply handlers, opened from
-                the images accordion where image work already lives. */}
-            <Suspense fallback={null}>
-              <StudioAiSurface
-                config={storeConfig}
-                isSpecial={isSpecialTemplate(selectedTemplateId)}
-                onConfig={setStoreConfig}
-                variant="vision"
-              />
-            </Suspense>
             <div>
               <span className="block text-xs font-black mb-1">{t('studio.161')}</span>
               <ImageUpload
@@ -6527,7 +6493,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   type="button"
                   aria-label={lang === 'en' ? 'Close' : 'إغلاق'}
                   onClick={() => setPickerOpen(false)}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/5 dark:bg-white/10"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-black/5 dark:bg-white/10"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -6574,7 +6540,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                       playClick();
                       setStudioNicheFilter(c.id);
                     }}
-                    className={`shrink-0 rounded-full border-2 px-3 py-1.5 text-xs font-black whitespace-nowrap ${
+                    className={`inline-flex min-h-11 shrink-0 items-center rounded-full border-2 px-3 text-xs font-black whitespace-nowrap ${
                       studioNicheFilter === c.id
                         ? 'border-[#D9722B] bg-[#C2410C] text-white'
                         : dark

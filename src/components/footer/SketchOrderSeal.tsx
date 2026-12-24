@@ -25,7 +25,7 @@
 // All interaction CSS lives in the delimited Worker-D block at the end
 // of src/index.css (.so-seal*), including prefers-reduced-motion.
 //
-// ASSET: /brand/sketch-order-mascot-seal.png (122×128 transparent PNG,
+// ASSET: /brand/sketch-order-mascot-seal.webp (122×128 transparent PNG,
 // optimized from Kareem's Code_Generated_Image.png). BINARY — it must
 // be uploaded via the GitHub web UI BEFORE the text push that
 // references it; the text push cannot carry it.
@@ -58,7 +58,7 @@ export interface SketchOrderSealProps {
   className?: string;
 }
 
-const MASCOT_SRC = '/brand/sketch-order-mascot-seal.png';
+const MASCOT_SRC = '/brand/sketch-order-mascot-seal.webp';
 
 function sealHref(storeSlug?: string): string {
   const base = SITE_URL;

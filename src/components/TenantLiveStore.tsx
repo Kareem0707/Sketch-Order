@@ -1,5 +1,4 @@
 import React, { Suspense, useCallback, useMemo, useState, useEffect, useLayoutEffect, useRef } from 'react';
-const StoreAiSurface = React.lazy(() => import('./ai/AiSurfaces').then((m) => ({ default: m.StoreAiSurface })));
 import '../storefront.css';
 import {
  ShoppingBag,
@@ -136,7 +135,8 @@ const TurnstileWidget = React.lazy(() =>
   import('./security/TurnstileWidget').then((m) => ({ default: m.TurnstileWidget })),
 );
 import type { TemplateFeatures } from './templateFeatures';
-import { loadTemplateFeaturesLite } from './templateFeaturesLite';
+// FIX3: templateFeaturesLite (41-entry glob map) dynamic-imports
+// below only for featured templates.
 type TemplateFeaturesLogic = typeof import('./templateFeaturesLogic');
 // Stage 1 K bundle: gate provider from its tiny module — importing
 // it from CodQuickOrder dragged the COD form + SketchSelect into
@@ -265,7 +265,7 @@ import { galleryForVariant, isHiddenProduct, isSoldOut } from './storefront/prod
 import {
   validateCartStock, blockingStockIssues, clampQtyToStock, stockOf,
   freezeOrderCogs, shippingFeeFor, promoDiscountFor,
-} from '../lib/merchantOs';
+} from '../lib/merchantOsLite';
 // Pass B: generic hero system lazy — paradigm stores never load it.
 const StorefrontFirstFold = React.lazy(() =>
   import('./storefront/StorefrontFirstFold').then((m) => ({
@@ -825,7 +825,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // logic only for generic featured stores (paradigm components own
  // their surface and never call the resolvers).
  const feat = lite?.featured
-   ? await loadTemplateFeaturesLite(found.templateId)
+   ? await import('./templateFeaturesLite')
+       .then((m) => m.loadTemplateFeaturesLite(found.templateId))
+       .catch(() => null)
    : null;
  const featLogic =
    feat && !paradigmFlagFor(feat as Record<string, unknown>)
@@ -2495,7 +2497,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <CopyOverrideBoundary overrides={storeConfig.copyOverrides}><ImageOverrideBoundary overrides={storeConfig.imageOverrides} heroImage={storeConfig.images?.hero} heroDefault={templateMeta?.previewImage}>
  <div {...storeLangAttrs(storeLang)} data-store-theme>
  <DeferredMotionRoot effects={tenantMotionEffects} accent={paradigmAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)} dw-${resolveDesignWorldLite(storeConfig, templateMeta?.designWorld)} ${resolveStoreBackground(storeConfig).className}`} style={{ '--acc': paradigmAccent, '--on-acc': livePalette.accentInk, '--acc-text': livePalette.accentText, '--acc-raw': paradigmAccent, '--fx-accent': paradigmAccent, ...(loadedWorldVars ?? {}), ...resolveStoreBackground(storeConfig).vars, ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: paradigmAccent }) } as React.CSSProperties}>
- <CodTurnstileGateProvider value={codTurnstileGate}>{paradigmEl}</CodTurnstileGateProvider>{(storeConfig.aiConcierge?.enabled && (store.planTier ?? storeConfig.planTier) !== 'standard') ? <StoreAiSurface enabled={storeConfig.aiConcierge?.enabled} planTier={store.planTier ?? storeConfig.planTier} storeName={storeConfig.storeName} storeSlug={subdomain} products={storeConfig.products} currency={currencyLabel} accentColor={storeConfig.accentColor} onAddToCart={(p) => handleAddToCart(p, p.sizes?.[0] ?? '', p.colors?.[0]?.name ?? '', 1)} /> : null}
+ <CodTurnstileGateProvider value={codTurnstileGate}>{paradigmEl}</CodTurnstileGateProvider>
  {addedToastEl}{turnstileEl}
  </DeferredMotionRoot>
  </div>

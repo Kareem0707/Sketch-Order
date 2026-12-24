@@ -29,6 +29,7 @@ import {
   type StoreNicheId,
 } from '../storeCategories';
 import { playClick } from '../../utils/soundEffects';
+import { useLanguage } from '../../i18n';
 
 interface TemplatePickerProps {
   selectedId: string | null;
@@ -41,8 +42,9 @@ function nicheOf(meta: StudioTemplateMeta): StoreNicheId {
   return storeNicheForTemplate(TEMPLATE_NICHES_MAP[meta.id], meta.category, meta.id);
 }
 
-function nicheLabel(id: StoreNicheId): string {
-  return STORE_CATEGORIES.find((c) => c.id === id)?.nameAr ?? id;
+function nicheLabel(id: StoreNicheId, lang: string): string {
+  const cat = STORE_CATEGORIES.find((c) => c.id === id);
+  return (lang === 'en' ? cat?.nameEn : cat?.nameAr) ?? id;
 }
 
 export const TemplatePicker: React.FC<TemplatePickerProps> = ({
@@ -51,6 +53,8 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
   onOpenStudio,
   error,
 }) => {
+  const { lang } = useLanguage();
+  const en = lang === 'en';
   const [pickerOpen, setPickerOpen] = useState<boolean>(!selectedId);
   const [query, setQuery] = useState('');
   const [nicheFilter, setNicheFilter] = useState<StoreNicheId | 'all'>('all');
@@ -91,7 +95,8 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
         meta.name,
         meta.id,
         meta.categoryBadge,
-        nicheLabel(niche),
+        nicheLabel(niche, 'ar'),
+        nicheLabel(niche, 'en'),
       ]
         .join(' ')
         .toLowerCase();
@@ -108,7 +113,7 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
   return (
     <div>
       <label className="block text-xs font-black mb-1.5 text-[#0F0F0F] dark:text-white">
-        القالب المختار لمتجرك *
+        {en ? 'Your chosen template *' : 'القالب المختار لمتجرك *'}
       </label>
 
       {selected && !pickerOpen ? (
@@ -124,11 +129,11 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
                 {templateDisplayName(selected.nameEn)}
               </span>
               <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-200 dark:border-[#333333] text-zinc-700 dark:text-zinc-300">
-                {nicheLabel(nicheOf(selected))}
+                {nicheLabel(nicheOf(selected), lang)}
               </span>
             </div>
             <span className="text-[11px] font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-0.5">
-              <Check className="w-3.5 h-3.5" strokeWidth={3} /> محدد
+              <Check className="w-3.5 h-3.5" strokeWidth={3} /> {en ? 'Selected' : 'محدد'}
             </span>
           </div>
           <span className="flex shrink-0 flex-col gap-1.5">
@@ -138,9 +143,9 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
                 playClick();
                 setPreviewMeta(selected);
               }}
-              className="inline-flex items-center justify-center gap-1 text-xs font-black px-3 py-2 rounded-lg border-2 border-[#D9722B]/70 bg-orange-500/5 dark:bg-[#D9722B]/10 text-[#C2410C] dark:text-[#E88B4D] hover:bg-orange-500/10 transition-colors"
+              className="inline-flex min-h-11 items-center justify-center gap-1 text-xs font-black px-3 rounded-lg border-2 border-[#D9722B]/70 bg-orange-500/5 dark:bg-[#D9722B]/10 text-[#C2410C] dark:text-[#E88B4D] hover:bg-orange-500/10 transition-colors"
             >
-              معاينة <ArrowUpLeft className="w-3.5 h-3.5" strokeWidth={2.5} />
+              {en ? 'Preview' : 'معاينة'} <ArrowUpLeft className="w-3.5 h-3.5" strokeWidth={2.5} />
             </button>
             <button
               type="button"
@@ -148,9 +153,9 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
                 playClick();
                 setPickerOpen(true);
               }}
-              className="text-xs font-black px-3 py-2 rounded-lg border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white hover:bg-neutral-50 dark:hover:bg-[#2E2E2E] transition-colors"
+              className="min-h-11 text-xs font-black px-3 rounded-lg border-2 border-[#0F0F0F] dark:border-[#333333] bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white hover:bg-neutral-50 dark:hover:bg-[#2E2E2E] transition-colors"
             >
-              تغيير القالب
+              {en ? 'Change template' : 'تغيير القالب'}
             </button>
           </span>
         </div>
@@ -162,7 +167,7 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="ابحث عن قالب باسمه أو مجاله"
+              placeholder={en ? 'Search templates by name or niche' : 'ابحث عن قالب باسمه أو مجاله'}
               className="w-full pr-9 pl-3 py-2.5 text-sm font-bold border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-3 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#141517]/35 dark:placeholder:text-white/35 focus:outline-hidden"
             />
           </div>
@@ -177,26 +182,26 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
             <button
               type="button"
               onClick={() => setNicheFilter('all')}
-              className={`shrink-0 whitespace-nowrap text-[11px] font-black px-2.5 py-1 rounded-full border-2 transition active:scale-95 ${
+              className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-[11px] font-black px-3 rounded-full border-2 transition active:scale-95 ${
                 nicheFilter === 'all'
                   ? 'bg-[#C2410C] text-white border-[#D9722B]'
                   : 'bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-slate-200 border-[#0F0F0F]/25 dark:border-[#333333]'
               }`}
             >
-              الكل
+              {en ? 'All' : 'الكل'}
             </button>
             {availableNiches.map((cat) => (
               <button
                 key={cat.id}
                 type="button"
                 onClick={() => setNicheFilter(cat.id)}
-                className={`shrink-0 whitespace-nowrap text-[11px] font-black px-2.5 py-1 rounded-full border-2 transition active:scale-95 ${
+                className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-[11px] font-black px-3 rounded-full border-2 transition active:scale-95 ${
                   nicheFilter === cat.id
                     ? 'bg-[#C2410C] text-white border-[#D9722B]'
                     : 'bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-slate-200 border-[#0F0F0F]/25 dark:border-[#333333]'
                 }`}
               >
-                {cat.nameAr}
+                {en ? cat.nameEn : cat.nameAr}
               </button>
             ))}
           </FrostedScrollTrack>
@@ -242,13 +247,13 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
                         {templateDisplayName(meta.nameEn)}
                       </span>
                       <span className="inline-block mt-0.5 text-[11px] font-bold px-1.5 py-px rounded-full bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-200 dark:border-[#333333] text-zinc-700 dark:text-zinc-300">
-                        {nicheLabel(nicheOf(meta))}
+                        {nicheLabel(nicheOf(meta), lang)}
                       </span>
                     </span>
                   </button>
                   {isSelected && (
                     <span className="absolute top-8 start-2.5 z-10 text-[11px] font-black px-1.5 py-0.5 rounded-full bg-[#C2410C] text-white flex items-center gap-0.5 shadow">
-                      <Check className="w-3 h-3" strokeWidth={3.5} /> محدد
+                      <Check className="w-3 h-3" strokeWidth={3.5} /> {en ? 'Selected' : 'محدد'}
                     </span>
                   )}
                   <button
@@ -257,17 +262,17 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
                       playClick();
                       setPreviewMeta(meta);
                     }}
-                    aria-label={`معاينة ${templateDisplayName(meta.nameEn)}`}
-                    className="absolute bottom-1.5 end-1.5 z-10 inline-flex items-center gap-0.5 text-[11px] font-black px-2 py-1 rounded-full border border-[#D9722B]/60 bg-white/90 dark:bg-[#1C1C1C]/90 backdrop-blur-sm text-[#C2410C] dark:text-[#E88B4D] shadow-sm hover:bg-orange-50 dark:hover:bg-[#2E2E2E] active:scale-95 transition"
+                    aria-label={`${en ? 'Preview' : 'معاينة'} ${templateDisplayName(meta.nameEn)}`}
+                    className="absolute bottom-1.5 end-1.5 z-10 inline-flex min-h-11 items-center gap-0.5 text-[11px] font-black px-3 rounded-full border border-[#D9722B]/60 bg-white/90 dark:bg-[#1C1C1C]/90 backdrop-blur-sm text-[#C2410C] dark:text-[#E88B4D] shadow-sm hover:bg-orange-50 dark:hover:bg-[#2E2E2E] active:scale-95 transition"
                   >
-                    معاينة <ArrowUpLeft className="w-3 h-3" strokeWidth={2.5} />
+                    {en ? 'Preview' : 'معاينة'} <ArrowUpLeft className="w-3 h-3" strokeWidth={2.5} />
                   </button>
                 </div>
               );
             })}
             {filtered.length === 0 && (
               <p className="col-span-2 sm:col-span-3 text-center text-xs font-bold text-slate-500 dark:text-slate-400 py-6">
-                لا توجد قوالب مطابقة لبحثك — جرّب اسماً أو مجالاً آخر.
+                {en ? 'No templates match your search — try another name or niche.' : 'لا توجد قوالب مطابقة لبحثك — جرّب اسماً أو مجالاً آخر.'}
               </p>
             )}
           </div>
@@ -281,7 +286,7 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
               }}
               className="w-full min-h-11 text-xs font-black px-3 py-2 rounded-full border-2 border-[#0F0F0F]/25 dark:border-[#333333] bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white transition-colors"
             >
-              عرض قوالب أكثر ({filtered.length - visibleCount} متبقي)
+              {en ? `Show more templates (${filtered.length - visibleCount} left)` : `عرض قوالب أكثر (${filtered.length - visibleCount} متبقي)`}
             </button>
           )}
           <button
@@ -290,9 +295,9 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
               playClick();
               onOpenStudio();
             }}
-            className="w-full text-xs font-black px-3 py-2 rounded-full border-2 border-dashed border-[#D9722B]/70 text-[#C2410C] dark:text-[#E88B4D] bg-orange-500/5 dark:bg-[#D9722B]/10 hover:bg-orange-500/10 transition-colors"
+            className="w-full min-h-11 text-xs font-black px-3 rounded-full border-2 border-dashed border-[#D9722B]/70 text-[#C2410C] dark:text-[#E88B4D] bg-orange-500/5 dark:bg-[#D9722B]/10 hover:bg-orange-500/10 transition-colors"
           >
-            أو افتح الاستوديو لتخصيص قالب أولاً ↗
+            {en ? 'Or open the Studio to customise a template first ↗' : 'أو افتح الاستوديو لتخصيص قالب أولاً ↗'}
           </button>
         </div>
       )}

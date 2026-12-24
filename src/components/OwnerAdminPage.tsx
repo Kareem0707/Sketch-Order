@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-const AdminAiSurface = React.lazy(() => import('./ai/AiSurfaces').then((m) => ({ default: m.AdminAiSurface })));
 
 // Module 3: partner-coupons panel — lazy, rendered under PricingModule
 // in the pricing section (existing promo CRUD lives in PricingModule).
@@ -1770,7 +1769,6 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
      />
    )}
    {adminSection === 'security' && (<>
-     <React.Suspense fallback={null}><AdminAiSurface /></React.Suspense>
      <SecurityModule
        onToast={(message, ok) => (ok ? showSuccess(message) : showError(message))}
        onOpenStore={(slug) => {

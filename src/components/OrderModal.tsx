@@ -1680,7 +1680,7 @@ ${t('order.155')}`;
  {currentStep === 1 && (
  <div className="space-y-4 animate-in fade-in duration-200">
  <h3 className="text-base sm:text-lg font-black font-heading text-[#0F0F0F] dark:text-white">
-   اختر القالب والباقة
+   {lang === 'en' ? 'Choose your template & plan' : 'اختر القالب والباقة'}
  </h3>
 
  {/* M2 visual template picker — no default template, متابعة is

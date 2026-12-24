@@ -66,7 +66,7 @@ export function SketchBadge({ storeSlug, mode, signatureMode, themeMode, classNa
         } ${className ?? ''}`}
       >
         <SmartStoreImage slot="thumbnail"
-          src="/brand/sketch-order-mascot-seal.png"
+          src="/brand/sketch-order-mascot-seal.webp"
           alt=""
           width={24}
           height={25}

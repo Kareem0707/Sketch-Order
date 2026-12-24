@@ -30,6 +30,7 @@ import {
   subscribeBrandPreviewLite,
 } from '../../lib/brandPreviewRegistry';
 import { brandPreviewNicheRelation } from '../../lib/brandPreviewNicheMatch';
+import { useLanguage } from '../../i18n';
 
 /** Downscale Unsplash URLs for miniature slots (heroes ship w=2048). */
 export function miniThumbUrl(url: string, w: number): string {
@@ -102,6 +103,7 @@ interface TemplateMiniCoverProps {
 
 export const TemplateMiniCover: React.FC<TemplateMiniCoverProps> = memo(
   ({ meta, compact = false, className = '' }) => {
+    const { lang } = useLanguage();
     // Brand Preview merge (module 1): same-niche keeps native
     // hero/products; off-niche adapts; logo/name always apply.
     const bp = useSyncExternalStore(
@@ -222,7 +224,7 @@ export const TemplateMiniCover: React.FC<TemplateMiniCoverProps> = memo(
                   className="block truncate whitespace-nowrap px-0.5 text-[6.5px] font-black leading-tight tabular-nums"
                   style={{ color: priceColor }}
                 >
-                  {product.price} ج.م
+                  {product.price} {lang === 'en' ? 'EGP' : 'ج.م'}
                 </span>
               </span>
             ))}
