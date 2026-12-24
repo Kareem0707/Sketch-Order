@@ -788,6 +788,15 @@
       ]
     },
     {
+      "source": "/og-image.webp",
+      "headers": [
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "cross-origin"
+        }
+      ]
+    },
+    {
       "source": "/favicon.ico",
       "headers": [
         {

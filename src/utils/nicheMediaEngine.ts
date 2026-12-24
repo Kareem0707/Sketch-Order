@@ -21,9 +21,9 @@
 //      picks hero / secondary (!= hero) / product photos, so every
 //      template shows a different-but-stable slice of the niche.
 //   3. analyzeNicheLocally — Arabic/English keyword classifier +
-//      suggestion bank. This is the 100% fallback for
-//      POST /api/brand-preview/analyze-niche (no GEMINI_API_KEY,
-//      Gemini timeout/error/invalid JSON) and the smartComplete
+//      suggestion bank. This powers
+//      POST /api/brand-preview/analyze-niche (fully deterministic,
+//      no external model or API key) and the smartComplete
 //      suggestion source in the merge. The API handler imports this
 //      module server-side, so it must stay free of React/browser
 //      imports; the client only ever dynamic-imports it (lazy
@@ -2019,10 +2019,9 @@ const NICHE_BANK: Record<BrandPreviewNiche, NicheBankEntry> = {
 // Module 3 copy bank (2026-12-19): 24 tones x per-niche subjects,
 // category bank (8/niche) and product bank (existing 6 + 12 extra =
 // 18/niche; general 16). Fallback banks cover all 17 niches (the 15
-// core niches plus car_care/general). Gemini answers in the same
-// shape (tone enum + <=4 categories + <=12 products) and is purged /
-// refilled from this bank by sanitizeNicheAnalysis, so Gemini and
-// fallback copy can never drift apart in structure.
+// core niches plus car_care/general). sanitizeNicheAnalysis
+// purges/refills any untrusted analysis object from this bank, so
+// copy structure can never drift apart.
 // ---------------------------------------------------------------------------
 
 export type CopyTone =
@@ -2495,7 +2494,7 @@ function bankProducts(niche: BrandPreviewNiche): NicheSuggestionProduct[] {
  * neighbouring templates never show identical copy (headline set is
  * distinct in any 24 consecutive templates; proof-checked). Without
  * a seed, the subStyle default tone + bank headline answer (modal /
- * analyzer). `toneOverride` (Gemini/local classification) wins when
+ * analyzer). `toneOverride` (local classification) wins when
  * it is a tone matched to the niche.
  */
 export function smartCompleteSuggestions(
@@ -2559,8 +2558,8 @@ export function smartCompleteSuggestions(
 // Off-niche purge (Module 3): subject lexicon per niche in the
 // normalized alphabet. A string is off-niche when it names another
 // niche's subject and none of its own — pizza/plant/keyboard copy
-// can never survive inside a fashion store, whatever Gemini or a
-// template tail produced. Merchant-typed fields are never purged
+// can never survive inside a fashion store, whatever a template
+// tail produced. Merchant-typed fields are never purged
 // by callers; this gates suggestions and template leftovers only.
 // ---------------------------------------------------------------------------
 
@@ -2631,7 +2630,7 @@ export interface NicheAnalysis {
   accentColor: string;
   categories: string[];
   products: NicheSuggestionProduct[];
-  /** 0..1 — local: score share; Gemini: model value, clamped. */
+  /** 0..1 — local classifier score share. */
   confidence: number;
   matchedKeywords: string[];
 }
@@ -2838,7 +2837,7 @@ export function analyzeNicheLocally(
 }
 
 // ---------------------------------------------------------------------------
-// Strict validation of an untrusted analysis object (Gemini JSON).
+// Strict validation of an untrusted analysis object.
 // Anything outside the enums/bounds is dropped or replaced with the
 // deterministic bank value — never passed through. Returns null only
 // when the core (a valid niche) is missing, so the caller falls
@@ -2867,8 +2866,8 @@ export function sanitizeNicheAnalysis(raw: unknown): NicheAnalysis | null {
   if (!isBrandPreviewNiche(src.niche)) return null;
   const niche = src.niche;
   const subStyle = normalizeSubStyle(niche, src.subStyle);
-  // Module 3: Gemini tone is accepted only when matched to the
-  // niche; anything else falls back to the subStyle default tone.
+  // Module 3: a supplied tone is accepted only when matched to
+  // the niche; anything else falls back to the subStyle default.
   const bank = smartCompleteSuggestions(
     niche,
     subStyle,
@@ -2881,8 +2880,8 @@ export function sanitizeNicheAnalysis(raw: unknown): NicheAnalysis | null {
     HEX_RE.test(accentRaw) ? accentRaw : bank.accentColor
   ).toLowerCase();
 
-  // Off-niche purge: Gemini categories/products naming another
-  // niche's subject (pizza in fashion, keyboard in perfume) are
+  // Off-niche purge: categories/products naming another niche's
+  // subject (pizza in fashion, keyboard in perfume) are
   // dropped and refilled from the fallback bank below.
   const seenCats = new Set<string>();
   const categories: string[] = [];
