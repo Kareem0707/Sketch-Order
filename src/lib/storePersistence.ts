@@ -57,6 +57,10 @@ import {
 import { safeLocalSet, safeJsonParse } from './safe';
 import { fetchAllPaginated } from './paginated';
 import { canonicalizeEmail } from '../../config/referral';
+import {
+  mergeCustomizeBuyContractFields,
+  normalizeStoreConfigContract,
+} from '../../config/store-config-contract';
 import { uploadReceiptViaServer } from './receiptUpload';
 export { uploadTenantOrderReceipt } from './receiptUpload';
 import {
@@ -935,6 +939,18 @@ export function mergeStoreConfigs(
     sections: { ...(base.sections ?? {}), ...(incoming.sections ?? {}) } as CustomStoreConfig['sections'],
     sectionOrder: effectiveSectionOrder(incoming.sectionOrder ?? base.sectionOrder),
     images: images && Object.keys(images).length > 0 ? images : undefined,
+    // STEP1-2 customize-buy contract (22 fields + logoUrl bridge):
+    // authoritative fields (canvasCleared, background, announcement,
+    // social, brand copy, logo toggles...) take the incoming value
+    // INCLUDING absence, so clearing them sticks after a JSON
+    // round-trip instead of resurrecting the live value; plan/
+    // variant carry-overs are present-wins. Explicit copy/image
+    // override rules below still win over this spread.
+    ...mergeCustomizeBuyContractFields(
+      base as unknown as Record<string, unknown>,
+      incoming as unknown as Record<string, unknown>,
+      incomingIsForeign,
+    ),
     // Authoritative Studio-managed optionals (absence = cleared).
     themeId: incoming.themeId,
     colorSchemeId: incoming.colorSchemeId,
@@ -991,9 +1007,12 @@ export function mergeStoreConfigs(
       .sort()
       .pop(),
   });
+  const contracted = normalizeStoreConfigContract(
+    merged as unknown as Record<string, unknown>,
+  ) as unknown as CustomStoreConfig;
   return authTemplateId
-    ? sanitizeStoreConfig(merged, authTemplateId, merged.planTier)
-    : merged;
+    ? sanitizeStoreConfig(contracted, authTemplateId, contracted.planTier)
+    : contracted;
 }
 
 /**

@@ -62,6 +62,10 @@ import { adminAuthFailure } from '../admin-guard.ts';
 import { canonicalizeEmail } from '../../../config/referral.ts';
 import { stripSpecialLockedOverrides } from '../../../config/template-tiers.ts';
 import { sanitizeConfigCopyOverrides } from '../../../config/copy-overrides.ts';
+import {
+  mergeCustomizeBuyContractFields,
+  normalizeStoreConfigContract,
+} from '../../../config/store-config-contract.ts';
 import { appendPurchasedTemplate } from '../purchased-templates.ts';
 import { sendCustomerDecisionEmail } from '../send-customer-decision-email.ts';
 import { normalizeOrderCode } from '../normalize.ts';
@@ -242,9 +246,16 @@ function mergeStampedConfig(existing: Row, stamped: Row): Row {
   }
   const tombstones = new Set([...existingTombstones, ...stampedTombstones]);
   for (const product of merged) tombstones.delete(str(product.id, 160));
-  return {
+  return normalizeStoreConfigContract({
     ...existing,
     ...stamped,
+    // STEP1-2 contract: authoritative fields (canvasCleared,
+    // background, announcement, social, brand copy, logo toggles)
+    // take the stamp's value INCLUDING absence — a re-approved
+    // order that cleared them must not resurrect the live values;
+    // plan/variant carry-overs are present-wins. Explicit
+    // copy/image override rules below still win.
+    ...mergeCustomizeBuyContractFields(existing, stamped),
     products: merged,
     categories: Array.isArray(stamped.categories) ? stamped.categories : existing.categories,
     deletedProductIds: tombstones.size > 0 ? [...tombstones] : undefined,
@@ -261,7 +272,7 @@ function mergeStampedConfig(existing: Row, stamped: Row): Row {
     merchantSettings: stamped.merchantSettings ?? existing.merchantSettings,
     paymentSettings: stamped.paymentSettings ?? existing.paymentSettings,
     configUpdatedAt: new Date().toISOString(),
-  };
+  });
 }
 
 interface StampResult {
@@ -331,15 +342,17 @@ async function stampTenantStore(
   // not resurrect them on a special template. Row template
   // authority (same expression as template_id below): the order's
   // template wins over the stamp payload. Flexible = unchanged.
-  const mergedConfig = stripSpecialLockedOverrides(
-    sanitizeConfigCopyOverrides(
-    sanitizeStoreConfigPaymentUrls(
-      snapshot && !ownerEpochChanged
-        ? mergeStampedConfig(asObj(snapshot.store_config), stampedConfig)
-        : stampedConfig,
+  const mergedConfig = normalizeStoreConfigContract(
+    stripSpecialLockedOverrides(
+      sanitizeConfigCopyOverrides(
+        sanitizeStoreConfigPaymentUrls(
+          snapshot && !ownerEpochChanged
+            ? mergeStampedConfig(asObj(snapshot.store_config), stampedConfig)
+            : stampedConfig,
+        ),
+      ),
+      str(order.template_id, 80),
     ),
-    ),
-    str(order.template_id, 80),
   );
   const now = new Date().toISOString();
   // Rollback guard token: only the row carrying THIS stamp may be

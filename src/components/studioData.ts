@@ -102,18 +102,18 @@ import { BALANCED_MOTION_EFFECTS } from '../config/motion-effects';
 import { DEFAULT_BUTTON_STYLE } from '../config/button-styles';
 import { pinFlagshipTemplates } from '../utils/interleave-templates';
 import { applyOverrideToMeta, getTemplateOverride } from '../lib/templateOverrides';
+import { readStudioDraftSync } from '../lib/studioDraftStore';
 import {
   designWorldForTraits,
   designWorldStyleVars,
   isDesignWorldId,
   type DesignWorldId,
 } from '../config/design-worlds';
-import { safeJsonParse } from '../lib/safe';
 import {
   templateTierKind,
   type TemplateTierKind,
 } from '../../config/template-tiers';
-import { STUDIO_DRAFT_KEY, templateDisplayName } from './studioDataLite';
+import { templateDisplayName } from './studioDataLite';
 // Task A: pure helpers/constants live in studioDataLite.ts so light
 // callers never pull the full catalog; re-exported here for compat.
 export {
@@ -16223,15 +16223,13 @@ export const buildInitialStoreConfig = (tmplId: TemplateId, customConfig?: Custo
 // AND the merchant already has a live store, the draft is also pushed to
 // that store's record (never creates a phantom store).
 
-export const loadStudioDraft = (): { templateId: TemplateId; storeConfig: CustomStoreConfig; selectedFont?: string; savedAt?: string; revision?: string; baseRevision?: string } | null => {
-  try {
-    const raw = localStorage.getItem(STUDIO_DRAFT_KEY);
-    if (!raw) return null;
-    const parsed = safeJsonParse<{ templateId: TemplateId; storeConfig: CustomStoreConfig; selectedFont?: string; savedAt?: string; revision?: string; baseRevision?: string } | null>(raw, null, (v): v is { templateId: TemplateId; storeConfig: CustomStoreConfig; selectedFont?: string; savedAt?: string; revision?: string; baseRevision?: string } => Boolean(v) && typeof v === 'object' && !Array.isArray(v));
-    if (!parsed || typeof parsed.templateId !== 'string' || !parsed.storeConfig) return null;
-    if (!STUDIO_TEMPLATES_CATALOG.some((t) => t.id === parsed.templateId)) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
+export const loadStudioDraft = (): { templateId: TemplateId; storeConfig: CustomStoreConfig; selectedFont?: string; savedAt?: string; revision?: string; baseRevision?: string; brandPreviewBlobPaths?: string[] } | null => {
+  // STEP1: sync local mirror only (meta-only quota records return
+  // null here; FullPageStoreStudio then restores the full draft
+  // from IndexedDB via loadStudioDraftAsync). Catalog validity is
+  // still enforced here so a removed template never restores.
+  const parsed = readStudioDraftSync();
+  if (!parsed) return null;
+  if (!STUDIO_TEMPLATES_CATALOG.some((t) => t.id === parsed.templateId)) return null;
+  return parsed;
 };

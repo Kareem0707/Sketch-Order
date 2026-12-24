@@ -243,6 +243,22 @@ function canonicalizeUrl(): void {
       return;
     }
     if (hash) return; // anchor / auth / unknown hash: parser decides
+    // STEP1 deep link: /studio?template=<id> folds into the
+    // canonical /studio/<id> path (other params preserved).
+    if (pathname.replace(/\/+$/, '').toLowerCase() === '/studio') {
+      const params = new URLSearchParams(search);
+      const templateId = params.get('template');
+      if (templateId) {
+        params.delete('template');
+        const rest = params.toString();
+        window.history.replaceState(
+          window.history.state,
+          '',
+          studioPath(templateId) + (rest ? `?${rest}` : ''),
+        );
+        return;
+      }
+    }
     const normalized = normalizeCleanPath(pathname);
     if (normalized) {
       window.history.replaceState(window.history.state, '', normalized + search);
@@ -269,7 +285,7 @@ function canonicalizeUrl(): void {
       const view = params.get('view');
       const viewPaths: Record<string, string> = {
         templates: '/templates',
-        studio: '/studio',
+        studio: studioPath(params.get('template') ?? undefined),
         track: '/track',
       partner: '/partner',
         privacy: '/privacy',
@@ -279,6 +295,7 @@ function canonicalizeUrl(): void {
       };
       if (view && viewPaths[view]) {
         take('view');
+        if (view === 'studio') take('template');
         clean = viewPaths[view];
       }
     }
@@ -294,7 +311,16 @@ function canonicalizeUrl(): void {
 /** In-app navigation on clean paths (search params ride along). */
 function pushCleanPath(path: string): void {
   try {
-    const target = path + window.location.search;
+    let search = window.location.search;
+    if (path === '/studio' || path.startsWith('/studio/')) {
+      const params = new URLSearchParams(search);
+      if (params.has('template')) {
+        params.delete('template');
+        const rest = params.toString();
+        search = rest ? `?${rest}` : '';
+      }
+    }
+    const target = path + search;
     if (window.location.pathname + window.location.search !== target) {
       window.history.pushState(null, '', target);
     }
@@ -331,12 +357,14 @@ function initialRouteState(): {
   storeSlug: string;
   demoSlug: string;
   favoritesOnly: boolean;
+  studioTemplateId: string;
 } {
   const fallback = {
     viewMode: 'home' as ViewMode,
     storeSlug: 'kaira',
     demoSlug: '',
     favoritesOnly: false,
+    studioTemplateId: '',
   };
   try {
     const route = parseRoute(
@@ -354,7 +382,11 @@ function initialRouteState(): {
       case 'templates':
         return { ...fallback, viewMode: 'templates', favoritesOnly: route.favoritesOnly };
       case 'studio':
-        return { ...fallback, viewMode: 'studio' };
+        return {
+          ...fallback,
+          viewMode: 'studio',
+          studioTemplateId: route.templateId,
+        };
       case 'track':
         return { ...fallback, viewMode: 'track' };
       case 'partner':
@@ -422,6 +454,12 @@ export const App: React.FC = () => {
   // on the template they were editing, not the default. An old draft may
   // reference a removed template id — fall back to Kaira.
   const [activeStudioTemplateId, setActiveStudioTemplateId] = useState<TemplateId>(() => {
+    // STEP1 deep link (/studio/<templateId>) wins over the saved
+    // draft's template; Studio still falls back for unknown ids and
+    // only restores the draft when it matches the requested template.
+    if (initialRoute.studioTemplateId) {
+      return initialRoute.studioTemplateId as TemplateId;
+    }
     try {
       const raw = localStorage.getItem(STUDIO_DRAFT_KEY);
       if (raw) {
@@ -587,6 +625,9 @@ export const App: React.FC = () => {
           setViewMode('templates');
           return;
         case 'studio':
+          if (route.templateId) {
+            setActiveStudioTemplateId(route.templateId as TemplateId);
+          }
           setViewMode('studio');
           return;
         case 'track':
@@ -767,7 +808,7 @@ export const App: React.FC = () => {
     const pathByView: Record<string, string> = {
       home: '/',
       templates: templatesPath(templatesFavoritesOnly),
-      studio: '/studio',
+      studio: studioPath(activeStudioTemplateId),
       privacy: '/privacy',
       terms: '/terms',
       shipping: '/shipping',
@@ -804,7 +845,7 @@ export const App: React.FC = () => {
         'content',
         noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large',
       );
-  }, [viewMode, activeTenantSubdomain, activeDemoSlug, templatesFavoritesOnly, isSecretGateOpen]);
+  }, [viewMode, activeTenantSubdomain, activeDemoSlug, templatesFavoritesOnly, isSecretGateOpen, activeStudioTemplateId]);
 
   // (The backup PASSWORD_RECOVERY auth listener is registered by
   // the route-gated identity boot above — immediately on recovery /
@@ -881,7 +922,7 @@ export const App: React.FC = () => {
 
   const openFullStudio = () => {
     playClick();
-    pushCleanPath(studioPath());
+    pushCleanPath(studioPath(activeStudioTemplateId));
     window.scrollTo({ top: 0, behavior: 'smooth' });
     setViewMode('studio');
   };
@@ -891,7 +932,7 @@ export const App: React.FC = () => {
     playPaperFlip();
     setActiveStudioTemplateId(tId);
     setActiveCustomStore(null);
-    pushCleanPath(studioPath());
+    pushCleanPath(studioPath(tId));
     window.scrollTo({ top: 0, behavior: 'smooth' });
     setViewMode('studio');
   };
@@ -1067,7 +1108,7 @@ export const App: React.FC = () => {
             setActiveStudioTemplateId(tId);
             setActiveCustomStore(null);
             setViewMode('studio');
-            pushCleanPath(studioPath());
+            pushCleanPath(studioPath(tId));
           }}
           onOpenLiveStore={(tId) => {
             openTenantLiveStore(tId);

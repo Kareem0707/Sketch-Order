@@ -429,6 +429,8 @@ function promoToRow(
 export const PRICING_PLANS_STORAGE_KEY = 'sketch_pricing_plans_v1';
 export const PROMO_CODES_STORAGE_KEY = 'sketch_promo_codes_v1';
 
+export type PricingLoadStatus = 'loading' | 'ready' | 'failed';
+
 interface PricingState {
   /** Published plans by id; empty = nothing published, use defaults. */
   plans: Partial<Record<PricingPlanId, PublishedPlan>>;
@@ -436,6 +438,13 @@ interface PricingState {
   promos: PromoCode[];
   /** Where the current plans came from. */
   source: 'defaults' | 'local' | 'cloud';
+  /**
+   * STEP3-4 pricing honesty: 'ready' only after the published cloud
+   * rows landed (the server charges from those rows, never from the
+   * bundled defaults). Checkout labels prices provisional and offers
+   * retry while loading/failed instead of presenting a guess as final.
+   */
+  status: PricingLoadStatus;
 }
 
 function storageGet(key: string): string | null {
@@ -490,9 +499,11 @@ let state: PricingState = {
   plans: localPlansAtBoot,
   promos: readLocalPromos(),
   source: Object.keys(localPlansAtBoot).length ? 'local' : 'defaults',
+  status: 'loading',
 };
 const listeners = new Set<() => void>();
 let cloudFetchStarted = false;
+let cloudFetchInFlight: Promise<boolean> | null = null;
 
 function emit(): void {
   for (const listener of listeners) listener();
@@ -521,7 +532,17 @@ export function effectivePlans(): PublishedPlan[] {
 
 /** Fetch published plans from the cloud once; failure keeps local. */
 export async function refreshPricingFromCloud(): Promise<boolean> {
-  if (!isSupabaseConfigured) return false;
+  if (cloudFetchInFlight) return cloudFetchInFlight;
+  cloudFetchInFlight = (async (): Promise<boolean> => {
+  if (state.status !== 'loading') {
+    state = { ...state, status: 'loading' };
+    emit();
+  }
+  if (!isSupabaseConfigured) {
+    state = { ...state, status: 'failed' };
+    emit();
+    return false;
+  }
   try {
     // Veto lockdown: anonymous pricing reads go through the
     // neutral public_pricing_plans view (active, display columns
@@ -546,20 +567,42 @@ export async function refreshPricingFromCloud(): Promise<boolean> {
           error: r.error,
         })),
     );
-    if (!read.complete || read.rows.length === 0) return false;
+    if (!read.complete || read.rows.length === 0) {
+      state = { ...state, status: 'failed' };
+      emit();
+      return false;
+    }
     const plans: Partial<Record<PricingPlanId, PublishedPlan>> = {};
     for (const row of read.rows) {
       const plan = sanitizePlan(row);
       if (plan) plans[plan.id] = plan;
     }
-    if (Object.keys(plans).length === 0) return false;
-    state = { ...state, plans, source: 'cloud' };
+    if (Object.keys(plans).length === 0) {
+      state = { ...state, status: 'failed' };
+      emit();
+      return false;
+    }
+    state = { ...state, plans, source: 'cloud', status: 'ready' };
     persistPlans();
     emit();
     return true;
   } catch {
+    state = { ...state, status: 'failed' };
+    emit();
     return false;
   }
+  })();
+  try {
+    return await cloudFetchInFlight;
+  } finally {
+    cloudFetchInFlight = null;
+  }
+}
+
+/** Explicit retry (checkout pricing banner): always re-fetches. */
+export function retryPricingFromCloud(): Promise<boolean> {
+  cloudFetchStarted = true;
+  return refreshPricingFromCloud();
 }
 
 /** Replace the registry from already-fetched cloud rows (sync engine). */
@@ -570,7 +613,7 @@ export function applyCloudPlans(rows: unknown[]): void {
     if (plan) plans[plan.id] = plan;
   }
   if (Object.keys(plans).length === 0) return;
-  state = { ...state, plans, source: 'cloud' };
+  state = { ...state, plans, source: 'cloud', status: 'ready' };
   persistPlans();
   emit();
 }

@@ -107,6 +107,7 @@ import { sanitizeStoreConfigPaymentUrls } from '../payment-url-guard.ts';
 import { rejectOversizedStoreConfig } from '../payload.ts';
 import { decodeBase64Upload, sniffReceiptType, verifyBrandPreviewImagesInConfig, MAX_RECEIPT_BYTES } from '../upload-validation.ts';
 import { sanitizeImageOverrides } from '../../../config/image-overrides.ts';
+import { normalizeStoreConfigContract } from '../../../config/store-config-contract.ts';
 import { normalizeLogoFrameStyle } from '../../../config/logo-frame.ts';
 import { adminNotificationEmail, senderPath } from '../email.ts';
 import {
@@ -373,7 +374,14 @@ export function validate(body: Record<string, unknown>): {
     if (planFields[key] !== undefined) storeConfigClean[key] = planFields[key];
     else delete storeConfigClean[key];
   }
-  const storeConfigOrNull = Object.keys(storeConfigClean).length ? storeConfigClean : null;
+  // STEP1-2 customize-buy contract: logoUrl <-> images.logo mirror
+  // (blob:/javascript: logos dropped), canvasCleared boolean-true
+  // only, background/logo-frame enums — the 22 contract fields
+  // otherwise pass through untouched into website_orders.
+  const storeConfigContracted = normalizeStoreConfigContract(storeConfigClean);
+  const storeConfigOrNull = Object.keys(storeConfigContracted).length
+    ? storeConfigContracted
+    : null;
 
   return {
     errors,

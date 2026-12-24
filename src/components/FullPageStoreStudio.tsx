@@ -1,4 +1,4 @@
-import { SITE_HOST, extractStoreSlug, getStoreUrl } from '../config/siteUrl';
+import { SITE_HOST, extractStoreSlug, getStoreUrl, studioPath } from '../config/siteUrl';
 import { useOverlayHistory } from '../hooks/useOverlayHistory';
 // Simplified Studio — rebuilt from scratch (2026-11-30).
 //
@@ -180,7 +180,7 @@ import { InlinePreviewEditor, INLINE_HELP_EVENT } from './studio/InlinePreviewEd
 import { SmartTooltip } from './common/SmartTooltip';
 import { ToastContainer } from './common/ToastContainer';
 import { StorefrontCarousel } from './storefront/StorefrontCarousel';
-import { resolveStoreLanguage, storeLangAttrs, StoreLanguagePill, StoreLanguageProvider, StoreLanguageToggle, useStoreLanguage, type StoreLanguage } from './storefront/storeLanguage';
+import { resolveStoreLanguage, storeCurrencyLabel, storeLangAttrs, StoreLanguagePill, StoreLanguageProvider, StoreLanguageToggle, useStoreLanguage, type StoreLanguage } from './storefront/storeLanguage';
 import { ComparisonBlock } from './storefront/ComparisonBlock';
 // Paradigm storefronts (Batch 14): each template owns its whole
 // viewport. BUN-01: lazy registry — Studio downloads only the
@@ -191,7 +191,12 @@ import { shippingFeeFor } from '../lib/merchantOs';
 import { resolvePaymentSettings } from '../lib/merchantPayments';
 import { StoreContactProvider } from '../lib/storeContact';
 import { safeFiniteNonNeg } from '../lib/safe';
-import { safeLocalSet, safeJsonParse } from '../lib/safe';
+import { safeJsonParse } from '../lib/safe';
+import {
+  loadStudioDraftAsync,
+  readStudioDraftMetaSync,
+  writeStudioDraft,
+} from '../lib/studioDraftStore';
 
 // Payment badges are InstaPay + Vodafone Cash logo chips
 // (PaymentMethodChips — inline SVG, never hotlinked); the old VISA /
@@ -601,9 +606,11 @@ const Panel: React.FC<{
   open: boolean;
   dark: boolean;
   onToggle: () => void;
+  sectionId?: string;
   children: React.ReactNode;
-}> = ({ title, icon, open, dark, onToggle, children }) => (
+}> = ({ title, icon, open, dark, onToggle, sectionId, children }) => (
   <section
+    data-studio-section={sectionId}
     className={`rounded-2xl border-2 overflow-hidden shadow-[3px_3px_0_#000] ${
       dark ? 'border-zinc-600 bg-zinc-900' : 'border-black bg-white'
     }`}
@@ -618,7 +625,7 @@ const Panel: React.FC<{
       aria-expanded={open}
     >
       <span className="text-[#C2410C]">{icon}</span>
-      <span className="flex-1 text-right">{title}</span>
+      <span className="flex-1 text-start">{title}</span>
       {open ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
     </button>
     {open && (
@@ -1424,7 +1431,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
     const previewShippingFee = cartTotal > 0 ? (previewShipFree ? 0 : shippingFeeFor(config.merchantSettings, 'القاهرة', cartTotal, freeShipThreshold)) : 0;
     const paradigmProps = {
       products: visibleProducts,
-      currency: config.currency,
+      currency: storeCurrencyLabel(config.currency, previewLang),
       accent: previewAccent,
       onAccText: previewOnAcc,
       formatPrice: fmt,
@@ -1947,7 +1954,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 />
               )}
               {bundleResult.discount > 0 && (
-                <p className="text-[11px] font-black text-green-600">{bundleResult.label ?? `${st('وفّرت')} ${Math.round(bundleResult.discount)} ${st(config.currency)} ${st('مع عرض الباقة')}`}</p>
+                <p className="text-[11px] font-black text-green-600">{bundleResult.label ?? `${st('وفّرت')} ${Math.round(bundleResult.discount)} ${storeCurrencyLabel(config.currency, previewLang)} ${st('مع عرض الباقة')}`}</p>
               )}
               <div
                 className="flex items-center justify-between rounded-xl border-2 border-black px-3 py-2"
@@ -3250,6 +3257,15 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       : null;
   const draftMatchesRequest =
     !!initialDraft && (!initialTemplateId || initialTemplateId === initialDraft.templateId);
+  // STEP1: a quota-sized draft lives in IndexedDB with only a meta
+  // record in localStorage. The meta still names the template (so
+  // first paint opens the right one) and blocks the brand-preview
+  // import until the async IDB draft lands below — the merchant's
+  // saved work outranks a fresh import.
+  const rawDraftMeta = !initialConfig ? readStudioDraftMetaSync() : null;
+  const draftMetaMatchesRequest =
+    !!rawDraftMeta &&
+    (!initialTemplateId || initialTemplateId === rawDraftMeta.templateId);
   // Old drafts / deep links may reference a removed template id — fall
   // back to Kaira (the first Figma template) instead of breaking.
   const isValidTemplate = (id: unknown): id is TemplateId =>
@@ -3262,6 +3278,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     (initialConfig && isValidTemplate(initialConfig.templateId) ? initialConfig.templateId : undefined) ||
     (initialTemplateId && isValidTemplate(initialTemplateId) ? initialTemplateId : undefined) ||
     (initialDraft && isValidTemplate(initialDraft.templateId) ? initialDraft.templateId : undefined) ||
+    (draftMetaMatchesRequest && isValidTemplate(rawDraftMeta!.templateId)
+      ? rawDraftMeta!.templateId
+      : undefined) ||
     'kaira-fashion';
   const [selectedTemplateId, setSelectedTemplateId] = useState<TemplateId>(
     draftMatchesRequest ? initialDraft!.templateId : initialId,
@@ -3344,7 +3363,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         }
       })();
     }
-    if (initialConfig || draftMatchesRequest || brandPreviewAppliedRef.current) {
+    if (initialConfig || draftMatchesRequest || draftMetaMatchesRequest || brandPreviewAppliedRef.current) {
       return () => {
         cancelled = true;
       };
@@ -3629,7 +3648,17 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       return raw ? (JSON.parse(raw) as CustomStoreConfig) : null;
     } catch { return null; }
   });
+  // STEP3-4: the restore snapshot is per-template — reloading it on
+  // template switch stops Restore from overwriting the new template
+  // with the previous template's whole config.
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(`sketch_preclear_${selectedTemplateId}`);
+      setPreClearSnapshot(raw ? (JSON.parse(raw) as CustomStoreConfig) : null);
+    } catch { setPreClearSnapshot(null); }
+  }, [selectedTemplateId]);
   const clearCanvas = () => {
+    if (!clearOpts.texts && !clearOpts.images && !clearOpts.products) return;
     const snapshot = JSON.parse(JSON.stringify(storeConfig)) as CustomStoreConfig;
     setPreClearSnapshot(snapshot);
     try { localStorage.setItem(`sketch_preclear_${selectedTemplateId}`, JSON.stringify(snapshot)); } catch { /* in-memory restore still works */ }
@@ -3657,10 +3686,17 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     });
     setClearModalOpen(false);
     setOpenSection('identity');
+    // Cleared demo products must not linger in the preview cart.
+    setCart([]);
+    setExpandedId(null);
+    setPreviewSearchQuery('');
+    setScreen('home');
   };
   const restoreCanvas = () => {
     if (!preClearSnapshot) return;
     setStoreConfig({ ...preClearSnapshot, canvasCleared: undefined });
+    setCart([]);
+    setExpandedId(null);
     setPreClearSnapshot(null);
     try { localStorage.removeItem(`sketch_preclear_${selectedTemplateId}`); } catch { /* noop */ }
   };
@@ -3762,6 +3798,15 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // Save
   const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [saveFlash, setSaveFlash] = useState(false);
+  // STEP1 autosave indicator: saving (edit debouncing / writing) ->
+  // saved (localStorage and/or IndexedDB accepted) -> error (both
+  // refused). Visible on desktop AND mobile (the old last-saved
+  // stamp was >=1440px only, so phone merchants saw nothing).
+  const [autosaveState, setAutosaveState] = useState<
+    'idle' | 'saving' | 'saved' | 'error'
+  >('idle');
+  const autosaveSeqRef = useRef(0);
+  const studioEditedRef = useRef(false);
   const [uploadError, setUploadError] = useState('');
   // MT-1 optimistic concurrency: this tab edits from a known draft
   // revision. Autosave must never silently overwrite a draft another
@@ -3858,26 +3903,38 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         storedStamp?.revision ||
         draftBaseRevisionRef.current,
     };
-    let localSaved = false;
-    try {
-      localSaved = safeLocalSet(STUDIO_DRAFT_KEY, JSON.stringify(draft));
-      if (localSaved) {
+    // STEP1: write BOTH layers (localStorage mirror/meta +
+    // IndexedDB full draft). Quota-sized drafts (data:-URL images)
+    // now save to IDB instead of vanishing; the indicator only
+    // claims "saved" when a layer actually accepted the draft.
+    const seq = ++autosaveSeqRef.current;
+    setAutosaveState('saving');
+    const { localSaved, idbSaved } = writeStudioDraft(draft);
+    const finishSave = (ok: boolean) => {
+      if (seq !== autosaveSeqRef.current) return;
+      if (ok) {
+        setAutosaveState('saved');
         setLastSavedAt(formatTimeArLatin(new Date()));
         if (showFlash) {
           playCheckmark();
           setSaveFlash(true);
           setTimeout(() => setSaveFlash(false), 2000);
         }
-      } else if (showFlash) {
-        // Quota (large data-URL images) must not look like a
-        // successful manual save: no flash, and say so.
-        setUploadError(lang === 'en' ? 'The draft is too large for browser storage — reduce image sizes and try again.' : 'المسودة كبيرة على حفظ المتصفح — قلّل حجم الصور وحاول تاني.');
+      } else {
+        setAutosaveState('error');
+        if (showFlash) {
+          setUploadError(lang === 'en' ? 'The draft could not be saved in this browser — reduce image sizes and try again.' : 'المسودة ما اتحفظتش في المتصفح ده — قلّل حجم الصور وحاول تاني.');
+        }
       }
-    } catch {
-      if (showFlash) {
-        setUploadError(lang === 'en' ? 'The draft is too large for browser storage — reduce image sizes and try again.' : 'المسودة كبيرة على حفظ المتصفح — قلّل حجم الصور وحاول تاني.');
-      }
-    }
+    };
+    if (localSaved) finishSave(true);
+    void idbSaved.then((idbOk) => {
+      // IDB is the full-draft layer: its success saves even when
+      // localStorage only took the meta record; its failure only
+      // errors when no layer holds the full draft.
+      if (idbOk) finishSave(true);
+      else if (!localSaved) finishSave(false);
+    });
     // This tab now edits from the revision it just wrote, whether
     // or not localStorage accepted it (the cloud copy carries it).
     draftBaseRevisionRef.current = revision;
@@ -3933,10 +3990,68 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       draftBleedBlockRef.current = false;
       return;
     }
+    studioEditedRef.current = true;
+    setAutosaveState('saving');
     const t = setTimeout(() => saveStudioDraft(false), 800);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeConfig, selectedTemplateId, selectedFont, fontTouched, selectedSchemeId]);
+
+  // STEP1: IndexedDB draft restore. The sync local mirror already
+  // painted; if IDB holds a NEWER draft (quota-sized, meta-only
+  // local, or a newer tab's save), apply it — but only before the
+  // merchant's first edit and only for the requested template, so
+  // it can never clobber live work or a deep-linked template.
+  useEffect(() => {
+    if (initialConfig) return;
+    let cancelled = false;
+    void loadStudioDraftAsync().then((draft) => {
+      if (cancelled || !draft || studioEditedRef.current) return;
+      if (draftBleedBlockRef.current) return;
+      if (!isValidTemplate(draft.templateId)) return;
+      if (initialTemplateId && initialTemplateId !== draft.templateId) return;
+      if (draft.revision && draft.revision === initialDraft?.revision) return;
+      if (
+        draftMatchesRequest &&
+        (Date.parse(draft.savedAt ?? '') || 0) <=
+          (Date.parse(initialDraft?.savedAt ?? '') || 0)
+      ) {
+        return;
+      }
+      skipNextAutosaveRef.current = true;
+      draftBaseRevisionRef.current = draft.revision ?? '';
+      draftBaseSavedAtRef.current = draft.savedAt ?? '';
+      brandPreviewBlobPathsRef.current =
+        draft.brandPreviewBlobPaths ?? collectBlobUrlPaths(draft.storeConfig);
+      setSelectedTemplateId(draft.templateId);
+      const base = normalizeStoreSections(draft.storeConfig);
+      const schemeId = readSchemeIdFromDraft(draft);
+      const draftFont = draft.selectedFont
+        ? FONT_FAMILIES[draft.selectedFont as FontId]
+        : undefined;
+      setStoreConfig({
+        ...base,
+        ...(schemeId && !base.colorSchemeId ? { colorSchemeId: schemeId } : {}),
+        ...(draftFont && !base.fontFamily ? { fontFamily: draftFont } : {}),
+      });
+      if (draft.selectedFont) {
+        setSelectedFont(draft.selectedFont as FontId);
+        setFontTouched(true);
+      }
+      setSelectedSchemeId(schemeId ?? resolveColorSchemeId(base.colorSchemeId));
+      setAutosaveState('saved');
+      if (draft.savedAt) {
+        const at = new Date(draft.savedAt);
+        if (!Number.isNaN(at.getTime())) {
+          setLastSavedAt(formatTimeArLatin(at));
+        }
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Draft account bleed: storage wipes (userScope) cannot reach this
   // mounted Studio's in-memory config. On sign-out/switch — same tab
@@ -4103,12 +4218,85 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     }));
   };
 
+  const [pendingTemplateId, setPendingTemplateId] = useState<TemplateId | null>(null);
   const handleSelectTemplate = (tmplId: TemplateId) => {
     // Re-picking the current template must not wipe every edit.
     if (tmplId === selectedTemplateId) return;
+    // STEP3-4: inline copy/image overrides are template-shaped and do
+    // not carry over — ask before dropping them (everything else the
+    // merchant typed carries, see applyTemplateSwitch).
+    const hasOverrides =
+      Object.keys(storeConfig.copyOverrides ?? {}).length > 0 ||
+      Object.keys(storeConfig.imageOverrides ?? {}).length > 0;
+    if (hasOverrides) {
+      setPendingTemplateId(tmplId);
+      return;
+    }
+    applyTemplateSwitch(tmplId);
+  };
+  const applyTemplateSwitch = (tmplId: TemplateId) => {
     playPaperFlip();
+    const prev = storeConfig;
     setSelectedTemplateId(tmplId);
+    // STEP1 deep link follows the switch (replaceState: the URL is
+    // shareable/reloadable for THIS template, Back is not spammed).
+    try {
+      const params = new URLSearchParams(window.location.search);
+      params.delete('template');
+      const rest = params.toString();
+      window.history.replaceState(
+        window.history.state,
+        '',
+        studioPath(tmplId) + (rest ? `?${rest}` : ''),
+      );
+    } catch {
+      // URL sync is cosmetic; the switch itself already happened.
+    }
     const next = buildInitialStoreConfig(tmplId);
+    // Carry the merchant's own work across templates (the rail always
+    // promised colours/font/layout stay): identity, contact, language,
+    // currency, logo and — when they differ from the old template's
+    // demo set — products/categories. Demo name/products stay behind.
+    const prevMeta = STUDIO_TEMPLATES.find((tmpl) => tmpl.id === selectedTemplateId);
+    const prevDefaults = DEFAULT_PRODUCTS_MAP[selectedTemplateId] ?? [];
+    const productsCustomized =
+      prev.canvasCleared === true ||
+      prev.products.length !== prevDefaults.length ||
+      prev.products.some((prod, i) => {
+        const d = prevDefaults[i];
+        return !d || prod.id !== d.id || prod.name !== d.name || prod.price !== d.price;
+      });
+    if (prev.storeName.trim() && prev.storeName !== prevMeta?.name && prev.storeName !== pickerTemplateName(prevMeta?.nameEn ?? '')) {
+      next.storeName = prev.storeName;
+    }
+    if (prev.tagline.trim() && prev.canvasCleared) next.tagline = prev.tagline;
+    if (prev.whatsappNumber && prev.whatsappNumber !== '01012345678') next.whatsappNumber = prev.whatsappNumber;
+    if (prev.customDomain) next.customDomain = prev.customDomain;
+    if (prev.governorate) next.governorate = prev.governorate;
+    next.currency = prev.currency || next.currency;
+    next.storeLanguage = prev.storeLanguage;
+    next.canvasCleared = prev.canvasCleared;
+    if (prev.images?.logo) next.images = { ...(next.images ?? {}), logo: prev.images.logo };
+    if (productsCustomized) {
+      next.products = prev.products;
+      next.categories = prev.categories;
+      next.deletedProductIds = prev.deletedProductIds;
+    }
+    if (prev.merchantSettings) next.merchantSettings = prev.merchantSettings;
+    // Design choices carry to flexible templates; Specials keep their
+    // locked art direction (accent/language/products still carry).
+    if (!isSpecialTemplate(tmplId)) {
+      if (prev.fontFamily) next.fontFamily = prev.fontFamily;
+      if (prev.layoutPreset) next.layoutPreset = prev.layoutPreset;
+      if (prev.layoutOverrides) next.layoutOverrides = prev.layoutOverrides;
+      if (prev.motionEffects) next.motionEffects = prev.motionEffects;
+      if (prev.buttonStyle) next.buttonStyle = prev.buttonStyle;
+      if (prev.backgroundStyle) next.backgroundStyle = prev.backgroundStyle;
+      if (prev.sections) next.sections = prev.sections;
+      if (prev.sectionOrder) next.sectionOrder = prev.sectionOrder;
+    } else if (prev.accentColor) {
+      next.accentColor = prev.accentColor;
+    }
     // A picked scheme survives a template switch: it restyles the new
     // template too (its accent overrides the new template's own accent).
     const scheme = getColorScheme(selectedSchemeId);
@@ -4302,6 +4490,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     setEditorNonce((n) => n + 1);
     setOpenSection('products');
     focusPreview('products');
+    // The editor sits at the top of the panel; from a long product
+    // list the tap looked dead because the form was off-screen.
+    window.setTimeout(() => {
+      document.querySelector('[data-pro-product-editor]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
   };
 
   const saveProduct = (product: CustomProduct, newCategory?: string) => {
@@ -4343,8 +4536,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     resetProductForm();
   };
 
+  const [deletedProduct, setDeletedProduct] = useState<{ product: CustomProduct; index: number } | null>(null);
   const deleteProduct = (id: string) => {
     playClick();
+    const index = storeConfig.products.findIndex((prod) => prod.id === id);
+    if (index >= 0) setDeletedProduct({ product: storeConfig.products[index], index });
     // Tombstone the id so a Studio <-> portal merge never resurrects a
     // product deleted here (see mergeStoreConfigs in storePersistence.ts).
     setStoreConfig((prev) => ({
@@ -4354,6 +4550,22 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     }));
     setCart((prev) => prev.filter((i) => i.id !== id));
     if (editingId === id) resetProductForm();
+  };
+  const undoDeleteProduct = () => {
+    if (!deletedProduct) return;
+    playClick();
+    const { product, index } = deletedProduct;
+    setStoreConfig((prev) => {
+      if (prev.products.some((prod) => prod.id === product.id)) return prev;
+      const products = [...prev.products];
+      products.splice(Math.min(index, products.length), 0, product);
+      return {
+        ...prev,
+        products,
+        deletedProductIds: (prev.deletedProductIds ?? []).filter((x) => x !== product.id),
+      };
+    });
+    setDeletedProduct(null);
   };
 
   // True device widths for the preview frame (px). Desktop renders at
@@ -4563,7 +4775,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     cart: previewAxes.cart,
     cartCount: previewCartCount,
     cartTotal: previewCartTotal,
-    currency: storeConfig.currency,
+    currency: storeCurrencyLabel(storeConfig.currency, resolveStoreLanguage(storeConfig)),
     screen,
     showFloatingCart: isSectionOn(storeConfig, 'floatingCart'),
     onNavigate: setScreen,
@@ -4736,7 +4948,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 title={t('studio.080')}
                 aria-label={t('hero.003')}
               >
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className={`h-4 w-4 ${lang === 'en' ? 'rotate-180' : ''}`} />
               </button>
               <span aria-hidden="true" className="h-5 w-px shrink-0 bg-black/15" />
               <button
@@ -4790,7 +5002,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             line — identity/back | mode/tools | save/preview/own.
             No horizontal scroll, no wrap; selects truncate. */}
         <div data-studio-toolbar="" className="flex h-full flex-nowrap items-center justify-between gap-3 overflow-hidden px-3 max-lg:hidden">
-          <div data-studio-toolbar-zone="identity" className="flex min-w-0 items-center gap-2">
+          <div data-studio-toolbar-zone="identity" className="flex min-w-0 flex-1 items-center gap-2">
           <button
             type="button"
             onClick={() => {
@@ -4800,8 +5012,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             className={topBtn}
             title={t('studio.080')}
           >
-            <ArrowRight className="w-4 h-4" />
-            <span>{t('hero.003')}</span>
+            <ArrowRight className={`w-4 h-4 ${lang === 'en' ? 'rotate-180' : ''}`} />
+            <span className="hidden min-[1280px]:inline">{t('hero.003')}</span>
           </button>
 
           <SketchSelect
@@ -4810,8 +5022,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               playClick();
               setStudioNicheFilter(v);
             }}
-            className={`${topBtn} max-w-36 cursor-pointer`}
-            wrapperClassName="w-auto shrink-0"
+            className={`${topBtn} max-w-36 min-w-0 cursor-pointer`}
+            wrapperClassName="w-auto min-w-0 shrink"
             theme="light"
             title={t('categories.all', { count: visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides) })}
             aria-label={t('categories.all', { count: visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides) })}
@@ -4833,8 +5045,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           <SketchSelect
             value={selectedTemplateId}
             onChange={(v) => handleSelectTemplate(v as TemplateId)}
-            className={`${topBtn} max-w-40 cursor-pointer`}
-            wrapperClassName="w-auto shrink-0"
+            className={`${topBtn} max-w-40 min-w-0 cursor-pointer`}
+            wrapperClassName="w-auto min-w-0 shrink"
             theme="light"
             title={t('studio.081')}
             aria-label={t('studio.081')}
@@ -4872,7 +5084,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               title={t('studio.082')}
             >
               <Layers className="w-4 h-4" />
-              <span>{t('studio.149')}</span>
+              <span className="hidden min-[1440px]:inline">{t('studio.149')}</span>
             </button>
           )}
 
@@ -4912,7 +5124,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           {/* Help affordance (Kareem 2026-12-18): the in-preview «؟»
               disappeared on PC (scaled/clipped frame), so the top
               bar carries a permanent visible help button. */}
-          <span data-studio-lang-chip className="hidden shrink-0 items-center gap-1 rounded-full border border-black/20 px-2.5 py-1 text-[10px] font-black whitespace-nowrap md:inline-flex" title={lang === 'en' ? 'Platform language vs the language your customers see in the store' : 'لغة المنصة مقابل لغة المتجر اللي العميل هيشوفها'}>
+          <span data-studio-lang-chip className="hidden shrink-0 items-center gap-1 rounded-full border border-black/20 px-2.5 py-1 text-[10px] font-black whitespace-nowrap min-[1440px]:inline-flex" title={lang === 'en' ? 'Platform language vs the language your customers see in the store' : 'لغة المنصة مقابل لغة المتجر اللي العميل هيشوفها'}>
             {lang === 'en' ? 'Platform: English' : 'المنصة: عربي'}
             <span aria-hidden="true" className="opacity-40">•</span>
             {lang === 'en' ? `Store: ${resolveStoreLanguage(storeConfig) === 'en' ? 'English' : 'Arabic'}` : `المتجر: ${resolveStoreLanguage(storeConfig) === 'en' ? 'English' : 'عربي'}`}
@@ -4947,6 +5159,23 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             )}
           </button>
 
+          <span
+            data-autosave-indicator
+            data-autosave-state={autosaveState}
+            aria-live="polite"
+            className={`shrink-0 items-center gap-1 text-[11px] font-black whitespace-nowrap ${autosaveState === 'error' ? 'text-red-600' : 'opacity-60'} ${'hidden md:inline-flex'}`}
+          >
+            {autosaveState === 'saving'
+              ? lang === 'en' ? 'Saving…' : 'بيتحفظ…'
+              : autosaveState === 'error'
+                ? lang === 'en' ? 'Save failed' : 'الحفظ فشل'
+                : autosaveState === 'saved'
+                  ? lang === 'en' ? 'Saved' : 'اتحفظ'
+                  : ''}
+            {autosaveState === 'saved' && lastSavedAt && (
+              <span className="hidden lg:inline">{lastSavedAt}</span>
+            )}
+          </span>
           <button
             type="button"
             onClick={() => {
@@ -5092,7 +5321,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               // pb-[120px] lets footer + seal clear the bottom chrome.
               className="relative w-full shrink-0 overflow-x-auto overflow-y-auto py-3 max-lg:overflow-visible lg:h-[min(780px,calc(100dvh-116px))]"
             >
-              <div dir="rtl" data-studio-phone-native className="relative mx-auto shrink-0 transform-none" style={{ width: PHONE_W, height: PHONE_H, transform: 'none' }}>
+              <div dir={resolveStoreLanguage(storeConfig) === 'en' ? 'ltr' : 'rtl'} data-studio-phone-native className="relative mx-auto shrink-0 transform-none" style={{ width: PHONE_W, height: PHONE_H, transform: 'none' }}>
                 <div
                   className="relative"
                   style={{ width: PHONE_W, height: PHONE_H }}
@@ -5258,6 +5487,23 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               {saveFlash ? <Check className="w-4 h-4" /> : <Save className="w-4 h-4" />}
               <span className="whitespace-nowrap">{saveFlash ? t('studio.090') : t('studio.091')}</span>
             </button>
+            <span
+            data-autosave-indicator
+            data-autosave-state={autosaveState}
+            aria-live="polite"
+            className={`shrink-0 items-center gap-1 text-[11px] font-black whitespace-nowrap ${autosaveState === 'error' ? 'text-red-600' : 'opacity-60'} ${'inline-flex'}`}
+          >
+            {autosaveState === 'saving'
+              ? lang === 'en' ? 'Saving…' : 'بيتحفظ…'
+              : autosaveState === 'error'
+                ? lang === 'en' ? 'Save failed' : 'الحفظ فشل'
+                : autosaveState === 'saved'
+                  ? lang === 'en' ? 'Saved' : 'اتحفظ'
+                  : ''}
+            {autosaveState === 'saved' && lastSavedAt && (
+              <span className="hidden lg:inline">{lastSavedAt}</span>
+            )}
+          </span>
             <button
               type="button"
               data-studio-mobile-help
@@ -5306,8 +5552,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             {storeConfig.canvasCleared ? (
               <div className="space-y-2">
                 <p className="text-xs font-black">{lang === 'en' ? 'Canvas cleared — write your store name in the Identity section and add your products from scratch.' : 'القالب مفرّغ — اكتب اسم متجرك هنا من قسم الهوية، وضيف منتجاتك على نضيف.'}</p>
-                <div className="rounded-xl border border-dashed border-black/30 p-3 text-center text-xs font-bold opacity-70">{lang === 'en' ? '+ Add a hero image from Store images' : '+ اضغط لإضافة صورة الهيرو من قسم صور المتجر'}</div>
-                <button type="button" onClick={() => setOpenSection('products')} className="min-h-11 w-full rounded-xl bg-[#C2410C] px-3 text-xs font-black text-white">{lang === 'en' ? '+ Add your first product' : '+ أضف أول منتج في متجرك'}</button>
+                <button type="button" data-clear-add-hero onClick={() => { setOpenSection('images'); window.setTimeout(() => document.querySelector('[data-studio-section="images"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }} className="min-h-11 w-full rounded-xl border border-dashed border-black/30 p-3 text-center text-xs font-bold">{lang === 'en' ? '+ Add a hero image from Store images' : '+ اضغط لإضافة صورة الهيرو من قسم صور المتجر'}</button>
+                <button type="button" onClick={() => { setOpenSection('products'); window.setTimeout(() => document.querySelector('[data-pro-product-editor]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }} className="min-h-11 w-full rounded-xl bg-[#C2410C] px-3 text-xs font-black text-white">{lang === 'en' ? '+ Add your first product' : '+ أضف أول منتج في متجرك'}</button>
                 {preClearSnapshot && (
                   <button type="button" data-restore-canvas onClick={restoreCanvas} className="min-h-11 w-full rounded-xl border-2 border-black px-3 text-xs font-black">{lang === 'en' ? 'Restore original content' : 'استرجاع المحتوى الأصلي'}</button>
                 )}
@@ -5332,7 +5578,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 </label>
               ))}
               <div className="flex gap-2">
-                <button type="button" data-clear-canvas-confirm onClick={clearCanvas} className="min-h-11 flex-1 rounded-xl bg-[#C2410C] px-3 font-black text-white">{lang === 'en' ? 'Clear template now' : 'تفريغ القالب الآن'}</button>
+                <button type="button" data-clear-canvas-confirm aria-disabled={!clearOpts.texts && !clearOpts.images && !clearOpts.products} onClick={clearCanvas} className={`min-h-11 flex-1 rounded-xl bg-[#C2410C] px-3 font-black text-white ${!clearOpts.texts && !clearOpts.images && !clearOpts.products ? 'opacity-50' : ''}`}>{!clearOpts.texts && !clearOpts.images && !clearOpts.products ? (lang === 'en' ? 'Pick at least one item' : 'اختر عنصرًا واحدًا على الأقل') : (lang === 'en' ? 'Clear template now' : 'تفريغ القالب الآن')}</button>
                 <button type="button" onClick={() => setClearModalOpen(false)} className="min-h-11 flex-1 rounded-xl border-2 border-black/30 px-3 font-black">{lang === 'en' ? 'Cancel' : 'إلغاء'}</button>
               </div>
             </div>
@@ -6200,6 +6446,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             title={t('studio.193', { count: storeConfig.products.length })}
             icon={<Package className="w-4 h-4" />}
             open={openSection === 'products'}
+            sectionId="products"
             dark={dark}
             onToggle={() => toggleStudioSection('products')}
           >
@@ -6217,6 +6464,15 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               onDuplicate={duplicateProduct}
             />
 
+            {deletedProduct && (
+              <div role="status" className="flex items-center justify-between gap-2 rounded-xl border-2 border-dashed border-black/30 px-3 py-2 text-xs font-black">
+                <span className="min-w-0 truncate">{lang === 'en' ? `Deleted “${deletedProduct.product.name}”` : `اتحذف «${deletedProduct.product.name}»`}</span>
+                <button type="button" data-undo-delete-product onClick={undoDeleteProduct} className="min-h-11 shrink-0 rounded-lg bg-[#C2410C] px-3 font-black text-white">{lang === 'en' ? 'Undo' : 'تراجع'}</button>
+              </div>
+            )}
+            {storeConfig.products.length === 0 && (
+              <p className="rounded-xl border border-dashed border-black/25 p-3 text-center text-xs font-bold opacity-70">{lang === 'en' ? 'No products yet — add your first product with the form above.' : 'لسه مفيش منتجات — ضيف أول منتج من النموذج اللي فوق.'}</p>
+            )}
             <div className="space-y-2">
               {storeConfig.products.map((p) => (
                 <div
@@ -6317,6 +6573,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             title={t('studio.119')}
             icon={<ImageIcon className="w-4 h-4" />}
             open={openSection === 'images'}
+            sectionId="images"
             dark={dark}
             onToggle={() => toggleStudioSection('images')}
           >
@@ -6469,6 +6726,24 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         )}
       </main>
 
+      <AccessibleModal
+        open={pendingTemplateId !== null}
+        onClose={() => setPendingTemplateId(null)}
+        title={lang === 'en' ? 'Switch template?' : 'تبديل القالب؟'}
+        closeLabel={lang === 'en' ? 'Close' : 'إغلاق'}
+        dir={lang === 'en' ? 'ltr' : 'rtl'}
+      >
+        <div className="space-y-3 text-sm font-bold leading-relaxed">
+          <p>{lang === 'en'
+            ? 'Your store name, products, colours, font and layout carry over. Text/image edits made directly on this template’s demo content will not — they belong to this template’s shape.'
+            : 'اسم متجرك ومنتجاتك وألوانك وخطك وهيكلك هيتنقلوا معاك. تعديلات النصوص والصور اللي عملتها على محتوى القالب التجريبي نفسه مش هتتنقل — دي مرتبطة بشكل القالب ده.'}</p>
+          <div className="flex gap-2">
+            <button type="button" data-confirm-template-switch onClick={() => { const id = pendingTemplateId; setPendingTemplateId(null); setPickerOpen(false); if (id) applyTemplateSwitch(id); }} className="min-h-11 flex-1 rounded-xl bg-[#C2410C] px-3 font-black text-white">{lang === 'en' ? 'Switch template' : 'بدّل القالب'}</button>
+            <button type="button" onClick={() => setPendingTemplateId(null)} className="min-h-11 flex-1 rounded-xl border-2 border-black/30 px-3 font-black">{lang === 'en' ? 'Stay here' : 'خليك هنا'}</button>
+          </div>
+        </div>
+      </AccessibleModal>
+
       {/* Template picker sheet (<1024): opened by the header template
           pill. Search + niche chips + 2-col template grid; picking a
           template applies it in the pinned preview above. */}
@@ -6518,7 +6793,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                     type="button"
                     aria-label={lang === 'en' ? 'Clear search' : 'مسح البحث'}
                     onClick={() => setPickerQuery('')}
-                    className="shrink-0 rounded-full p-0.5"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -6566,7 +6841,10 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                     (!q ||
                       pickerTemplateName(tmpl.nameEn).toLowerCase().includes(q) ||
                       tmpl.nameEn.toLowerCase().includes(q) ||
-                      tmpl.category.toLowerCase().includes(q)),
+                      tmpl.id.includes(q) ||
+                      tmpl.category.toLowerCase().includes(q) ||
+                      (tmpl.categoryBadge ?? '').includes(pickerQuery.trim()) ||
+                      t(`categories.${storeNicheForTemplate(TEMPLATE_NICHES_MAP[tmpl.id], tmpl.category, tmpl.id)}`).includes(pickerQuery.trim())),
                 );
                 if (list.length === 0) {
                   return <p className="py-10 text-center text-sm font-black opacity-60">{lang === 'en' ? 'No matching templates' : 'لا توجد قوالب مطابقة'}</p>;

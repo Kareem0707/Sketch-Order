@@ -18,6 +18,7 @@ import {
   type MerchantPaymentSettings,
 } from './merchantPayments';
 import { safeFiniteNonNeg, safeJsonParse, safeLocalSet } from './safe';
+import { normalizeStoreConfigContract } from '../../config/store-config-contract';
 
 export const STORES_KEY = 'sketch_tenant_stores';
 export const tenantOrdersKey = (subdomain: string) =>
@@ -154,7 +155,10 @@ export function tenantStoreRowToAccount(row: TenantStoreRow): TenantStoreAccount
     planTier: dtoPlanTier,
     status: row.status,
     templateId: row.template_id as TemplateId,
-    storeConfig: {
+    // STEP1-2 media bridge: a public DTO may carry logoUrl without
+    // images.logo (or vice versa) — normalize mirrors them so the
+    // live header/footer always finds the merchant logo.
+    storeConfig: normalizeStoreConfigContract({
       ...row.store_config,
       ...(columnSettings ? { paymentSettings: columnSettings } : {}),
       ...(Object.keys(shippingFromColumn).length
@@ -165,7 +169,7 @@ export function tenantStoreRowToAccount(row: TenantStoreRow): TenantStoreAccount
             },
           }
         : {}),
-    },
+    }) as CustomStoreConfig,
     paymentSettingsJson: columnSettings ?? row.store_config?.paymentSettings,
     createdAt: row.created_at ?? '',
     salesTotal: row.sales_total ?? 0,

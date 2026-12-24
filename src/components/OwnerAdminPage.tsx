@@ -49,6 +49,7 @@ import {
 import { playClick, playCashSound } from '../utils/soundEffects';
 import { formatTimeArLatin } from '../utils/format-numbers';
 import { isSupabaseConfigured } from '../lib/supabase';
+import { normalizeStoreConfigContract } from '../../config/store-config-contract';
 import { adminDb } from '../lib/admin/adminDataApi';
 import {
   loadWebsiteOrders,
@@ -716,7 +717,7 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  const cleanSlug = order.subdomain
    .replace(/\.sketchorder\.(com|store)$/, '')
    .replace(/\.store$/, '');
- const stampedConfig: CustomStoreConfig = normalizeStoreSections({
+ const stampedConfig: CustomStoreConfig = normalizeStoreConfigContract(normalizeStoreSections({
    ...baseConfig,
    ...customDefined,
    // Identity/order facts always win over the submitted config.
@@ -737,7 +738,10 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
        )
      : baseConfig.images,
    // normalizeStoreSections fills section defaults + validates order.
- });
+ }) as unknown as Record<string, unknown>) as unknown as CustomStoreConfig;
+ // STEP1-2: contract normalization above mirrors logoUrl <->
+ // images.logo (uploaded https wins over any stale flat value)
+ // and keeps canvasCleared boolean-true only through the stamp.
 
  const newTenant: TenantStoreAccount = {
  tenantId: `tenant_${order.subdomain}`,

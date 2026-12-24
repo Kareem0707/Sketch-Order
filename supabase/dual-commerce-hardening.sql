@@ -749,7 +749,9 @@ begin
         'deletedProductIds','customDomain','currency','whatsappNumber',
         'governorate','sections','sectionOrder','categories','images',
         'planTier','layoutPreset','heroArchetype','designWorld',
-        'layoutOverrides','motionEffects','buttonStyle'
+        'layoutOverrides','motionEffects','buttonStyle',
+        'announcementText','locationText','workingHours','contactEmail',
+        'brandNiche','brandSubStyle','nicheBrief','customNicheLabel'
       ] loop
         if p ? v_key then
           v_out := v_out || jsonb_build_object(v_key, p -> v_key);
@@ -760,6 +762,62 @@ begin
         v_out := v_out || jsonb_build_object(
           'logoFrameStyle', p -> 'logoFrameStyle');
       end if;
+      -- Object-only rendering carry-overs (crafted non-objects dropped).
+      foreach v_key in array array[
+        'copyOverrides','imageOverrides','socialLinks',
+        'variantDecision','customNiche','brandPreviewPlan'
+      ] loop
+        if jsonb_typeof(p -> v_key) = 'object' then
+          v_out := v_out || jsonb_build_object(v_key, p -> v_key);
+        end if;
+      end loop;
+      if jsonb_typeof(p -> 'customMediaImages') = 'array' then
+        v_out := v_out || jsonb_build_object(
+          'customMediaImages', p -> 'customMediaImages');
+      end if;
+      -- Boolean-only variant/logo toggles.
+      foreach v_key in array array[
+        'variantsOverride','variantsEnabled','showStoreNameWithLogo'
+      ] loop
+        if jsonb_typeof(p -> v_key) = 'boolean' then
+          v_out := v_out || jsonb_build_object(v_key, p -> v_key);
+        end if;
+      end loop;
+      -- STEP1-2 customize-buy contract (22 fields + logoUrl bridge):
+      -- canvasCleared is boolean-true only; background enums validated;
+      -- logoUrl mirrors images.logo (either spelling wins, https/raster
+      -- data:/relative only, capped) so the bought store's logo and
+      -- cleared-canvas state reach anonymous live shoppers.
+      if (p -> 'canvasCleared') = 'true'::jsonb then
+        v_out := v_out || jsonb_build_object('canvasCleared', 'true'::jsonb);
+      end if;
+      if p ->> 'backgroundStyle' in ('world', 'glow', 'texture', 'plain') then
+        v_out := v_out || jsonb_build_object(
+          'backgroundStyle', p -> 'backgroundStyle');
+      end if;
+      if p ->> 'backgroundIntensity' in ('soft', 'medium', 'bold') then
+        v_out := v_out || jsonb_build_object(
+          'backgroundIntensity', p -> 'backgroundIntensity');
+      end if;
+      declare
+        v_logo text := coalesce(
+          nullif(p -> 'images' ->> 'logo', ''),
+          nullif(p ->> 'logoUrl', ''));
+      begin
+        if v_logo is not null and length(v_logo) <= 393216 and (
+          v_logo like 'https://%'
+          or v_logo ~ '^data:image/(png|jpe?g|webp|avif|gif);base64,'
+          or (v_logo not like '//%' and v_logo !~ '^[a-zA-Z][a-zA-Z0-9+.-]*:')
+        ) then
+          v_out := v_out || jsonb_build_object('logoUrl', v_logo);
+          if jsonb_typeof(v_out -> 'images') <> 'object'
+             or nullif(v_out -> 'images' ->> 'logo', '') is null then
+            v_out := v_out || jsonb_build_object('images',
+              coalesce(v_out -> 'images', '{}'::jsonb)
+              || jsonb_build_object('logo', v_logo));
+          end if;
+        end if;
+      end;
       v_out := v_out || jsonb_build_object(
         'products', coalesce((
           select jsonb_agg(public.sanitize_public_product(prod)

@@ -546,3 +546,31 @@ a:active,
   outline-offset: 2px;
   border-radius: 12px;
 }
+
+/* STEP5 opacity (2026-12-24): global SmartStoreImage fade-in.
+   Images stay transparent until loaded (data-img-loaded, set by
+   SmartStoreImage on load / cached-complete / final error), then
+   fade in — no progressive paint, no pop, on every storefront,
+   paradigm and Special surface. Deliberately @layer components:
+   Tailwind utilities (opacity-0/25/80/90, group-hover:opacity-100,
+   transition-transform hover-zoom) and inline styles (Kutla drape
+   stack) live in later layers / inline and always win, so
+   intentional dimming and crossfades are untouched. Unlayered
+   fx rules in storefront.css (skeleton-shimmer, fx-pre) also win.
+   Reduced motion: no fade, image visible immediately. */
+@layer components {
+  img[data-img-loaded] {
+    transition: opacity 0.35s ease;
+  }
+  img[data-img-loaded='false'] {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    img[data-img-loaded] {
+      transition: none;
+    }
+    img[data-img-loaded='false'] {
+      opacity: 1;
+    }
+  }
+}

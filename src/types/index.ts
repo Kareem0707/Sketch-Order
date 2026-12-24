@@ -645,6 +645,12 @@ export interface CustomStoreConfig {
   categories: string[];
   products: CustomProduct[];
   images?: { logo?: string; hero?: string; banner?: string; };
+  /** Media bridge (STEP1-2 customize-buy): flat mirror of
+   *  images.logo for brand-preview/legacy configs and public-DTO
+   *  consumers. normalizeStoreConfigContract
+   *  (config/store-config-contract.ts) keeps the two in sync on
+   *  every save/submit/stamp/load hop; images.logo is canonical. */
+  logoUrl?: string;
   // The plan the client bought (standard/pro/custom) — stored here too so it
   // travels inside store_config (no schema migration) and gates portal tabs.
   planTier?: 'standard' | 'pro' | 'custom';

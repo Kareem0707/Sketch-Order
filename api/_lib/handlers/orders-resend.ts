@@ -116,6 +116,7 @@ import { sanitizeStoreConfigPaymentUrls } from '../payment-url-guard.ts';
 import { sanitizeConfigCopyOverrides } from '../../../config/copy-overrides.ts';
 import { planAllowsTemplate } from '../../../config/template-tiers.ts';
 import { sanitizeImageOverrides } from '../../../config/image-overrides.ts';
+import { normalizeStoreConfigContract } from '../../../config/store-config-contract.ts';
 import { verifyBrandPreviewImagesInConfig } from '../upload-validation.ts';
 import { rejectOversizedStoreConfig } from '../payload.ts';
 import { sendAdminOrderEmail } from '../send-admin-order-email.ts';
@@ -438,7 +439,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
           const overrides = sanitizeImageOverrides(clean.imageOverrides);
           if (overrides) clean.imageOverrides = overrides;
           else delete clean.imageOverrides;
-          return clean;
+          // STEP1-2 contract (same as submit): logoUrl bridge +
+          // canvasCleared/enum normalization on the rebuilt row.
+          return normalizeStoreConfigContract(clean);
         })()
       : null;
     const plan =

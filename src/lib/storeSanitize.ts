@@ -56,6 +56,7 @@ import { stripSpecialLockedOverrides } from '../../config/template-tiers';
 import { sanitizeCopyOverrides } from '../../config/copy-overrides';
 import { sanitizeImageOverrides } from '../../config/image-overrides';
 import { normalizeLogoFrameStyle } from '../../config/logo-frame';
+import { normalizeStoreConfigContract } from '../../config/store-config-contract';
 
 export const ECONOMY_MAX_CATEGORIES = 4;
 export const ECONOMY_MAX_PRODUCTS = 40;
@@ -506,7 +507,7 @@ export function sanitizeStoreConfig(
       ? index.ownDesignWorld
       : config.designWorld;
 
-  const result: CustomStoreConfig = {
+  const result: CustomStoreConfig = normalizeStoreConfigContract({
     ...config,
     // The row's template_id is authoritative; a config claiming
     // another template is bleed evidence, never an override.
@@ -524,7 +525,7 @@ export function sanitizeStoreConfig(
     imageOverrides: sanitizeImageOverrides(config.imageOverrides),
     logoFrameStyle: normalizeLogoFrameStyle(config.logoFrameStyle),
     canvasCleared: config.canvasCleared === true ? true : undefined,
-  };
+  });
   // Planner-plan fields (integration G): whitelist on every
   // load/save/merge — a stored config can never carry plan keys
   // beyond the named set, and variantsEnabled stays derived.

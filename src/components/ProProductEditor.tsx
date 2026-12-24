@@ -55,6 +55,10 @@ import {
 } from './storefront/productVariants';
 import { UPLOAD_LIMITS, blobToDataUrl, isImageFile, processImageForSlot } from '../utils/high-res-uploader';
 import { SketchSelect } from './ui/SketchSelect';
+import { toLatinDigits } from '../utils/format-numbers';
+
+/** STEP3-4: Arabic-Indic numerals + thousands separators parse like Latin. */
+const parseAmount = (raw: string): number => Number(toLatinDigits(raw).replace(/,/g, '').trim());
 
 const inputCls =
   'w-full rounded-xl border-2 border-black/60 bg-white px-3 py-2 text-sm font-bold text-[#0F0F0F] placeholder:text-zinc-400 focus:outline-none focus:border-[#D9722B]';
@@ -324,8 +328,10 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
   const [sku, setSku] = useState(initial?.sku ?? '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [discardArmed, setDiscardArmed] = useState(false);
+  const isDirtyNew = !initial && Boolean(name.trim() || description.trim() || price.trim() || gallery.length > 0);
 
-  const savings = savingsOf(Number(price), Number(compareAt) || undefined);
+  const savings = savingsOf(parseAmount(price), parseAmount(compareAt) || undefined);
 
   /** Upload through the high-res pipeline (1400px WebP q0.90), capped. */
   const addFiles = async (
@@ -393,7 +399,7 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
     setSizes((prev) => (prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]));
 
   const buildProduct = (): CustomProduct | null => {
-    const priceNum = Number(price);
+    const priceNum = parseAmount(price);
     if (!name.trim()) {
       setError(t('editor.errName'));
       return null;
@@ -402,12 +408,22 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
       setError(t('editor.errPrice'));
       return null;
     }
-    const compareNum = Number(compareAt);
+    const compareNum = parseAmount(compareAt);
+    // Honest validation: an invalid compare-at / stock value used to
+    // be silently dropped on save, so the merchant thought it saved.
+    if (compareAt.trim() && (!Number.isFinite(compareNum) || compareNum <= priceNum)) {
+      setError(lang === 'en' ? 'Compare-at price must be higher than the price — fix it or clear it.' : 'سعر قبل الخصم لازم يكون أكبر من السعر — صلّحه أو امسحه.');
+      return null;
+    }
+    if (stockQuantity.trim() && (!Number.isFinite(parseAmount(stockQuantity)) || parseAmount(stockQuantity) < 0)) {
+      setError(lang === 'en' ? 'Stock quantity must be a number of 0 or more — fix it or clear it.' : 'كمية المخزون لازم تكون رقم صفر أو أكتر — صلّحها أو امسحها.');
+      return null;
+    }
     const finalGallery = (gallery.length > 0 ? gallery : [fallbackImage]).slice(
       0,
       MAX_GALLERY_IMAGES,
     );
-    const qty = Number(stockQuantity);
+    const qty = parseAmount(stockQuantity);
     return {
       ...(initial ?? {}),
       id: initial?.id ?? `prod-${Date.now()}`,
@@ -701,7 +717,7 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
                     placeholder={lang === 'en' ? 'Untracked' : 'غير متتبّع'}
                     onChange={(e) => {
                       const raw = e.target.value;
-                      const stock = raw.trim() === '' ? undefined : Math.max(0, Math.floor(Number(raw)) || 0);
+                      const stock = raw.trim() === '' ? undefined : Math.max(0, Math.floor(parseAmount(raw)) || 0);
                       setVariants((prev) => prev.map((x) => (x.id === v.id ? { ...x, stock } : x)));
                     }}
                     className="w-24 rounded-lg border border-black/20 px-2 py-1.5 tabular-nums text-xs font-bold"
@@ -923,13 +939,13 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
       )}
 
       {busy && <p className="text-xs font-bold opacity-60">{t('editor.uploading')}</p>}
-      {error && <p className="text-xs font-bold text-red-500" data-editor-error>{error}</p>}
+      {error && <p role="alert" className="text-xs font-bold text-red-600 dark:text-red-400" data-editor-error>{error}</p>}
 
       <div className="flex gap-2">
         <button
           type="submit"
           disabled={busy}
-          className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#C2410C] py-2 text-xs font-black text-white hover:bg-[#9A3412] disabled:opacity-50"
+          className="flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl bg-[#C2410C] py-2 text-xs font-black text-white hover:bg-[#9A3412] disabled:opacity-50"
           data-editor-save
         >
           <Check className="h-4 w-4" />
@@ -951,10 +967,16 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
         )}
         <button
           type="button"
-          onClick={onCancel}
-          className="rounded-xl border-2 border-black/40 px-3 py-2 text-xs font-black"
+          data-editor-cancel
+          onClick={() => {
+            // Cancelling a half-typed new product used to wipe it
+            // silently; first tap arms the discard, second confirms.
+            if (isDirtyNew && !discardArmed) { setDiscardArmed(true); return; }
+            onCancel();
+          }}
+          className={`min-h-11 rounded-xl border-2 px-3 py-2 text-xs font-black ${discardArmed ? 'border-red-500 text-red-600 dark:text-red-400' : 'border-black/40'}`}
         >
-          {t('editor.cancel')}
+          {discardArmed ? (lang === 'en' ? 'Discard typed product?' : 'امسح اللي كتبته؟') : t('editor.cancel')}
         </button>
       </div>
     </form>

@@ -82,7 +82,11 @@ import {
   missingBrandPreviewImageCount,
 } from '../context/GlobalBrandPreviewContext';
 import { applyBrandPreviewToConfig } from '../utils/mergeBrandPreview';
-import { replaceBlobUrlsInConfig } from '../lib/brandPreviewUpload';
+import {
+  configNeedsMediaBridge,
+  replaceBlobUrlsInConfig,
+} from '../lib/brandPreviewUpload';
+import { normalizeStoreConfigContract } from '../../config/store-config-contract';
 import logoImg from '../assets/sketch-order-logo.png';
 import mascotImg from '../assets/sketch-mascot.png';
 import { useLanguage, type TFunction } from '../i18n';
@@ -90,6 +94,7 @@ import {
   LEGACY_TO_PRICING_ID,
   applyPromo,
   defaultPlan,
+  retryPricingFromCloud,
   usePricingState,
   validatePromoCode,
   type PublishedPlan,
@@ -578,7 +583,9 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    }
    return null;
  };
+ const [phoneTouched, setPhoneTouched] = useState<boolean>(false);
  const [desiredSubdomain, setDesiredSubdomain] = useState<string>('');
+ const [slugInputNote, setSlugInputNote] = useState<string>('');
  // Module 5 auto-slug: the link auto-populates from the brand name
  // (generateStoreSlug) until the client edits it by hand. Clearing
  // the field (or tapping «توليد تلقائي من الاسم») resets to auto.
@@ -723,7 +730,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  // active or the Studio config carries blob: images.
  const brandUploadMayBeNeeded =
    isBrandPreviewActive(getBrandPreviewSnapshot()) ||
-   JSON.stringify(formData.customStoreConfig ?? '').includes('blob:');
+   configNeedsMediaBridge(formData.customStoreConfig);
 
  // Promo/referral revalidation on edit: any change to the slug, email
  // or plan after a code was applied clears it (the code stays in the
@@ -949,12 +956,13 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    submitStage === 'notifying';
  const submitStageLabel =
    submitStage === 'compressing'
-     ? 'جاري ضغط صورة التحويل…'
+     ? (lang === 'ar' ? 'جاري ضغط صورة التحويل…' : 'Compressing your receipt image…')
      : submitStage === 'sending'
-       ? 'جاري إرسال طلبك وتأكيد حفظه…'
+       ? (lang === 'ar' ? 'جاري إرسال طلبك وتأكيد حفظه…' : 'Sending your order and confirming it saved…')
        : submitStage === 'notifying'
-         ? 'جاري إشعار فريق سكتش أوردر بطلبك…'
+         ? (lang === 'ar' ? 'جاري إشعار فريق سكتش أوردر بطلبك…' : 'Notifying the Sketch Order team…')
          : '';
+ const phoneHelper = lang === 'ar' ? PHONE_HELPER_AR : 'Enter a real WhatsApp number so we can reach you and activate your store (01xxxxxxxxx).';
 
  const handleSelectTemplate = (templateId: string) => {
    setSelectedTemplateId(templateId);
@@ -1101,7 +1109,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
  const validateStep1 = () => {
    const errors: { [key: string]: string } = {};
    if (!selectedTemplateId || !selectedTemplate) {
-     errors.template = 'اختر قالب متجرك أولاً للمتابعة.';
+     errors.template = lang === 'ar' ? 'اختر قالب متجرك أولاً للمتابعة.' : 'Choose your store template first to continue.';
    }
    if (formData.storeName.trim().length < 2) {
      errors.storeName = t('order.036');
@@ -1109,7 +1117,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    if (!cleanSubdomain) {
      errors.subdomain = t('order.037');
    } else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanSubdomain) || cleanSubdomain.length < 3) {
-     errors.subdomain = 'اسم اللينك: حروف إنجليزية صغيرة وأرقام وشرطات فقط (3 حروف على الأقل)، مثال: sitra-store';
+     errors.subdomain = lang === 'ar' ? 'اسم اللينك: حروف إنجليزية صغيرة وأرقام وشرطات فقط (3 حروف على الأقل)، مثال: sitra-store' : 'Link name: lowercase English letters, numbers and dashes only (at least 3 characters), e.g. sitra-store';
    } else if (RESERVED_SLUGS.has(cleanSubdomain)) {
      errors.subdomain =
        lang === 'ar'
@@ -1136,7 +1144,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    }
    const phone = validateEgyptianPhone(formData.whatsapp);
    if (!phone.ok) {
-     errors.whatsapp = phone.reason === 'empty' ? t('order.039') : PHONE_HELPER_AR;
+     errors.whatsapp = phone.reason === 'empty' ? t('order.039') : phoneHelper;
    }
    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
    if (!formData.customerEmail || !formData.customerEmail.trim()) {
@@ -1201,7 +1209,16 @@ export const OrderModal: React.FC<OrderModalProps> = ({
      focusFirstError({ terms: 'x' });
      return;
    }
-   if (!receiptBase64 || !receiptFile || !selectedTemplate) {
+   if (pricingState.status !== 'ready') {
+   setSubmitStage('error');
+   setCurrentStep(3);
+   setSubmitError(lang === 'ar'
+     ? 'السعر النهائي لسه مش مؤكد من السيرفر — دوس «إعادة تأكيد السعر» واستنى التأكيد قبل إرسال الطلب، عشان ما تحوّلش مبلغ مختلف.'
+     : 'The final price is not confirmed by the server yet — tap “Retry price check” and wait for confirmation before submitting, so you never transfer a different amount.');
+   if (pricingState.status === 'failed') void retryPricingFromCloud();
+   return;
+ }
+ if (!receiptBase64 || !receiptFile || !selectedTemplate) {
      setSubmitStage('idle');
      setCurrentStep(3);
      setStepErrors({
@@ -1230,8 +1247,8 @@ export const OrderModal: React.FC<OrderModalProps> = ({
      setSubmitStage('idle');
      setSubmitError(
        !phone.ok
-         ? PHONE_HELPER_AR
-         : 'سعر الباقة المختارة غير متاح حالياً — اختر باقة أخرى أو تواصل عبر الواتساب.',
+         ? phoneHelper
+         : (lang === 'ar' ? 'سعر الباقة المختارة غير متاح حالياً — اختر باقة أخرى أو تواصل عبر الواتساب.' : 'The selected plan price is unavailable right now — choose another plan or contact us on WhatsApp.'),
      );
      setSubmitStage('error');
      return;
@@ -1333,7 +1350,13 @@ export const OrderModal: React.FC<OrderModalProps> = ({
      };
      // VER-01: brand-preview blob: images upload to Supabase Storage
      // via signed URLs; only https URLs enter the order payload.
-     const storeConfig = await replaceBlobUrlsInConfig(mergedConfig, nextBrandUploadToken);
+     const bridgedConfig = await replaceBlobUrlsInConfig(mergedConfig, nextBrandUploadToken);
+     // STEP1-2 contract: mirror logoUrl <-> images.logo (now https
+     // after the bridge) and boolean/enum-normalize canvasCleared &
+     // friends before the config enters the order payload.
+     const storeConfig = normalizeStoreConfigContract(
+       bridgedConfig as unknown as Record<string, unknown>,
+     ) as unknown as CustomStoreConfig;
      const templateNameEn = templateDisplayName(selectedTemplate.nameEn);
 
      const newOrder: CheckoutSubmitPayload['order'] = {
@@ -1520,7 +1543,7 @@ ${t('order.155')}`;
  onClose();
  }}
  disabled={isSubmitting}
- className="absolute top-4 left-4 p-2 border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-circle bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white hover:bg-black/[0.04] dark:hover:bg-[#2E2E2E] sketch-shadow-sm transition-transform active:scale-95 disabled:opacity-40"
+ className="absolute top-4 end-4 p-2 border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-circle bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white hover:bg-black/[0.04] dark:hover:bg-[#2E2E2E] sketch-shadow-sm transition-transform active:scale-95 disabled:opacity-40"
  aria-label={t('order.046')}
  >
  <X className="w-5 h-5" />
@@ -1557,7 +1580,7 @@ ${t('order.155')}`;
  <div className="mt-2.5 p-2 border border-dashed border-[#0F0F0F] dark:border-[#D9722B]/60 sketch-border-tag bg-black/[0.04] dark:bg-white/[0.06] text-xs font-bold text-[#0F0F0F]/65 dark:text-white/70 flex items-center justify-center gap-1.5">
  <CheckCircle2 className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D]" />
  <span>
-   قالبك المخصص من الاستوديو:{' '}
+   {lang === 'ar' ? 'قالبك المخصص من الاستوديو:' : 'Your customized Studio template:'}{' '}
    <span dir="ltr" className="font-heading font-black">
      {templateDisplayName(selectedTemplate.nameEn)}
    </span>
@@ -1589,7 +1612,7 @@ ${t('order.155')}`;
  setCurrentStep(1);
  }}
  className={`relative z-10 flex flex-col items-center gap-1 group transition-all ${
- currentStep >= 1 ? 'opacity-100' : 'opacity-60'
+ 'opacity-100'
  }`}
  >
  <div
@@ -1616,7 +1639,7 @@ ${t('order.155')}`;
  }
  }}
  className={`relative z-10 flex flex-col items-center gap-1 group transition-all ${
- currentStep >= 2 ? 'opacity-100' : 'opacity-60'
+ 'opacity-100'
  }`}
  >
  <div
@@ -1649,7 +1672,7 @@ ${t('order.155')}`;
  setCurrentStep(3);
  }}
  className={`relative z-10 flex flex-col items-center gap-1 group transition-all ${
- currentStep === 3 ? 'opacity-100' : 'opacity-60'
+ 'opacity-100'
  }`}
  >
  <div
@@ -1672,7 +1695,7 @@ ${t('order.155')}`;
  {/* VIEW 1: MULTI-STEP FORM */}
  {/* ======================================================== */}
  {!isSubmitted ? (
- <form onSubmit={handleSubmit} className="text-right">
+ <form onSubmit={handleSubmit} dir={lang === 'en' ? 'ltr' : 'rtl'} className="text-start">
  
  {/* ---------------------------------------------------- */}
  {/* STEP 1: PLAN & SUBDOMAIN */}
@@ -1730,7 +1753,7 @@ ${t('order.155')}`;
  }
  setFormData({ ...formData, selectedPlan: planKey });
  }}
- className={`p-3 text-right border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-tag transition-all ${planLocked ? 'opacity-45 cursor-not-allowed ' : ''}${
+ className={`p-3 text-start border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-tag transition-all ${planLocked ? 'opacity-70 cursor-not-allowed ' : ''}${
  isSelected
  ? 'bg-[#0F0F0F] text-white dark:bg-[#D9722B] dark:text-[#0F0F0F] sketch-shadow-sm -translate-y-0.5 ring-2 ring-[#D9722B]/50'
  : 'bg-white dark:bg-[#262626] hover:bg-white dark:hover:bg-[#2E2E2E] text-[#0F0F0F] dark:text-white/70'
@@ -1747,6 +1770,18 @@ ${t('order.155')}`;
  );
  })}
  </div>
+ {pricingState.status !== 'ready' && (
+   <div data-pricing-status={pricingState.status} role="status" className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-dashed border-[#D9722B]/70 bg-[#D9722B]/10 px-3 py-2 text-[11px] font-black leading-relaxed">
+     <span>{pricingState.status === 'loading'
+       ? (lang === 'ar' ? 'بنأكد السعر النهائي من السيرفر… الأسعار المعروضة مؤقتة لحد ما التأكيد يخلص.' : 'Confirming the final price from the server… prices shown are provisional until that finishes.')
+       : (lang === 'ar' ? 'ما قدرناش نأكد السعر النهائي من السيرفر — الأسعار المعروضة مؤقتة، ومش هنطلب تحويل قبل ما السعر يتأكد.' : 'We could not confirm the final price from the server — prices shown are provisional, and we will not ask for a transfer before the price is confirmed.')}</span>
+     {pricingState.status === 'failed' && (
+       <button type="button" data-pricing-retry onClick={() => { playClick(); void retryPricingFromCloud(); }} className="min-h-11 shrink-0 rounded-lg bg-[#C2410C] px-3 font-black text-white">
+         {lang === 'ar' ? 'إعادة تأكيد السعر' : 'Retry price check'}
+       </button>
+     )}
+   </div>
+ )}
  </div>
 
  {specialSelected && (
@@ -1762,11 +1797,11 @@ ${t('order.155')}`;
  <div>
  <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-white/70">{t('order.072')}{requiredMark}</label>
  <div className="relative">
- <Store className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-[#0F0F0F]/50 dark:text-white/50" />
+ <Store className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-[#0F0F0F]/50 dark:text-white/50" />
  <input
  type="text"
  maxLength={120}
- placeholder="مثال: متجر سترة للأزياء"
+ placeholder={lang === 'ar' ? 'مثال: متجر سترة للأزياء' : 'e.g. Sitra Fashion Store'}
  data-order-field="storeName"
  aria-required="true"
  value={formData.storeName}
@@ -1782,13 +1817,13 @@ ${t('order.155')}`;
  setStepErrors((prev) => ({ ...prev, storeName: '' }));
  }
  }}
- className={`w-full pr-9 pl-3 py-2.5 text-sm font-bold border-2 ${
+ className={`w-full ps-9 pe-3 py-2.5 text-sm font-bold border-2 ${
  stepErrors.storeName ? 'border-red-500' : 'border-[#0F0F0F] dark:border-[#333333]'
- } sketch-border-3 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#0F0F0F]/60 dark:placeholder:text-white/60 focus:outline-hidden`}
+ } sketch-border-3 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#0F0F0F]/70 dark:placeholder:text-white/70 focus:outline-hidden`}
  />
  </div>
  {stepErrors.storeName && (
- <p className="text-xs text-red-500 font-bold mt-1 flex items-center gap-1">
+ <p className="text-xs text-red-600 dark:text-red-400 font-bold mt-1 flex items-center gap-1">
  <AlertCircle className="w-3.5 h-3.5" /> {stepErrors.storeName}
  </p>
  )}
@@ -1807,13 +1842,15 @@ ${t('order.155')}`;
  </span>
  <input
  type="text"
- placeholder="مثال: sitra-store"
+ placeholder={lang === 'ar' ? 'مثال: sitra-store' : 'e.g. sitra-store'}
  data-order-field="subdomain"
  aria-required="true"
  value={desiredSubdomain}
  maxLength={32}
  onChange={(e) => {
- const next = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 32);
+ const rawSlug = e.target.value.toLowerCase().replace(/[\s_]+/g, '-');
+ const next = rawSlug.replace(/[^a-z0-9-]/g, '').slice(0, 32);
+ setSlugInputNote(rawSlug !== next && next ? (lang === 'ar' ? 'شيلنا الحروف غير المسموحة من اللينك — المسموح حروف إنجليزية وأرقام وشرطات بس.' : 'We removed unsupported characters from the link — only English letters, numbers and dashes are allowed.') : '');
  if (!next) {
  // Clearing the field resets auto-generation from the name.
  setSlugManual(false);
@@ -1826,14 +1863,17 @@ ${t('order.155')}`;
  setStepErrors((prev) => ({ ...prev, subdomain: '' }));
  }
  }}
- className={`min-w-0 flex-1 p-2.5 text-xs font-bold tabular-nums border-2 border-l-0 ${stepErrors.subdomain ? 'border-red-500' : 'border-[#0F0F0F] dark:border-[#333333]'} bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#0F0F0F]/60 dark:placeholder:text-white/60 text-left focus:outline-hidden`}
+ className={`min-w-0 flex-1 p-2.5 text-xs font-bold tabular-nums border-2 border-l-0 ${stepErrors.subdomain ? 'border-red-500' : 'border-[#0F0F0F] dark:border-[#333333]'} bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#0F0F0F]/70 dark:placeholder:text-white/70 text-left focus:outline-hidden`}
  />
  </div>
 
  {stepErrors.subdomain && (
- <p className="text-xs text-red-500 font-bold mt-1 flex items-center gap-1">
+ <p className="text-xs text-red-600 dark:text-red-400 font-bold mt-1 flex items-center gap-1">
  <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {stepErrors.subdomain}
  </p>
+ )}
+ {slugInputNote && !stepErrors.subdomain && (
+ <p role="status" className="text-[11px] font-bold mt-1 text-[#9A3412] dark:text-[#E88B4D]">{slugInputNote}</p>
  )}
  {/* UX24 explicit slug mode toggle */}
  <div className="mt-2 flex items-center justify-between gap-2">
@@ -1877,13 +1917,13 @@ ${t('order.155')}`;
  className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-black text-[#C2410C] dark:text-[#E88B4D] hover:underline"
  >
  <Sparkles className="w-3.5 h-3.5" />
- توليد تلقائي من الاسم
+ {lang === 'ar' ? 'توليد تلقائي من الاسم' : 'Generate from store name'}
  </button>
  ) : cleanSubdomain ? (
  <p className="mt-1.5 text-[11px] font-bold text-[#0F0F0F]/60 dark:text-white/60">
- يُولّد تلقائياً من اسم البراند — عدّله يدوياً لو حابب لينك مختلف.
+ {lang === 'ar' ? 'يُولّد تلقائياً من اسم البراند — عدّله يدوياً لو حابب لينك مختلف.' : 'Generated from your brand name — edit it manually for a different link.'}
  {cleanSubdomain.length < 3 && (
- <span className="block text-red-500">اللينك قصير — لازم 3 حروف على الأقل، زوّد عليه يدوياً.</span>
+ <span className="block text-red-600 dark:text-red-400">{lang === 'ar' ? 'اللينك قصير — لازم 3 حروف على الأقل، زوّد عليه يدوياً.' : 'Link is too short — at least 3 characters; add to it manually.'}</span>
  )}
  </p>
  ) : null}
@@ -1918,7 +1958,7 @@ ${t('order.155')}`;
  </div>
  ) : (
  <p className="mt-1.5 text-[11px] font-bold text-[#0F0F0F]/60 dark:text-white/60">
-   هيتولّد تلقائياً من اسم البراند، أو اكتبه بنفسك — حروف إنجليزية وشرطات فقط.
+   {lang === 'ar' ? 'هيتولّد تلقائياً من اسم البراند، أو اكتبه بنفسك — حروف إنجليزية وشرطات فقط.' : 'It will be generated from your brand name, or type it yourself — English letters and dashes only.'}
  </p>
  )}
  </div>
@@ -1934,7 +1974,7 @@ ${t('order.155')}`;
  className={`btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! w-full text-base py-3 font-heading flex items-center justify-center gap-2 -rotate-1 ${!selectedTemplateId ? 'opacity-60' : ''}`}
  >
  <span>{t('order.076')}</span>
- <ArrowLeft className="w-4 h-4" />
+ <ArrowLeft className={`w-4 h-4 ${lang === 'en' ? 'rotate-180' : ''}`} />
  </button>
  </div>
 
@@ -2015,7 +2055,7 @@ ${t('order.155')}`;
      </div>
    )}
    {switchGoogleError && (
-     <p className="text-[11px] font-bold text-red-500 leading-relaxed">{switchGoogleError}</p>
+     <p className="text-[11px] font-bold text-red-600 dark:text-red-400 leading-relaxed">{switchGoogleError}</p>
    )}
  </div>
 
@@ -2023,7 +2063,7 @@ ${t('order.155')}`;
  <div>
    <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-white/70">{t('order.084')}{requiredMark}</label>
    <div className="relative">
-     <Mail className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-[#0F0F0F]/50 dark:text-white/50" />
+     <Mail className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-[#0F0F0F]/50 dark:text-white/50" />
      <input
        type="email"
        required
@@ -2038,13 +2078,13 @@ ${t('order.155')}`;
            setStepErrors((prev) => ({ ...prev, customerEmail: '' }));
          }
        }}
-       className={`w-full pr-9 pl-3 py-2.5 text-sm font-bold tabular-nums border-2 ${
+       className={`w-full ps-9 pe-3 py-2.5 text-sm font-bold tabular-nums border-2 ${
          stepErrors.customerEmail ? 'border-red-500' : 'border-[#0F0F0F] dark:border-[#333333]'
        } sketch-border-1 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white text-right focus:outline-hidden`}
      />
    </div>
    {stepErrors.customerEmail && (
-     <p className="text-xs text-red-500 font-bold mt-1 flex items-center gap-1">
+     <p className="text-xs text-red-600 dark:text-red-400 font-bold mt-1 flex items-center gap-1">
        <AlertCircle className="w-3.5 h-3.5" /> {stepErrors.customerEmail}
      </p>
    )}
@@ -2071,7 +2111,7 @@ ${t('order.155')}`;
  } sketch-border-2 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white focus:outline-hidden`}
  />
  {stepErrors.fullName && (
- <p className="text-xs text-red-500 font-bold mt-1 flex items-center gap-1">
+ <p className="text-xs text-red-600 dark:text-red-400 font-bold mt-1 flex items-center gap-1">
  <AlertCircle className="w-3.5 h-3.5" /> {stepErrors.fullName}
  </p>
  )}
@@ -2081,15 +2121,17 @@ ${t('order.155')}`;
  <div>
  <label className="block text-xs font-black mb-1 text-[#0F0F0F] dark:text-white/70">{t('order.086')}{requiredMark}</label>
  <div className="relative">
- <Phone className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-[#0F0F0F]/50 dark:text-white/50" />
+ <Phone className="w-4 h-4 absolute start-3 top-1/2 -translate-y-1/2 text-[#0F0F0F]/50 dark:text-white/50" />
  <input
  type="tel"
  inputMode="tel"
  autoComplete="tel"
  dir="ltr"
- placeholder="مثال: 01012345678"
+ placeholder={lang === 'ar' ? 'مثال: 01012345678' : 'e.g. 01012345678'}
  data-order-field="whatsapp"
  aria-required="true"
+ aria-invalid={Boolean(stepErrors.whatsapp) || (phoneTouched && formData.whatsapp.trim() !== '' && !validateEgyptianPhone(formData.whatsapp).ok)}
+ maxLength={18}
  value={formData.whatsapp}
  onChange={(e) => {
  setFormData({ ...formData, whatsapp: e.target.value });
@@ -2098,27 +2140,32 @@ ${t('order.155')}`;
  }
  }}
  onBlur={() => {
+ setPhoneTouched(true);
  // +20 / spaces / dashes collapse to the local 01xxxxxxxxx form.
  const normalized = normalizeEgyptianPhone(formData.whatsapp);
  if (normalized && normalized !== formData.whatsapp) {
    setFormData((prev) => ({ ...prev, whatsapp: normalized }));
  }
  }}
- className={`w-full pr-9 pl-3 py-2.5 text-sm font-bold tabular-nums border-2 ${
+ className={`w-full ps-9 pe-3 py-2.5 text-sm font-bold tabular-nums border-2 ${
  stepErrors.whatsapp ? 'border-red-500' : 'border-[#0F0F0F] dark:border-[#333333]'
- } sketch-border-1 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#0F0F0F]/60 dark:placeholder:text-white/60 text-right focus:outline-hidden`}
+ } sketch-border-1 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#0F0F0F]/60 dark:placeholder:text-white/70 text-left focus:outline-hidden`}
  />
  </div>
  {stepErrors.whatsapp ? (
- <p className="text-xs text-red-500 font-bold mt-1 flex items-center gap-1">
+ <p className="text-xs text-red-600 dark:text-red-400 font-bold mt-1 flex items-center gap-1">
  <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {stepErrors.whatsapp}
  </p>
  ) : validateEgyptianPhone(formData.whatsapp).ok ? (
  <p className="text-[11px] text-[#C2410C] dark:text-[#E88B4D] font-bold mt-1 flex items-center gap-1">
  <CheckCircle2 className="w-3.5 h-3.5" />{t('order.087')}</p>
+ ) : phoneTouched && formData.whatsapp.trim() !== '' ? (
+ <p role="alert" className="text-[11px] text-red-600 dark:text-red-400 font-bold mt-1 flex items-center gap-1">
+ <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {phoneHelper}
+ </p>
  ) : (
- <p className="text-[11px] text-[#0F0F0F]/60 dark:text-white/60 font-bold mt-1">
- {PHONE_HELPER_AR}
+ <p className="text-[11px] text-[#0F0F0F]/70 dark:text-white/70 font-bold mt-1">
+ {phoneHelper}
  </p>
  )}
  </div>
@@ -2177,7 +2224,7 @@ ${t('order.155')}`;
  }}
  className="btn-sketch w-1/3 text-xs sm:text-sm py-3 font-heading flex items-center justify-center gap-1.5"
  >
- <ArrowRight className="w-4 h-4" />
+ <ArrowRight className={`w-4 h-4 ${lang === 'en' ? 'rotate-180' : ''}`} />
  <span>{t('order.090')}</span>
  </button>
 
@@ -2187,7 +2234,7 @@ ${t('order.155')}`;
  className="btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! w-2/3 text-sm sm:text-base py-3 font-heading flex items-center justify-center gap-2 -rotate-1"
  >
  <span>{t('order.091')}</span>
- <ArrowLeft className="w-4 h-4" />
+ <ArrowLeft className={`w-4 h-4 ${lang === 'en' ? 'rotate-180' : ''}`} />
  </button>
  </div>
 
@@ -2442,7 +2489,7 @@ ${t('order.155')}`;
  placeholder={t('order.058')}
  value={formData.notes}
  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
- className="w-full p-2 text-base font-bold border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#0F0F0F]/60 dark:placeholder:text-white/60 focus:outline-hidden resize-none"
+ className="w-full p-2 text-base font-bold border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-2 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#0F0F0F]/70 dark:placeholder:text-white/70 focus:outline-hidden resize-none"
  ></textarea>
  </div>
 
@@ -2536,22 +2583,28 @@ ${t('order.155')}`;
  <div className="p-3.5 border-2 border-red-600 sketch-border-2 bg-red-50 dark:bg-red-950/40 space-y-2.5">
  <p className="text-sm font-black text-red-700 dark:text-red-300 flex items-start gap-1.5">
  <AlertCircle className="w-5 h-5 shrink-0" />
- <span>لم يُرسل طلبك بعد — {submitError}</span>
+ <span>{lang === 'ar' ? 'لم يُرسل طلبك بعد — ' : 'Your order was not sent yet — '}{submitError}</span>
  </p>
  {submitErrorDetail && (
  <details className="text-[11px] font-bold text-red-700/90 dark:text-red-300/90">
- <summary className="cursor-pointer select-none font-black">تفاصيل إضافية عن الخطأ</summary>
+ <summary className="cursor-pointer select-none font-black">{lang === 'ar' ? 'تفاصيل إضافية عن الخطأ' : 'More error details'}</summary>
  <pre dir="ltr" className="mt-1.5 p-2 rounded-lg bg-white/70 dark:bg-black/30 border border-red-300/60 dark:border-red-800 whitespace-pre-wrap break-words text-left tabular-nums text-[10px] leading-relaxed max-h-40 overflow-y-auto">{submitErrorDetail}</pre>
  </details>
  )}
  <div className="flex flex-col sm:flex-row gap-2">
  <button
  type="button"
- disabled={!turnstileReady || (brandUploadMayBeNeeded && !brandTurnstileReady)}
- onClick={() => void handleSubmit()}
- className="btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! flex-1 text-sm py-2.5 font-heading disabled:opacity-50"
+ aria-disabled={!turnstileReady || (brandUploadMayBeNeeded && !brandTurnstileReady)}
+ onClick={() => {
+   if (!turnstileReady || (brandUploadMayBeNeeded && !brandTurnstileReady)) {
+     setSubmitError(lang === 'ar' ? 'استنى ثواني لحد ما التحقق الأمني يخلص، وبعدين دوس إعادة المحاولة.' : 'Wait a few seconds for the security check, then tap retry.');
+     return;
+   }
+   void handleSubmit();
+ }}
+ className={`btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! min-h-11 flex-1 text-sm py-2.5 font-heading ${!turnstileReady ? 'opacity-70' : ''}`}
  >
- ↻ إعادة المحاولة الآن
+ {lang === 'ar' ? '↻ إعادة المحاولة الآن' : '↻ Retry now'}
  </button>
  {ADMIN_WHATSAPP_NUMBER ? (
  <button
@@ -2559,7 +2612,7 @@ ${t('order.155')}`;
  onClick={handleSendToWhatsApp}
  className="btn-sketch flex-1 text-sm py-2.5 font-heading"
  >
- متابعة فورية عبر الواتساب
+ {lang === 'ar' ? 'متابعة فورية عبر الواتساب' : 'Follow up instantly on WhatsApp'}
  </button>
  ) : null}
  </div>
@@ -2652,7 +2705,7 @@ ${t('order.155')}`;
  }}
  className="btn-sketch w-1/3 text-xs sm:text-sm py-3 font-heading flex items-center justify-center gap-1.5 disabled:opacity-40"
  >
- <ArrowRight className="w-4 h-4" />
+ <ArrowRight className={`w-4 h-4 ${lang === 'en' ? 'rotate-180' : ''}`} />
  <span>{t('order.090')}</span>
  </button>
 
@@ -2695,13 +2748,13 @@ ${t('order.155')}`;
  )}
 
  {/* UX24 sticky footer: plan + total + CTA always reachable */}
- <div data-order-sticky-footer className="sticky bottom-0 z-20 -mx-1 mt-4 flex items-center gap-2 border-t-2 border-[#141517] bg-[#FAF9F6]/95 px-2 py-2.5 backdrop-blur dark:border-[#333333] dark:bg-[#1C1C1C]/95">
+ <div data-order-sticky-footer className="sticky bottom-0 z-20 -mx-1 mt-4 flex items-center gap-2 border-t-2 border-[#141517] bg-[#FAF9F6]/95 px-2 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] backdrop-blur dark:border-[#333333] dark:bg-[#1C1C1C]/95">
    <div className="min-w-0 flex-1">
-     <div className="truncate text-[11px] font-black text-[#0F0F0F]/70 dark:text-white/70">{currentPlan.name}</div>
-     <div className="text-base font-black tabular-nums text-[#C2410C] dark:text-[#E88B4D]">{totalPriceDisplay}</div>
+     <div className="truncate text-[11px] font-black text-[#0F0F0F]/70 dark:text-white/70">{currentPlan.name}{pricingState.status !== 'ready' ? (lang === 'ar' ? ' • سعر مؤقت' : ' • provisional price') : ''}</div>
+     <div className="whitespace-nowrap text-base font-black tabular-nums text-[#C2410C] dark:text-[#E88B4D]">{totalPriceDisplay}</div>
    </div>
    {currentStep > 1 && (
-     <button type="button" onClick={() => { playClick(); setCurrentStep((currentStep - 1) as 1 | 2 | 3); }} className="btn-sketch shrink-0 px-3 py-2.5 text-xs font-heading">
+     <button type="button" onClick={() => { playClick(); setCurrentStep((currentStep - 1) as 1 | 2 | 3); }} className="btn-sketch min-h-11 shrink-0 px-3 py-2.5 text-xs font-heading">
        {t('order.090')}
      </button>
    )}
@@ -2713,7 +2766,7 @@ ${t('order.155')}`;
        else if (currentStep === 2) handleGoToStep3();
        else void handleSubmit();
      }}
-     className="btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! shrink-0 px-4 py-2.5 text-sm font-heading disabled:opacity-50"
+     className="btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! min-h-11 shrink-0 px-4 py-2.5 text-sm font-heading disabled:opacity-50"
    >
      {currentStep === 3 ? (isSubmitting ? submitStageLabel : t('order.112')) : t(currentStep === 1 ? 'order.076' : 'order.091')}
    </button>
@@ -2725,7 +2778,7 @@ ${t('order.155')}`;
  /* ======================================================== */
  <div className="text-center py-3 space-y-4 animate-in zoom-in-95 duration-300">
  <h3 className="text-xl sm:text-2xl font-black font-heading text-[#0F0F0F] dark:text-white leading-relaxed">
- تم إرسال طلبك بنجاح — قيد المراجعة{' '}
+ {lang === 'ar' ? 'تم إرسال طلبك بنجاح — قيد المراجعة' : 'Your order was sent — under review'}{' '}
  <span className="tabular-nums text-[#C2410C] dark:text-[#E88B4D]" dir="ltr">
    #{generatedOrderId}
  </span>
@@ -2774,7 +2827,7 @@ ${t('order.155')}`;
  onClick={handleOpenMySites}
  className="btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! w-full sm:w-auto text-xs sm:text-sm py-2.5 px-6 -rotate-1 flex items-center justify-center gap-2"
  >
- <span>متابعة حالة متجري في «متاجري» ←</span>
+ <span>{lang === 'ar' ? 'متابعة حالة متجري في «متاجري» ←' : 'Track my store in “My stores” →'}</span>
  </button>
 
  {ADMIN_WHATSAPP_NUMBER ? (
@@ -2782,7 +2835,7 @@ ${t('order.155')}`;
  onClick={handleSendToWhatsApp}
  className="btn-sketch w-full sm:w-auto text-xs sm:text-sm py-2.5 px-5 rotate-1 flex items-center justify-center gap-2"
  >
- <span>متابعة فورية عبر الواتساب</span>
+ <span>{lang === 'ar' ? 'متابعة فورية عبر الواتساب' : 'Follow up instantly on WhatsApp'}</span>
  <Send className="w-4 h-4" />
  </button>
  ) : null}
@@ -2875,7 +2928,7 @@ ${t('order.155')}`;
                />
              </div>
 
-             {googleManualError && (<p className="text-[11px] font-bold text-red-500">{googleManualError}</p>)}
+             {googleManualError && (<p className="text-[11px] font-bold text-red-600 dark:text-red-400">{googleManualError}</p>)}
            </div>
 
            <div className="pt-3 border-t border-black/15 dark:border-[#333333] flex items-center justify-end gap-2">

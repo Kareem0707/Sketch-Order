@@ -13,7 +13,7 @@ export type ParsedRoute =
   | { kind: 'home' }
   | { kind: 'anchor'; name: string }
   | { kind: 'templates'; favoritesOnly: boolean }
-  | { kind: 'studio' }
+  | { kind: 'studio'; templateId: string }
   | { kind: 'privacy' }
   | { kind: 'terms' }
   | { kind: 'shipping' }
@@ -41,6 +41,19 @@ const HOME_ANCHORS = new Set([
   'templates-section',
   'faq',
 ]);
+
+/**
+ * STEP1 customize-buy deep link: /studio/<templateId> (canonical),
+ * #/studio/<templateId> (hash twin) and ?template=<templateId> on a
+ * studio route all name the template to open. Charset-gated here;
+ * catalog validity is Studio's isValidTemplate fallback (unknown /
+ * removed ids land on the default template, never a 404 — a shared
+ * link must not dead-end). '' = no template named.
+ */
+export function normalizeStudioTemplateId(raw: string | null | undefined): string {
+  const id = decodeSlug(raw ?? '');
+  return /^[a-z0-9][a-z0-9-]{0,79}$/.test(id) ? id : '';
+}
 
 function decodeSlug(raw: string): string {
   let slug = raw.trim();
@@ -80,6 +93,15 @@ export function parseRoute(
     if (head === 'store' && segments[1]) return { kind: 'store', slug: decodeSlug(segments.slice(1).join('/')) };
     if (head === 'demo' && segments[1]) return { kind: 'demo', slug: decodeSlug(segments.slice(1).join('/')) };
     if (head === 'portal') return { kind: 'portal', slug: segments[1] ? decodeSlug(segments[1]) : '' };
+    if (head === 'studio') {
+      const hashQuery = hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : '';
+      const fromQuery =
+        new URLSearchParams(hashQuery).get('template') ?? params.get('template');
+      return {
+        kind: 'studio',
+        templateId: normalizeStudioTemplateId(segments[1] ?? fromQuery),
+      };
+    }
     if (path.startsWith('store=')) return { kind: 'store', slug: decodeSlug(path.slice(6)) };
     switch (path) {
       case '/templates':
@@ -90,9 +112,6 @@ export function parseRoute(
       case '/favorites':
       case 'favorites':
         return { kind: 'templates', favoritesOnly: true };
-      case '/studio':
-      case 'studio':
-        return { kind: 'studio' };
       case '/track':
       case 'track':
         return { kind: 'track' };
@@ -145,6 +164,14 @@ export function parseRoute(
     if (head === 'store' && segments[1]) return { kind: 'store', slug: decodeSlug(segments.slice(1).join('/')) };
     if (head === 'demo' && segments[1]) return { kind: 'demo', slug: decodeSlug(segments.slice(1).join('/')) };
     if (head === 'portal') return { kind: 'portal', slug: segments[1] ? decodeSlug(segments[1]) : '' };
+    if (head === 'studio') {
+      return {
+        kind: 'studio',
+        templateId: normalizeStudioTemplateId(
+          segments[1] ?? params.get('template'),
+        ),
+      };
+    }
     switch (realPath.toLowerCase()) {
       case '/templates':
         return { kind: 'templates', favoritesOnly: false };
@@ -156,8 +183,6 @@ export function parseRoute(
         return { kind: 'templates', favoritesOnly: true };
       case '/demo':
         return { kind: 'templates', favoritesOnly: false };
-      case '/studio':
-        return { kind: 'studio' };
       case '/track':
         return { kind: 'track' };
       case '/partner':
@@ -192,7 +217,10 @@ export function parseRoute(
     case 'templates':
       return { kind: 'templates', favoritesOnly: false };
     case 'studio':
-      return { kind: 'studio' };
+      return {
+        kind: 'studio',
+        templateId: normalizeStudioTemplateId(params.get('template')),
+      };
     case 'track':
       return { kind: 'track' };
     case 'privacy':

@@ -61,7 +61,10 @@ export const homePath = (): string => '/';
 export const templatesPath = (favoritesOnly = false): string =>
   favoritesOnly ? '/templates/favorites' : '/templates';
 export const favoritesPath = (): string => '/favorites';
-export const studioPath = (): string => '/studio';
+export const studioPath = (templateId?: string): string =>
+  templateId && normalizeSlug(templateId)
+    ? `/studio/${seg(templateId)}`
+    : '/studio';
 export const storePath = (slug: string): string => `/store/${seg(slug)}`;
 export const demoPath = (slug: string): string => `/demo/${seg(slug)}`;
 export const portalPath = (slug?: string): string =>
@@ -80,6 +83,8 @@ export const getStoreUrl = (slug: string): string =>
   `${SITE_URL}${storePath(slug)}`;
 export const getDemoUrl = (slug: string): string =>
   `${SITE_URL}${demoPath(slug)}`;
+export const getStudioUrl = (templateId?: string): string =>
+  `${SITE_URL}${studioPath(templateId)}`;
 export const getPortalUrl = (slug?: string): string =>
   `${SITE_URL}${portalPath(slug)}`;
 export const getTrackUrl = (code?: string): string =>
@@ -153,6 +158,8 @@ const SLUG_HASH_ROUTES: Record<string, (slug: string) => string> = {
   store: storePath,
   demo: demoPath,
   portal: portalPath,
+  // STEP1: #/studio/<templateId> canonicalizes to the clean deep link.
+  studio: studioPath,
 };
 
 function mergeQueries(search: string, hashQuery: string): string {
@@ -213,6 +220,18 @@ export function legacyHashToCleanUrl(
     }
     if (segments.length === 1 && head === 'demo') {
       return `${templatesPath()}${mergeQueries(search, hashQuery)}`;
+    }
+    if (segments.length === 1 && head === 'studio') {
+      // Bare #/studio (+ optional ?template= in either query): the
+      // template param folds into the canonical deep-link path.
+      const merged = new URLSearchParams(search ?? '');
+      for (const [key, value] of new URLSearchParams(hashQuery)) {
+        merged.set(key, value);
+      }
+      const templateId = merged.get('template');
+      merged.delete('template');
+      const qs = merged.toString();
+      return `${studioPath(templateId ?? undefined)}${qs ? `?${qs}` : ''}`;
     }
     if (segments.length !== 2) return null; // extra segments: parser 404s
     const slug = normalizeSlug(segments[1] ?? '');

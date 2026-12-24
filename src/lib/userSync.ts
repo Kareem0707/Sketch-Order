@@ -640,6 +640,12 @@ function localFavorites(): string[] {
 function localDrafts(): Record<string, Record<string, unknown>> {
   const draft = readJson(STUDIO_DRAFT_KEY);
   if (!draft || typeof draft !== 'object' || Array.isArray(draft)) return {};
+  // STEP1: a meta-only local record (quota-sized draft lives in
+  // IndexedDB) must never reach the cloud — it would replace the
+  // full cloud draft with a template stamp. The Studio autosave
+  // queueSaveStudioDraft path carries the full draft instead.
+  const cfg = (draft as Record<string, unknown>).storeConfig;
+  if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) return {};
   try {
     if (JSON.stringify(draft).length > MAX_DRAFT_BYTES) return {};
   } catch {
@@ -707,7 +713,18 @@ function applyMergedState(res: SyncResponse, sessionUserId = ''): void {
     const cloudAt = Date.parse(String(cloudDraft.savedAt ?? '')) || 0;
     const localAt = Date.parse(String(local?.savedAt ?? '')) || 0;
     if (!sameRevision && (!local || cloudAt >= localAt)) {
-      writeJson(STUDIO_DRAFT_KEY, cloudDraft);
+      // STEP1: cloud draft lands in BOTH layers (local mirror/meta
+      // + IndexedDB full copy) so a quota-sized cloud draft is not
+      // lost to a failed localStorage write.
+      void import('./studioDraftStore')
+        .then((m) =>
+          m.writeStudioDraft(
+            cloudDraft as unknown as Parameters<
+              typeof m.writeStudioDraft
+            >[0],
+          ),
+        )
+        .catch(() => writeJson(STUDIO_DRAFT_KEY, cloudDraft));
       dispatch(STUDIO_DRAFT_HYDRATED_EVENT);
     }
   }
@@ -834,6 +851,9 @@ export function hydrateUserState(
         removeKey(FAVORITES_KEY);
         removeKey('sketch-template-likes-v1');
         removeKey(STUDIO_DRAFT_KEY);
+        void import('./studioDraftStore')
+          .then((m) => m.clearStudioDraftStore())
+          .catch(() => undefined);
         dispatch('sketch-favorites-changed');
         dispatch('sketch-template-likes-changed');
       }

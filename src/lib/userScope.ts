@@ -205,6 +205,14 @@ export function wipeUserScopedStorage(keepIdentity: boolean): string[] {
     const media = await import('../utils/previewMediaIdb');
     await media.clearAllPreviewMedia();
   });
+  // STEP1: the Studio draft's IndexedDB copy is user-scoped too —
+  // wiping only the localStorage mirror would resurrect the
+  // previous account's draft on the next Studio mount. Dynamic
+  // import keeps the draft store out of light bundles; its clear
+  // epoch invalidates any in-flight autosave put.
+  void import('./studioDraftStore')
+    .then((m) => m.clearStudioDraftStore())
+    .catch(() => undefined);
   return removed;
 }
 

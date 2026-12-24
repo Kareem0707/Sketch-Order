@@ -495,8 +495,8 @@ export const Navbar: React.FC<NavbarProps> = ({
         aria-label={t('nav.005')}
         aria-expanded={mySitesOpen}
       >
-        <Store className="w-[15px] h-[15px]" strokeWidth={1.9} />
-        <span>{t('nav.005')}</span>
+        <Store className="w-[15px] h-[15px] shrink-0" strokeWidth={1.9} />
+        <span className="hidden min-[480px]:inline lg:inline">{t('nav.005')}</span>
         {badgeCount > 0 && <span className={countPill}>{badgeCount}</span>}
       </button>
 
@@ -771,9 +771,9 @@ export const Navbar: React.FC<NavbarProps> = ({
         playClick();
         onOpenOrderModal();
       }}
-      className="sketch-nav-ctrl h-[38px] px-3 text-[11.5px] lg:px-3.5 lg:text-[12.5px] font-bold bg-[#141517] hover:bg-[#26282B] text-white whitespace-nowrap flex items-center justify-center shrink-0 cursor-pointer"
+      className="sketch-nav-ctrl h-[38px] min-w-0 px-2.5 text-[11.5px] lg:px-3.5 lg:text-[12.5px] font-bold bg-[#141517] hover:bg-[#26282B] text-white whitespace-nowrap flex items-center justify-center shrink cursor-pointer"
     >
-      {t('nav.032')}
+      <span className="truncate">{t('nav.032')}</span>
     </button>
   );
 
@@ -807,9 +807,9 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       ) : (
         /* Mobile (<lg): logo + h-[38px] controls, gap-1.5. */
-        <div className="max-w-7xl mx-auto px-3 h-[54px] flex items-center justify-between gap-2">
+        <div data-nav-mobile-row className="max-w-7xl mx-auto px-3 h-[54px] flex flex-nowrap items-center justify-between gap-1.5 overflow-hidden">
           {logoEl}
-          <div className="flex items-center gap-1.5 shrink-0 min-w-0">
+          <div className="flex flex-nowrap items-center gap-1.5 min-w-0">
             {mySitesEl}
             {langEl}
             {themeEl}

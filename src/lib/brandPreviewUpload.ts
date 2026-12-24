@@ -149,14 +149,30 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return proto === Object.prototype || proto === null;
 }
 
+const DATA_IMAGE_RE = /^data:image\/(?:webp|jpe?g|png);base64,/i;
+
+/** True when a config carries an image the media bridge must upload
+ *  (blob: brand-preview slots or data:-URL Studio uploads). The
+ *  OrderModal uses this to mount the brand-upload Turnstile widget
+ *  before submit, so the token provider never waits on a widget
+ *  that was never rendered. */
+export function configNeedsMediaBridge(config: unknown): boolean {
+  return /blob:|data:image\/(?:webp|jpe?g|png);base64,/i.test(
+    JSON.stringify(config ?? ''),
+  );
+}
+
 /**
  * Deep-walk a store config (plain objects/arrays), upload every
- * string value starting with 'blob:' and return a NEW config with
- * those values replaced by public https URLs. The input is never
- * mutated; non-plain values (Date, File, …) pass through as-is.
- * Used at order submit so no blob:/base64 image reaches the payload.
- * Throws an Arabic Error if a blob URL can no longer be read or an
- * upload fails.
+ * string value starting with 'blob:' OR a raster 'data:image/…'
+ * URL and return a NEW config with those values replaced by public
+ * https URLs. The input is never mutated; non-plain values (Date,
+ * File, …) pass through as-is. Used at order submit so no
+ * blob:/base64 image reaches the payload — Studio uploads are
+ * data: URLs, and leaving them inline blew the 512KB store_config
+ * cap / 2.5MB payload cap for image-heavy customizations (STEP1-2
+ * media bridge; logoUrl/images.logo included). Throws an Arabic
+ * Error if an image can no longer be read or an upload fails.
  */
 export async function replaceBlobUrlsInConfig<T>(
   config: T,
@@ -166,7 +182,9 @@ export async function replaceBlobUrlsInConfig<T>(
   const seen = new WeakSet<object>();
   const collect = (value: unknown): void => {
     if (typeof value === 'string') {
-      if (value.startsWith('blob:')) blobUrls.add(value);
+      if (value.startsWith('blob:') || DATA_IMAGE_RE.test(value)) {
+        blobUrls.add(value);
+      }
       return;
     }
     if (Array.isArray(value)) {
