@@ -23,7 +23,7 @@ import {
 
 export interface RestResult {
   data: unknown;
-  error: { code?: string; message?: string } | null;
+  error: { code?: string; message?: string; status?: number } | null;
 }
 
 interface StoredSession {
@@ -125,12 +125,18 @@ async function restHeaders(extra?: Record<string, string>): Promise<Record<strin
   };
 }
 
-const parseError = async (res: Response): Promise<{ code?: string; message?: string }> => {
+const parseError = async (
+  res: Response,
+): Promise<{ code?: string; message?: string; status?: number }> => {
   try {
     const body = (await res.json()) as { code?: string; message?: string };
-    return { code: body.code, message: body.message ?? res.statusText };
+    return {
+      code: body.code,
+      message: body.message ?? res.statusText,
+      status: res.status,
+    };
   } catch {
-    return { code: String(res.status), message: res.statusText };
+    return { code: String(res.status), message: res.statusText, status: res.status };
   }
 };
 

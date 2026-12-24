@@ -970,6 +970,10 @@ export interface TenantStoreAccount {
    *  WHERE updated_at = this value; a mismatch is a 409 conflict,
    *  never a silent whole-config overwrite. */
   updatedAt?: string;
+  /** tenant_stores.store_epoch (dual-commerce SQL): bumped when a
+   *  slug changes owner, so carts/orders of the previous owner are
+   *  never inherited. Undefined pre-SQL. */
+  storeEpoch?: number;
 }
 
 export interface GoogleUserProfile {

@@ -54,6 +54,7 @@ export interface TenantStoreRow {
   shipping_rates_json?: Record<string, unknown> | null;
   /** MT-2 CAS token (master-cloud-sync / final-closure-pass-a). */
   updated_at?: string | null;
+  store_epoch?: number | null;
 }
 
 export interface TenantOrderRow {
@@ -77,6 +78,7 @@ export interface TenantOrderRow {
   // placement and stamps stock_state='deducted'; cancel restores once.
   stock_applied?: boolean | null;
   stock_state?: string | null;
+  store_epoch?: number | null;
   shipping_fee?: number | null;
   promo_code?: string | null;
   discount_amount?: number | null;
@@ -155,6 +157,10 @@ export function tenantStoreRowToAccount(row: TenantStoreRow): TenantStoreAccount
     customDomain: row.custom_domain ?? undefined,
     vercelStatus: row.vercel_status ?? undefined,
     updatedAt: row.updated_at ?? undefined,
+    storeEpoch:
+      typeof row.store_epoch === 'number' && row.store_epoch >= 1
+        ? row.store_epoch
+        : undefined,
   };
 }
 

@@ -258,7 +258,8 @@ export const App: React.FC = () => {
   // Module 5B #/store smart fallback: DB first, then the template
   // catalog, then not-found. Resolved by the effect below whenever the
   // tenant_live_store view (re)opens for a subdomain.
-  const [storeRouteStatus, setStoreRouteStatus] = useState<'checking' | 'live' | 'demo' | 'not-found'>('checking');
+  const [storeRouteStatus, setStoreRouteStatus] = useState<'checking' | 'live' | 'demo' | 'not-found' | 'error'>('checking');
+  const [storeRouteRetry, setStoreRouteRetry] = useState(0);
   const [storeRouteTemplate, setStoreRouteTemplate] = useState<StudioTemplateMeta | null>(null);
   // Item 8 + 10 — favorites filter on the templates page, driven by the
   // '#/templates/favorites' hash so the bottom nav's احببته tab, the
@@ -566,13 +567,15 @@ export const App: React.FC = () => {
         else resolveFallback();
       })
       .catch(() => {
+        // RPC/REST failure (500/network): NEVER mask a real store
+        // as a template demo or not-found. Honest error + retry.
         if (cancelled) return;
-        resolveFallback();
+        setStoreRouteStatus('error');
       });
     return () => {
       cancelled = true;
     };
-  }, [viewMode, activeTenantSubdomain]);
+  }, [viewMode, activeTenantSubdomain, storeRouteRetry]);
 
   // Task A: #/demo/:slug resolution (catalog chunk on demand).
   useEffect(() => {
@@ -852,7 +855,10 @@ export const App: React.FC = () => {
   // Task A: shared lazy modal nodes (mounted on first open, then kept
   // mounted). Branches below render these instead of importing the
   // modal code into the shell.
-  const orderModalNode = orderModalMounted ? (
+  // Shell paints in the SAME render as the open tap (no effect
+  // round-trip), so the buy modal shell is on screen immediately
+  // while its chunk streams in.
+  const orderModalNode = orderModalMounted || orderModalOpen ? (
     <Suspense fallback={orderModalOpen ? <ModalShell label={lang === 'ar' ? 'جاري فتح نموذج الطلب' : 'Opening order form'} /> : null}>
       <OrderModal
         isOpen={orderModalOpen}
@@ -1165,6 +1171,25 @@ export const App: React.FC = () => {
           <div className="text-center space-y-3">
             <div className="w-8 h-8 border-4 border-[var(--acc,#D9722B)] dark:border-[#D9722B]/60 border-t-transparent rounded-full animate-spin mx-auto"></div>
             <p className="font-bold">جاري تحميل المتجر المستقل...</p>
+          </div>
+        </div>
+      );
+    }
+    if (storeRouteStatus === 'error') {
+      return (
+        <div dir="rtl" className="min-h-screen flex items-center justify-center bg-slate-950 text-white font-sans p-6">
+          <div className="text-center space-y-4 max-w-md">
+            <p className="text-2xl font-black">المتجر ما اتحمّلش دلوقتي</p>
+            <p className="font-bold text-slate-300">
+              حصلت مشكلة مؤقتة في الاتصال — ده مش معناه إن المتجر مش موجود. اتأكد من النت وحاول تاني.
+            </p>
+            <button
+              type="button"
+              onClick={() => setStoreRouteRetry((n) => n + 1)}
+              className="min-h-11 rounded-full bg-[#C2410C] px-6 py-2.5 font-black text-white hover:bg-[#9A3412]"
+            >
+              حاول تاني
+            </button>
           </div>
         </div>
       );

@@ -33,6 +33,7 @@ const CURRENT_CACHES = [STATIC_CACHE, SHELL_CACHE];
 // not listed here (their names change every build).
 const PRECACHE_URLS = [
   '/',
+  '/offline.html',
   '/site.webmanifest',
   '/icon-192.png?v=3',
   '/icon-512.png?v=3',
@@ -125,7 +126,10 @@ async function networkFirst(request, cacheName) {
     }
     return response;
   } catch (err) {
-    const cached = (await cache.match(request)) || (await cache.match('/'));
+    const cached =
+      (await cache.match(request)) ||
+      (await cache.match('/')) ||
+      (await caches.match('/offline.html'));
     if (cached) return cached;
     throw err;
   }

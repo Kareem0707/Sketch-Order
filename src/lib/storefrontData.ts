@@ -96,7 +96,13 @@ export async function loadTenantStoreLite(
       return after;
     }
     const { data, error } = await fetchPublicStoreBySlug(subdomain);
-    if (error || !data) return null;
+    // Honest failure: a 5xx/network error is NOT a missing store.
+    // Throw so callers show error+retry, never demo/not-found.
+    // A clean miss (data null, no error) still returns null.
+    if (error && error.code !== 'unconfigured') {
+      throw new Error(error.message ?? 'public store load failed');
+    }
+    if (!data) return null;
     // Public branch: server verdicts, no index chunk (falls back
     // to the full index inside if the lookup fails).
     return hydratePublicStoreCatalog(
@@ -105,12 +111,16 @@ export async function loadTenantStoreLite(
   } catch (err) {
     if (opts?.cloudOnly) {
       console.error('Supabase store load failed (cloud-only, no local fallback):', err);
-      return null;
+      throw err;
     }
+    // A local copy of THIS slug may serve offline; without one the
+    // failure stays a failure (error+retry upstream), never a
+    // silent not-found/demo mask.
+    const local = readLocalStores()[subdomain] ?? null;
+    if (!local) throw err;
     console.error('Supabase store load failed, falling back to localStorage:', err);
     await ensureSanitizeIndex();
-    const local = readLocalStores()[subdomain] ?? null;
-    return local ? hydrateStore(local) : null;
+    return hydrateStore(local);
   }
 }
 

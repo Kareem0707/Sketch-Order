@@ -113,12 +113,40 @@ import {
 import {
   applyOrderToProducts, freezeOrderCogs, inventoryHealth, customersFromOrders,
   peakHours, whatsappTemplateAr, whatsappLinkFor, invoiceHtml, ordersToCsv,
-  variantKey, customersToCsv, type InventoryLogEntry, type WhatsAppTemplateKind,
+  variantKey, customersToCsv, canTransitionOrderStatus,
+  allowedNextOrderStatuses,
+  type InventoryLogEntry, type WhatsAppTemplateKind,
 } from '../lib/merchantOs';
 import {
   loadInventoryLogs, appendInventoryLogs, loadExpenses, saveExpenses,
-  type StoreExpense,
+  loadServerInventoryLogs, mergeInventoryLogs, loadOwnerEmailTraces,
+  type StoreExpense, type OwnerEmailTrace,
 } from '../lib/merchantOsSync';
+import { canonicalizeEmail } from '../../config/referral';
+import { cairoParts } from '../lib/cairoTime';
+
+/** STEP5-6: portal identity comparisons are CANONICAL on both
+ *  sides (config/referral canonicalizeEmail — Gmail dots/+tag and
+ *  googlemail collapse, other domains trim+lower only). A store
+ *  bought as k.a.r+shop@gmail.com must open for kar@gmail.com;
+ *  the raw trim+lower compare rejected that alias owner. The SQL
+ *  side (wave0_owns_store / owner view, /tmp/step56.sql) applies
+ *  the same rule so RLS agrees with this gate. */
+const emailsMatch = (a: string | null | undefined, b: string | null | undefined): boolean => {
+  const ca = canonicalizeEmail(a ?? '');
+  const cb = canonicalizeEmail(b ?? '');
+  return ca !== '' && ca === cb;
+};
+/** Live orders auto-refresh cadence: never faster than 30s. */
+const ORDERS_REFRESH_MS = 30_000;
+/** Africa/Cairo wall time HH:mm:ss (Western numerals) for the
+ *  «آخر تحديث» stamp — the merchant's business timezone, not the
+ *  device zone. */
+const cairoClock = (d: Date): string => {
+  const p = cairoParts(d);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(p.hour)}:${pad(p.minute)}:${pad(p.second)}`;
+};
 import { PlanPreviewSwitcher, LockedFeature, QuotaMeter, PlanUpgradeButton, UnifiedProUpgradeCard, useUpgradeDiffEgp } from './merchant/MerchantPlanUi';
 import { PlanUpgradeModal } from './merchant/PlanUpgradeModal';
 import { useMyStores } from '../hooks/useMyStores';
@@ -241,6 +269,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // store the owner has since swapped away from must never overwrite
  // the store now showing.
  const activeSubdomainRef = useRef<string | null>(null);
+ const currentStoreRef = useRef<TenantStoreAccount | null>(null);
 
  // STRICT MERCHANT AUTH (2026-12-02): the portal signs in with Google
  // THROUGH Supabase Auth — the Supabase session is the authoritative
@@ -268,6 +297,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // reconcile, same-store re-open guard in openStore).
  const gateRef = useRef(gate);
  gateRef.current = gate;
+ currentStoreRef.current = currentStore;
  const myStoresRef = useRef<TenantStoreAccount[]>([]);
  myStoresRef.current = myStores;
  // An authenticated orders read that fails must NOT look like "no
@@ -301,8 +331,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // plan-preview switcher to a real economy owner). Every preview /
  // lock / upgrade surface below keys off this derived value, never
  // the raw state.
- const ownerEmailOfCurrent = (currentStore?.ownerEmail || '').trim().toLowerCase();
- const isOwnerEntry = !!gateEmail && !!ownerEmailOfCurrent && gateEmail === ownerEmailOfCurrent;
+ const isOwnerEntry = emailsMatch(gateEmail, currentStore?.ownerEmail);
  const effectiveIsAdminEntry =
    isAdminEntry && !isOwnerEntry && cookieIsAdmin;
 
@@ -341,14 +370,14 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    // the new identity is stored/hydrated. When the stored profile
    // already IS this email (GIS sign-in switched first), only the
    // portal's own state resets — no double wipe of the new account.
-   const prevStoredEmail = getStoredGoogleProfile()?.email?.trim().toLowerCase() ?? '';
+   const prevStoredEmail = getStoredGoogleProfile()?.email ?? '';
    const prevSessionEmail = sessionEmailRef.current;
    sessionEmailRef.current = profile.email;
-   if (prevStoredEmail && prevStoredEmail !== profile.email) {
+   if (prevStoredEmail && !emailsMatch(prevStoredEmail, profile.email)) {
      wipeForAccountSwitch(profile.email);
      resetPortalRef.current({ reloadStores: true });
    } else if (
-     (prevSessionEmail && prevSessionEmail !== profile.email) ||
+     (prevSessionEmail && !emailsMatch(prevSessionEmail, profile.email)) ||
      Object.keys(allStoresRef.current).length === 0
    ) {
      resetPortalRef.current({ reloadStores: true });
@@ -488,7 +517,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
        // A different account picked in One Tap is a real identity
        // switch: syncSessionProfile wipes the old account's state.
        void exchange(credential).then((done) => {
-         if (!done && profile.email.trim().toLowerCase() === profileEmail) fail();
+         if (!done && emailsMatch(profile.email, profileEmail)) fail();
        });
      });
      if (!ok) {
@@ -594,6 +623,21 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // race two stock movements; controls disable while locked.
  const [updatingOrderIds, setUpdatingOrderIds] = useState<ReadonlySet<string>>(new Set());
  const updatingOrderIdsRef = useRef<Set<string>>(new Set());
+ // STEP5-6 live orders: 30s visible-only auto-refresh + manual
+ // button, «آخر تحديث» stamped in Africa/Cairo. In-flight guard
+ // (never stack reads), last-success stamp, and the seen-id set
+ // that rings the cash sound only for genuinely NEW orders.
+ const [ordersRefreshing, setOrdersRefreshing] = useState(false);
+ const [ordersRefreshedAt, setOrdersRefreshedAt] = useState<Date | null>(null);
+ const ordersLoadInFlightRef = useRef(false);
+ const seenOrderIdsRef = useRef<{ slug: string; ids: Set<string> } | null>(null);
+ const ordersCountRef = useRef(0);
+ ordersCountRef.current = orders.length;
+ const ordersRefreshedAtRef = useRef<Date | null>(null);
+ ordersRefreshedAtRef.current = ordersRefreshedAt;
+ // Owner-email notification trace per order display id (server
+ // log; empty until /tmp/step56.sql is applied — no chip then).
+ const [ownerEmailTraces, setOwnerEmailTraces] = useState<OwnerEmailTrace[]>([]);
 
  // FIX1: wipe every user-scoped portal state (sign-out / account
  // switch). reloadStores re-runs the cloud store load for the new
@@ -610,6 +654,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  setIsAdminEntry(false);
  setOrders([]);
  setOrdersError(null);
+ setOrdersRefreshedAt(null);
+ seenOrderIdsRef.current = null;
+ setOwnerEmailTraces([]);
  setInventoryLogs([]);
  setExpenses([]);
  setSettingsDraft({});
@@ -777,20 +824,42 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  };
 
  // Load customer orders for a tenant: Supabase when configured (real orders
- // only, no demo seed), localStorage otherwise.
+ // only, no demo seed), localStorage otherwise. STEP5-6: one path
+ // for first load, the 30s visible poll, the manual refresh button
+ // and the same-tab new-order event. A refresh failure KEEPS the
+ // list already on screen (only a first load may show the empty
+ // error state); success stamps ordersRefreshedAt (Cairo display)
+ // and rings once when a genuinely new order id appears.
  const loadOrders = async (subdomain: string) => {
+ if (ordersLoadInFlightRef.current) return;
+ ordersLoadInFlightRef.current = true;
+ setOrdersRefreshing(true);
+ const applyLoaded = (loaded: TenantCustomerOrder[]) => {
+   if (activeSubdomainRef.current !== subdomain) return;
+   const seen = seenOrderIdsRef.current;
+   if (seen && seen.slug === subdomain) {
+     if (loaded.some((o) => o.id && !seen.ids.has(o.id))) playCashSound();
+   }
+   seenOrderIdsRef.current = {
+     slug: subdomain,
+     ids: new Set(loaded.map((o) => o.id).filter(Boolean)),
+   };
+   setOrders(loaded);
+   setOrdersError(null);
+   setOrdersRefreshedAt(new Date());
+ };
+ try {
  if (isSupabaseConfigured) {
  try {
  const loaded = await loadTenantOrdersFromDb(subdomain);
- if (activeSubdomainRef.current !== subdomain) return;
- setOrders(loaded);
- setOrdersError(null);
+ applyLoaded(loaded);
  } catch {
  if (activeSubdomainRef.current !== subdomain) return;
  // An authenticated read that fails (expired session / RLS deny)
  // must NOT look like "no orders" — surface it and ask to sign
- // in again instead of silently showing an empty list.
- setOrders([]);
+ // in again instead of silently showing an empty list. On a
+ // REFRESH the orders already shown stay (stale beats wiped).
+ if (ordersCountRef.current === 0) setOrders([]);
  setOrdersError(t('portal.004'));
  }
  return;
@@ -798,16 +867,40 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  try {
  const key = `sketch_tenant_orders_${subdomain}`;
  const savedOrders = localStorage.getItem(key);
- if (savedOrders) {
- setOrders(safeJsonParse(savedOrders, [], Array.isArray));
- } else {
- // No saved orders: the list stays EMPTY. The portal never invents
- // demo orders, so Analytics (Pro/Custom) only ever shows real sales.
- setOrders([]);
- }
+ applyLoaded(savedOrders ? safeJsonParse(savedOrders, [], Array.isArray) : []);
  } catch {
- setOrders([]);
+ if (ordersCountRef.current === 0) setOrders([]);
  }
+ } finally {
+ ordersLoadInFlightRef.current = false;
+ setOrdersRefreshing(false);
+ }
+ };
+
+ // Server inventory log + owner-email trace (best-effort reads;
+ // missing tables -> local mirror / no chip, never an error).
+ const refreshServerLogsAndTraces = async (subdomain: string) => {
+ const [serverLogs, traces] = await Promise.all([
+   loadServerInventoryLogs(subdomain, (productId) =>
+     currentStoreRef.current?.storeConfig.products.find((pr) => pr.id === productId)?.name,
+   ),
+   loadOwnerEmailTraces(subdomain),
+ ]);
+ if (activeSubdomainRef.current !== subdomain) return;
+ if (serverLogs.length > 0) {
+   setInventoryLogs((prev) => mergeInventoryLogs(prev, serverLogs));
+ }
+ setOwnerEmailTraces(traces);
+ };
+ const refreshServerLogsAndTracesRef = useRef(refreshServerLogsAndTraces);
+ refreshServerLogsAndTracesRef.current = refreshServerLogsAndTraces;
+
+ // Manual refresh: orders + server log/trace together.
+ const handleManualOrdersRefresh = () => {
+ if (!activeSubdomain || ordersRefreshing) return;
+ playClick();
+ void loadOrders(activeSubdomain);
+ void refreshServerLogsAndTraces(activeSubdomain);
  };
 
  // ---- Owner-only access gate -------------------------------------------
@@ -827,11 +920,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    activeSubdomainRef.current === store.subdomain
  ) {
    setIsAdminEntry(
-     asAdmin &&
-       !(
-         gateEmail &&
-         (store.ownerEmail || '').trim().toLowerCase() === gateEmail
-       ),
+     asAdmin && !emailsMatch(gateEmail, store.ownerEmail),
    );
    syncPortalUrl(store.subdomain, activeTabRef.current);
    return;
@@ -844,17 +933,17 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  setOrdersError(null);
  // Owner entry is never admin entry (see effectiveIsAdminEntry).
  setIsAdminEntry(
-   asAdmin &&
-     !(
-       gateEmail &&
-       (store.ownerEmail || '').trim().toLowerCase() === gateEmail
-     ),
+   asAdmin && !emailsMatch(gateEmail, store.ownerEmail),
  );
  try {
  safeLocalSet('sketch_logged_merchant', store.subdomain);
  } catch {}
  setGate('open');
+ setOrdersRefreshedAt(null);
+ seenOrderIdsRef.current = null;
+ setOwnerEmailTraces([]);
  setInventoryLogs(loadInventoryLogs(store.subdomain));
+ void refreshServerLogsAndTracesRef.current(store.subdomain);
  setExpenses(loadExpenses(store.subdomain));
  setSettingsDraft(store.storeConfig.merchantSettings ?? {});
  setPaymentsDraft(resolvePaymentSettings(store.storeConfig));
@@ -921,8 +1010,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
    googleEmail &&
    !cookieIsAdminRef.current
  ) {
-   const candidateOwner = (candidate.ownerEmail || '').trim().toLowerCase();
-   if (candidateOwner && candidateOwner !== googleEmail) {
+   if (candidate.ownerEmail && !emailsMatch(candidate.ownerEmail, googleEmail)) {
      try {
        localStorage.removeItem('sketch_logged_merchant');
      } catch {}
@@ -931,10 +1019,10 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  }
 
  if (candidate) {
- const ownerEmail = (candidate.ownerEmail || '').trim().toLowerCase();
+ const ownerEmail = (candidate.ownerEmail || '').trim();
  const isAdmin = cookieIsAdminRef.current;
  if (ownerEmail) {
- if (googleEmail && googleEmail === ownerEmail) {
+ if (emailsMatch(googleEmail, ownerEmail)) {
  openStore(candidate);
  return;
  }
@@ -1029,9 +1117,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  // hashchange canonicalizer/router on every store switch. openStore
  // replaceState-syncs /portal/<slug>?tab=<current> on success only,
  // so a denied switch never rewrites the URL either.
- const ownerEmail = (store.ownerEmail || '').trim().toLowerCase();
- const googleEmail = gateEmail;
- if (ownerEmail && googleEmail && ownerEmail === googleEmail) {
+ if (emailsMatch(gateEmail, store.ownerEmail)) {
  openStore(store);
  return;
  }
@@ -1068,10 +1154,9 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
      Object.values(allStoresRef.current).find(
        (st) => st.subdomain.toLowerCase() === wanted,
      );
-   const ownerEmail = (store?.ownerEmail || '').trim().toLowerCase();
-   if (store && ((gateEmail && ownerEmail === gateEmail) || cookieIsAdminRef.current)) {
+   if (store && (emailsMatch(gateEmail, store.ownerEmail) || cookieIsAdminRef.current)) {
      chosenSlugRef.current = store.subdomain;
-     openStore(store, cookieIsAdminRef.current && ownerEmail !== gateEmail);
+     openStore(store, cookieIsAdminRef.current && !emailsMatch(gateEmail, store.ownerEmail));
      syncPortalUrl(store.subdomain, tab);
      return;
    }
@@ -1165,6 +1250,34 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  window.removeEventListener('sketch_new_tenant_order', handleNewOrderEvent);
  };
  }, [activeSubdomain]);
+
+ // STEP5-6 live orders poll: every 30s (>=30s by construction),
+ // ONLY while the tab is visible and the portal gate is open, and
+ // never while a status change is in flight (the server answer
+ // repaints authoritatively; a poll mid-flight could flash the
+ // pre-change status back). Returning to the tab refreshes at
+ // once if the last success is already >=30s old.
+ useEffect(() => {
+ if (gate !== 'open' || !activeSubdomain) return;
+ const slug = activeSubdomain;
+ const tick = () => {
+   if (document.visibilityState !== 'visible') return;
+   if (updatingOrderIdsRef.current.size > 0) return;
+   void loadOrders(slug);
+ };
+ const timer = window.setInterval(tick, ORDERS_REFRESH_MS);
+ const onVisible = () => {
+   if (document.visibilityState !== 'visible') return;
+   const last = ordersRefreshedAtRef.current;
+   if (!last || Date.now() - last.getTime() >= ORDERS_REFRESH_MS) tick();
+ };
+ document.addEventListener('visibilitychange', onVisible);
+ return () => {
+   window.clearInterval(timer);
+   document.removeEventListener('visibilitychange', onVisible);
+ };
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ }, [gate, activeSubdomain]);
 
  const handleLogout = () => {
  playClick();
@@ -1741,6 +1854,16 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  if (updatingOrderIdsRef.current.has(orderId)) return;
  const target = orders.find((o) => o.id === orderId);
  if (!target || target.status === newStatus) return;
+ // Integrator matrix (merchantOs ORDER_STATUS_TRANSITIONS, API +
+ // DB trigger mirror it): pending->confirmed/shipped/cancelled,
+ // confirmed->shipped/delivered/cancelled, shipped->delivered/
+ // cancelled, delivered/cancelled terminal.
+ if (!canTransitionOrderStatus(target.status, newStatus)) {
+   alert(lang === 'ar'
+     ? 'تغيير الحالة ده مش مسموح من الحالة الحالية — المستلم والملغي حالات نهائية.'
+     : 'That status change is not allowed from the current status — delivered and cancelled are terminal.');
+   return;
+ }
  updatingOrderIdsRef.current.add(orderId);
  setUpdatingOrderIds(new Set(updatingOrderIdsRef.current));
  const statusSlug = activeSubdomain;
@@ -2537,8 +2660,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <p className="text-xs font-bold opacity-70 leading-relaxed">{t('portal.076')}</p>
  ) : (() => {
  const isAdmin = cookieIsAdmin;
- const own = myStores.filter((st) => (st.ownerEmail || '').trim().toLowerCase() === gateEmail);
- const clients = isAdmin ? myStores.filter((st) => (st.ownerEmail || '').trim().toLowerCase() !== gateEmail) : [];
+ const own = myStores.filter((st) => emailsMatch(st.ownerEmail, gateEmail));
+ const clients = isAdmin ? myStores.filter((st) => !emailsMatch(st.ownerEmail, gateEmail)) : [];
  const visible = isAdmin ? null : own;
  const row = (st: TenantStoreAccount, adminBadge: boolean) => (
  <button
@@ -3427,12 +3550,25 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="space-y-4 animate-fadeIn">
  {ordersErrorBanner}
  <div className="flex flex-wrap items-center justify-between gap-2">
+ <div className="space-y-1">
  <p className="text-xs font-bold opacity-70">المخزون بيخصم عند إنشاء الطلب، والإلغاء بيرجّعه تلقائياً.</p>
+ <p className="text-[11px] font-bold opacity-60" data-orders-refreshed-at>
+ {ordersRefreshedAt
+   ? `آخر تحديث ${cairoClock(ordersRefreshedAt)} بتوقيت القاهرة — بيحدّث تلقائياً كل 30 ثانية وانت فاتح الصفحة`
+   : 'بيحدّث تلقائياً كل 30 ثانية وانت فاتح الصفحة'}
+ </p>
+ </div>
+ <div className="flex flex-wrap items-center gap-2">
+ <button type="button" onClick={handleManualOrdersRefresh} disabled={ordersRefreshing} data-refresh-orders className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-2 border-inherit/30 font-black text-xs disabled:opacity-50">
+ <RefreshCw className={`w-3.5 h-3.5 ${ordersRefreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
+ تحديث الطلبات
+ </button>
  {caps.exportData ? (
  <button type="button" onClick={handleExportOrders} data-export-orders className="px-3.5 py-2 rounded-xl border-2 border-inherit/30 font-black text-xs">تنزيل قائمة الطلبات</button>
  ) : (
  <PlanUpgradeButton onUpgrade={upgradeAction} />
  )}
+ </div>
  </div>
  {orders.length === 0 ? (
  <div className="p-12 text-center rounded-3xl border-2 border-dashed border-inherit/30 space-y-3">
@@ -3480,7 +3616,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  aria-label={t('portal.107')}
  wrapperClassName="w-auto shrink-0"
  className="p-2 rounded-xl text-xs font-black border-2 outline-none"
- options={(Object.keys(STATUS_LABELS) as TenantCustomerOrder['status'][]).map((st) => ({ value: st, label: STATUS_LABELS[st] }))}
+ options={[order.status, ...allowedNextOrderStatuses(order.status)].map((st) => ({ value: st, label: STATUS_LABELS[st] }))}
  />
  </div>
  </div>
@@ -3550,6 +3686,17 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {order.paymentReference && (
  <span className="block text-[11px] font-bold opacity-60" dir="ltr">{order.paymentReference}</span>
  )}
+ {(() => {
+   const trace = ownerEmailTraces.find((tr) => tr.orderDisplayId === order.id);
+   if (!trace || trace.status === 'sent') return null;
+   return (
+     <span className="block text-[11px] font-black text-amber-700 dark:text-amber-400" data-owner-email-trace={trace.status}>
+       {trace.status === 'failed'
+         ? `إيميل تنبيه الطلب ما وصلش (محاولات: ${trace.attempts})${trace.nextRetryAt ? ` — إعادة مجدولة ${cairoClock(new Date(trace.nextRetryAt))} بتوقيت القاهرة` : ''}`
+         : `إيميل تنبيه الطلب في الانتظار (محاولات: ${trace.attempts})`}
+     </span>
+   );
+ })()}
  {order.notes && (
  <p className="text-[11px] text-zinc-400 italic">"{order.notes}"</p>
  )}
@@ -3614,9 +3761,12 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <a href={whatsappLinkFor(drawerOrder.customerPhone, whatsappTemplateAr(waTemplate, drawerOrder, currentStore.brandName))} target="_blank" rel="noreferrer" data-wa-send className="flex items-center justify-center gap-2 w-full py-3 rounded-2xl bg-[#16A34A] text-white font-black text-xs"><MessageCircle className="w-4 h-4" /> إرسال عبر واتساب</a>
  <button type="button" data-print-invoice onClick={() => handlePrintInvoice(drawerOrder)} className="w-full py-3 rounded-2xl border-2 border-inherit/30 font-black text-xs">طباعة الفاتورة</button>
  <div className="flex flex-wrap gap-1.5 pt-1">
- {(Object.keys(STATUS_LABELS) as TenantCustomerOrder['status'][]).map((st) => (
+ {[drawerOrder.status, ...allowedNextOrderStatuses(drawerOrder.status)].map((st) => (
  <button key={st} type="button" data-order-status={st} disabled={drawerOrder.status === st || updatingOrderIds.has(drawerOrder.id)} onClick={() => void handleUpdateOrderStatus(drawerOrder.id, st)} className={`px-3 py-1.5 rounded-full text-[11px] font-black border ${drawerOrder.status === st ? 'bg-[#C2410C] text-white border-[#D9722B]' : 'border-inherit/30 opacity-80 hover:opacity-100'}`}>{STATUS_LABELS[st]}</button>
  ))}
+ {drawerOrder.status === 'delivered' && (
+ <span className="text-[11px] font-bold opacity-60">طلب مستلم — الحالة نهائية.</span>
+ )}
  </div>
  </div>
  </aside>
@@ -3838,7 +3988,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="space-y-4 animate-fadeIn" data-customers>
  {customers.length > 0 && (
    <div className="flex flex-wrap items-center justify-between gap-2">
-     <p className="text-xs font-bold opacity-70">عملاؤك من طلبات متجرك الحقيقية (من غير الملغية).</p>
+     <p className="text-xs font-bold opacity-70">عملاؤك من طلبات متجرك الحقيقية (من غير الملغية) — الإجمالي للمستلم فعلياً بس.</p>
      {caps.exportData ? (
        <button type="button" data-export-customers onClick={() => {
          const blob = new Blob([customersToCsv(customers)], { type: 'text/csv;charset=utf-8' });
@@ -3866,10 +4016,12 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div key={c.phone} className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold border-b border-inherit/10 pb-2 last:border-0">
  <div>
  <span className="font-black">{c.name}</span>
- <span className="opacity-60"> — {c.governorate} — {c.ordersCount} طلب</span>
+ <span className="opacity-60"> — {c.governorate} — {c.ordersCount} طلب ({c.deliveredOrdersCount} مستلم)</span>
+ <span className="opacity-60 tabular-nums" dir="ltr"> {c.phone}</span>
  </div>
  <div className="flex items-center gap-3">
  <span className="font-black text-[#C2410C] dark:text-[#E88B4D]">{formatNum(c.totalSpent)} {t('pricing.008')}</span>
+ {c.pendingAmount > 0 && <span className="opacity-60">+ {formatNum(c.pendingAmount)} لسه في الطريق</span>}
  <a href={whatsappLinkFor(c.phone, `أهلاً ${c.name} 👋 من ${currentStore.brandName}، عندنا جديد ممكن يعجبك!`)} target="_blank" rel="noreferrer" className="text-[#15803D] dark:text-[#4ADE80] font-black inline-flex items-center gap-1"><MessageCircle className="w-3.5 h-3.5" /> واتساب</a>
  </div>
  </div>
@@ -4089,7 +4241,20 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <button type="button" data-save-merchant-settings onClick={handleSaveMerchantSettings} className="w-full py-3 rounded-2xl bg-[#C2410C] hover:bg-[#9A3412] text-white font-black text-xs shadow-sm transition-transform active:scale-95">حفظ إعدادات الشحن والدفع</button>
  </div>
 
- {/* Newsletter promo card removed 2026-12-16 (Kareem): stored newsletterPromo config/data preserved, UI no longer rendered. */}
+ {/* AHLAN10 welcome code: opt-in only, OFF by default. The server
+     honours it solely when this toggle stored enabled:true, and the
+     storefront only shows the promo field while it is on — a
+     merchant who never opted in never discounts, and one who did
+     can always turn it off here. */}
+ <div className={`p-5 rounded-2xl border-2 space-y-2 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`} data-ahlan10-toggle>
+ <div className="flex items-center justify-between gap-3">
+ <div>
+ <h3 className="font-heading font-black text-base">كود الترحيب <span dir="ltr">{(settingsDraft.newsletterPromo ?? currentStore.storeConfig.newsletterPromo)?.code || 'AHLAN10'}</span></h3>
+ <p className="text-[11px] font-bold opacity-70">خصم {(settingsDraft.newsletterPromo ?? currentStore.storeConfig.newsletterPromo)?.percent || 10}% لأي عميل يكتب الكود — مش شغال إلا لو فعّلته بنفسك.</p>
+ </div>
+ <button type="button" aria-pressed={(settingsDraft.newsletterPromo ?? currentStore.storeConfig.newsletterPromo)?.enabled === true} onClick={() => { const current = settingsDraft.newsletterPromo ?? currentStore.storeConfig.newsletterPromo; const next = { ...settingsDraft, newsletterPromo: { enabled: current?.enabled !== true, code: current?.code || 'AHLAN10', percent: current?.percent || 10 } }; setSettingsDraft(next); saveStoreConfig({ merchantSettings: next }); }} className={`px-3 py-1.5 rounded-full text-[11px] font-black border shrink-0 ${(settingsDraft.newsletterPromo ?? currentStore.storeConfig.newsletterPromo)?.enabled === true ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/40' : 'opacity-60 border-inherit/30'}`}>{(settingsDraft.newsletterPromo ?? currentStore.storeConfig.newsletterPromo)?.enabled === true ? 'شغال' : 'موقوف'}</button>
+ </div>
+ </div>
 
  {caps.promoCodes ? (
  <div className={`p-5 rounded-2xl border-2 space-y-3 ${isDarkMode ? 'bg-[#1C1C1C] border-[#333333]' : 'bg-white border-[#0F0F0F]'}`} data-promo-codes>

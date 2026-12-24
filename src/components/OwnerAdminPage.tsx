@@ -868,6 +868,12 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  const [ordersSourceError, setOrdersSourceError] = useState<string | undefined>(undefined);
  const [ordersLastRefreshAt, setOrdersLastRefreshAt] = useState<string | null>(null);
  const [ordersRefreshing, setOrdersRefreshing] = useState(false);
+ // Server pagination for the orders inbox (GET /api/admin/orders):
+ // nextOffset from the API response drives «تحميل طلبات أقدم»;
+ // null = no more pages (or not probed yet).
+ const [ordersNextOffset, setOrdersNextOffset] = useState<number | null>(null);
+ const [ordersHasMore, setOrdersHasMore] = useState<boolean | null>(null);
+ const [ordersLoadingMore, setOrdersLoadingMore] = useState(false);
  const [schemaHealth, setSchemaHealth] = useState<AdminSchemaHealth | null>(null);
  const [lastSyncAt, setLastSyncAt] = useState<string | null>(() => getLastSyncAt());
  const [searchOpen, setSearchOpen] = useState(false);
@@ -977,6 +983,58 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
      adminNotes: notes[o.orderCode] ?? o.adminNotes,
      emailNotified: o.emailNotified || notified[o.orderCode] === true,
    }));
+ };
+
+ const loadMoreAdminOrders = async () => {
+   if (ordersLoadingMore) return;
+   const offset = ordersNextOffset ?? 200;
+   setOrdersLoadingMore(true);
+   try {
+     const res = await adminApiFetch(
+       `/api/admin/orders?limit=200&offset=${offset}`,
+       { method: 'GET' },
+     );
+     const data = (await res.json().catch(() => null)) as {
+       ok?: boolean;
+       orders?: Array<Record<string, unknown>>;
+       pagination?: { hasMore?: boolean; nextOffset?: number | null };
+     } | null;
+     if (!res.ok || data?.ok !== true || !Array.isArray(data.orders)) return;
+     const page = data.orders.map((row) =>
+       mapLocalOrder({
+         id: String(row.orderCode ?? ''),
+         createdAt: String(row.createdAt ?? ''),
+         clientName: String(row.customerName ?? ''),
+         customerEmail: typeof row.customerEmail === 'string' ? row.customerEmail : undefined,
+         whatsappNumber: String(row.customerPhone ?? ''),
+         brandName: String(row.storeName ?? ''),
+         subdomain: String(row.storeSlug ?? ''),
+         selectedPlan: String(row.plan ?? 'standard'),
+         planName: typeof row.planName === 'string' ? row.planName : '',
+         amount: typeof row.amountEgp === 'number' ? row.amountEgp : '',
+         templateId: String(row.templateId ?? ''),
+         templateName: typeof row.templateName === 'string' ? row.templateName : '',
+         paymentMethod: String(row.paymentMethod ?? ''),
+         transactionRef: typeof row.transactionRef === 'string' ? row.transactionRef : undefined,
+         receiptPath: typeof row.receiptPath === 'string' ? row.receiptPath : undefined,
+         notes: typeof row.notes === 'string' ? row.notes : undefined,
+         status: String(row.status ?? 'pending'),
+         approvedAt: typeof row.approvedAt === 'string' ? row.approvedAt : undefined,
+       }),
+     );
+     setAdminOrders((prev) => {
+       const seen = new Set(prev.map((o) => o.orderCode));
+       return [...prev, ...page.filter((o) => o.orderCode && !seen.has(o.orderCode))];
+     });
+     setOrdersHasMore(data.pagination?.hasMore === true);
+     setOrdersNextOffset(
+       data.pagination?.hasMore ? (data.pagination.nextOffset ?? null) : null,
+     );
+   } catch {
+     // Keep the current list; the button stays for a retry.
+   } finally {
+     setOrdersLoadingMore(false);
+   }
  };
 
  const refreshAdminOrders = async () => {
@@ -1625,6 +1683,9 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
          lastRefreshAt: ordersLastRefreshAt,
          refreshing: ordersRefreshing,
          onRefresh: () => void refreshAllOrders(),
+         hasMore: adminOrders.length >= 200 && ordersHasMore !== false,
+         loadingMore: ordersLoadingMore,
+         onLoadMore: () => void loadMoreAdminOrders(),
        }}
        onOpenStore={(slug) => {
          playClick();

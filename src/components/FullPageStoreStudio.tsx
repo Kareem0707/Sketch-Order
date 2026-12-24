@@ -3670,7 +3670,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       setOpenSection((storeConfig.products ?? []).length === 0 ? 'products' : 'identity');
       return;
     }
-    handleBuy();
+    onBuyAndDeploy(storeConfig);
   };
 
   // ---- Split-screen auto-focus (<1024 only) ----
@@ -6678,7 +6678,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         <StudioLivePreviewShell
           storeName={storeConfig.storeName}
           onBackToStudio={() => setLivePreview(false)}
-          onOwnStore={() => onBuyAndDeploy(storeConfig)}
+          onOwnStore={handleBuy}
           chrome={(mode) => (
             <PreviewChromeNew
               {...previewChromeProps}

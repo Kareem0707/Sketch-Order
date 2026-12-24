@@ -1435,9 +1435,40 @@ export async function loadTenantOrders(
     if (!read.complete && read.rows.length === 0) {
       throw new Error(read.error?.message ?? 'tenant_orders read failed');
     }
-    const cloud = read.rows.map((row) => tenantOrderRowToCustomerOrder(row));
+    // Epoch scoping (dual-commerce): when rows carry store_epoch,
+    // the current epoch is the max seen for this slug's newest
+    // store row — resolved from tenant_stores when readable, else
+    // the highest epoch among orders is NOT trusted (a previous
+    // owner could hold it), so only the store row decides. Rows
+    // from an older epoch (previous owner of a reused slug) are
+    // excluded; NULL-epoch legacy rows stay until backfilled.
+    let currentEpoch: number | null = null;
+    try {
+      const { data: storeRow } = await client
+        .from('owner_tenant_stores')
+        .select('store_epoch')
+        .eq('subdomain', subdomain)
+        .maybeSingle();
+      const epoch = Number(
+        (storeRow as { store_epoch?: unknown } | null)?.store_epoch,
+      );
+      if (Number.isFinite(epoch) && epoch >= 1) currentEpoch = epoch;
+    } catch {
+      currentEpoch = null;
+    }
+    const scopedRows =
+      currentEpoch === null
+        ? read.rows
+        : read.rows.filter(
+            (row) =>
+              row.store_epoch == null || Number(row.store_epoch) === currentEpoch,
+          );
+    const cloud = scopedRows.map((row) => tenantOrderRowToCustomerOrder(row));
     if (read.complete) return cloud;
-    // Partial read: merge local mirror so nothing vanishes.
+    // Partial read: merge local mirror so nothing vanishes — but
+    // never across an epoch bump (the slug-only local key could
+    // hold the previous owner's orders on this device).
+    if (currentEpoch !== null && currentEpoch > 1) return cloud;
     const cloudIds = new Set(cloud.map((o) => o.id));
     return [
       ...cloud,

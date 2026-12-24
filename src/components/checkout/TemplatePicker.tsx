@@ -12,7 +12,7 @@
 //     customize first.
 // The parent gates «متابعة» until a template is selected; this
 // component never invents a default template.
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowUpLeft, Check, Search } from 'lucide-react';
 import { TemplateMiniCover } from './TemplateMiniCover';
 import { FrostedScrollTrack } from '../common/FrostedScrollTrack';
@@ -54,6 +54,13 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
   const [pickerOpen, setPickerOpen] = useState<boolean>(!selectedId);
   const [query, setQuery] = useState('');
   const [nicheFilter, setNicheFilter] = useState<StoreNicheId | 'all'>('all');
+  // Buy-modal shell speed: render the first 12 covers only, expand
+  // in pages of 24 on scroll/button. Mounting all 150 mini covers
+  // (each a live composition) was the modal's first-paint cost.
+  const [visibleCount, setVisibleCount] = useState(12);
+  useEffect(() => {
+    setVisibleCount(12);
+  }, [query, nicheFilter]);
   // Quick preview (معاينة) — the gallery's live preview modal layered
   // OVER checkout; OrderModal stays mounted, so closing the preview
   // returns to the exact checkout progress (form + picker state).
@@ -194,8 +201,20 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
             ))}
           </FrostedScrollTrack>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[300px] overflow-y-auto overscroll-contain p-0.5">
-            {filtered.map((meta) => {
+          <div
+            className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[300px] overflow-y-auto overscroll-contain p-0.5"
+            data-template-picker-grid
+            onScroll={(e) => {
+              const el = e.currentTarget;
+              if (
+                el.scrollTop + el.clientHeight >= el.scrollHeight - 240 &&
+                visibleCount < filtered.length
+              ) {
+                setVisibleCount((c) => Math.min(c + 24, filtered.length));
+              }
+            }}
+          >
+            {filtered.slice(0, visibleCount).map((meta) => {
               const isSelected = meta.id === selectedId;
               return (
                 <div
@@ -252,6 +271,18 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
             )}
           </div>
 
+          {visibleCount < filtered.length && (
+            <button
+              type="button"
+              onClick={() => {
+                playClick();
+                setVisibleCount((c) => Math.min(c + 24, filtered.length));
+              }}
+              className="w-full min-h-11 text-xs font-black px-3 py-2 rounded-full border-2 border-[#0F0F0F]/25 dark:border-[#333333] bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white transition-colors"
+            >
+              عرض قوالب أكثر ({filtered.length - visibleCount} متبقي)
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {

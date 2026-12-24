@@ -69,6 +69,10 @@ export interface OrdersModuleProps {
     lastRefreshAt: string | null;
     refreshing: boolean;
     onRefresh: () => void;
+    /** Server pagination (GET /api/admin/orders nextOffset). */
+    hasMore?: boolean;
+    loadingMore?: boolean;
+    onLoadMore?: () => void;
   };
   onOpenStore: (slug: string) => void;
   onOpenPortal: (slug: string) => void;
@@ -289,6 +293,16 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
           <RefreshCw className={`w-3.5 h-3.5 ${cloudStatus.refreshing ? 'animate-spin' : ''}`} strokeWidth={2} />
           تحديث الآن
         </button>
+        {cloudStatus.hasMore && cloudStatus.onLoadMore ? (
+          <button
+            type="button"
+            onClick={cloudStatus.onLoadMore}
+            disabled={cloudStatus.loadingMore}
+            className="inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-current disabled:opacity-50"
+          >
+            {cloudStatus.loadingMore ? 'جاري التحميل…' : 'تحميل طلبات أقدم'}
+          </button>
+        ) : null}
       </div>
 
       {/* Filters + search */}

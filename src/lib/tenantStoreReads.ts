@@ -30,7 +30,7 @@ import { isSupabaseConfigured } from './supabaseConfig';
 export const TENANT_STORE_PUBLIC_COLUMNS =
   'tenant_id,subdomain,brand_name,owner_name,plan_tier,status,template_id,' +
   'store_config,created_at,sales_total,orders_count,custom_domain,' +
-  'vercel_status,payment_settings_json,shipping_rates_json,is_live,approved_at,updated_at';
+  'vercel_status,payment_settings_json,shipping_rates_json,is_live,approved_at,updated_at,store_epoch';
 
 /** Public columns + the owner/admin-only fields the mappers read. */
 export const TENANT_STORE_OWNER_COLUMNS =
@@ -46,7 +46,7 @@ const TENANT_STORE_OWNER_CORE_COLUMNS =
 export interface TenantStoreQueryResult {
   // PostgREST rows (array, or a single row for .single()/.maybeSingle()).
   data: unknown;
-  error: { code?: string; message?: string } | null;
+  error: { code?: string; message?: string; status?: number } | null;
 }
 
 /** tenant_stores.status vocabulary, incl. the admin archive flow. */
@@ -260,13 +260,23 @@ export async function fetchPublicStoreBySlug(
   if (!isSupabaseConfigured || !clean) {
     return { data: null, error: { code: 'unconfigured', message: 'Supabase not configured' } };
   }
-  try {
-    const { data, error } = await restRpc('get_public_store_by_slug', {
-      p_slug: clean,
-    });
-    if (!error) return { data: data ?? null, error: null };
-  } catch {
-    // RPC absent pre-Pass-A — view/base fallbacks below.
+  // RPC 5xx recovery: one retry after a short backoff, then the
+  // sanitized public view. A transient 500 must never read as
+  // "store does not exist" (demo/not-found mask upstream).
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const { data, error } = await restRpc('get_public_store_by_slug', {
+        p_slug: clean,
+      });
+      if (!error) return { data: data ?? null, error: null };
+      const status = (error as { status?: number }).status ?? 0;
+      if (status < 500) break;
+      if (attempt === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 600));
+      }
+    } catch {
+      break;
+    }
   }
   return queryPublicTenantStores((q) => q.eq('subdomain', clean).maybeSingle());
 }

@@ -507,6 +507,27 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
   const [payoutReference, setPayoutReference] = useState('');
   const [payoutSaving, setPayoutSaving] = useState(false);
   const [payoutError, setPayoutError] = useState('');
+  // Payout idempotency: ONE key per payout intent (coupon + amount
+  // + method + reference). A retry after a lost response reuses the
+  // key, so the server answers with the original payout instead of
+  // recording a second one; editing any field mints a new intent.
+  const payoutKeyRef = useRef<{ fingerprint: string; key: string } | null>(null);
+  const payoutIdempotencyKey = (
+    code: string,
+    amount: number,
+    method: PayoutMethod,
+    reference: string,
+  ): string => {
+    const fingerprint = [code, amount, method, reference].join('|');
+    if (payoutKeyRef.current?.fingerprint !== fingerprint) {
+      const rand =
+        typeof crypto !== 'undefined' && 'randomUUID' in crypto
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+      payoutKeyRef.current = { fingerprint, key: `payout-${rand}` };
+    }
+    return payoutKeyRef.current.key;
+  };
 
   const toast = useCallback(
     (message: string, ok: boolean) => onToast?.(message, ok),
@@ -697,9 +718,16 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
           amount,
           method: payoutMethod,
           reference: payoutReference.trim(),
+          idempotencyKey: payoutIdempotencyKey(
+            detail.code,
+            amount,
+            payoutMethod,
+            payoutReference.trim(),
+          ),
         }),
       });
       toast(`اتسجل صرف ${fmtEgp(amount)} لشريك كوبون ${detail.code}.`, true);
+      payoutKeyRef.current = null;
       setPayoutAmount('');
       setPayoutReference('');
       await load();

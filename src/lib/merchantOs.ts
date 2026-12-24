@@ -29,6 +29,39 @@ import { newsletterPromoDiscount } from '../../config/newsletter-promo';
 
 export const LOW_STOCK_THRESHOLD = 5;
 
+// ---- Strict order-status matrix (integrator, 2026-12-24) ------------------
+// ONE matrix, mirrored by the portal UI, this guard, the merchant
+// order-status API, and the tenant_orders BEFORE UPDATE trigger in
+// supabase/dual-commerce-hardening.sql. 'new' is the stored
+// spelling of pending:
+//   pending(new) -> confirmed | shipped | cancelled
+//   confirmed    -> shipped | delivered | cancelled
+//   shipped      -> delivered | cancelled
+//   delivered / cancelled -> terminal (no reopen, no step back:
+//   a delivered COD order is collected money; a cancelled order
+//   is replaced by a new order, never resurrected).
+// Same-status is an idempotent no-op.
+export type MerchantOrderStatus = TenantCustomerOrder['status'];
+export const ORDER_STATUS_TRANSITIONS: Record<
+  MerchantOrderStatus,
+  readonly MerchantOrderStatus[]
+> = {
+  new: ['confirmed', 'shipped', 'cancelled'],
+  confirmed: ['shipped', 'delivered', 'cancelled'],
+  shipped: ['delivered', 'cancelled'],
+  delivered: [],
+  cancelled: [],
+};
+export function canTransitionOrderStatus(
+  from: MerchantOrderStatus,
+  to: MerchantOrderStatus,
+): boolean {
+  return from === to || (ORDER_STATUS_TRANSITIONS[from]?.includes(to) ?? false);
+}
+export const allowedNextOrderStatuses = (
+  from: MerchantOrderStatus,
+): readonly MerchantOrderStatus[] => ORDER_STATUS_TRANSITIONS[from] ?? [];
+
 export const variantKey = (size?: string, color?: string): string =>
   `${(size ?? '').trim()}|${(color ?? '').trim()}`;
 
@@ -274,12 +307,56 @@ export function inventoryHealth(product: CustomProduct): {
 // ---- Customers (derived from real orders only) -----------------------------
 
 export interface MerchantCustomer {
+  /** Canonical phone: Egyptian mobiles always '+20 1xxxxxxxxx'
+   *  (no spaces); other numbers keep their international digits. */
   phone: string;
   name: string;
   governorate: string;
+  /** Non-cancelled orders (any fulfilment state). */
   ordersCount: number;
+  deliveredOrdersCount: number;
+  /** LTV: DELIVERED (collected) orders only. A new/confirmed/
+   *  shipped COD order is not money yet and must not inflate LTV
+   *  (STEP5-6 audit: «LTV قبل الدفع»). */
   totalSpent: number;
+  /** Non-cancelled, not-yet-delivered value still in flight. */
+  pendingAmount: number;
   lastOrderAt: string;
+}
+
+const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+const EAST_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+
+/**
+ * Canonical customer phone for CRM grouping. The same Egyptian
+ * customer written 010…, +20 10…, 002010…, 2010…, 10… (Arabic
+ * digits/spaces/dashes included) is ONE customer — the raw string
+ * used to split them into several CRM rows. Non-Egyptian numbers
+ * group by their full international digits; anything unparseable
+ * groups by its trimmed raw spelling (never dropped, never merged
+ * into a stranger). Mirrors api/_lib/normalize.ts normalizePhoneEg
+ * for the Egyptian case.
+ */
+export function normalizeCustomerPhone(raw: string | null | undefined): string {
+  const text = String(raw ?? '')
+    .replace(/[٠-٩]/g, (c) => String(AR_DIGITS.indexOf(c)))
+    .replace(/[۰-۹]/g, (c) => String(EAST_DIGITS.indexOf(c)))
+    .trim();
+  if (!text) return '';
+  let digits = text.replace(/\D/g, '');
+  if (!digits) return text;
+  if (digits.startsWith('0020')) digits = digits.slice(2); // -> 20…
+  let local = '';
+  if (digits.startsWith('20') && digits.length === 12) local = `0${digits.slice(2)}`;
+  else if (digits.startsWith('01') && digits.length === 11) local = digits;
+  else if (digits.startsWith('1') && digits.length === 10) local = `0${digits}`;
+  if (/^01[0125]\d{8}$/.test(local)) return `+20${local.slice(1)}`;
+  // International (explicit +/00) non-EG: keep full digits.
+  if (text.startsWith('+') || text.startsWith('00')) {
+    const intl = digits.startsWith('00') ? digits.slice(2) : digits;
+    return intl ? `+${intl}` : text;
+  }
+  return digits.length >= 7 ? digits : text;
 }
 
 export function customersFromOrders(orders: TenantCustomerOrder[]): MerchantCustomer[] {
@@ -292,15 +369,19 @@ export function customersFromOrders(orders: TenantCustomerOrder[]): MerchantCust
       if (seenOrders.has(o.id)) continue;
       seenOrders.add(o.id);
     }
-    const phone = (o.customerPhone || '').trim();
+    const phone = normalizeCustomerPhone(o.customerPhone);
     if (!phone) continue;
     const prev = byPhone.get(phone);
+    const amount = safeFiniteNonNeg(o.totalAmount);
+    const delivered = o.status === 'delivered';
     byPhone.set(phone, {
       phone,
       name: o.customerName || prev?.name || '',
       governorate: o.customerGovernorate || prev?.governorate || '',
       ordersCount: (prev?.ordersCount ?? 0) + 1,
-      totalSpent: (prev?.totalSpent ?? 0) + safeFiniteNonNeg(o.totalAmount),
+      deliveredOrdersCount: (prev?.deliveredOrdersCount ?? 0) + (delivered ? 1 : 0),
+      totalSpent: (prev?.totalSpent ?? 0) + (delivered ? amount : 0),
+      pendingAmount: (prev?.pendingAmount ?? 0) + (delivered ? 0 : amount),
       // TZ-2: compare instants, store ISO (legacy Arabic strings
       // compared lexicographically and sorted wrong).
       lastOrderAt:
@@ -311,7 +392,12 @@ export function customersFromOrders(orders: TenantCustomerOrder[]): MerchantCust
           : toIsoTimestamp(o.createdAt) || o.createdAt,
     });
   }
-  return [...byPhone.values()].sort((a, b) => b.totalSpent - a.totalSpent);
+  return [...byPhone.values()].sort(
+    (a, b) =>
+      b.totalSpent - a.totalSpent ||
+      b.deliveredOrdersCount - a.deliveredOrdersCount ||
+      b.ordersCount - a.ordersCount,
+  );
 }
 
 /** Orders per hour of day (0–23) in Africa/Cairo (TZ-1 — was the
@@ -424,10 +510,7 @@ export function whatsappTemplateAr(
 }
 
 export const whatsappLinkFor = (phone: string, text: string): string => {
-  let digits = phone.replace(/[^\d]/g, '');
-  if (digits.startsWith('0020')) digits = digits.slice(2);
-  if (digits.startsWith('01') && digits.length === 11) digits = `20${digits.slice(1)}`;
-  else if (digits.startsWith('1') && digits.length === 10) digits = `20${digits}`;
+  const digits = normalizeCustomerPhone(phone).replace(/[^\d]/g, '');
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 };
 
@@ -481,14 +564,14 @@ export function ordersToCsv(orders: TenantCustomerOrder[]): string {
 
 /** Customers CSV (UTF-8 BOM so Excel reads Arabic). */
 export function customersToCsv(customers: MerchantCustomer[]): string {
-  const head = 'العميل,الهاتف,المحافظة,عدد الطلبات,إجمالي المشتريات,آخر طلب';
+  const head = 'العميل,الهاتف,المحافظة,عدد الطلبات,طلبات مستلمة,إجمالي المستلم فعلياً,قيمة لسه في الطريق,آخر طلب';
   const cell = (v: string | number): string => {
     let text = String(v);
     if (/^[\s\u0000-\u001f]*[=+\-@|%]/.test(text)) text = `'${text}`; // F7: space/control-prefixed + |/% triggers too // formula-injection guard
     return `"${text.replace(/"/g, '""')}"`;
   };
   const lines = customers.map((c) =>
-    [c.name, c.phone, c.governorate, c.ordersCount, c.totalSpent, formatDateArLatin(c.lastOrderAt)]
+    [c.name, c.phone, c.governorate, c.ordersCount, c.deliveredOrdersCount, c.totalSpent, c.pendingAmount, formatDateArLatin(c.lastOrderAt)]
       .map(cell)
       .join(','),
   );

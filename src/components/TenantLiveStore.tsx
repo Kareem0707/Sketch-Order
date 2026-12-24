@@ -145,8 +145,45 @@ import type {
   CodSubmitResult,
 } from './storefront/CodQuickOrder';
 import { ShippingSettingsProvider } from './storefront/shippingSettingsContext';
-import { CopyOverrideBoundary } from './storefront/CopyOverrideBoundary';
-import { ImageOverrideBoundary } from './storefront/ImageOverrideBoundary';
+// Per-store splitting: copy overrides load only for stores that
+// actually have them; other stores render children directly and
+// never download the boundary chunk.
+const LazyCopyOverrideBoundary = React.lazy(() =>
+  import('./storefront/CopyOverrideBoundary').then((m) => ({
+    default: m.CopyOverrideBoundary,
+  })),
+);
+const CopyOverrideBoundary: React.FC<{
+  overrides?: Record<string, string> | null;
+  children: React.ReactNode;
+}> = ({ overrides, children }) =>
+  overrides && Object.keys(overrides).length > 0 ? (
+    <Suspense fallback={<div style={{ display: 'contents' }}>{children}</div>}>
+      <LazyCopyOverrideBoundary overrides={overrides}>
+        {children}
+      </LazyCopyOverrideBoundary>
+    </Suspense>
+  ) : (
+    <>{children}</>
+  );
+// Per-store splitting: the override boundary (image swap +
+// niche-error fallback) streams in after first paint; children
+// render immediately in its place so geometry never waits on it.
+const LazyImageOverrideBoundary = React.lazy(() =>
+  import('./storefront/ImageOverrideBoundary').then((m) => ({
+    default: m.ImageOverrideBoundary,
+  })),
+);
+const ImageOverrideBoundary: React.FC<{
+  overrides?: Record<string, string> | null;
+  heroImage?: string;
+  heroDefault?: string;
+  children: React.ReactNode;
+}> = ({ children, ...props }) => (
+  <Suspense fallback={<div style={{ display: 'contents' }}>{children}</div>}>
+    <LazyImageOverrideBoundary {...props}>{children}</LazyImageOverrideBoundary>
+  </Suspense>
+);
 import { safeFiniteNonNeg } from '../lib/safe';
 // Pass B: feature sections are lazy — a store downloads only the
 // sections its template actually renders (most render none).
@@ -508,11 +545,21 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  };
  const st = storeT(storeLang);
  const [storeNotFound, setStoreNotFound] = useState<boolean>(false);
+ // RPC/REST failure state: error+retry, never not-found/demo.
+ const [storeLoadError, setStoreLoadError] = useState<boolean>(false);
+ const [storeLoadRetry, setStoreLoadRetry] = useState(0);
  // Pass B: this template's lite meta + (featured only) the
  // templateFeatures module, loaded in the load effect below before
  // the store first renders — no palette/feature flash.
  const [templateLite, setTemplateLite] = useState<TemplateLiteMeta | null>(null);
  const [featuresModule, setFeaturesModule] = useState<TemplateFeaturesModule | null>(null);
+ // STEP3-4 single-source pricing: config/bundle-pricing (bundle rule
+ // + COD qty offers + free-shipping threshold) and the AHLAN10
+ // opt-in resolver load for EVERY template (dynamic chunks, not the
+ // store static closure) — the same tables the server charges by,
+ // so display and charge cannot drift for non-featured templates.
+ const [pricingModule, setPricingModule] = useState<typeof import('../../config/bundle-pricing') | null>(null);
+ const [newsletterModule, setNewsletterModule] = useState<typeof import('../../config/newsletter-promo') | null>(null);
  // M4 holding page: set when this slug belongs to a store still
  // pending approval (brand name for the branded holding copy).
  const [pendingHolding, setPendingHolding] = useState<{
@@ -706,13 +753,29 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  useEffect(() => {
  let cancelled = false;
  const load = async () => {
- const found = await loadTenantStore(subdomain);
+ let found: Awaited<ReturnType<typeof loadTenantStore>>;
+ try {
+   found = await loadTenantStore(subdomain);
+ } catch {
+   if (cancelled) return;
+   setStore(null);
+   setStoreNotFound(false);
+   setPendingHolding(null);
+   setInactiveHolding(null);
+   setStoreLoadError(true);
+   return;
+ }
+ setStoreLoadError(false);
  if (cancelled) return;
  if (found && found.status !== 'pending') {
  const lite = await loadTemplateLite(found.templateId);
  const featMod = lite?.featured
    ? await import('./templateFeatures').catch(() => null)
    : null;
+ const [pricingMod, newsletterMod] = await Promise.all([
+   import('../../config/bundle-pricing').catch(() => null),
+   import('../../config/newsletter-promo').catch(() => null),
+ ]);
  // Bundle trim: EN dictionary is a lazy chunk — preload it during
  // the async store load for English stores so first render is
  // already translated (Arabic stores never download it).
@@ -722,6 +785,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  if (cancelled) return;
  setTemplateLite(lite);
  setFeaturesModule(featMod);
+ setPricingModule(pricingMod);
+ setNewsletterModule(newsletterMod);
  setStore(found);
  setStoreNotFound(false);
  setPendingHolding(null);
@@ -797,29 +862,73 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  setStoreNotFound(false);
  setPendingHolding(null);
  setInactiveHolding(null);
+ setStoreLoadError(false);
  void load();
  return () => {
  cancelled = true;
  };
- }, [subdomain]);
+ }, [subdomain, storeLoadRetry]);
 
  // LIFE-4: restore this slug's cart once the active store (and its
  // current catalog) loads; LIFE-3: surface every price that moved
  // since the cart was saved, before any payment. Save on change —
  // but never before restore ran, or the initial [] would wipe it.
+ // Cart scope = slug + store epoch: a reused slug (new owner) must
+ // never inherit the previous store's cart, and switching slugs in
+ // the same mounted component must reset, not leak, the cart.
+ const cartScopeOf = (account: TenantStoreAccount): string => {
+   const cfg = account.storeConfig as unknown as Record<string, unknown>;
+   const epoch =
+     (account as unknown as Record<string, unknown>).storeEpoch ??
+     cfg.storeEpoch ?? cfg.ownerEpoch ?? cfg.epoch ??
+     `${account.tenantId}:${account.createdAt}`;
+   return `${subdomain}:${String(epoch).replace(/[^a-zA-Z0-9:_-]/g, '')}`;
+ };
  useEffect(() => {
-   if (!store || store.status !== 'active') return;
-   if (cartRestoredSlugRef.current === subdomain) return;
-   cartRestoredSlugRef.current = subdomain;
-   const restored = restoreCartForSlug(subdomain, store.storeConfig.products);
-   if (restored.items.length > 0) setCart(restored.items);
+   // Slug changed under a mounted component: hard-reset shopper
+   // state so store A's cart/promo/receipt/attempt can never be
+   // submitted to store B.
+   setCart([]);
+   setCartPriceChanges([]);
+   setCartDroppedNames([]);
+   setPromoCodeInput('');
+   setReceiptFile(null);
+   checkoutAttemptRef.current = null;
+   codAttemptRef.current = null;
+   cartRestoredSlugRef.current = null;
+ }, [subdomain]);
+ useEffect(() => {
+   if (!store || store.status !== 'active' || store.subdomain !== subdomain) return;
+   const scope = cartScopeOf(store);
+   if (cartRestoredSlugRef.current === scope) return;
+   cartRestoredSlugRef.current = scope;
+   const restored = restoreCartForSlug(scope, store.storeConfig.products);
+   // Economy plan cap mirror (server sells first 40 visible):
+   // restored lines past the cap drop with a notice, never checkout
+   // into a server refusal after payment.
+   const plan = String(store.planTier ?? store.storeConfig.planTier ?? 'standard').toLowerCase();
+   const economy = plan !== 'pro' && plan !== 'custom' && plan !== 'custom_3d';
+   let items = restored.items;
+   let dropped = restored.droppedNames;
+   if (economy) {
+     const sellable = new Set(
+       store.storeConfig.products.filter((prod) => prod.visible !== false).slice(0, 40).map((prod) => prod.id),
+     );
+     dropped = [...dropped, ...items.filter((i) => !sellable.has(i.id)).map((i) => i.name)];
+     items = items.filter((i) => sellable.has(i.id));
+   }
+   setCart(items);
    setCartPriceChanges(restored.priceChanges);
-   setCartDroppedNames(restored.droppedNames);
+   setCartDroppedNames(dropped);
+   // eslint-disable-next-line react-hooks/exhaustive-deps
  }, [store, subdomain]);
  useEffect(() => {
-   if (cartRestoredSlugRef.current !== subdomain) return;
-   saveCartForSlug(subdomain, cart);
- }, [cart, subdomain]);
+   if (!store || store.subdomain !== subdomain) return;
+   const scope = cartScopeOf(store);
+   if (cartRestoredSlugRef.current !== scope) return;
+   saveCartForSlug(scope, cart);
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+ }, [cart, subdomain, store]);
 
  // L2 head sync (extends SEO-2): title / description / canonical /
  // og:url / og:locale / robots / <html lang/dir> per store + language,
@@ -1050,15 +1159,30 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  );
  }
 
+ if (storeLoadError && !store) {
+ const en = (routeLang ?? storeLang) === 'en';
+ return (
+ <div dir={en ? 'ltr' : 'rtl'} className="flex min-h-screen w-full items-center justify-center bg-[#0D0F12] px-4 py-6 text-white">
+   <div className="max-w-md space-y-4 text-center">
+     <p className="text-2xl font-black">{en ? 'The store could not load right now' : 'المتجر ما اتحمّلش دلوقتي'}</p>
+     <p className="font-bold text-white/70">{en ? 'A temporary connection problem — this does not mean the store does not exist.' : 'مشكلة مؤقتة في الاتصال — ده مش معناه إن المتجر مش موجود.'}</p>
+     <button type="button" onClick={() => setStoreLoadRetry((n) => n + 1)} className="min-h-11 rounded-full bg-[#C2410C] px-6 py-2.5 font-black text-white hover:bg-[#9A3412]">
+       {en ? 'Retry' : 'حاول تاني'}
+     </button>
+   </div>
+ </div>
+ );
+ }
+
  if (!store) {
  const en = (routeLang ?? storeLang) === 'en';
  const b = 'animate-pulse bg-white/10';
  return (
- <div role="status" aria-busy={!storeSlowLoading} data-page-skeleton className="min-h-screen w-full bg-[#0D0F12] px-4 py-6 text-white">
+ <div role="status" aria-busy={!storeSlowLoading} data-page-skeleton className="min-h-[100dvh] w-full bg-[#0D0F12] px-4 py-6 text-white [overflow-anchor:none]">
    <div className="mx-auto w-full max-w-5xl space-y-4">
-     <div className="flex h-14 items-center justify-between"><div className={`h-8 w-32 rounded-full ${b}`} /><div className={`h-10 w-10 rounded-full ${b}`} /></div>
-     <div className={`h-48 rounded-3xl sm:h-64 ${b}`} />
-     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[0,1,2,3].map((i) => <div key={i} className={`aspect-square rounded-2xl ${b}`} />)}</div>
+     <div className="flex h-16 items-center justify-between"><div className={`h-8 w-32 rounded-full ${b}`} /><div className={`h-11 w-11 rounded-full ${b}`} /></div>
+     <div className={`min-h-[320px] rounded-3xl sm:min-h-[420px] ${b}`} />
+     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[0,1,2,3].map((i) => <div key={i} className="space-y-2"><div className={`aspect-[4/5] rounded-2xl ${b}`} /><div className={`h-4 w-4/5 rounded-full ${b}`} /><div className={`h-4 w-2/5 rounded-full ${b}`} /></div>)}</div>
      <p className="pt-2 text-center text-sm font-black opacity-70">{en ? 'Loading the store...' : st('جاري تحميل المتجر المستقل...')}</p>
      {storeSlowLoading ? (
        <div data-slow-retry className="mx-auto max-w-md space-y-3 rounded-3xl border-2 border-white/20 bg-white/5 p-5 text-center">
@@ -1227,7 +1351,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // --acc-raw for decorative fx. See utils/theme-contrast.ts.
  const livePalette = deriveSafePalette(liveToneRaw);
  const liveOnAcc = livePalette.accentInk;
- const bundleRule = features?.bundle;
+ const bundleRule = pricingModule?.bundleRuleForTemplate(store.templateId) ?? features?.bundle;
+ const isEconomyStore = !['pro', 'custom', 'custom_3d'].includes(
+   String(store.planTier ?? storeConfig.planTier ?? 'standard').toLowerCase(),
+ );
  const eoHeaderKind = isEasyOrders ? (eo.header ?? 'centered') : 'standard';
  const eoHeaderCentered = eoHeaderKind === 'centered';
  const eoHeaderAccent = isEasyOrders && (eo.headerAccent ?? false);
@@ -1405,6 +1532,12 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
  const handleAddToCart = (product: CustomProduct, sizeIn = selectedSize, color = selectedColor, qty = 1) => {
  if (store.status !== 'active') return; // LIFE-1 gate (defense in depth)
+ // Economy plan cap mirror: server sells only the first 40 visible
+ // products — block here instead of refusing at checkout.
+ if (isEconomyStore) {
+   const visibleIdx = storeConfig.products.filter((prod) => prod.visible !== false).findIndex((prod) => prod.id === product.id);
+   if (visibleIdx >= 40) { setStockError(st('المنتج ده مش متاح للطلب دلوقتي')); return; }
+ }
  // VariantPolicy: never stamp an apparel letter / shoe number on a
  // product whose policy is none; direct add always works.
  const size = sanitizeCartSize(product, sizeIn, { niche: storeConfig.brandNiche ?? storeConfig.niche, decision: storeConfig.variantDecision ?? null, variantsOverride: storeConfig.variantsOverride ?? null });
@@ -1481,21 +1614,35 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // Bundle pricing (templateFeatures): the cart lines below are the
  // DISCOUNTED lines, so the bundle discount flows into the subtotal,
  // the checkout items and the order total — not just the display.
- const bundleResult = featuresModule
-   ? featuresModule.applyBundlePricing(cart, bundleRule)
-   : { lines: cart, discount: 0, applied: false };
+ const bundleResult = pricingModule
+   ? pricingModule.applyBundlePricing(cart, bundleRule, pricingModule.codQtyOptionsForTemplate(store.templateId))
+   : featuresModule
+     ? featuresModule.applyBundlePricing(cart, bundleRule)
+     : { lines: cart, discount: 0, applied: false };
  const cartSubtotal = bundleResult.lines.reduce((sum, item) => sum + item.price * item.quantity, 0);
- // Free shipping: eo threshold, else the feature-map threshold, else
- // the bundle deal itself (Kicks 2-pair deal grants free shipping).
- const freeShipThreshold = eo.freeShippingThreshold ?? features?.freeShippingThreshold;
- const eoFreeShipReached = ((isEasyOrders || !!features) && (freeShipThreshold ?? 0) > 0 && cartSubtotal >= (freeShipThreshold ?? 0)) || (bundleResult.freeShipping ?? false);
+ // Free shipping: canonical config threshold (the server's table)
+ // first — eo/features literals are display copy and must not win.
+ const freeShipThreshold =
+   pricingModule?.freeShippingThresholdForTemplate(store.templateId) ??
+   eo.freeShippingThreshold ??
+   features?.freeShippingThreshold;
+ const eoFreeShipReached = ((freeShipThreshold ?? 0) > 0 && cartSubtotal >= (freeShipThreshold ?? 0)) || (bundleResult.freeShipping ?? false);
  // M5: merchant's own shipping config when set (per-governorate /
  // default / free threshold); absent settings = legacy flat 50.
  const merchantSettings = storeConfig.merchantSettings;
  const shippingFee = eoFreeShipReached
    ? 0
    : shippingFeeFor(merchantSettings, customerGov, cartSubtotal, freeShipThreshold);
- const promo = promoDiscountFor(merchantSettings, promoCodeInput, cartSubtotal, storeConfig);
+ // AHLAN10 opt-in (merchant-enabled only, default off) + economy
+ // promo gate mirror the server: merchant codes are Pro-only,
+ // the explicitly-enabled welcome code works on every plan.
+ const newsletterPromo = newsletterModule?.resolveNewsletterPromo(storeConfig);
+ const promo = promoDiscountFor(
+   isEconomyStore && merchantSettings ? { ...merchantSettings, promoCodes: undefined } : merchantSettings,
+   promoCodeInput,
+   cartSubtotal,
+   storeConfig,
+ );
  const promoDiscount = promo?.discount ?? 0;
  const discountedSubtotal = Math.max(0, cartSubtotal - promoDiscount);
  const grandTotal = discountedSubtotal + shippingFee;
@@ -1505,7 +1652,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // Module 2: merchant payment gateways drive methods, prepaid
  // discount % and COD fee — only enabled methods ever render.
  const paymentSettings = resolvePaymentSettings(storeConfig);
- const availablePayMethods = enabledCheckoutMethods(paymentSettings);
+ // No fake card: a gateway public key without a checkout URL
+ // cannot collect payment — never offer it (server mirrors this).
+ const availablePayMethods = enabledCheckoutMethods(paymentSettings).filter(
+   (method) => method !== 'card' || !!paymentSettings.onlineGateway.checkoutUrl,
+ );
  const activePayMethod = availablePayMethods.includes(paymentMethod)
    ? paymentMethod
    : availablePayMethods[0];
@@ -1564,7 +1715,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
    promoCode?: string;
    paymentReceiptUrl?: string;
    items: Array<{ productId: string; quantity: number; selectedSize?: string; selectedColor?: string }>;
- }): Promise<{ ok: true; order: TenantCustomerOrder } | { ok: false; error: string }> => {
+ }): Promise<{ ok: true; order: TenantCustomerOrder } | { ok: false; error: string; unknown?: boolean }> => {
    try {
      const res = await fetch('/api/store/checkout', {
        method: 'POST',
@@ -1581,11 +1732,14 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
      const data = (await res.json().catch(() => null)) as {
        ok?: boolean;
        messageAr?: string;
+       unknown?: boolean;
+       errorCode?: string;
        order?: TenantCustomerOrder;
      } | null;
      if (!res.ok || !data?.ok || !data.order) {
        return {
          ok: false,
+         unknown: data?.unknown === true || data?.errorCode === 'checkout_unknown',
          error: data?.messageAr || st('تعذر إرسال الطلب — حاول مرة أخرى'),
        };
      }
@@ -1611,7 +1765,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
      };
    } catch {
      turnstileResetRef.current?.();
-     return { ok: false, error: st('تعذر إرسال الطلب — اتأكد من النت وحاول مرة أخرى') };
+     // Network loss mid-submit: the order may have landed. Keep the
+     // same idempotency attempt so a retry resolves as duplicate.
+     return { ok: false, unknown: true, error: st('طلبك ممكن يكون اتسجل — ما تطلبش تاني دلوقتي. حاول بنفس البيانات ولو اتسجل هنقولك رقمه.') };
    }
  };
 
@@ -1668,10 +1824,16 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  playCashSound();
 
  const fingerprint = JSON.stringify({
-   lines: bundleResult.lines.map((l) => [l.id, l.quantity, l.selectedSize ?? '', l.selectedColor ?? '']),
-   phone: customerPhone.trim(),
+   scope: cartScopeOf(store),
+   lines: bundleResult.lines.map((l) => [l.id, l.quantity, l.selectedSize ?? '', l.selectedColor ?? '']).sort(),
+   name: customerName.trim(),
+   phone: customerPhone.replace(/[^\d]/g, ''),
    gov: customerGov,
+   address: customerAddress.trim(),
+   notes: orderNotes.trim(),
    method: activePayMethod,
+   promo: promoCodeInput.trim().toUpperCase(),
+   receipt: receiptFile ? `${receiptFile.name}:${receiptFile.size}` : '',
    total: checkoutTotal,
  });
  if (checkoutAttemptRef.current?.fingerprint !== fingerprint) {
@@ -1710,7 +1872,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
    receiptTurnstileResetRef.current?.();
    if (uploaded) {
      paymentReceiptUrl = uploaded;
-   } else if (receiptRequired) {
+   } else {
+     // A provided receipt that failed to upload must never become a
+     // silent no-proof prepaid order — required or optional.
      setReceiptError(st('رفع صورة الإيصال فشل — اتأكد من النت وحاول تاني'));
      return;
    }
@@ -1737,6 +1901,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
      discountAmount: promoDiscount || undefined,
      paymentReceiptUrl,
      paymentDiscountAmount: prepaidDiscountAmount || undefined,
+     ...({ paymentStatus: activePayMethod === 'cash_on_delivery' ? 'cod' : activePayMethod === 'card' || paymentReceiptUrl ? 'pending_verification' : 'awaiting_receipt' } as Record<string, string>),
      codFee: codFeeAmount || undefined, // CODE-21: only when COD is the active method
      cogsTotal: frozen.cogsTotal ?? undefined,
      netProfit: frozen.netProfit ?? undefined,
@@ -1770,6 +1935,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  }
  checkoutAttemptRef.current = null;
  setCart([]);
+ clearCartForSlug(cartScopeOf(store));
  clearCartForSlug(subdomain);
  setCartPriceChanges([]);
  setCartDroppedNames([]);
@@ -1811,9 +1977,14 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  return { ok: false, error: codIssues.map((i) => i.messageAr).join(' — ') };
  }
  const codFingerprint = JSON.stringify({
-   lines: order.lines.map((l) => [l.product.id, l.qty, l.size, l.color]),
-   phone: fields.phone.trim(),
+   scope: cartScopeOf(store),
+   lines: order.lines.map((l) => [l.product.id, l.qty, l.size, l.color, l.unitPrice]).sort(),
+   name: fields.name.trim(),
+   phone: fields.phone.replace(/[^\d]/g, ''),
    gov: fields.governorate,
+   address: fields.address.trim(),
+   note: order.discountNote ?? '',
+   method: 'cash_on_delivery',
    total: order.total,
  });
  if (codAttemptRef.current?.fingerprint !== codFingerprint) {
@@ -4057,7 +4228,7 @@ dataAttributes={{ 'data-checkout-governorate': '', 'data-checkout-field': 'gover
  {checkoutA11y.errorEl('notes')}
  </div>
 
- {(merchantSettings?.promoCodes?.some((c) => c.active)) && (
+ {((!isEconomyStore && merchantSettings?.promoCodes?.some((c) => c.active)) || newsletterPromo?.enabled) && (
  <div>
  <label className="block font-bold mb-1" {...checkoutA11y.labelProps('promo')}>{st('كود الخصم (اختياري):')}</label>
  <input {...checkoutA11y.fieldProps('promo')} data-promo-input placeholder="CODE" value={promoCodeInput} onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())} className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" />
@@ -4207,9 +4378,19 @@ dataAttributes={{ 'data-checkout-governorate': '', 'data-checkout-field': 'gover
  </div>
 
  <p className="text-xs text-slate-300 leading-relaxed font-bold">
- {st('شكراً يا')} <Bdi>{orderConfirmed?.customerName}</Bdi>! {st('تم استلام طلبك وجاري تجهيزه للشحن إلى')} {st(orderConfirmed.customerGovernorate)}.
- {st('المبلغ الإجمالي:')} {orderConfirmed.totalAmount} {st('ج.م')}.
+ {st('شكراً يا')} <Bdi>{orderConfirmed?.customerName}</Bdi>!{' '}
+ {(orderConfirmed as TenantCustomerOrder & { paymentStatus?: string }).paymentStatus === 'pending_verification'
+   ? st('تم استلام طلبك، والدفع لسه في انتظار تأكيد المتجر — هيتواصلوا معاك بعد مراجعة التحويل.')
+   : (orderConfirmed as TenantCustomerOrder & { paymentStatus?: string }).paymentStatus === 'awaiting_receipt'
+     ? st('تم استلام طلبك، ولسه محتاجين تأكيد التحويل — ابعت صورة الإيصال للمتجر على واتساب.')
+     : <>{st('تم استلام طلبك وجاري تجهيزه للشحن إلى')} {st(orderConfirmed.customerGovernorate)}.</>}
+ {' '}{st('المبلغ الإجمالي:')} {orderConfirmed.totalAmount} {st('ج.م')}.
  </p>
+ {orderConfirmed.paymentMethod === 'card' && paymentSettings.onlineGateway.checkoutUrl && (
+ <a href={paymentSettings.onlineGateway.checkoutUrl} target="_blank" rel="noopener noreferrer" data-card-pay-link className="block w-full py-3 rounded-2xl bg-[var(--acc,#D9722B)] hover:bg-[#C25E1D] text-[var(--on-acc,#FFFFFF)] font-black text-xs shadow-md">
+ {st('إكمال الدفع بالبطاقة')}
+ </a>
+ )}
 
  <div className="pt-2 space-y-2">
  <div className="p-3 rounded-xl bg-slate-800/80 border border-slate-700 text-[11px] text-slate-300 font-medium">

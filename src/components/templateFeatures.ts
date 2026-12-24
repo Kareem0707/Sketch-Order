@@ -326,6 +326,8 @@ export {
 import {
   matchesBundleKeywords as matchesKeywords,
   TEMPLATE_BUNDLE_RULES,
+  TEMPLATE_COD_QTY_OPTIONS,
+  TEMPLATE_FREE_SHIPPING_THRESHOLDS,
   type BundleResult as SharedBundleResult,
   type BundleRule,
 } from '../../config/bundle-pricing';
@@ -3306,9 +3308,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
     storyRings: true,
     reels: true,
     cartResponsive: true,
-    codQuickOrder: {
-      qtyOptions: [{ qty: 1 }, { qty: 2, saveAmount: 250, freeShip: true }],
-    },
+    codQuickOrder: { qtyOptions: TEMPLATE_COD_QTY_OPTIONS.frame },
     bundle: TEMPLATE_BUNDLE_RULES.frame,
     bundleBanner: {
       text: 'عرض الريلز: اطلب هودي + كارجو بـ 1,850 بدل 2,110 + شحن مجاني',
@@ -3410,13 +3410,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
     cartResponsive: true,
     freeShippingThreshold: 999,
     upsell: { title: 'كمل تجربتك', keywords: ['جراب', 'كابل', 'شاحن', 'حافظة'], maxPrice: 200 },
-    codQuickOrder: {
-      qtyOptions: [
-        { qty: 1 },
-        { qty: 2, percent: 20, freeShip: true },
-        { qty: 3, percent: 30, freeShip: true },
-      ],
-    },
+    codQuickOrder: { qtyOptions: TEMPLATE_COD_QTY_OPTIONS.volt },
   },
   kicks: {
     colorwaySwitcher: true,
@@ -3433,14 +3427,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
     stickyBuyBar: true,
     cartResponsive: true,
     freeShippingThreshold: 1500,
-    codQuickOrder: {
-      // 2 pairs = 25% off the pair total (the price-agnostic form of
-      // "second at half price": at 1,490 EGP that is 2,235, saving 745).
-      qtyOptions: [
-        { qty: 1 },
-        { qty: 2, percent: 25, freeShip: true },
-      ],
-    },
+    codQuickOrder: { qtyOptions: TEMPLATE_COD_QTY_OPTIONS.kicks },
   },
   teko: {
     bentoHero: true,
@@ -3465,13 +3452,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
     countdownTitle: 'ينتهي عرض الفلاش خلال',
     stickyBuyBar: true,
     cartResponsive: true,
-    codQuickOrder: {
-      qtyOptions: [
-        { qty: 1 },
-        { qty: 2 },
-        { qty: 3, thirdHalf: true, freeShip: true },
-      ],
-    },
+    codQuickOrder: { qtyOptions: TEMPLATE_COD_QTY_OPTIONS.teko },
     freeShippingThreshold: 1500,
     upsell: { title: 'كمل باقتك', keywords: ['كابل', 'جراب', 'حافظة', 'شاحن'], maxPrice: 200 },
   },
@@ -3489,12 +3470,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
     // COD detail-sheet bundle: 2 bottles −450 (2 × Oud Noir 100ml =
     // 2,850) + free shipping. The sample box rides in the bundle card
     // copy; the saving itself is the flat 450.
-    codQuickOrder: {
-      qtyOptions: [
-        { qty: 1 },
-        { qty: 2, saveAmount: 450, freeShip: true },
-      ],
-    },
+    codQuickOrder: { qtyOptions: TEMPLATE_COD_QTY_OPTIONS.athar },
     freeShippingThreshold: 1500,
     upsell: { title: 'جرّب قبل ما تشتري', keywords: ['عينة', 'بوكس'], maxPrice: 290 },
   },
@@ -3511,12 +3487,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
     },
     // COD takeover bundle: 2 pieces −400 (2 × Qamar = 4,580) + free
     // insured shipping.
-    codQuickOrder: {
-      qtyOptions: [
-        { qty: 1 },
-        { qty: 2, saveAmount: 400, freeShip: true },
-      ],
-    },
+    codQuickOrder: { qtyOptions: TEMPLATE_COD_QTY_OPTIONS.diya },
     freeShippingThreshold: 2000,
   },
   madar: {
@@ -3532,12 +3503,7 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
     },
     // COD preview-modal bundle: 2 frames −595 + free shipping — the
     // same flat saving as the cart rule, so cart and COD agree.
-    codQuickOrder: {
-      qtyOptions: [
-        { qty: 1 },
-        { qty: 2, saveAmount: 595, freeShip: true },
-      ],
-    },
+    codQuickOrder: { qtyOptions: TEMPLATE_COD_QTY_OPTIONS.madar },
     freeShippingThreshold: 2000,
     upsell: { title: 'حماية كاملة لنظارتك', keywords: ['عناية', 'جراب'], maxPrice: 180 },
   },
@@ -3878,6 +3844,15 @@ export const TEMPLATE_FEATURES: Record<FeaturedTemplateId, TemplateFeatures> = {
     freeShippingThreshold: 1400,
   },
 };
+
+// Single-source guard (STEP3-4): config/bundle-pricing.ts owns the
+// free-shipping thresholds the SERVER charges by; any literal above
+// is display copy only and is overwritten from the canonical table
+// so UI and server can never drift apart again.
+for (const [templateId, features] of Object.entries(TEMPLATE_FEATURES)) {
+  const threshold = TEMPLATE_FREE_SHIPPING_THRESHOLDS[templateId];
+  if (threshold !== undefined) features.freeShippingThreshold = threshold;
+}
 
 /**
  * Feature lookup by template id. Tolerant by design: unknown ids (the
