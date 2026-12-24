@@ -565,7 +565,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'sha256-mH6fX6W/lXeoc61A3IGxotk+wWjhzMAVw8n3uhzVkCo=' 'sha256-Q1FCUFmJkEE9W0C2xPwof6FwRxw4/RcjKz9/9YolFno=' 'sha256-r3g8yVjlWgs+xjxiMujYyexvNfbrxMgPhKv13shI2Ls=' https://accounts.google.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://images.pexels.com https://images.unsplash.com https://cdn.pixabay.com https://thumb.wikimedia.org https://upload.wikimedia.org https://live.staticflickr.com https://res.cloudinary.com https://api.dicebear.com https://lh3.googleusercontent.com https://lztlwvpkenouovafsvzq.supabase.co https:; connect-src 'self' blob: https://lztlwvpkenouovafsvzq.supabase.co wss://lztlwvpkenouovafsvzq.supabase.co https://challenges.cloudflare.com https://accounts.google.com https://api.emailjs.com https://dns.google; frame-src https://accounts.google.com https://challenges.cloudflare.com https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; manifest-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+          "value": "default-src 'self'; script-src 'self' 'sha256-mH6fX6W/lXeoc61A3IGxotk+wWjhzMAVw8n3uhzVkCo=' 'sha256-Q1FCUFmJkEE9W0C2xPwof6FwRxw4/RcjKz9/9YolFno=' 'sha256-r3g8yVjlWgs+xjxiMujYyexvNfbrxMgPhKv13shI2Ls=' 'sha256-HerITPAJn/zO/7F1+Thj8uk3bdlu8nRnN+NnZUXf3RY=' https://accounts.google.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://images.pexels.com https://images.unsplash.com https://cdn.pixabay.com https://thumb.wikimedia.org https://upload.wikimedia.org https://live.staticflickr.com https://res.cloudinary.com https://api.dicebear.com https://lh3.googleusercontent.com https://lztlwvpkenouovafsvzq.supabase.co https:; connect-src 'self' blob: https://lztlwvpkenouovafsvzq.supabase.co wss://lztlwvpkenouovafsvzq.supabase.co https://challenges.cloudflare.com https://accounts.google.com https://api.emailjs.com https://dns.google; frame-src https://accounts.google.com https://challenges.cloudflare.com https://www.youtube.com https://www.youtube-nocookie.com; worker-src 'self'; manifest-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
         },
         {
           "key": "X-Content-Type-Options",
@@ -680,6 +680,10 @@
         {
           "key": "CDN-Cache-Control",
           "value": "public, s-maxage=600, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
         }
       ]
     },
@@ -700,6 +704,10 @@
         {
           "key": "CDN-Cache-Control",
           "value": "public, s-maxage=600, stale-while-revalidate=3600"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
         }
       ]
     },
@@ -744,6 +752,10 @@
         {
           "key": "Cache-Control",
           "value": "no-cache"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
         }
       ]
     },
@@ -882,6 +894,1005 @@
         {
           "key": "Cross-Origin-Resource-Policy",
           "value": "cross-origin"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/offline.html",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/404.html",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/templates",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/templates/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Templates",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Templates/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/TEMPLATES",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/TEMPLATES/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/studio",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/studio/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Studio",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Studio/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/STUDIO",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/STUDIO/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/studio/:template",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/studio/:template/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/track",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/track/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Track",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Track/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/TRACK",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/TRACK/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/terms",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/terms/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Terms",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Terms/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/TERMS",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/TERMS/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/privacy",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/privacy/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Privacy",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Privacy/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/PRIVACY",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/PRIVACY/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/favorites",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/favorites/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Favorites",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Favorites/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/FAVORITES",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/FAVORITES/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/secret-admin",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/secret-admin/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Secret-Admin",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Secret-Admin/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/SECRET-ADMIN",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/SECRET-ADMIN/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/admin-vault",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/admin-vault/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Admin-Vault",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Admin-Vault/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/ADMIN-VAULT",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/ADMIN-VAULT/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/admin",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/admin/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Admin",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Admin/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/ADMIN",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/ADMIN/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/portal",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/portal/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Portal",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Portal/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/PORTAL",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/PORTAL/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/demo",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/demo/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Demo",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Demo/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/DEMO",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/DEMO/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/templates/favorites",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/templates/favorites/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Templates/Favorites",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Templates/Favorites/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/TEMPLATES/FAVORITES",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/TEMPLATES/FAVORITES/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/partner",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Partner",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/PARTNER",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/partner/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Partner/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/PARTNER/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/shipping",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/shipping/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Shipping",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Shipping/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/SHIPPING",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/SHIPPING/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/returns",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/returns/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Returns",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Returns/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/RETURNS",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/RETURNS/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Store/:slug",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Store/:slug/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/STORE/:slug",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/STORE/:slug/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/portal/:slug",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/portal/:slug/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Portal/:slug",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Portal/:slug/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/PORTAL/:slug",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/PORTAL/:slug/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/demo/:slug",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/demo/:slug/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Demo/:slug",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/Demo/:slug/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/DEMO/:slug",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
+        }
+      ]
+    },
+    {
+      "source": "/DEMO/:slug/",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "https://sketchorder.vercel.app"
         }
       ]
     }
