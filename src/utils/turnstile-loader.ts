@@ -72,6 +72,12 @@ let loadPromise: Promise<TurnstileApi> | null = null;
  * its Arabic error instead of hanging the form forever; a later
  * mount retries (the cached promise is dropped on failure).
  */
+export function reloadTurnstileScript(): void {
+  loadPromise = null;
+  document.querySelector('script[data-sketch-turnstile]')?.remove();
+  if (window.turnstile) delete window.turnstile;
+}
+
 export function loadTurnstile(): Promise<TurnstileApi> {
   if (typeof window === 'undefined') {
     return Promise.reject(new Error('turnstile: no window'));

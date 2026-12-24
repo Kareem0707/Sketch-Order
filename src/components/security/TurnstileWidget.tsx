@@ -15,9 +15,9 @@
 // exists yet). Nothing here ever lets a form submit tokenless.
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import {
-  TURNSTILE_FAILED_AR,
   TURNSTILE_SITE_KEY,
   loadTurnstile,
+  reloadTurnstileScript,
   type TurnstileAction,
 } from '../../utils/turnstile-loader';
 
@@ -35,6 +35,7 @@ export interface TurnstileWidgetProps {
    */
   resetRef?: React.MutableRefObject<(() => void) | null>;
   className?: string;
+  appearance?: 'always' | 'interaction-only';
 }
 
 export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
@@ -44,6 +45,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
   language,
   resetRef,
   className,
+  appearance = 'interaction-only',
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
@@ -57,10 +59,10 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
   const [failed, setFailed] = useState(!TURNSTILE_SITE_KEY);
   const [retrySeq, setRetrySeq] = useState(0);
 
-  const fail = () => {
+  const fail = (code?: string) => {
     tokenIssuedRef.current = false;
     onTokenRef.current(null);
-    console.warn(`[turnstile-client] widget-failed action=${action}`);
+    console.warn(`[turnstile-client] widget-failed action=${action} code=${code ?? 'unknown'}`);
     setFailed(true);
   };
 
@@ -76,6 +78,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
         // fall through to remount
       }
     }
+    reloadTurnstileScript();
     setRetrySeq((n) => n + 1);
   };
 
@@ -147,7 +150,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
           action,
           theme,
           language: language || undefined,
-          appearance: 'interaction-only',
+          appearance,
           size: 'flexible',
           retry: 'auto',
           // Manual: expiry clears the token and shows the exact
@@ -165,8 +168,8 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
           'timeout-callback': () => {
             if (!cancelled) fail();
           },
-          'error-callback': () => {
-            if (!cancelled) fail();
+          'error-callback': (code) => {
+            if (!cancelled) fail(code);
           },
         });
       })
@@ -203,7 +206,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
     };
     // theme/language changes re-render the widget in place.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [action, theme, language, resetRef, retrySeq]);
+  }, [action, theme, language, resetRef, retrySeq, appearance]);
 
   return (
     <div className={className} data-turnstile-action={action}>
@@ -213,10 +216,12 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
           role="alert"
           className="mt-1.5 text-[11px] font-black leading-relaxed text-red-600 dark:text-red-400"
         >
-          {language === 'en'
-            ? 'The security check could not be completed — press “Retry” or refresh the page to continue'
-            : TURNSTILE_FAILED_AR}{' '}
-          <button type="button" className="underline" onClick={handleRetry}>
+          <span className="block">
+            {language === 'en'
+              ? 'The security check could not be completed. If an ad blocker is on, allow this site, then retry.'
+              : 'تعذّر إتمام التحقق الأمني. لو مانع الإعلانات شغال، اسمح للموقع وبعدين جرّب تاني.'}
+          </span>
+          <button type="button" className="mt-2 block min-h-11 underline" onClick={handleRetry}>
             {language === 'en' ? 'Retry' : 'إعادة المحاولة'}
           </button>
         </p>

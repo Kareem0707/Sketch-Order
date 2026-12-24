@@ -2653,6 +2653,7 @@ ${t('order.155')}`;
 
  <TurnstileWidget
    action="order_submit"
+   appearance="always"
    onToken={(token) => {
      turnstileTokenRef.current = token;
      setTurnstileReady(Boolean(token));
@@ -2665,6 +2666,7 @@ ${t('order.155')}`;
  {brandUploadMayBeNeeded ? (
    <TurnstileWidget
      action="brand_preview_upload"
+     appearance="always"
      onToken={(token) => {
        brandTurnstileTokenRef.current = token;
        setBrandTurnstileReady(Boolean(token));
@@ -2724,54 +2726,6 @@ ${t('order.155')}`;
  {stepErrors.terms ? (
    <p className="text-xs font-black text-red-600 dark:text-red-400 mt-1.5" role="alert">{stepErrors.terms}</p>
  ) : null}
- </div>
-
- {/* Step 3 Actions (Back & Submit) */}
- <div className="pt-2 flex items-center gap-2">
- <button
- type="button"
- disabled={isSubmitting}
- onClick={() => {
- playClick();
- setCurrentStep(2);
- }}
- className="btn-sketch w-1/3 text-xs sm:text-sm py-3 font-heading flex items-center justify-center gap-1.5 disabled:opacity-40"
- >
- <ArrowRight className={`w-4 h-4 ${lang === 'en' ? 'rotate-180' : ''}`} />
- <span>{t('order.090')}</span>
- </button>
-
- <button
- type="submit"
- disabled={isSubmitting || receiptCompressing}
- aria-disabled={!termsAccepted || !turnstileReady || (brandUploadMayBeNeeded && !brandTurnstileReady)}
- onClick={(e) => {
-   // UX24: never a silent dead CTA — name the blocker + scroll to it.
-   if (!termsAccepted) {
-     e.preventDefault();
-     const errors = { terms: lang === 'ar' ? 'لازم توافق على الشروط والأحكام عشان تكمل الطلب.' : 'Please accept the Terms & Conditions to complete your order.' };
-     setStepErrors(errors);
-     focusFirstError(errors);
-   } else if (!receiptBase64 || !receiptFile) {
-     e.preventDefault();
-     const errors = { receipt: t(selectedPaymentMethod === 'vodafone_cash' ? 'order.166' : 'order.043') };
-     setStepErrors(errors);
-     focusFirstError(errors);
-   } else if (!turnstileReady || (brandUploadMayBeNeeded && !brandTurnstileReady)) {
-     e.preventDefault();
-     setSubmitError(lang === 'ar' ? 'استنى ثواني لحد ما التحقق الأمني يخلص، وبعدين دوس تأكيد الطلب.' : 'Wait a few seconds for the security check, then tap confirm.');
-     setSubmitStage('error');
-   }
- }}
- className={`btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! w-2/3 text-sm sm:text-base py-3.5 -rotate-1 font-heading flex items-center justify-center gap-2 disabled:opacity-50 ${!termsAccepted || !turnstileReady ? 'opacity-70' : ''}`}
- >
- {isSubmitting ? (
-   <Loader2 className="w-4 h-4 animate-spin" />
- ) : (
-   <Send className="w-4 h-4" />
- )}
- <span className="min-w-0 break-words text-center">{isSubmitting ? submitStageLabel : t('order.112')}</span>
- </button>
  </div>
 
  <div className="text-[11px] text-center text-[#0F0F0F]/70 dark:text-white/60 pt-1 font-bold">{t('order.113')}</div>
