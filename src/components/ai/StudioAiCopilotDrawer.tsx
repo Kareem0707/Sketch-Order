@@ -19,6 +19,7 @@ import { createPortal } from 'react-dom';
 import { CheckCircle2, RotateCcw, Wand2 } from 'lucide-react';
 import type { CustomStoreConfig } from '../../types';
 import { aiErrorMessageAr, postAiJson } from '../../lib/aiClient';
+import { useLanguage } from '../../i18n';
 import {
   applyStudioAiActions,
   buildStudioAiContext,
@@ -84,6 +85,15 @@ export interface StudioAiCopilotDrawerProps {
   onError?: (messageAr: string) => void;
 }
 
+const DEFAULT_CHIPS_EN = [
+  'Make my store description shorter and clearer',
+  'Suggest an accent colour for my niche',
+  'Tidy my product names and descriptions',
+  'Write an announcement bar without fake promises',
+  'Add missing categories for my products',
+  'Make my store tone more youthful',
+] as const;
+
 const DEFAULT_CHIPS = [
   'خلّي وصف المتجر أقصر وأوضح',
   'اقترح لون تمييز يناسب مجالي',
@@ -123,7 +133,7 @@ export function StudioAiCopilotDrawer({
   config,
   snapshot,
   isSpecial,
-  promptChips = DEFAULT_CHIPS,
+  promptChips,
   disabled,
   onApplyActions,
   onRestoreSnapshot,
@@ -131,13 +141,16 @@ export function StudioAiCopilotDrawer({
   onSnapshotTaken,
   onError,
 }: StudioAiCopilotDrawerProps) {
+  const { lang } = useLanguage();
+  const en = lang === 'en';
   useOverlayHistory(open, onClose);
   const panelRef = useAiPanelKeys(open, onClose);
+  const chips = promptChips ?? (en ? DEFAULT_CHIPS_EN : DEFAULT_CHIPS);
   const aiGate = useAiTurnstileGate(authToken, turnstileToken);
   const [messages, setMessages] = useState<AiChatMessage[]>([
     newAiMessage(
       'assistant',
-      'أنا مساعد الاستوديو. قولّي عايز تغيّر إيه في متجرك، وهقترح تعديلات تراجعها واحد واحد قبل ما تتطبق. مفيش حاجة بتتغيّر من وراك.',
+      en ? 'I am your Studio assistant. Tell me what to change in your store and I will propose edits you review one by one before anything applies. Nothing changes behind your back.' : 'أنا مساعد الاستوديو. قولّي عايز تغيّر إيه في متجرك، وهقترح تعديلات تراجعها واحد واحد قبل ما تتطبق. مفيش حاجة بتتغيّر من وراك.',
     ),
   ]);
   const [input, setInput] = useState('');
@@ -184,7 +197,7 @@ export function StudioAiCopilotDrawer({
       // Honesty gate: never claim suggestions exist when none survived.
       const honestReply = validation.actions.length
         ? replyAr
-        : 'مقدرتش أجهّز تعديلات قابلة للتطبيق للطلب ده. جرّب تطلب تغيير محدد زي لون أو وصف أو تصنيف.';
+        : en ? 'I could not prepare applicable edits for that request. Try a specific change like a colour, description or category.' : 'مقدرتش أجهّز تعديلات قابلة للتطبيق للطلب ده. جرّب تطلب تغيير محدد زي لون أو وصف أو تصنيف.';
       setMessages((prev) => [...prev, newAiMessage('assistant', honestReply)]);
       if (validation.actions.length) {
         setProposal({
@@ -197,12 +210,12 @@ export function StudioAiCopilotDrawer({
       } else {
         setStatus(
           validation.rejected.length
-            ? 'الاقتراحات اللي وصلت مكانتش آمنة أو مدعومة، فمطبّقناش حاجة. جرّب تصيغ طلبك بشكل أوضح.'
-            : 'مفيش تعديلات مقترحة للطلب ده. جرّب تطلب تغيير محدد.',
+            ? en ? 'The suggestions received were not safe or supported, so nothing was applied. Try phrasing your request more clearly.' : 'الاقتراحات اللي وصلت مكانتش آمنة أو مدعومة، فمطبّقناش حاجة. جرّب تصيغ طلبك بشكل أوضح.'
+            : en ? 'No edits were proposed for that request. Try a specific change.' : 'مفيش تعديلات مقترحة للطلب ده. جرّب تطلب تغيير محدد.',
         );
       }
     } catch (error) {
-      const message = aiErrorMessageAr(error);
+      const message = en ? 'Something went wrong preparing suggestions — try again in a moment.' : aiErrorMessageAr(error);
       setMessages((prev) => [...prev, newAiMessage('assistant', message)]);
       onError?.(message);
     } finally {
@@ -226,7 +239,7 @@ export function StudioAiCopilotDrawer({
         nextConfig: result?.config,
       });
       if (outcome === false) {
-        setStatus('التطبيق مكملش. الاقتراحات لسه قدامك، راجعها وجرّب تاني.');
+        setStatus(en ? 'Applying did not finish. The suggestions are still here — review and try again.' : 'التطبيق مكملش. الاقتراحات لسه قدامك، راجعها وجرّب تاني.');
         return;
       }
       if (before !== null && before !== undefined) {
@@ -240,7 +253,7 @@ export function StudioAiCopilotDrawer({
       setProposal(null);
       setMessages((prev) => [
         ...prev,
-        newAiMessage('assistant', `اتطبّق ${chosen.length} تعديل. الإيصال تحت، وتقدر ترجع في أي وقت بزر التراجع.`),
+        newAiMessage('assistant', en ? `Applied ${chosen.length} edits. The receipt is below, and you can undo any time.` : `اتطبّق ${chosen.length} تعديل. الإيصال تحت، وتقدر ترجع في أي وقت بزر التراجع.`),
       ]);
     } catch (error) {
       const message = aiErrorMessageAr(error);
@@ -258,7 +271,7 @@ export function StudioAiCopilotDrawer({
     restore(cloneSnapshot(previous));
     setUndoStack((prev) => prev.slice(0, -1));
     setReceipt(null);
-    setMessages((prev) => [...prev, newAiMessage('assistant', 'رجعنا لنسخة المتجر قبل آخر تطبيق.')]);
+    setMessages((prev) => [...prev, newAiMessage('assistant', en ? 'Restored your store to before the last apply.' : 'رجعنا لنسخة المتجر قبل آخر تطبيق.')]);
   };
 
   if (typeof document === 'undefined') return null;
@@ -275,26 +288,26 @@ export function StudioAiCopilotDrawer({
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label="مساعد الاستوديو الذكي"
-        dir="rtl"
+        aria-label={en ? 'Studio AI assistant' : 'مساعد الاستوديو الذكي'}
+        dir={en ? 'ltr' : 'rtl'}
         style={{ fontFamily: AI_FONT }}
         className={`${aiRootCls} flex max-h-[85dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-[#FAF9F6] pb-[env(safe-area-inset-bottom,16px)] shadow-[0_24px_64px_rgba(20,21,23,0.35)] dark:bg-[#141517] md:h-full md:max-h-[100dvh] md:w-[min(420px,100vw)] md:rounded-none md:pb-0`}
       >
         <AiHeader
-          title="مساعد الاستوديو"
-          subtitle={isSpecial ? 'قالب خاص: النصوص والصور والمنتجات واللون بس، التصميم مقفول.' : 'اقتراحات تراجعها قبل التطبيق، مع تراجع فوري.'}
+          title={en ? 'Studio assistant' : 'مساعد الاستوديو'}
+          subtitle={en ? (isSpecial ? 'Special template: copy, images, products and colour only — design is locked.' : 'Suggestions you review before applying, with instant undo.') : (isSpecial ? 'قالب خاص: النصوص والصور والمنتجات واللون بس، التصميم مقفول.' : 'اقتراحات تراجعها قبل التطبيق، مع تراجع فوري.')}
           onClose={onClose}
-          closeLabel="إغلاق مساعد الاستوديو"
+          closeLabel={en ? 'Close Studio assistant' : 'إغلاق مساعد الاستوديو'}
         />
 
-        <AiMessageList messages={messages} busy={busy} busyLabel="بجهّز اقتراحات لمتجرك…">
+        <AiMessageList messages={messages} busy={busy} busyLabel={en ? 'Preparing suggestions for your store…' : 'بجهّز اقتراحات لمتجرك…'}>
           {proposal ? (
             <div className="rounded-2xl border-[1.5px] border-[#141517] bg-white p-3.5 shadow-[3px_3px_0_#141517] dark:border-white/20 dark:bg-[#171A21] dark:shadow-none">
               <p className="flex items-center gap-2 text-[14px] font-black">
                 <Wand2 size={17} className="text-[#C2410C]" aria-hidden="true" />
-                تعديلات مقترحة ({proposal.actions.length})
+                {en ? 'Proposed edits' : 'تعديلات مقترحة'} ({proposal.actions.length})
               </p>
-              <p className={`${aiHintCls} mt-1`}>علّم على اللي عايز تطبّقه بس. الباقي هيتساب زي ما هو.</p>
+              <p className={`${aiHintCls} mt-1`}>{en ? 'Tick only what you want to apply. The rest stays as is.' : 'علّم على اللي عايز تطبّقه بس. الباقي هيتساب زي ما هو.'}</p>
               <ul className="mt-3 space-y-2">
                 {proposal.actions.map((action, index) => {
                   const diff = previewDiff.find((entry) => entry.action === action);
@@ -320,7 +333,7 @@ export function StudioAiCopilotDrawer({
                           </span>
                           {diff ? (
                             <span className={`${aiHintCls} block break-words`}>
-                              قبل: {diff.before} — بعد: {diff.after}
+                              {en ? 'Before' : 'قبل'}: {diff.before} — {en ? 'After' : 'بعد'}: {diff.after}
                             </span>
                           ) : null}
                         </span>
@@ -331,7 +344,7 @@ export function StudioAiCopilotDrawer({
               </ul>
               {proposal.rejectedCount ? (
                 <p className={`${aiHintCls} mt-2`}>
-                  استبعدنا {proposal.rejectedCount} اقتراح غير مدعوم أو غير آمن قبل ما يوصلك.
+                  {en ? `We excluded ${proposal.rejectedCount} unsupported or unsafe suggestions before they reached you.` : `استبعدنا ${proposal.rejectedCount} اقتراح غير مدعوم أو غير آمن قبل ما يوصلك.`}
                 </p>
               ) : null}
               {proposal.warningsAr.map((warning) => (
@@ -344,10 +357,10 @@ export function StudioAiCopilotDrawer({
                   onClick={() => void applySelected()}
                   className={aiPrimaryBtnCls}
                 >
-                  {applying ? 'بنطبّق…' : `طبّق المختار (${proposal.selected.filter(Boolean).length})`}
+                  {applying ? (en ? 'Applying…' : 'بنطبّق…') : en ? `Apply selected (${proposal.selected.filter(Boolean).length})` : `طبّق المختار (${proposal.selected.filter(Boolean).length})`}
                 </button>
                 <button type="button" disabled={applying} onClick={() => setProposal(null)} className={aiGhostBtnCls}>
-                  سيبها دلوقتي
+                  {en ? 'Not now' : 'سيبها دلوقتي'}
                 </button>
               </div>
             </div>
@@ -357,7 +370,7 @@ export function StudioAiCopilotDrawer({
             <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 dark:border-emerald-400/30 dark:bg-emerald-950/30" role="status">
               <p className="flex items-center gap-2 text-[14px] font-black text-emerald-900 dark:text-emerald-100">
                 <CheckCircle2 size={17} aria-hidden="true" />
-                إيصال التعديلات
+                {en ? 'Edit receipt' : 'إيصال التعديلات'}
               </p>
               <ul className="mt-2 list-inside list-disc space-y-1 text-[13px] font-bold leading-relaxed text-emerald-900 dark:text-emerald-100">
                 {(receipt.diff.length ? receipt.diff.map((entry) => entry.labelAr) : receipt.labels).map((label) => (
@@ -369,11 +382,11 @@ export function StudioAiCopilotDrawer({
         </AiMessageList>
 
         <div className="shrink-0 space-y-2.5 border-t border-[#E6E3DC] bg-[#FAF9F6] px-3.5 py-3 dark:border-white/10 dark:bg-[#111318]">
-          <AiChipRow chips={promptChips} label="طلبات جاهزة" disabled={busy || disabled || !aiGate.ready} onPick={(chip) => void send(chip)} />
+          <AiChipRow chips={chips} label={en ? 'Ready requests' : 'طلبات جاهزة'} disabled={busy || disabled || !aiGate.ready} onPick={(chip) => void send(chip)} />
           {undoStack.length ? (
             <button type="button" onClick={undo} disabled={!onRestoreSnapshot && !onUndo} className={aiGhostBtnCls}>
               <RotateCcw size={16} aria-hidden="true" />
-              تراجع عن آخر تطبيق ({undoStack.length})
+              {en ? 'Undo last apply' : 'تراجع عن آخر تطبيق'} ({undoStack.length})
             </button>
           ) : null}
           <AiStatus message={status} tone="error" />
@@ -385,8 +398,8 @@ export function StudioAiCopilotDrawer({
           value={input}
           onChange={setInput}
           onSubmit={() => void send(input)}
-          placeholder="مثال: خلّي الوصف أقصر وغيّر لون التمييز لبرتقالي غامق"
-          label="اطلب تعديل على متجرك"
+          placeholder={en ? 'Example: shorten the description and change the accent to dark orange' : 'مثال: خلّي الوصف أقصر وغيّر لون التمييز لبرتقالي غامق'}
+          label={en ? 'Ask for a store edit' : 'اطلب تعديل على متجرك'}
           disabled={disabled}
           busy={busy}
         />

@@ -26,6 +26,7 @@ import {
   type AiCompressedImage,
 } from '../../lib/aiClient';
 import { safeImageUrl } from '../../utils/safe-url';
+import { useLanguage } from '../../i18n';
 import {
   AI_FONT,
   AiCopyButton,
@@ -109,6 +110,8 @@ function ImagePicker({
   disabled?: boolean;
   onPick: (file: File) => void;
 }) {
+  const { lang } = useLanguage();
+  const en = lang === 'en';
   const inputRef = useRef<HTMLInputElement | null>(null);
   const id = useId();
   return (
@@ -122,7 +125,7 @@ function ImagePicker({
         className="flex min-h-11 w-full items-center gap-3 rounded-xl border border-dashed border-[#D9722B]/60 bg-orange-50/60 px-3 py-2.5 text-start transition-colors hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9722B] disabled:opacity-50 dark:bg-[#2A1D12]/60 dark:hover:bg-[#2A1D12]"
       >
         {image ? (
-          <img src={image.dataUrl} alt="" className="h-12 w-12 shrink-0 rounded-lg border border-[#E6E3DC] object-cover dark:border-white/15" />
+          <img src={safeImageUrl(image.dataUrl) || undefined} alt="" className="h-12 w-12 shrink-0 rounded-lg border border-[#E6E3DC] object-cover dark:border-white/15" />
         ) : (
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-white text-[#C2410C] dark:bg-white/10" aria-hidden="true">
             <ImagePlus size={22} />
@@ -130,7 +133,7 @@ function ImagePicker({
         )}
         <span className="min-w-0">
           <span className="block text-[14px] font-black text-[#141517] dark:text-white">
-            {image ? 'غيّر الصورة' : 'اختار صورة'}
+            {image ? (en ? 'Change image' : 'غيّر الصورة') : (en ? 'Choose an image' : 'اختار صورة')}
           </span>
           <span id={`${id}-hint`} className={aiHintCls}>{hint}</span>
         </span>
@@ -164,6 +167,8 @@ export function VisionTools({
   onPickInspiration,
   onError,
 }: VisionToolsProps) {
+  const { lang } = useLanguage();
+  const en = lang === 'en';
   const aiGate = useAiTurnstileGate(authToken, turnstileToken);
   const [tab, setTab] = useState<VisionTab>('logo');
   const [busy, setBusy] = useState(false);
@@ -183,7 +188,7 @@ export function VisionTools({
   const [inspiration, setInspiration] = useState<InspirationItem[]>([]);
 
   const fail = (error: unknown) => {
-    const message = aiErrorMessageAr(error);
+    const message = en ? 'Something went wrong reading that image — try a clearer one.' : aiErrorMessageAr(error);
     setStatus(message);
     setStatusTone('error');
     onError?.(message);
@@ -254,10 +259,10 @@ export function VisionTools({
         summaryAr: pickString(dnaRecord, ['summaryAr', 'summary', 'description'], 500),
       };
       if (!dna.accentColor && !dna.summaryAr && !dna.toneAr) {
-        throw new Error('معرفناش نقرأ هوية الشعار من الصورة دي. جرّب صورة أوضح للشعار نفسه.');
+        throw new Error(en ? 'We could not read the logo identity from that image. Try a clearer logo image.' : 'معرفناش نقرأ هوية الشعار من الصورة دي. جرّب صورة أوضح للشعار نفسه.');
       }
       setLogoDna(dna);
-      setStatus('قرينا هوية الشعار. راجع الألوان والنبرة، وطبّقها لو مناسبة.');
+      setStatus(en ? 'Logo identity read. Review the colours and tone, then apply if it fits.' : 'قرينا هوية الشعار. راجع الألوان والنبرة، وطبّقها لو مناسبة.');
       setStatusTone('success');
     } catch (error) {
       fail(error);
@@ -286,11 +291,11 @@ export function VisionTools({
         features: pickStringArray(src, ['features'], 8, 160),
       };
       if (!next.name && !next.description) {
-        throw new Error('معرفناش نطلع بيانات منتج من الصورة دي. جرّب صورة أقرب للمنتج نفسه.');
+        throw new Error(en ? 'We could not extract product data from that image. Try a closer product photo.' : 'معرفناش نطلع بيانات منتج من الصورة دي. جرّب صورة أقرب للمنتج نفسه.');
       }
       setDraft(next);
       setDraftPrice(next.price !== null ? String(next.price) : '');
-      setStatus('جهّزنا مسودة المنتج. عدّل أي حاجة قبل ما تعبّيها في المحرر.');
+      setStatus(en ? 'Product draft ready. Edit anything before filling the editor.' : 'جهّزنا مسودة المنتج. عدّل أي حاجة قبل ما تعبّيها في المحرر.');
       setStatusTone('success');
     } catch (error) {
       fail(error);
@@ -311,7 +316,7 @@ export function VisionTools({
       const items = pickRecordArray(result, ['items', 'inspiration', 'recommendations', 'directions'], 5)
         .map((item, index): InspirationItem => ({
           id: pickString(item, ['id', 'templateId'], 80) ?? `inspiration-${index}`,
-          titleAr: pickString(item, ['titleAr', 'title', 'name'], 120) ?? `اتجاه ${index + 1}`,
+          titleAr: pickString(item, ['titleAr', 'title', 'name'], 120) ?? (en ? `Direction ${index + 1}` : `اتجاه ${index + 1}`),
           reasonAr: pickString(item, ['reasonAr', 'reason', 'description'], 400) ?? '',
           templateId: pickString(item, ['templateId'], 80),
           imageUrl: safeImageUrl(item.imageUrl ?? item.image) || null,
@@ -319,10 +324,10 @@ export function VisionTools({
         }))
         .slice(0, 5);
       if (!items.length) {
-        throw new Error('مفيش اقتراحات جاهزة دلوقتي. اكتب وصف أوضح لنشاطك وجرّب تاني.');
+        throw new Error(en ? 'No suggestions ready right now. Describe your business more clearly and try again.' : 'مفيش اقتراحات جاهزة دلوقتي. اكتب وصف أوضح لنشاطك وجرّب تاني.');
       }
       setInspiration(items);
-      setStatus(`دي أقوى ${items.length} اتجاهات لنشاطك. اختار اللي يشدّك.`);
+      setStatus(en ? `These are the strongest ${items.length} directions for your business. Pick the one that pulls you.` : `دي أقوى ${items.length} اتجاهات لنشاطك. اختار اللي يشدّك.`);
       setStatusTone('success');
     } catch (error) {
       fail(error);
@@ -333,20 +338,20 @@ export function VisionTools({
 
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
   const tabs: { id: VisionTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'logo', label: 'هوية الشعار', icon: <Palette size={17} aria-hidden="true" /> },
-    { id: 'product', label: 'صورة لمنتج', icon: <ScanSearch size={17} aria-hidden="true" /> },
-    { id: 'inspiration', label: 'إلهام', icon: <Lightbulb size={17} aria-hidden="true" /> },
+    { id: 'logo', label: en ? 'Logo identity' : 'هوية الشعار', icon: <Palette size={17} aria-hidden="true" /> },
+    { id: 'product', label: en ? 'Photo to product' : 'صورة لمنتج', icon: <ScanSearch size={17} aria-hidden="true" /> },
+    { id: 'inspiration', label: en ? 'Inspiration' : 'إلهام', icon: <Lightbulb size={17} aria-hidden="true" /> },
   ];
 
   return (
-    <section dir="rtl" style={{ fontFamily: AI_FONT }} className={`${aiRootCls} ${aiCardCls}`} aria-label="أدوات الصور الذكية">
-      <h3 className="text-[16px] font-black">أدوات الصور الذكية</h3>
+    <section dir={en ? 'ltr' : 'rtl'} style={{ fontFamily: AI_FONT }} className={`${aiRootCls} ${aiCardCls}`} aria-label={en ? 'Smart image tools' : 'أدوات الصور الذكية'}>
+      <h3 className="text-[16px] font-black">{en ? 'Smart image tools' : 'أدوات الصور الذكية'}</h3>
       <p className={`${aiHintCls} mt-1`}>
-        ارفع صورة وهنقرأها لك. الصورة بتتصغّر في متصفحك قبل ما تتبعت، ومفيش حاجة بتتطبق على متجرك غير بضغطة منك.
+        {en ? 'Upload an image and we will read it for you. It is resized in your browser before sending, and nothing applies to your store without your tap.' : 'ارفع صورة وهنقرأها لك. الصورة بتتصغّر في متصفحك قبل ما تتبعت، ومفيش حاجة بتتطبق على متجرك غير بضغطة منك.'}
       </p>
       {aiGate.widget}
 
-      <div className="mt-3 flex gap-1 rounded-2xl border border-[#E6E3DC] p-1 dark:border-white/10" role="tablist" aria-label="أدوات الصور">
+      <div className="mt-3 flex gap-1 rounded-2xl border border-[#E6E3DC] p-1 dark:border-white/10" role="tablist" aria-label={en ? 'Image tools' : 'أدوات الصور'}>
         {tabs.map((item) => (
           <button
             key={item.id}
@@ -367,20 +372,20 @@ export function VisionTools({
         {tab === 'logo' ? (
           <>
             <ImagePicker
-              label="صورة الشعار"
-              hint="شعار واضح على خلفية بسيطة بيدّي قراءة أدق للألوان."
+              label={en ? 'Logo image' : 'صورة الشعار'}
+              hint={en ? 'A clear logo on a simple background gives a more accurate colour read.' : 'شعار واضح على خلفية بسيطة بيدّي قراءة أدق للألوان.'}
               image={logoImage}
               busy={busy}
               disabled={disabled}
               onPick={(file) => void compress(file, (image) => { setLogoImage(image); setLogoDna(null); })}
             />
             <button type="button" disabled={disabled || busy || !logoImage || !aiGate.ready} onClick={() => void analyzeLogo()} className={aiPrimaryBtnCls}>
-              اقرأ هوية الشعار
+              {en ? 'Read logo identity' : 'اقرأ هوية الشعار'}
             </button>
             {logoDna ? (
               <div className="space-y-3 rounded-2xl border border-[#E6E3DC] bg-[#FAF9F6] p-3.5 dark:border-white/10 dark:bg-white/5">
                 {logoDna.palette.length ? (
-                  <div className="flex flex-wrap items-center gap-2" aria-label="ألوان الشعار">
+                  <div className="flex flex-wrap items-center gap-2" aria-label={en ? 'Logo colours' : 'ألوان الشعار'}>
                     {logoDna.palette.map((hex) => (
                       <span key={hex} className="inline-flex items-center gap-1.5 rounded-full border border-[#E6E3DC] bg-white py-1 pe-2.5 ps-1 text-[12px] font-black tabular-nums dark:border-white/15 dark:bg-[#171A21]" dir="ltr">
                         <span className="h-5 w-5 rounded-full border border-black/10" style={{ backgroundColor: hex }} aria-hidden="true" />
@@ -390,16 +395,16 @@ export function VisionTools({
                   </div>
                 ) : null}
                 {logoDna.summaryAr ? <p className="text-[14px] font-bold leading-relaxed">{logoDna.summaryAr}</p> : null}
-                {logoDna.toneAr ? <p className={aiHintCls}>نبرة البراند: {logoDna.toneAr}</p> : null}
-                {logoDna.fontFamily ? <p className={aiHintCls}>خط مقترح: <span dir="ltr">{logoDna.fontFamily}</span></p> : null}
-                {logoDna.taglineAr ? <p className={aiHintCls}>وصف مختصر مقترح: «{logoDna.taglineAr}»</p> : null}
+                {logoDna.toneAr ? <p className={aiHintCls}>{en ? 'Brand tone' : 'نبرة البراند'}: <bdi dir="auto">{logoDna.toneAr}</bdi></p> : null}
+                {logoDna.fontFamily ? <p className={aiHintCls}>{en ? 'Suggested font' : 'خط مقترح'}: <span dir="ltr">{logoDna.fontFamily}</span></p> : null}
+                {logoDna.taglineAr ? <p className={aiHintCls}>{en ? 'Suggested short description' : 'وصف مختصر مقترح'}: «<bdi dir="auto">{logoDna.taglineAr}</bdi>»</p> : null}
                 <button
                   type="button"
                   disabled={disabled || !onApplyLogoDna || !logoImage}
                   onClick={() => { if (logoImage) onApplyLogoDna?.(logoDna, logoImage); }}
                   className={aiPrimaryBtnCls}
                 >
-                  طبّق هوية الشعار على المتجر
+                  {en ? 'Apply logo identity to the store' : 'طبّق هوية الشعار على المتجر'}
                 </button>
               </div>
             ) : null}
@@ -409,57 +414,57 @@ export function VisionTools({
         {tab === 'product' ? (
           <>
             <ImagePicker
-              label="صورة المنتج"
-              hint="صورة واحدة واضحة للمنتج نفسه، من غير ناس أو خلفية مشتتة."
+              label={en ? 'Product image' : 'صورة المنتج'}
+              hint={en ? 'One clear photo of the product itself, no people or distracting background.' : 'صورة واحدة واضحة للمنتج نفسه، من غير ناس أو خلفية مشتتة.'}
               image={productImage}
               busy={busy}
               disabled={disabled}
               onPick={(file) => void compress(file, (image) => { setProductImage(image); setDraft(null); })}
             />
             <div>
-              <label className={aiLabelCls} htmlFor={`${uid}-vision-product-hint`}>معلومة تساعدنا (اختياري)</label>
+              <label className={aiLabelCls} htmlFor={`${uid}-vision-product-hint`}>{en ? 'Helpful detail (optional)' : 'معلومة تساعدنا (اختياري)'}</label>
               <input
                 id={`${uid}-vision-product-hint`}
                 value={productHint}
                 onChange={(event) => setProductHint(event.target.value.slice(0, 300))}
-                placeholder="مثال: خامة قطن، مقاسات من M لحد 2XL"
+                placeholder={en ? 'Example: cotton fabric, sizes M to 2XL' : 'مثال: خامة قطن، مقاسات من M لحد 2XL'}
                 disabled={disabled || busy}
                 className={aiInputCls}
               />
             </div>
             <button type="button" disabled={disabled || busy || !productImage || !aiGate.ready} onClick={() => void analyzeProduct()} className={aiPrimaryBtnCls}>
-              حوّل الصورة لبيانات منتج
+              {en ? 'Turn photo into product data' : 'حوّل الصورة لبيانات منتج'}
             </button>
             {draft ? (
               <div className="space-y-3 rounded-2xl border border-[#E6E3DC] bg-[#FAF9F6] p-3.5 dark:border-white/10 dark:bg-white/5">
                 <div>
-                  <label className={aiLabelCls} htmlFor={`${uid}-vision-draft-name`}>اسم المنتج</label>
+                  <label className={aiLabelCls} htmlFor={`${uid}-vision-draft-name`}>{en ? 'Product name' : 'اسم المنتج'}</label>
                   <input id={`${uid}-vision-draft-name`} value={draft.name} disabled={disabled}
                     onChange={(event) => setDraft({ ...draft, name: event.target.value.slice(0, 90) })} className={aiInputCls} />
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label className={aiLabelCls} htmlFor={`${uid}-vision-draft-price`}>السعر بالجنيه</label>
+                    <label className={aiLabelCls} htmlFor={`${uid}-vision-draft-price`}>{en ? 'Price in EGP' : 'السعر بالجنيه'}</label>
                     <input id={`${uid}-vision-draft-price`} inputMode="decimal" dir="ltr" value={draftPrice} disabled={disabled}
                       onChange={(event) => setDraftPrice(event.target.value.replace(/[^\d.]/g, '').slice(0, 10))}
-                      placeholder="حط سعرك" className={`${aiInputCls} text-end tabular-nums`} />
+                      placeholder={en ? 'Set your price' : 'حط سعرك'} className={`${aiInputCls} text-end tabular-nums`} />
                     <p className={`${aiHintCls} mt-1`}>
-                      {draft.price !== null ? 'سعر مقترح من الصورة — راجعه قبل التعبئة.' : 'مفيش سعر مقترح، حط سعرك بنفسك.'}
+                      {draft.price !== null ? (en ? 'Suggested price from the photo — review before filling.' : 'سعر مقترح من الصورة — راجعه قبل التعبئة.') : (en ? 'No suggested price — set your own.' : 'مفيش سعر مقترح، حط سعرك بنفسك.')}
                     </p>
                   </div>
                   <div>
-                    <label className={aiLabelCls} htmlFor={`${uid}-vision-draft-category`}>التصنيف</label>
+                    <label className={aiLabelCls} htmlFor={`${uid}-vision-draft-category`}>{en ? 'Category' : 'التصنيف'}</label>
                     <input id={`${uid}-vision-draft-category`} value={draft.category} disabled={disabled}
                       onChange={(event) => setDraft({ ...draft, category: event.target.value.slice(0, 60) })} className={aiInputCls} />
                   </div>
                 </div>
                 <div>
-                  <label className={aiLabelCls} htmlFor={`${uid}-vision-draft-desc`}>الوصف</label>
+                  <label className={aiLabelCls} htmlFor={`${uid}-vision-draft-desc`}>{en ? 'Description' : 'الوصف'}</label>
                   <textarea id={`${uid}-vision-draft-desc`} rows={3} value={draft.description} disabled={disabled}
                     onChange={(event) => setDraft({ ...draft, description: event.target.value.slice(0, 600) })}
                     className={`${aiInputCls} resize-none`} />
                 </div>
-                {draft.sizes.length ? <p className={aiHintCls}>مقاسات مقترحة: {draft.sizes.join('، ')}</p> : null}
+                {draft.sizes.length ? <p className={aiHintCls}>{en ? 'Suggested sizes' : 'مقاسات مقترحة'}: {draft.sizes.join(en ? ', ' : '، ')}</p> : null}
                 {draft.features.length ? (
                   <ul className="list-inside list-disc space-y-1 text-[13px] font-bold leading-relaxed">
                     {draft.features.map((feature) => <li key={feature}>{feature}</li>)}
@@ -479,9 +484,9 @@ export function VisionTools({
                     }}
                     className={aiPrimaryBtnCls}
                   >
-                    عبّي البيانات دي في محرر المنتج
+                    {en ? 'Fill this data into the product editor' : 'عبّي البيانات دي في محرر المنتج'}
                   </button>
-                  <AiCopyButton text={[draft.name, draft.description].filter(Boolean).join('\n')} label="انسخ الاسم والوصف" />
+                  <AiCopyButton text={[draft.name, draft.description].filter(Boolean).join('\n')} label={en ? 'Copy name and description' : 'انسخ الاسم والوصف'} />
                 </div>
               </div>
             ) : null}
@@ -491,34 +496,34 @@ export function VisionTools({
         {tab === 'inspiration' ? (
           <>
             <div>
-              <label className={aiLabelCls} htmlFor={`${uid}-vision-brief`}>نشاطك والذوق اللي عاجبك</label>
+              <label className={aiLabelCls} htmlFor={`${uid}-vision-brief`}>{en ? 'Your business and the taste you like' : 'نشاطك والذوق اللي عاجبك'}</label>
               <textarea
                 id={`${uid}-vision-brief`}
                 rows={3}
                 value={brief}
                 disabled={disabled || busy}
                 onChange={(event) => setBrief(event.target.value.slice(0, 600))}
-                placeholder="مثال: براند هوديز شبابي، ذوق غامق وجريء، بيبيع على إنستجرام"
+                placeholder={en ? 'Example: youthful hoodie brand, dark bold taste, sells on Instagram' : 'مثال: براند هوديز شبابي، ذوق غامق وجريء، بيبيع على إنستجرام'}
                 className={`${aiInputCls} resize-none`}
               />
             </div>
             <ImagePicker
-              label="صورة ملهمة (اختياري)"
-              hint="سكرين شوت لستايل عاجبك أو صورة من شغلك."
+              label={en ? 'Inspiration image (optional)' : 'صورة ملهمة (اختياري)'}
+              hint={en ? 'A screenshot of a style you like, or a photo of your work.' : 'سكرين شوت لستايل عاجبك أو صورة من شغلك.'}
               image={inspirationImage}
               busy={busy}
               disabled={disabled}
               onPick={(file) => void compress(file, setInspirationImage)}
             />
             <button type="button" disabled={disabled || busy || (!brief.trim() && !inspirationImage) || !aiGate.ready} onClick={() => void analyzeInspiration()} className={aiPrimaryBtnCls}>
-              هات أقوى 5 اتجاهات
+              {en ? 'Get the top 5 directions' : 'هات أقوى 5 اتجاهات'}
             </button>
             {inspiration.length ? (
               <ol className="space-y-2.5">
                 {inspiration.map((item, index) => (
                   <li key={item.id} className="flex min-w-0 gap-3 rounded-2xl border border-[#E6E3DC] bg-[#FAF9F6] p-3 dark:border-white/10 dark:bg-white/5">
                     {item.imageUrl ? (
-                      <img src={item.imageUrl} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
+                      <img src={safeImageUrl(item.imageUrl) || undefined} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-xl object-cover" />
                     ) : (
                       <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl text-[18px] font-black text-white"
                         style={{ backgroundColor: item.accentColor ?? '#141517' }} aria-hidden="true">
@@ -530,7 +535,7 @@ export function VisionTools({
                       {item.reasonAr ? <span className={`${aiHintCls} mt-0.5 block`}>{item.reasonAr}</span> : null}
                       <button type="button" disabled={disabled || !onPickInspiration}
                         onClick={() => onPickInspiration?.(item)} className={`${aiGhostBtnCls} mt-2`}>
-                        اختار الاتجاه ده
+                        {en ? 'Choose this direction' : 'اختار الاتجاه ده'}
                       </button>
                     </span>
                   </li>
@@ -540,7 +545,7 @@ export function VisionTools({
           </>
         ) : null}
 
-        {busy ? <AiSpinner label="بنقرأ الصورة ونجهّز الاقتراح…" /> : null}
+        {busy ? <AiSpinner label={en ? 'Reading the image and preparing suggestions…' : 'بنقرأ الصورة ونجهّز الاقتراح…'} /> : null}
         <AiStatus message={status} tone={statusTone} />
       </div>
     </section>

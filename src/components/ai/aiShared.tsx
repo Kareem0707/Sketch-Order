@@ -8,6 +8,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Copy, Loader2, Send, Sparkles, X } from 'lucide-react';
 import { copyTextToClipboard } from '../../lib/aiClient';
+import { useLanguage } from '../../i18n';
 import { TurnstileWidget } from '../security/TurnstileWidget';
 import { turnstileLocalBlock } from '../../utils/turnstile-loader';
 
@@ -38,13 +39,15 @@ export function AiHeader({
   title,
   subtitle,
   onClose,
-  closeLabel = 'إغلاق',
+  closeLabel,
 }: {
   title: string;
   subtitle?: string;
   onClose?: () => void;
   closeLabel?: string;
 }) {
+  const { lang } = useLanguage();
+  const resolvedClose = closeLabel ?? (lang === 'en' ? 'Close' : 'إغلاق');
   return (
     <header className="flex shrink-0 items-start gap-3 bg-[#141517] px-4 py-3.5 text-white dark:bg-[#181B23]">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#D9722B]" aria-hidden="true">
@@ -60,7 +63,7 @@ export function AiHeader({
         <button
           type="button"
           onClick={onClose}
-          aria-label={closeLabel}
+          aria-label={resolvedClose}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white/85 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           <X size={20} aria-hidden="true" />
@@ -110,7 +113,7 @@ export const newAiMessage = (role: AiChatMessage['role'], text: string): AiChatM
 export function AiMessageList({
   messages,
   busy,
-  busyLabel = 'بفكّر في رد مناسب…',
+  busyLabel,
   children,
 }: {
   messages: readonly AiChatMessage[];
@@ -119,6 +122,8 @@ export function AiMessageList({
   /** Extra content rendered after the last bubble (cards, receipts). */
   children?: React.ReactNode;
 }) {
+  const { lang } = useLanguage();
+  const resolvedBusy = busyLabel ?? (lang === 'en' ? 'Thinking of a good reply…' : 'بفكّر في رد مناسب…');
   const endRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -141,7 +146,7 @@ export function AiMessageList({
       {busy ? (
         <div className="flex justify-end">
           <div className="rounded-2xl rounded-se-md border border-[#E6E3DC] bg-white px-3 py-2.5 dark:border-white/10 dark:bg-[#1C2029]">
-            <AiSpinner label={busyLabel} />
+            <AiSpinner label={resolvedBusy} />
           </div>
         </div>
       ) : null}
@@ -210,7 +215,7 @@ export function AiComposer({
   disabled,
   busy,
   submitDisabled,
-  submitLabel = 'إرسال',
+  submitLabel,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -223,6 +228,8 @@ export function AiComposer({
   submitDisabled?: boolean;
   submitLabel?: string;
 }) {
+  const { lang } = useLanguage();
+  const resolvedSubmit = submitLabel ?? (lang === 'en' ? 'Send' : 'إرسال');
   return (
     <form
       className="flex shrink-0 items-end gap-2 border-t border-[#E6E3DC] bg-white p-3 dark:border-white/10 dark:bg-[#14171E]"
@@ -246,7 +253,7 @@ export function AiComposer({
         disabled={disabled}
         className={`${aiInputCls} max-h-32 flex-1 resize-none`}
       />
-      <button type="submit" disabled={disabled || busy || submitDisabled || !value.trim()} aria-label={submitLabel} className={`${aiPrimaryBtnCls} h-11 w-11 shrink-0 px-0`}>
+      <button type="submit" disabled={disabled || busy || submitDisabled || !value.trim()} aria-label={resolvedSubmit} className={`${aiPrimaryBtnCls} h-11 w-11 shrink-0 px-0`}>
         {busy ? (
           <Loader2 size={19} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
         ) : (
@@ -282,7 +289,7 @@ export function AiChipRow({
 
 export function AiCopyButton({
   text,
-  label = 'نسخ',
+  label,
   onCopied,
   className = '',
 }: {
@@ -291,6 +298,8 @@ export function AiCopyButton({
   onCopied?: (ok: boolean) => void;
   className?: string;
 }) {
+  const { lang } = useLanguage();
+  const en = lang === 'en';
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -308,7 +317,7 @@ export function AiCopyButton({
       }}
     >
       {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-      {copied ? 'اتنسخ' : label}
+      {copied ? (en ? 'Copied' : 'اتنسخ') : (label ?? (en ? 'Copy' : 'نسخ'))}
     </button>
   );
 }

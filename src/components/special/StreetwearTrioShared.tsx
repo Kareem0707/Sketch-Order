@@ -11,7 +11,11 @@ import type { CustomProduct, TextHighlightRule } from '../../types';
 import { StoreLanguagePill, type StoreLanguage } from '../storefront/storeLanguage';
 import { BrandLogoMark, useStoreBrand } from '../storefront/BrandLogoMark';
 import { StyledRichHeadline, rulesForFields } from '../storefront/StyledRichHeadline';
-import { SketchBadge } from '../footer/SketchBadge';
+// STEP 4: seal badge is footer-only; lazy so Special first paint
+// skips it. Fallback reserves the exact 20px pill height.
+const SketchBadge = React.lazy(() =>
+  import('../footer/SketchBadge').then((m) => ({ default: m.SketchBadge })),
+);
 import type { SpecialAccentTokens } from '../../utils/special-color-tokens';
 import { specialAccentVars } from '../../utils/special-color-tokens';
 import type { CommerceCopy } from './SpecialCommerce';
@@ -322,7 +326,9 @@ export const TrioFooter: React.FC<{
       {p.footer}
     </p>
     <div className="mt-8 flex justify-center">
-      <SketchBadge />
+      <React.Suspense fallback={<span className="inline-flex h-[20px] w-[150px]" aria-hidden />}>
+        <SketchBadge />
+      </React.Suspense>
     </div>
   </footer>
 );
@@ -330,15 +336,18 @@ export const TrioFooter: React.FC<{
 export const TrioDock: React.FC<{
   desktop: boolean;
   label: string;
+  /** STEP 5: empty cart shows browse, never confirm/checkout. */
+  browseLabel: string;
   cartCount: number;
   tokens: SpecialAccentTokens;
   radius: number;
   onCart: () => void;
+  onBrowse: () => void;
 }> = (p) =>
   p.desktop ? null : (
     <button
       type="button"
-      onClick={p.onCart}
+      onClick={p.cartCount > 0 ? p.onCart : p.onBrowse}
       className="sp-tap sp-focus fixed inset-x-5 z-[60] flex items-center justify-center gap-2 py-4 text-[15px] font-black shadow-2xl"
       style={{
         bottom: 'max(16px, env(safe-area-inset-bottom))',
@@ -348,7 +357,7 @@ export const TrioDock: React.FC<{
         boxShadow: `0 18px 44px ${p.tokens.glow}`,
       }}
     >
-      <ShoppingBag size={18} /> {p.label}
+      <ShoppingBag size={18} /> {p.cartCount > 0 ? p.label : p.browseLabel}
       {p.cartCount ? ` (${p.cartCount})` : ''}
     </button>
   );

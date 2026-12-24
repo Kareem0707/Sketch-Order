@@ -5999,21 +5999,18 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
       data-template-cover={template.id}
       onPointerMove={handleCardPointerMove}
       onPointerLeave={handleCardPointerLeave}
-      // content-visibility: the gallery mounts 144 cards, each desktop
-      // stage a scaled 1280px canvas — skipping offscreen card rendering
-      // is what keeps gallery scroll at the pre-scaler frame rate
-      // (measured: median frame 100ms → 16.7ms with this + no
-      // backdrop-blur inside the canvas). contain-intrinsic-size auto
-      // remembers each card's real height after first render; 350px is
-      // the initial estimate (~350px rows: desktop card ≈340px, phone ≈360px).
-      className={`tpl-cover-card site-reveal fx-tilt-card group relative flex flex-col rounded-[20px] border border-[var(--mk-hairline)] bg-[var(--mk-card)] p-3.5 shadow-[0_8px_20px_-12px_rgba(20,21,23,0.14)] transition-[transform,border-color,box-shadow] duration-300 [content-visibility:auto] [contain-intrinsic-size:auto_350px] hover:-translate-y-1 hover:border-[#F97316] hover:shadow-[0_18px_36px_-16px_rgba(20,21,23,0.28)] motion-reduce:transform-none`}
+      // STEP 6: content-visibility lives ONLY on the thumbnail stage
+      // below (the scaled storefront canvas), never on the whole card
+      // — card chrome/footer/actions always render (find-in-page,
+      // focus and screen readers keep the full card).
+      className={`tpl-cover-card site-reveal fx-tilt-card group relative flex flex-col rounded-[20px] border border-[var(--mk-hairline)] bg-[var(--mk-card)] p-3.5 shadow-[0_8px_20px_-12px_rgba(20,21,23,0.14)] transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-1 hover:border-[#F97316] hover:shadow-[0_18px_36px_-16px_rgba(20,21,23,0.28)] motion-reduce:transform-none`}
       style={animationDelayMs !== undefined ? { animationDelay: `${animationDelayMs}ms` } : undefined}
     >
       {/* Worker E: covers are fixed-width canvases — AutoFit inside
           measures once, no ResizeObserver per cover. */}
       <AutoFitStaticContext.Provider value={true}>
       {/* Locked 16:10 preview stage. */}
-      <div className="relative aspect-[16/10] overflow-hidden rounded-[14px]">
+      <div data-cover-thumbnail className="relative aspect-[16/10] overflow-hidden rounded-[14px] [content-visibility:auto] [contain-intrinsic-size:auto_220px]">
         <div data-surface="store" className="absolute inset-0">
         <CoverImageSlotContext.Provider
           value={previewMode === 'mobile' ? 'cover-mini' : 'cover-desktop'}
@@ -6030,7 +6027,7 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
             data-brand-adapted-badge
             className="absolute start-2.5 top-2.5 z-20 rounded-full bg-[#111111]/90 px-2.5 py-1 text-[10px] font-black text-white shadow-lg"
           >
-            مُكيّف لمجالك
+            {t('gallery.brandAdapted')}
           </span>
         )}
         {/* Hover action capsule (fine pointers only — touch

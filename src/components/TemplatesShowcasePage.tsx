@@ -1102,7 +1102,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
             </div>
           )}
           {filteredTemplates.length === 0 ? (
-            favoritesOnly ? (
+            favoritesOnly && searchQuery.trim() === '' ? (
               /* Item 8 — favorites empty state: the heart is the section's
                   logo, so the empty state is built around it. */
               <div
@@ -1156,7 +1156,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                     }`}
                   />
                   <span
-                    className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-black whitespace-nowrap ${
+                    className={`inline-flex min-h-11 shrink-0 items-center rounded-full border px-3.5 py-1.5 text-xs font-black whitespace-nowrap ${
                       isDarkMode
                         ? 'border-[#3A2A1E] bg-[#1C1C1C] text-slate-200'
                         : 'border-[var(--mk-hairline)] bg-white text-[#141517]'
