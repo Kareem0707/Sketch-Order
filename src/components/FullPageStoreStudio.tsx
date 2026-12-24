@@ -2654,7 +2654,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                   })}
                 </div>
               ) : (
-                <ProductsShell key={features?.filterPills ? `filter-${effectiveCategory}` : 'grid'} {...(axes.products === 'carousel' ? { accent: previewAccent, desktop: widePreview } : {})} className={`reveal store-products ${features?.masonry ? 'tf-masonry' : axes.products === 'large-cards' ? `grid grid-cols-1 gap-4 ${widePreview ? 'gap-6 justify-items-center' : ''}` : axes.products === 'gallery' ? 'grid grid-cols-2 gap-2.5' : axes.products === 'carousel' ? '' : axes.products === 'grid-3' || axes.products === 'grid-4' ? `grid gap-3 px-3.5 ${widePreview ? 'grid-cols-4 gap-6 px-0' : meta.cardStyle === 'editorial' ? 'grid-cols-1' : 'grid-cols-2'}` : `grid gap-3 px-3.5 ${widePreview ? 'grid-cols-4 gap-6 px-0' : meta.cardStyle === 'editorial' ? 'grid-cols-1' : 'grid-cols-2'}`} ${features?.filterPills ? 'tf-filter-in' : ''}`}>
+                <ProductsShell key={features?.filterPills ? `filter-${effectiveCategory}` : 'grid'} {...(axes.products === 'carousel' ? { accent: previewAccent, desktop: widePreview } : {})} className={`reveal store-products ${features?.masonry ? 'tf-masonry' : axes.products === 'large-cards' ? `grid grid-cols-1 gap-4 ${widePreview ? 'gap-6 justify-items-center' : ''}` : axes.products === 'gallery' ? 'grid grid-cols-2 gap-2.5 sm:grid-cols-3' : axes.products === 'carousel' ? '' : axes.products === 'grid-3' || axes.products === 'grid-4' ? `grid gap-3 px-3.5 ${widePreview ? 'grid-cols-4 gap-6 px-0' : meta.cardStyle === 'editorial' ? 'grid-cols-1' : 'grid-cols-2'}` : `grid gap-3 px-3.5 ${widePreview ? 'grid-cols-4 gap-6 px-0' : meta.cardStyle === 'editorial' ? 'grid-cols-1' : 'grid-cols-2'}`} ${features?.filterPills ? 'tf-filter-in' : ''}`}>
  {eoSortedGrid.map((p, pIdx) => {
  const discount = p.originalPrice && p.originalPrice > p.price
  ? Math.round((1 - p.price / p.originalPrice) * 100)
@@ -4975,8 +4975,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         </div>
       )}
       {/* ------------------------------ Top bar ------------------------------ */}
-      <header
-        className={`sticky top-0 z-30 shrink-0 border-b-2 max-lg:pt-[env(safe-area-inset-top)] lg:static lg:h-[48px] ${
+      <header data-studio-header
+        className={`sticky top-0 z-30 h-14 max-h-14 shrink-0 overflow-hidden border-b-2 lg:static lg:h-[48px] ${
           dark ? 'bg-[#111111]/95 border-zinc-700' : 'bg-[#FAF8F5]/95 border-black'
         } backdrop-blur-sm`}
       >
@@ -5071,31 +5071,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             <span className="hidden min-[1280px]:inline">{t('hero.003')}</span>
           </button>
 
-          <SketchSelect
-            value={studioNicheFilter}
-            onChange={(v) => {
-              playClick();
-              setStudioNicheFilter(v);
-            }}
-            className={`${topBtn} max-w-36 min-w-0 cursor-pointer`}
-            wrapperClassName="w-auto min-w-0 shrink"
-            theme="light"
-            title={t('categories.all', { count: visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides) })}
-            aria-label={t('categories.all', { count: visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides) })}
-            options={[
-              {
-                value: 'all',
-                label: t('categories.all', {
-                  count: visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides),
-                }),
-              },
-              ...STORE_CATEGORIES.filter((c) =>
-                STUDIO_TEMPLATES.some(
-                  (tmpl) => storeNicheForTemplate(TEMPLATE_NICHES_MAP[tmpl.id], tmpl.category, tmpl.id) === c.id,
-                ),
-              ).map((c) => ({ value: c.id, label: t(`categories.${c.id}`) })),
-            ]}
-          />
+          <button type="button" data-studio-all-templates onClick={() => { playClick(); setStudioNicheFilter('all'); setPickerOpen(true); }} className={`${topBtn} shrink-0`} aria-haspopup="dialog">{t('categories.all', { count: visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides) })}</button>
 
           <SketchSelect
             value={selectedTemplateId}
@@ -5318,7 +5294,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           style={isNarrow ? { height: `${splitRatio}dvh` } : undefined}
           className={`relative order-1 flex w-full min-w-0 flex-1 flex-col max-lg:flex-none max-lg:shrink-0 max-lg:overflow-hidden lg:order-2 lg:h-full lg:min-h-0 lg:overflow-hidden lg:[contain:layout_paint] ${splitDragging ? '' : 'max-lg:transition-[height] max-lg:duration-300 max-lg:ease-out'}`}
         >
-          <div className="flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto overscroll-contain [scrollbar-gutter:stable] lg:py-6" data-studio-stage-scroll>
+          <div className="flex min-h-0 w-full flex-1 flex-col items-center min-h-0 overflow-y-auto overscroll-contain pb-24 [scrollbar-gutter:stable] lg:py-6 lg:pb-24" data-studio-stage-scroll>
           <div className="mb-0.5 flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-0 self-stretch px-4 max-lg:hidden">
             <p className="text-[11px] font-black leading-tight" style={{ fontFamily: "'Marhey', 'Cairo', sans-serif" }}>{t('studio.190', { name: pickerTemplateName(meta.nameEn) })}</p>
             <p className="text-[11px] font-bold opacity-60">
@@ -5524,11 +5500,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
 
         {/* Controls (right column ≥1024; accordion list on mobile —
             overflow-anchor none so expanding a panel never jumps). */}
-        <div data-studio-controls className={`studio-panel-scroll order-3 w-full min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-[calc(64px+env(safe-area-inset-bottom))] pt-3 [overflow-anchor:none] lg:order-1 lg:h-full lg:flex-none lg:p-2.5 lg:[scrollbar-gutter:stable] ${sideHidden ? 'lg:hidden' : ''}`}>
+        <div data-studio-controls className={`studio-panel-scroll order-3 w-full min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-24 pt-3 [overflow-anchor:none] lg:order-1 lg:h-full lg:flex-none lg:p-2.5 lg:pb-24 lg:[scrollbar-gutter:stable] ${sideHidden ? 'lg:hidden' : ''}`}>
           {/* Mobile secondary strip (<1024): حفظ / ؟ / device toggle
               re-homed here when the top bar went to 4 pills — same
               handlers, same data hooks, one nowrap row. */}
-          <div data-studio-mobile-tools className="flex flex-nowrap items-center gap-2 overflow-hidden lg:hidden">
+          <div data-studio-mobile-tools className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-1 lg:hidden">
             <button
               type="button"
               data-studio-mobile-save
@@ -5572,6 +5548,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-black text-[13px] font-black text-white">؟</span>
               <span className="whitespace-nowrap">{lang === 'en' ? 'How to edit' : 'طريقة التعديل'}</span>
             </button>
+            <button type="button" data-studio-all-templates onClick={() => { playClick(); setStudioNicheFilter('all'); setPickerOpen(true); }} className={`${topBtn} h-9 shrink-0 justify-center whitespace-nowrap`}>{t('categories.all', { count: visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides) })}</button>
             <div
               data-studio-device-toggle
               className="sketch-seg-frame ms-auto flex shrink-0 items-center overflow-hidden bg-white"
@@ -5622,7 +5599,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             )}
           </div>
           <AccessibleModal open={clearModalOpen} onClose={() => setClearModalOpen(false)} title={lang === 'en' ? 'Clear the demo template content?' : 'تفريغ محتوى القالب التجريبي؟'} closeLabel={lang === 'en' ? 'Close' : 'إغلاق'} dir={lang === 'en' ? 'ltr' : 'rtl'}>
-            <div className="space-y-3 text-sm font-bold leading-relaxed">
+            <div data-studio-clear-dialog className="space-y-3 text-sm font-bold leading-relaxed">
               <p>{lang === 'en' ? 'Only the demo copy, images and products are cleared — the template design and colours stay, so you can add your own data cleanly. You can restore the original content any time with one tap.' : 'هيتم مسح الكلام والصور والمنتجات التجريبية بس — مع الحفاظ على تصميم القالب وألوانه، عشان تضيف بياناتك ومنتجاتك على نضيف. تقدر ترجّع المحتوى الأصلي في أي وقت بضغطة واحدة.'}</p>
               {([
                 ['texts', lang === 'en' ? 'Clear demo texts and headings' : 'تفريغ النصوص والعناوين التجريبية'],
@@ -6507,6 +6484,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             dark={dark}
             onToggle={() => toggleStudioSection('products')}
           >
+            <button type="button" data-studio-add-product onClick={() => { playClick(); resetProductForm(); window.setTimeout(() => document.querySelector('[data-editor-name]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); }} className="min-h-11 w-full rounded-xl bg-[#C2410C] px-3 text-sm font-black text-white">{lang === 'en' ? '+ Add a new product' : '+ إضافة منتج جديد'}</button>
             <ProProductEditor
               key={`${editingId ?? 'new'}-${editorNonce}`}
               initial={
@@ -6707,7 +6685,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         hidden in desktop mode where the preview already takes the
         full width. */}
         {(
-          <aside data-studio-summary className={`order-3 hidden w-full space-y-3 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:p-2.5 lg:pb-16 lg:[scrollbar-gutter:stable] ${sideHidden ? 'lg:hidden' : 'lg:block'}`}>
+          <aside data-studio-summary className={`order-3 hidden w-full space-y-3 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:p-2.5 lg:pb-24 lg:[scrollbar-gutter:stable] ${sideHidden ? 'lg:hidden' : 'lg:block'}`}>
             <div className="relative">
               <span aria-hidden="true" className="sketch-tape absolute -top-2 right-6 z-10" />
               <div className={`rounded-2xl border-2 overflow-hidden shadow-[3px_3px_0_#000] ${dark ? 'border-zinc-600 bg-zinc-900' : 'border-black bg-white'}`}>
@@ -6805,7 +6783,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           pill. Search + niche chips + 2-col template grid; picking a
           template applies it in the pinned preview above. */}
       {pickerOpen && (
-        <div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label={t('studio.081')} data-studio-picker-sheet>
+        <div className="fixed inset-0 z-[130]" role="dialog" aria-modal="true" aria-label={t('studio.081')} data-studio-picker-sheet data-studio-template-picker>
           <button
             type="button"
             aria-label={lang === 'en' ? 'Close' : 'إغلاق'}
@@ -6813,7 +6791,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             className="absolute inset-0 h-full w-full cursor-default bg-black/50 backdrop-blur-[2px]"
           />
           <div
-            className={`absolute inset-x-0 bottom-0 flex max-h-[84dvh] flex-col rounded-t-[28px] border-t-2 ${
+            className={`absolute inset-x-0 bottom-0 mx-auto flex max-h-[88dvh] w-full max-w-3xl flex-col rounded-t-[28px] border-t-2 lg:bottom-6 lg:rounded-[28px] lg:border-2 ${
               dark ? 'border-zinc-600 bg-[#111111] text-white' : 'border-black bg-[#FAF8F5] text-[#0F0F0F]'
             }`}
           >
@@ -6907,7 +6885,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   return <p className="py-10 text-center text-sm font-black opacity-60">{lang === 'en' ? 'No matching templates' : 'لا توجد قوالب مطابقة'}</p>;
                 }
                 return (
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                     {list.map((tmpl) => {
                       const active = tmpl.id === selectedTemplateId;
                       const name =
