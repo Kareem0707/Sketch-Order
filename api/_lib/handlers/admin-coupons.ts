@@ -237,6 +237,28 @@ async function upsert(ctx: AdminContext, res: ApiResponse): Promise<void> {
     );
     return;
   }
+  // STEP1 reassignment: a code with history (uses/orders/payouts)
+  // can never move to a different partner — analytics are keyed by
+  // code, so reassignment would transfer the old partner's history
+  // and remaining commission. Create a NEW code for the new partner.
+  if (existing.coupon) {
+    const prevEmail = canonicalizeEmail(existing.coupon.partnerEmail);
+    const prevPhone = existing.coupon.partnerPhone
+      ? normalizePhoneEg(existing.coupon.partnerPhone)
+      : '';
+    const partnerChanged =
+      (prevEmail && partnerEmail && prevEmail !== partnerEmail) ||
+      (prevPhone && partnerPhone && prevPhone !== partnerPhone) ||
+      (Boolean(prevEmail) !== Boolean(partnerEmail) && existing.coupon.usedCount > 0);
+    if (partnerChanged && existing.coupon.usedCount > 0) {
+      fail(
+        res, 409, 'partner_reassignment_blocked',
+        'الكود ده له استخدامات/تاريخ مع شريك تاني — ما ينفعش يتنقل لشريك جديد. اعمل كود جديد للشريك الجديد وسيب القديم بتاريخه.',
+        { usedCount: existing.coupon.usedCount },
+      );
+      return;
+    }
+  }
   const write = existing.coupon
     ? await supabaseRest(
         cfg,
@@ -323,6 +345,14 @@ async function payout(ctx: AdminContext, res: ApiResponse): Promise<void> {
     return;
   }
 
+  // STEP1 payout idempotency: client key wins; else a reference
+  // derives a deterministic key so a retried payout with the same
+  // transfer reference can never double-pay. (UI should send
+  // idempotencyKey per payout attempt.)
+  const reference = str(body.reference, 160);
+  const idempotencyKey =
+    str(body.idempotencyKey ?? body.idempotency_key, 160) ||
+    (reference ? `ref:${code}:${reference}` : '');
   const data = await loadCouponData(cfg);
   if (!data.schemaReady) {
     fail(
@@ -330,6 +360,42 @@ async function payout(ctx: AdminContext, res: ApiResponse): Promise<void> {
       'جدول الصرف لسه مش في قاعدة البيانات — شغّل supabase/affiliate-coupons-system.sql الأول.',
     );
     return;
+  }
+  if (idempotencyKey) {
+    const dup = await supabaseRest(
+      cfg,
+      `promo_coupon_payouts?idempotency_key=eq.${encodeURIComponent(idempotencyKey)}&select=id,promo_code,amount,method,reference,paid_at&limit=1`,
+      {},
+      8000,
+    ).catch(() => null);
+    const dupRow = dup?.ok && Array.isArray(dup.data) && dup.data.length
+      ? (dup.data[0] as Record<string, unknown>)
+      : null;
+    // Reference-derived fallback pre-SQL: same code+reference already paid.
+    const refDup = !dupRow && reference
+      ? (data.payoutsByCode.get(code) ?? []).find((x) => x.reference === reference)
+      : null;
+    const existingPayout = dupRow
+      ? {
+          id: str(dupRow.id, 60) || null,
+          promoCode: str(dupRow.promo_code, 60),
+          amount: Number(dupRow.amount) || 0,
+          method: str(dupRow.method, 40),
+          reference: str(dupRow.reference, 160),
+          paidAt: str(dupRow.paid_at, 60),
+        }
+      : refDup
+        ? { id: refDup.id, promoCode: code, amount: refDup.amount, method: refDup.method, reference: refDup.reference, paidAt: refDup.paidAt }
+        : null;
+    if (existingPayout) {
+      const analytics = aggregateCouponAnalytics(
+        code,
+        data.ordersByCode.get(code) ?? [],
+        data.payoutsByCode.get(code) ?? [],
+      );
+      res.status(200).json({ ok: true, duplicate: true, payout: existingPayout, analytics });
+      return;
+    }
   }
   const coupon = data.coupons.find((c) => c.code === code);
   if (!coupon) {
@@ -363,25 +429,69 @@ async function payout(ctx: AdminContext, res: ApiResponse): Promise<void> {
         partner_name: coupon.partnerName || null,
         amount,
         method,
-        reference: str(body.reference, 160) || null,
+        reference: reference || null,
         notes: str(body.notes, 1000) || null,
         paid_at: paidAt,
         created_by: actor,
+        ...(idempotencyKey ? { idempotency_key: idempotencyKey } : {}),
       }),
     },
     8000,
   );
+  let insertResult = insert;
+  if (!insertResult.ok && idempotencyKey && JSON.stringify(insertResult.data ?? '').includes('idempotency_key') && !JSON.stringify(insertResult.data ?? '').includes('23505')) {
+    // Pre-SQL column absent: retry without it (reference pre-check
+    // above still guards the common retry).
+    insertResult = await supabaseRest(
+      cfg,
+      'promo_coupon_payouts',
+      {
+        method: 'POST',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({
+          promo_code: code,
+          partner_email: coupon.partnerEmail || null,
+          partner_name: coupon.partnerName || null,
+          amount, method,
+          reference: reference || null,
+          notes: str(body.notes, 1000) || null,
+          paid_at: paidAt,
+          created_by: actor,
+        }),
+      },
+      8000,
+    );
+  }
   const inserted =
-    insert.ok && Array.isArray(insert.data) && insert.data.length
-      ? (insert.data[0] as Record<string, unknown>)
+    insertResult.ok && Array.isArray(insertResult.data) && insertResult.data.length
+      ? (insertResult.data[0] as Record<string, unknown>)
       : null;
-  if (!insert.ok || !inserted) {
+  if (!insertResult.ok && idempotencyKey && JSON.stringify(insertResult.data ?? '').includes('23505')) {
+    // Concurrent duplicate won the unique key: return theirs.
+    const dup = await supabaseRest(
+      cfg,
+      `promo_coupon_payouts?idempotency_key=eq.${encodeURIComponent(idempotencyKey)}&select=id,promo_code,amount,method,reference,paid_at&limit=1`,
+      {}, 8000,
+    ).catch(() => null);
+    const dupRow = dup?.ok && Array.isArray(dup.data) && dup.data.length
+      ? (dup.data[0] as Record<string, unknown>) : null;
+    if (dupRow) {
+      const afterData = await loadCouponData(cfg);
+      res.status(200).json({
+        ok: true, duplicate: true,
+        payout: { id: str(dupRow.id, 60) || null, promoCode: code, amount: Number(dupRow.amount) || 0, method: str(dupRow.method, 40), reference: str(dupRow.reference, 160), paidAt: str(dupRow.paid_at, 60) },
+        analytics: aggregateCouponAnalytics(code, afterData.ordersByCode.get(code) ?? [], afterData.payoutsByCode.get(code) ?? []),
+      });
+      return;
+    }
+  }
+  if (!insertResult.ok || !inserted) {
     const errData =
-      insert.data && typeof insert.data === 'object'
-        ? (insert.data as Record<string, unknown>)
+      insertResult.data && typeof insertResult.data === 'object'
+        ? (insertResult.data as Record<string, unknown>)
         : {};
     fail(res, 502, 'payout_save_failed', 'تسجيل الصرف فشل — حاول تاني.', {
-      dbCode: str(errData.code, 40) || `http_${insert.status}`,
+      dbCode: str(errData.code, 40) || `http_${insertResult.status}`,
     });
     return;
   }

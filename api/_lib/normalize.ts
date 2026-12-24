@@ -82,6 +82,8 @@ export function normalizeSlug(raw: unknown): string {
     .replace(/[^a-z0-9-]/g, '')
     .replace(/-{2,}/g, '-')
     .replace(/^-+|-+$/g, '')
+    // 63 = parse ceiling for EXISTING slugs in pasted links; new
+    // slugs are capped at 50 by slugValidationError (order-validation).
     .slice(0, 63)
     .replace(/-+$/, '');
   return /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(s) ? s : '';

@@ -36,6 +36,56 @@ export interface BundleLine {
   category: string;
   price: number;
   quantity: number;
+  /** Cart line product id (client) — COD qty-offer grouping. */
+  id?: string;
+  /** Priced line product id (server) — COD qty-offer grouping. */
+  productId?: string;
+}
+
+/** COD quick-order quantity offer (product-page 1-step form).
+ *  CANONICAL table below: templateFeatures codQuickOrder.qtyOptions
+ *  reads it, CodQuickOrder displays codQtyOptionTotal() of it, and
+ *  applyBundlePricing() honours the same offer as a candidate in
+ *  cart + server checkout — one offer, three surfaces, zero drift.
+ *  Before this the COD form promised savings/free shipping the
+ *  server never charged (frame −250, athar −450 vs cart −300,
+ *  volt/teko free shipping below the template threshold). */
+export interface CodQtyOption {
+  qty: number;
+  saveAmount?: number;
+  percent?: number;
+  thirdHalf?: boolean;
+  freeShip?: boolean;
+}
+
+export const TEMPLATE_COD_QTY_OPTIONS: Record<string, CodQtyOption[]> = {
+  frame: [{ qty: 1 }, { qty: 2, saveAmount: 250, freeShip: true }],
+  volt: [
+    { qty: 1 },
+    { qty: 2, percent: 20, freeShip: true },
+    { qty: 3, percent: 30, freeShip: true },
+  ],
+  kicks: [{ qty: 1 }, { qty: 2, percent: 25, freeShip: true }],
+  teko: [{ qty: 1 }, { qty: 2 }, { qty: 3, thirdHalf: true, freeShip: true }],
+  athar: [{ qty: 1 }, { qty: 2, saveAmount: 450, freeShip: true }],
+  diya: [{ qty: 1 }, { qty: 2, saveAmount: 400, freeShip: true }],
+  madar: [{ qty: 1 }, { qty: 2, saveAmount: 595, freeShip: true }],
+};
+
+export const codQtyOptionsForTemplate = (
+  templateId: string,
+): CodQtyOption[] | undefined =>
+  TEMPLATE_COD_QTY_OPTIONS[templateId.trim().toLowerCase()];
+
+/** Total for a COD qty option. Mirrors lib/codShipping
+ *  qtyOptionTotal EXACTLY (same rounding order) — the COD form
+ *  displays that helper, cart/server price through this one. */
+export function codQtyOptionTotal(unitPrice: number, option: CodQtyOption): number {
+  let total = unitPrice * option.qty;
+  if (option.thirdHalf) total = Math.round(unitPrice * (option.qty - 0.5));
+  else if (option.percent) total = Math.round(total * (1 - option.percent / 100));
+  if (option.saveAmount) total -= option.saveAmount;
+  return Math.max(0, total);
 }
 
 export interface BundleResult<T extends BundleLine = BundleLine> {
@@ -201,7 +251,7 @@ export function spreadDiscount<T extends BundleLine>(
  * unit prices — display, checkout items and the charged order total
  * all read these lines, on client and server alike.
  */
-export function applyBundlePricing<T extends BundleLine>(
+function applyBundleRule<T extends BundleLine>(
   items: T[],
   rule: BundleRule | undefined,
 ): BundleResult<T> {
@@ -218,11 +268,17 @@ export function applyBundlePricing<T extends BundleLine>(
       .sort((a, b) => b.minQty - a.minQty)
       .find((t) => qty >= t.minQty);
     if (!tier) return base;
-    const lines = items.map((l) => {
-      const hit = rule.keywords ? matchesBundleKeywords(l, rule.keywords ?? []) : true;
-      return hit ? { ...l, price: Math.round(safeNonNeg(l.price) * (1 - safePct(tier.percent) / 100)) } : l;
-    });
-    const discount = items.reduce((s, l) => s + lineTotal(l), 0) - lines.reduce((s, l) => s + lineTotal(l), 0);
+    // Exact-total rounding (not per-unit): total = round(subtotal ×
+    // (1−pct)) — identical to the COD form's qtyOptionTotal, so a
+    // 501×3 volt cart is 1,052 on every surface, never 1,053.
+    const idx = items
+      .map((l, i) => ({ l, i }))
+      .filter(({ l }) => !rule.keywords || matchesBundleKeywords(l, rule.keywords ?? []))
+      .map(({ i }) => i);
+    const eligibleTotal = idx.reduce((sum, i) => sum + lineTotal(items[i] as T), 0);
+    const discount =
+      eligibleTotal - Math.round(eligibleTotal * (1 - safePct(tier.percent) / 100));
+    const lines = spreadDiscount(items, idx, discount);
     return { lines, discount, label: `خصم باقة ${tier.percent}%`, applied: discount > 0 };
   }
 
@@ -263,7 +319,9 @@ export function applyBundlePricing<T extends BundleLine>(
       if (!eligible) return l;
       const pairs = Math.floor(l.quantity / 2);
       if (pairs <= 0) return l;
-      const lineDiscount = (pairs * l.price) / 2;
+      // Floor: odd unit price 1,491 ×2 totals 2,237 — the COD
+      // form's round(2×price×0.75) — never a fractional .5 total.
+      const lineDiscount = Math.floor((pairs * l.price) / 2);
       discount += lineDiscount;
       return { ...l, price: (l.price * l.quantity - lineDiscount) / l.quantity };
     });
@@ -291,7 +349,9 @@ export function applyBundlePricing<T extends BundleLine>(
     let discount = 0;
     for (let k = 0; k + 2 < units.length; k += 3) discount += (units[k] ?? 0) / 2;
     if (discount <= 0) return base;
-    const rounded = Math.round(discount);
+    // Floor matches COD round(price×2.5) on odd prices (891×3 →
+    // 2,228 everywhere, never 2,227 in cart vs 2,228 in COD).
+    const rounded = Math.floor(discount);
     const lines = spreadDiscount(items, idx, rounded);
     return {
       lines,
@@ -313,7 +373,7 @@ export function applyBundlePricing<T extends BundleLine>(
     return {
       lines,
       discount,
-      label: `خصم باقة ${rule.saveAmount} ج.م${rule.freeShip ? ' + شحن مجاني' : ''}`,
+      label: rule.saveAmount > 0 ? `خصم باقة ${rule.saveAmount} ج.م${rule.freeShip ? ' + شحن مجاني' : ''}` : 'شحن مجاني للطقم',
       applied: discount > 0 || rule.freeShip === true,
       freeShipping: rule.freeShip === true,
     };
@@ -327,16 +387,74 @@ export function applyBundlePricing<T extends BundleLine>(
     if (idx === -1) return base;
     firstIdxPerGroup.push(idx);
   }
-  const lines = items.map((l, i) =>
-    firstIdxPerGroup.includes(i)
-      ? { ...l, price: Math.round(safeNonNeg(l.price) * (1 - safePct(rule.percent) / 100)) }
-      : l,
-  );
-  const discount = items.reduce((s, l) => s + lineTotal(l), 0) - lines.reduce((s, l) => s + lineTotal(l), 0);
+  const groupIdx = [...new Set(firstIdxPerGroup)];
+  const groupTotal = groupIdx.reduce((sum, i) => sum + lineTotal(items[i] as T), 0);
+  const discount =
+    groupTotal - Math.round(groupTotal * (1 - safePct(rule.percent) / 100));
+  const lines = spreadDiscount(items, groupIdx, discount);
   return {
     lines,
     discount,
     label: `خصم الطقم الكامل ${rule.percent}%`,
     applied: discount > 0,
+  };
+}
+
+/**
+ * Apply the template's bundle rule AND its COD qty offer (when the
+ * caller passes codQtyOptionsForTemplate(templateId)) and keep the
+ * better discount — free shipping from either. The COD form offers
+ * the qty deal on a single product; cart + server must charge that
+ * same deal for the same goods or the displayed COD total is a lie
+ * at payment. Candidate eligibility mirrors the COD form exactly:
+ * one product (grouped across variant lines), exact option qty,
+ * one unit price. Discounts never stack: max(bundle, COD offer).
+ */
+export function applyBundlePricing<T extends BundleLine>(
+  items: T[],
+  rule: BundleRule | undefined,
+  codOffers?: CodQtyOption[],
+): BundleResult<T> {
+  const bundle = applyBundleRule(items, rule);
+  if (!codOffers || items.length === 0) return bundle;
+  const groups = new Map<string, number[]>();
+  items.forEach((line, i) => {
+    const key = line.id ?? line.productId ?? `${line.name}|${line.category}`;
+    groups.set(key, [...(groups.get(key) ?? []), i]);
+  });
+  let best: BundleResult<T> | null = null;
+  for (const indices of groups.values()) {
+    const qty = indices.reduce((sum, i) => sum + (items[i]?.quantity ?? 0), 0);
+    const prices = new Set(indices.map((i) => items[i]?.price));
+    if (prices.size !== 1) continue;
+    const unitPrice = items[indices[0] as number]?.price ?? 0;
+    for (const option of codOffers) {
+      if (option.qty <= 1 || option.qty !== qty) continue;
+      const discount = qty * unitPrice - codQtyOptionTotal(unitPrice, option);
+      if (discount <= 0 && !option.freeShip) continue;
+      const candidate: BundleResult<T> = {
+        lines: spreadDiscount(items, indices, Math.max(0, discount)),
+        discount: Math.max(0, discount),
+        label:
+          discount > 0
+            ? `خصم كمية ${Math.round(discount)} ج.م${option.freeShip ? ' + شحن مجاني' : ''}`
+            : 'شحن مجاني',
+        applied: true,
+        freeShipping: option.freeShip === true,
+      };
+      if (!best || candidate.discount > best.discount) best = candidate;
+    }
+  }
+  if (!best) return bundle;
+  const winner = best.discount > bundle.discount ? best : bundle;
+  const freeShipping = bundle.freeShipping === true || best.freeShipping === true;
+  return {
+    ...winner,
+    applied: winner.applied || freeShipping,
+    freeShipping,
+    label:
+      freeShipping && winner.label && !winner.label.includes('شحن مجاني')
+        ? `${winner.label} + شحن مجاني`
+        : winner.label,
   };
 }

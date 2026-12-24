@@ -41,6 +41,7 @@ import { newsletterPromoDiscount } from '../../config/newsletter-promo.ts';
 import {
   applyBundlePricing,
   bundleRuleForTemplate,
+  codQtyOptionsForTemplate,
   freeShippingThresholdForTemplate,
 } from '../../config/bundle-pricing.ts';
 
@@ -161,6 +162,7 @@ export function applyStockExact(
   lines: Array<OrderLineInput & { name?: string }>,
   direction: 'deduct' | 'restore',
   orderId: string,
+  opts: { economy?: boolean } = {},
 ): { products: StoreProduct[]; logs: InventoryLog[] } | { errorAr: string } {
   const sign = direction === 'deduct' ? -1 : 1;
   const logs: InventoryLog[] = [];
@@ -182,7 +184,17 @@ export function applyStockExact(
     if (qty <= 0) continue;
 
     if (direction === 'deduct') {
-      const available = stockOf(product, line.selectedSize, line.selectedColor);
+      // Economy (variant stock is Pro-only): priceOrder checks plain
+      // stockQuantity, so the deduct must move plain stock too —
+      // checking one pool and deducting another was the economy
+      // variant-stock contradiction.
+      const available = opts.economy
+        ? stockOf(
+            { ...product, variantStock: undefined, colorVariants: undefined },
+            undefined,
+            undefined,
+          )
+        : stockOf(product, line.selectedSize, line.selectedColor);
       if (available !== null && qty > available) {
         return {
           errorAr:
@@ -201,10 +213,11 @@ export function applyStockExact(
 
     const key = variantKey(line.selectedSize, line.selectedColor);
     const variantStock = obj(product.variantStock);
-    const hasVariantKey = typeof variantStock[key] === 'number';
-    const colorVariants = Array.isArray(product.colorVariants)
-      ? (product.colorVariants as Row[])
-      : null;
+    const hasVariantKey = !opts.economy && typeof variantStock[key] === 'number';
+    const colorVariants =
+      !opts.economy && Array.isArray(product.colorVariants)
+        ? (product.colorVariants as Row[])
+        : null;
     const colorMatch = line.selectedColor
       ? colorVariants?.find(
           (v) =>
@@ -246,12 +259,6 @@ export function applyStockExact(
       const before = product.stockQuantity;
       const after = before + sign * qty;
       product.stockQuantity = after;
-      if (after === 0 && direction === 'deduct') product.stockStatus = 'sold-out';
-      if (after > 0 && direction === 'restore' && product.stockStatus === 'sold-out') {
-        product.stockStatus = after <= LOW_STOCK_THRESHOLD ? 'low-stock' : 'in-stock';
-      } else if (direction === 'deduct' && after > 0 && after <= LOW_STOCK_THRESHOLD) {
-        product.stockStatus = 'low-stock';
-      }
       logs.push({
         productId: line.productId,
         productName: str(product.name, 120),
@@ -260,6 +267,61 @@ export function applyStockExact(
         reason: direction === 'deduct' ? 'order_deduct' : 'order_restore',
         orderId,
       });
+    }
+    // stockStatus follows the TRACKED total after every move —
+    // variant/color deducts used to leave a stale 'in-stock' badge
+    // on a sold-out variant pool (and restores never cleared it).
+    const tracked = ((): { total: number; complete: boolean } | null => {
+      const vsMap = obj(product.variantStock);
+      const vs = Object.values(vsMap).filter(
+        (v): v is number => typeof v === 'number' && Number.isFinite(v),
+      );
+      if (!opts.economy && vs.length > 0) {
+        // 'sold-out' only when EVERY size×colour combo is tracked:
+        // a partially-tracked grid (∞ placeholders) must not block
+        // untracked variants via the product-level status.
+        const sizes = Array.isArray(product.sizes) && product.sizes.length
+          ? (product.sizes as unknown[]).filter((v): v is string => typeof v === 'string')
+          : [''];
+        const colorNames = [
+          ...(Array.isArray(product.colors)
+            ? (product.colors as Row[]).map((c) => str(c.name, 80))
+            : []),
+          ...(Array.isArray(product.colorVariants)
+            ? (product.colorVariants as Row[]).map((c) => str(c.nameAr, 80))
+            : []),
+        ].filter(Boolean);
+        const colors = colorNames.length ? [...new Set(colorNames)] : [''];
+        const complete = sizes.every((size) =>
+          colors.every(
+            (color) => typeof vsMap[variantKey(size, color)] === 'number',
+          ),
+        );
+        return { total: vs.reduce((a, b) => a + Math.max(0, b), 0), complete };
+      }
+      const cvRows = Array.isArray(product.colorVariants)
+        ? (product.colorVariants as Row[])
+        : [];
+      const cv = cvRows
+        .map((v) => v.stock)
+        .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+      if (!opts.economy && cv.length > 0) {
+        return {
+          total: cv.reduce((a, b) => a + Math.max(0, b), 0),
+          complete: cv.length === cvRows.length,
+        };
+      }
+      return typeof product.stockQuantity === 'number'
+        ? { total: Math.max(0, product.stockQuantity), complete: true }
+        : null;
+    })();
+    if (tracked !== null) {
+      product.stockStatus =
+        tracked.total <= 0 && tracked.complete
+          ? 'sold-out'
+          : tracked.total <= LOW_STOCK_THRESHOLD
+            ? 'low-stock'
+            : 'in-stock';
     }
     byId.set(line.productId, product);
   }
@@ -374,7 +436,10 @@ export function enabledMethods(s: PaymentSettings): CheckoutMethod[] {
   if (s.cod.enabled) out.push('cash_on_delivery');
   if (s.instapay.enabled && s.instapay.accountValue) out.push('instapay');
   if (s.vodafoneCash.enabled && s.vodafoneCash.walletNumber) out.push('vodafone_cash');
-  if (s.onlineGateway.enabled && (s.onlineGateway.checkoutUrl || s.onlineGateway.publicKeyOrMerchantId)) {
+  // Card only with a real gateway checkout URL: a public key /
+  // merchant id alone cannot collect payment, and offering it
+  // created 'confirmed' orders nobody could pay (fake card).
+  if (s.onlineGateway.enabled && s.onlineGateway.checkoutUrl) {
     out.push('card');
   }
   return out.length > 0 ? out : ['cash_on_delivery'];
@@ -571,6 +636,19 @@ export function priceOrder(
 ): PriceResult {
   const products = productsOf(storeRow);
   const byId = new Map(products.map((p) => [p.id, p]));
+  // Plan cap (server backstop): economy sells at most the first 40
+  // visible catalog products (portal quota is client-side only; a
+  // direct-DB catalog must not sell past the plan). TenantLiveStore
+  // mirrors this exact rule at add-to-cart.
+  const economy = isEconomyRow(storeRow);
+  const sellableIds = economy
+    ? new Set(
+        products
+          .filter((prod) => prod.visible !== false)
+          .slice(0, 40)
+          .map((prod) => prod.id),
+      )
+    : null;
 
   const aggregated = new Map<string, OrderLineInput>();
   for (const line of lines) {
@@ -597,7 +675,7 @@ export function priceOrder(
       };
     }
     const product = byId.get(line.productId);
-    if (!product || product.visible === false) {
+    if (!product || product.visible === false || (sellableIds && !sellableIds.has(product.id))) {
       return {
         ok: false,
         errorCode: 'product_not_in_store',
@@ -663,7 +741,9 @@ export function priceOrder(
       };
     }
     const unitPrice = roundMoney(safeFiniteNonNeg(price));
-    const cost = num(product.costPrice);
+    // COGS/profit is Pro-only: economy orders store no cost figures
+    // even when a stale costPrice rides in the config.
+    const cost = economy ? null : num(product.costPrice);
     const hasCost = cost !== null && cost >= 0 && cost <= MAX_UNIT_PRICE_EGP;
     const cogs = hasCost ? Math.round(cost * line.quantity) : undefined;
     // Legacy COGS freeze semantics (merchantOs.freezeOrderCogs):
@@ -702,6 +782,7 @@ export function priceOrder(
       category: line.category ?? '',
     })),
     bundleRuleForTemplate(templateId),
+    codQtyOptionsForTemplate(templateId),
   );
   const bundleLines = bundle.lines;
   const subtotal = bundleLines.reduce(
@@ -792,7 +873,18 @@ export interface CasResult {
   conflict: boolean;
   row: Row | null;
   errorAr?: string;
+  /** True when the PATCH may have COMMITTED but its response was
+   *  lost (transport failure / gateway 5xx). Caller must PROBE for
+   *  `stamp` before compensating — blind compensation of a landed
+   *  write corrupts stock/counters. */
+  ambiguous?: boolean;
+  /** configUpdatedAt stamp this write carried (probe marker). */
+  stamp?: string;
 }
+
+/** A PostgREST failure that may still have committed. */
+export const isAmbiguousRestFailure = (status: number): boolean =>
+  status === 0 || status >= 500;
 
 const configStampOf = (row: Row): string =>
   str(obj(row.store_config).configUpdatedAt, 80);
@@ -843,12 +935,20 @@ export async function casUpdateStore(
       body: JSON.stringify(body),
     });
   }
+  const stamp = str(nextConfig.configUpdatedAt, 120);
   if (!res.ok) {
-    return { ok: false, conflict: false, row: null, errorAr: 'حفظ مخزون المتجر فشل — حاول تاني.' };
+    return {
+      ok: false,
+      conflict: false,
+      row: null,
+      errorAr: 'حفظ مخزون المتجر فشل — حاول تاني.',
+      ambiguous: isAmbiguousRestFailure(res.status),
+      stamp,
+    };
   }
   const rows = Array.isArray(res.data) ? (res.data as Row[]) : [];
-  if (rows.length === 0) return { ok: false, conflict: true, row: null };
-  return { ok: true, conflict: false, row: rows[0] ?? null };
+  if (rows.length === 0) return { ok: false, conflict: true, row: null, stamp };
+  return { ok: true, conflict: false, row: rows[0] ?? null, stamp };
 }
 
 /** Fresh unique configUpdatedAt marker for a CAS write. */
@@ -887,6 +987,9 @@ export interface InsertOrderResult {
   stockSchemaMissing: boolean;
   strippedColumns: string[];
   errorAr?: string;
+  /** Insert may have committed but response was lost — probe for
+   *  the row before compensating the stock deduction. */
+  ambiguous?: boolean;
 }
 
 export async function insertTenantOrderRow(
@@ -939,6 +1042,7 @@ export async function insertTenantOrderRow(
       stockSchemaMissing: false,
       strippedColumns: stripped,
       errorAr: 'تسجيل الطلب فشل — حاول تاني.',
+      ambiguous: isAmbiguousRestFailure(res.status),
     };
   }
   return {
@@ -1030,7 +1134,39 @@ export function orderRowToClient(row: Row): Row {
     netProfit: pick('net_profit', 'netProfit'),
     stockApplied: row.stock_applied === true,
     stockState: str(row.stock_state, 20) || undefined,
+    // Prepaid/card orders are NEVER 'paid' at placement: receipt or
+    // gateway payment still needs merchant verification.
+    paymentStatus:
+      str(envelope.paymentStatus, 40) ||
+      paymentStatusFor(str(row.payment_method, 40), str(row.payment_receipt_url, 1000)),
   };
+}
+
+/** Honest payment state at placement. COD collects on delivery;
+ *  prepaid with a receipt and card-gateway orders wait for merchant
+ *  verification; prepaid without a receipt is still unpaid. */
+export function paymentStatusFor(
+  method: string,
+  receiptUrl?: string,
+): 'cod' | 'pending_verification' | 'awaiting_receipt' {
+  if (method === 'instapay' || method === 'vodafone_cash') {
+    return receiptUrl ? 'pending_verification' : 'awaiting_receipt';
+  }
+  if (method === 'card') return 'pending_verification';
+  return 'cod';
+}
+
+/** Idempotency payload fingerprint stored in the payment_reference
+ *  envelope (idemFp). A retry with the same key but a DIFFERENT
+ *  payload is a key reuse, not a duplicate. */
+export function envelopeIdempotencyFingerprint(row: Row): string {
+  const rawRef = str(row.payment_reference, 4000);
+  if (!rawRef.startsWith('{')) return '';
+  try {
+    return str(obj(JSON.parse(rawRef) as unknown).idemFp, 128);
+  } catch {
+    return '';
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1067,7 +1203,20 @@ export function minimalDuplicateOrder(row: Row): Row {
     totalAmount: num(row.total_amount) ?? 0,
     paymentMethod: str(row.payment_method, 40) || 'cash_on_delivery',
     status: str(row.status, 40) || 'new',
+    paymentStatus:
+      str(obj(safeParseEnvelope(row)).paymentStatus, 40) ||
+      paymentStatusFor(str(row.payment_method, 40), str(row.payment_receipt_url, 1000)),
   };
+}
+
+function safeParseEnvelope(row: Row): Row {
+  const rawRef = str(row.payment_reference, 4000);
+  if (!rawRef.startsWith('{')) return {};
+  try {
+    return obj(JSON.parse(rawRef) as unknown);
+  } catch {
+    return {};
+  }
 }
 
 /** Existing order for this idempotency hash, or null. Pre-SQL (no
@@ -1260,3 +1409,92 @@ export async function createTenantOrderAtomic(
     ambiguous: true,
   };
 }
+
+
+// ---------------------------------------------------------------------------
+// Probe-before-compensate reads (STEP3-4): unlike the fetch* helpers
+// above (null = absent OR unreadable), probes distinguish a
+// definitively-absent row from an unreadable one, so an ambiguous
+// write is never compensated on a guess.
+// ---------------------------------------------------------------------------
+
+export interface RowProbe {
+  row: Row | null;
+  /** False when the read itself failed — outcome unknown. */
+  readable: boolean;
+}
+
+async function probeOne(cfg: SupabaseConfig, path: string): Promise<RowProbe> {
+  const res = await supabaseRest(cfg, path);
+  if (!res.ok || !Array.isArray(res.data)) return { row: null, readable: false };
+  return { row: (res.data[0] as Row) ?? null, readable: true };
+}
+
+export const probeStoreRow = (
+  cfg: SupabaseConfig,
+  subdomain: string,
+): Promise<RowProbe> =>
+  probeOne(
+    cfg,
+    `tenant_stores?subdomain=eq.${encodeURIComponent(subdomain)}&select=*&limit=1`,
+  );
+
+export const probeTenantOrder = (
+  cfg: SupabaseConfig,
+  subdomain: string,
+  orderRef: { displayId?: string; uuid?: string },
+): Promise<RowProbe> => {
+  const filter = orderRef.uuid
+    ? `id=eq.${encodeURIComponent(orderRef.uuid)}`
+    : `display_id=eq.${encodeURIComponent(orderRef.displayId ?? '')}`;
+  return probeOne(
+    cfg,
+    `tenant_orders?tenant_subdomain=eq.${encodeURIComponent(subdomain)}&${filter}&select=*&limit=1`,
+  );
+};
+
+export const probeTenantOrderByIdempotency = (
+  cfg: SupabaseConfig,
+  subdomain: string,
+  idempotencyKeyHash: string,
+): Promise<RowProbe> =>
+  idempotencyKeyHash
+    ? probeOne(
+        cfg,
+        `tenant_orders?tenant_subdomain=eq.${encodeURIComponent(subdomain)}` +
+          `&idempotency_key_hash=eq.${encodeURIComponent(idempotencyKeyHash)}&select=*&limit=1`,
+      )
+    : Promise.resolve({ row: null, readable: true });
+
+export const probeTenantOrderByReceipt = (
+  cfg: SupabaseConfig,
+  receiptPath: string,
+): Promise<RowProbe> =>
+  receiptPath
+    ? probeOne(
+        cfg,
+        `tenant_orders?payment_receipt_url=eq.${encodeURIComponent(receiptPath)}&select=*&limit=1`,
+      )
+    : Promise.resolve({ row: null, readable: true });
+
+/** Did OUR CAS write land? The unique configUpdatedAt stamp is the
+ *  marker: 'landed' = stamp present, 'absent' = previous stamp
+ *  still there (write definitively did not land), 'unknown' =
+ *  unreadable or a third party wrote since. */
+export async function probeCasStamp(
+  cfg: SupabaseConfig,
+  subdomain: string,
+  stamp: string,
+  prevStamp: string,
+): Promise<'landed' | 'absent' | 'unknown'> {
+  if (!stamp) return 'unknown';
+  const probe = await probeStoreRow(cfg, subdomain);
+  if (!probe.readable || !probe.row) return 'unknown';
+  const current = str(obj(probe.row.store_config).configUpdatedAt, 120);
+  if (current === stamp) return 'landed';
+  if (current === prevStamp) return 'absent';
+  return 'unknown';
+}
+
+export const configStampOfRow = (row: Row): string =>
+  str(obj(row.store_config).configUpdatedAt, 120);

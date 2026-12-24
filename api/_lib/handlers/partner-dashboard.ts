@@ -119,7 +119,7 @@ async function dashboardFor(
     );
     return;
   }
-  const mine = ownCoupons(data.coupons, identity);
+  const mine = ownCoupons(data.coupons, identity).filter((c) => c.isActive);
   if (!mine.length) {
     fail(res, 403, 'not_a_partner', 'الحساب ده مش مربوط بأي كوبون شريك.');
     return;
@@ -310,6 +310,8 @@ export async function pinLoginHandler(
     Array.isArray(read.data) ? read.data : []
   ) as Record<string, unknown>[];
   const candidates = rows.filter((row) => {
+    // STEP1: a deactivated coupon's PIN must not log in.
+    if (row.is_active === false) return false;
     if (code) return str(row.code, 60).toUpperCase() === code;
     return canonicalizeEmail(str(row.partner_email, 200)) === email;
   });

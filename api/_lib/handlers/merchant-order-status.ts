@@ -48,15 +48,21 @@ import {
   type ApiResponse,
   type SupabaseConfig,
 } from '../server.ts';
+import { canonicalizeEmail } from '../../../config/referral.ts';
 import {
   applyStockExact,
   appendInventoryLogs,
   casUpdateStore,
+  configStampOfRow,
   fetchStoreRow,
   fetchTenantOrder,
   freshConfigStamp,
+  isAmbiguousRestFailure,
+  isEconomyRow,
   obj,
   orderRowToClient,
+  probeCasStamp,
+  probeTenantOrder,
   productsOf,
   type InventoryLog,
   type OrderLineInput,
@@ -64,6 +70,17 @@ import {
 } from '../store-order-core.ts';
 
 const STATUSES = ['new', 'confirmed', 'shipped', 'delivered', 'cancelled'];
+// Integrator matrix (2026-12-24), mirrored in src/lib/merchantOs.ts
+// and supabase/dual-commerce-hardening.sql. 'new' = pending.
+const TRANSITIONS: Record<string, readonly string[]> = {
+  new: ['confirmed', 'shipped', 'cancelled'],
+  confirmed: ['shipped', 'delivered', 'cancelled'],
+  shipped: ['delivered', 'cancelled'],
+  delivered: [],
+  cancelled: [],
+};
+const canTransition = (from: string, to: string): boolean =>
+  from === to || (TRANSITIONS[from]?.includes(to) ?? false);
 const LEGACY_DEDUCTED = ['confirmed', 'shipped', 'delivered'];
 
 const fail = (
@@ -161,7 +178,10 @@ export default async function handler(
       return;
     }
     const ownerEmail = str(storeRow.owner_email, 200).toLowerCase();
-    if (user.email !== ownerEmail && !isPlatformAdminEmail(user.email)) {
+    if (
+      canonicalizeEmail(user.email) !== canonicalizeEmail(ownerEmail) &&
+      !isPlatformAdminEmail(user.email)
+    ) {
       fail(res, 403, 'not_store_owner', 'الحساب ده مش صاحب المتجر — تغيير حالة الطلبات لصاحب المتجر بس.');
       return;
     }
@@ -174,6 +194,21 @@ export default async function handler(
       return;
     }
     const displayId = str(orderRow.display_id, 60) || orderId;
+    // Matrix guard BEFORE the RPC/fallback: an illegal transition
+    // never moves stock and never reaches the DB trigger as a 500.
+    const prevStatus = str(orderRow.status, 40) === 'pending'
+      ? 'new'
+      : str(orderRow.status, 40);
+    if (!canTransition(prevStatus, newStatus)) {
+      fail(
+        res,
+        409,
+        'transition_not_allowed',
+        'تغيير حالة الطلب ده مش مسموح من الحالة الحالية — حدّث الصفحة وشوف الحالة الحالية.',
+        { order: orderRowToClient(orderRow) },
+      );
+      return;
+    }
 
     // ---- Preferred: atomic RPC (Wave 0 SQL section 12) ----
     // Parameter names must match the SQL function exactly —
@@ -202,8 +237,34 @@ export default async function handler(
         });
         return;
       }
+      if (!rpc.ok && isAmbiguousRestFailure(rpc.status)) {
+        // Response lost: the RPC transaction may have COMMITTED.
+        // Probe before answering — never fall back (double stock
+        // move) and never claim refusal on a guess.
+        const probe = await probeTenantOrder(cfg, subdomain, { displayId });
+        if (probe.readable && probe.row && str(probe.row.status, 40) === newStatus) {
+          const fresh = await authoritative(cfg, subdomain, displayId);
+          res.status(200).json({
+            ok: true,
+            via: 'rpc-probe',
+            order: fresh.order,
+            products: fresh.products,
+          });
+          return;
+        }
+        fail(
+          res,
+          502,
+          'transition_unknown',
+          'حالة الطلب مش مؤكدة — التغيير ممكن يكون اتسجل. حدّث الصفحة وشوف الحالة الحالية قبل ما تحاول تاني.',
+          { unknown: true, order: probe.row ? orderRowToClient(probe.row) : orderRowToClient(orderRow) },
+        );
+        return;
+      }
       // The RPC exists and refused (business rule / insufficient
-      // stock): surface it, never retry through the fallback.
+      // stock): surface it with the FRESH order, never retry
+      // through the fallback.
+      const freshRefused = await authoritative(cfg, subdomain, displayId);
       fail(
         res,
         409,
@@ -211,61 +272,149 @@ export default async function handler(
         str(verdict.messageAr, 300) ||
           str(obj(rpc.data).message, 300) ||
           'تغيير حالة الطلب اترفض — حدّث الصفحة وحاول تاني.',
-        { order: orderRowToClient(orderRow) },
+        { order: freshRefused.order ?? orderRowToClient(orderRow), products: freshRefused.products },
       );
       return;
     }
 
     // ---- Fallback: service-role CAS transition ----
+    // Probe-before-compensate (STEP3-4): an ambiguous write (lost
+    // response) is probed for its unique stamp / target state
+    // before any inverse stock move. Compensating a write that
+    // actually landed corrupts stock; refusing to compensate a
+    // write that definitively did not land does the same. Unknown
+    // outcomes answer transition_unknown with NO compensation.
     const targetDeducted = newStatus !== 'cancelled';
     const currentDeducted = isDeducted(orderRow);
+    const nextState = targetDeducted ? 'deducted' : 'restored';
     const lines = linesOf(orderRow);
+    const economy = isEconomyRow(storeRow);
     let logs: InventoryLog[] = [];
     let movedProducts: Row[] | null = null;
+    let stockMovedHere = false;
 
-    if (targetDeducted !== currentDeducted && lines.length > 0) {
-      const direction = targetDeducted ? 'deduct' : 'restore';
-      let applied = false;
-      for (let attempt = 0; attempt < 5 && !applied; attempt += 1) {
-        const freshStore = attempt === 0 ? storeRow : await fetchStoreRow(cfg, subdomain);
-        if (!freshStore) break;
-        const moved = applyStockExact(productsOf(freshStore), lines, direction, displayId);
-        if ('errorAr' in moved) {
-          fail(res, 409, 'insufficient_stock', moved.errorAr, {
-            order: orderRowToClient(orderRow),
-          });
-          return;
-        }
-        const cas = await casUpdateStore(
+    const finishSuccess = async (via: string, schemaMissing = false) => {
+      await appendInventoryLogs(cfg, subdomain, logs);
+      const fresh = await authoritative(cfg, subdomain, displayId);
+      res.status(200).json({
+        ok: true,
+        via,
+        ...(schemaMissing ? { schemaMissing: true } : {}),
+        order: fresh.order ?? orderRowToClient(orderRow),
+        products: movedProducts ?? fresh.products,
+        logs,
+      });
+    };
+
+    const compensate = async (): Promise<'restored' | 'unknown' | 'not_needed'> => {
+      if (!stockMovedHere) return 'not_needed';
+      const inverse = targetDeducted ? 'restore' : 'deduct';
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const freshStore = await fetchStoreRow(cfg, subdomain);
+        if (!freshStore) return 'unknown';
+        const back = applyStockExact(productsOf(freshStore), lines, inverse, displayId, { economy });
+        if ('errorAr' in back) return 'unknown';
+        const stamp = freshConfigStamp();
+        const undo = await casUpdateStore(
           cfg,
           freshStore,
           {
             ...obj(freshStore.store_config),
-            products: moved.products,
-            configUpdatedAt: freshConfigStamp(),
+            products: back.products,
+            configUpdatedAt: stamp,
+            lastStockTransition: { orderId: displayId, target: 'compensated', at: stamp },
           },
           { salesDelta: 0, ordersDelta: 0 },
         );
-        if (cas.conflict) continue;
-        if (!cas.ok) {
-          fail(res, 502, 'stock_update_failed', cas.errorAr ?? 'حفظ مخزون المتجر فشل — حالة الطلب ما اتغيرتش.');
+        if (undo.ok) return 'restored';
+        if (undo.conflict) continue;
+        if (undo.ambiguous) {
+          const verdict = await probeCasStamp(
+            cfg, subdomain, stamp, configStampOfRow(freshStore),
+          );
+          if (verdict === 'landed') return 'restored';
+          if (verdict === 'absent') continue;
+          return 'unknown';
+        }
+        return 'unknown';
+      }
+      return 'unknown';
+    };
+
+    if (targetDeducted !== currentDeducted && lines.length > 0) {
+      // Idempotent retry: an earlier ambiguous attempt may already
+      // have moved stock (marker in the same CAS config write) but
+      // lost the order flip. Skip the move, just flip the order.
+      const marker = obj(obj(storeRow.store_config).lastStockTransition);
+      const alreadyMoved =
+        str(marker.orderId, 60) === displayId && str(marker.target, 20) === nextState;
+      if (alreadyMoved) {
+        movedProducts = productsOf(storeRow) as Row[];
+      } else {
+        const direction = targetDeducted ? 'deduct' : 'restore';
+        let applied = false;
+        for (let attempt = 0; attempt < 5 && !applied; attempt += 1) {
+          const freshStore = attempt === 0 ? storeRow : await fetchStoreRow(cfg, subdomain);
+          if (!freshStore) break;
+          const moved = applyStockExact(productsOf(freshStore), lines, direction, displayId, { economy });
+          if ('errorAr' in moved) {
+            fail(res, 409, 'insufficient_stock', moved.errorAr, {
+              order: orderRowToClient(orderRow),
+            });
+            return;
+          }
+          const stamp = freshConfigStamp();
+          const cas = await casUpdateStore(
+            cfg,
+            freshStore,
+            {
+              ...obj(freshStore.store_config),
+              products: moved.products,
+              configUpdatedAt: stamp,
+              lastStockTransition: { orderId: displayId, target: nextState, at: stamp },
+            },
+            { salesDelta: 0, ordersDelta: 0 },
+          );
+          if (cas.conflict) continue;
+          if (!cas.ok) {
+            if (cas.ambiguous) {
+              const verdict = await probeCasStamp(
+                cfg, subdomain, stamp, configStampOfRow(freshStore),
+              );
+              if (verdict === 'landed') {
+                applied = true;
+                stockMovedHere = true;
+                logs = moved.logs;
+                movedProducts = moved.products as Row[];
+                break;
+              }
+              if (verdict === 'unknown') {
+                fail(res, 502, 'transition_unknown',
+                  'حفظ المخزون مش مؤكد — حدّث الصفحة وشوف حالة الطلب والمخزون قبل ما تحاول تاني.',
+                  { unknown: true, order: orderRowToClient(orderRow) });
+                return;
+              }
+              // 'absent': write definitively did not land.
+            }
+            fail(res, 502, 'stock_update_failed', cas.errorAr ?? 'حفظ مخزون المتجر فشل — حالة الطلب ما اتغيرتش.');
+            return;
+          }
+          applied = true;
+          stockMovedHere = true;
+          logs = moved.logs;
+          movedProducts = moved.products as Row[];
+        }
+        if (!applied) {
+          fail(res, 409, 'transition_conflict', 'حصل تغيير متزامن على المتجر — حدّث الصفحة وحاول تاني.', {
+            order: orderRowToClient(orderRow),
+          });
           return;
         }
-        applied = true;
-        logs = moved.logs;
-        movedProducts = moved.products as Row[];
-      }
-      if (!applied) {
-        fail(res, 409, 'transition_conflict', 'حصل تغيير متزامن على المتجر — حدّث الصفحة وحاول تاني.', {
-          order: orderRowToClient(orderRow),
-        });
-        return;
       }
     }
 
     // Conditional order-row flip: only from the exact previous
     // status+stock_state we based the stock move on.
-    const prevStatus = str(orderRow.status, 40);
     const prevState = str(orderRow.stock_state, 20);
     const stateFilter = prevState
       ? `&stock_state=eq.${encodeURIComponent(prevState)}`
@@ -273,8 +422,7 @@ export default async function handler(
     const orderFilter =
       `tenant_orders?tenant_subdomain=eq.${encodeURIComponent(subdomain)}` +
       `&display_id=eq.${encodeURIComponent(displayId)}` +
-      `&status=eq.${encodeURIComponent(prevStatus)}${stateFilter}`;
-    const nextState = targetDeducted ? 'deducted' : 'restored';
+      `&status=eq.${encodeURIComponent(str(orderRow.status, 40))}${stateFilter}`;
     let update = await supabaseRest(cfg, orderFilter, {
       method: 'PATCH',
       headers: { Prefer: 'return=representation' },
@@ -285,7 +433,7 @@ export default async function handler(
       }),
     });
     let schemaMissing = false;
-    if (!update.ok && /stock_applied|stock_state/.test(JSON.stringify(update.data ?? ''))) {
+    if (!update.ok && !isAmbiguousRestFailure(update.status) && /stock_applied|stock_state/.test(JSON.stringify(update.data ?? ''))) {
       // Pre-SQL: status-only flip (legacy reading keeps working);
       // the stock move above already landed exactly once.
       schemaMissing = true;
@@ -293,7 +441,7 @@ export default async function handler(
         cfg,
         `tenant_orders?tenant_subdomain=eq.${encodeURIComponent(subdomain)}` +
           `&display_id=eq.${encodeURIComponent(displayId)}` +
-          `&status=eq.${encodeURIComponent(prevStatus)}`,
+          `&status=eq.${encodeURIComponent(str(orderRow.status, 40))}`,
         {
           method: 'PATCH',
           headers: { Prefer: 'return=representation' },
@@ -302,52 +450,59 @@ export default async function handler(
       );
     }
     const updatedRows = update.ok && Array.isArray(update.data) ? (update.data as Row[]) : [];
-    if (!update.ok || updatedRows.length === 0) {
-      // Lost the race (or the flip failed): compensate the stock
-      // move so catalog and order state never disagree.
-      if (movedProducts) {
-        const inverse = targetDeducted ? 'restore' : 'deduct';
-        for (let attempt = 0; attempt < 5; attempt += 1) {
-          const freshStore = await fetchStoreRow(cfg, subdomain);
-          if (!freshStore) break;
-          const back = applyStockExact(productsOf(freshStore), lines, inverse, displayId);
-          if ('errorAr' in back) break;
-          const undo = await casUpdateStore(
-            cfg,
-            freshStore,
-            {
-              ...obj(freshStore.store_config),
-              products: back.products,
-              configUpdatedAt: freshConfigStamp(),
-            },
-            { salesDelta: 0, ordersDelta: 0 },
-          );
-          if (undo.ok || !undo.conflict) break;
-        }
-      }
-      const fresh = await authoritative(cfg, subdomain, displayId);
-      fail(
-        res,
-        update.ok ? 409 : 502,
-        update.ok ? 'transition_conflict' : 'status_update_failed',
-        update.ok
-          ? 'حالة الطلب اتغيرت من مكان تاني — دي الحالة الحالية، راجعها وحاول تاني لو لسه عايز تغيّرها.'
-          : 'حفظ حالة الطلب فشل — المخزون رجع زي ما كان، حاول تاني.',
-        { order: fresh.order, products: fresh.products },
-      );
+    if (update.ok && updatedRows.length > 0) {
+      await finishSuccess('fallback', schemaMissing);
       return;
     }
-
-    await appendInventoryLogs(cfg, subdomain, logs);
+    if (!update.ok && isAmbiguousRestFailure(update.status)) {
+      // Flip may have committed. Probe BEFORE compensating.
+      const probe = await probeTenantOrder(cfg, subdomain, { displayId });
+      const probedStatus = probe.row ? str(probe.row.status, 40) : '';
+      const probedState = probe.row ? str(probe.row.stock_state, 20) : '';
+      if (
+        probe.readable && probe.row &&
+        probedStatus === newStatus &&
+        (schemaMissing || probedState === nextState || !probedState)
+      ) {
+        await finishSuccess('fallback-probe', schemaMissing);
+        return;
+      }
+      if (!(probe.readable && probe.row && probedStatus === str(orderRow.status, 40))) {
+        // Other status or unreadable: do NOT compensate on a guess.
+        fail(res, 502, 'transition_unknown',
+          'حالة الطلب مش مؤكدة — التغيير ممكن يكون اتسجل. حدّث الصفحة وشوف الحالة الحالية قبل ما تحاول تاني.',
+          {
+            unknown: true,
+            order: probe.row ? orderRowToClient(probe.row) : orderRowToClient(orderRow),
+          });
+        return;
+      }
+      // Probe proves the flip did not land: compensation is safe.
+      const restored = await compensate();
+      fail(res, 502, 'status_update_failed',
+        restored === 'restored' || restored === 'not_needed'
+          ? 'حفظ حالة الطلب فشل — المخزون رجع زي ما كان، حاول تاني.'
+          : 'حفظ حالة الطلب فشل وإرجاع المخزون مش مؤكد — راجع مخزون المنتجات دي يدوياً.',
+        { order: orderRowToClient(probe.row as Row), stockRestored: restored === 'restored' });
+      return;
+    }
+    // Deterministic outcome: CAS lost (0 rows — another transition
+    // owns the order now) or a 4xx refusal. Our stock move is the
+    // extra one; compensate it exactly once.
+    const restored = await compensate();
     const fresh = await authoritative(cfg, subdomain, displayId);
-    res.status(200).json({
-      ok: true,
-      via: 'fallback',
-      ...(schemaMissing ? { schemaMissing: true } : {}),
-      order: fresh.order ?? (updatedRows[0] ? orderRowToClient(updatedRows[0]) : null),
-      products: movedProducts ?? fresh.products,
-      logs,
-    });
+    fail(
+      res,
+      update.ok ? 409 : 502,
+      update.ok ? 'transition_conflict' : 'status_update_failed',
+      update.ok
+        ? 'حالة الطلب اتغيرت من مكان تاني — دي الحالة الحالية، راجعها وحاول تاني لو لسه عايز تغيّرها.'
+        : restored === 'restored' || restored === 'not_needed'
+          ? 'حفظ حالة الطلب فشل — المخزون رجع زي ما كان، حاول تاني.'
+          : 'حفظ حالة الطلب فشل وإرجاع المخزون مش مؤكد — راجع مخزون المنتجات دي يدوياً.',
+      { order: fresh.order, products: fresh.products, stockRestored: restored === 'restored' },
+    );
+    return;
   } catch {
     fail(res, 502, 'server_error', 'حصلت مشكلة على السيرفر — حالة الطلب ما اتأكدتش، حدّث الصفحة وحاول تاني.');
   }

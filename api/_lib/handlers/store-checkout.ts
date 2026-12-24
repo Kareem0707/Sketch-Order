@@ -36,6 +36,7 @@ import {
   isSameOrigin,
   parseBody,
   str,
+  supabaseRest,
   supabaseServiceConfig,
   type ApiRequest,
   type ApiResponse,
@@ -44,19 +45,27 @@ import {
   applyStockExact,
   appendInventoryLogs,
   casUpdateStore,
+  configStampOfRow,
   createTenantOrderAtomic,
   enabledMethods,
+  envelopeIdempotencyFingerprint,
   fetchStoreRow,
   fetchTenantOrder,
   fetchTenantOrderByIdempotency,
   fetchTenantOrderByReceipt,
   freshConfigStamp,
   insertTenantOrderRow,
+  isEconomyRow,
   minimalDuplicateOrder,
   num,
   obj,
   orderRowToShopperClient,
+  paymentStatusFor,
   priceOrder,
+  probeCasStamp,
+  probeTenantOrder,
+  probeTenantOrderByIdempotency,
+  probeTenantOrderByReceipt,
   productsOf,
   resolvePaymentSettings,
   verifyReceiptObject,
@@ -68,6 +77,7 @@ import { enforceRateLimit, safeApiError } from '../rate-limit.ts';
 import { enforceTurnstile } from '../turnstile.ts';
 import { normalizeGovernorateStrict } from '../order-validation.ts';
 import { sendNotificationEmail } from '../email.ts';
+import { canonicalizeEmail } from '../../../config/referral.ts';
 import { getPortalUrl, getStoreUrl } from '../siteUrl.ts';
 
 const METHODS: CheckoutMethod[] = [
@@ -103,6 +113,19 @@ const duplicateResponse = (res: ApiResponse, row: Row): void => {
     order: minimalDuplicateOrder(row),
     messageAr: 'طلبك مسجل قبل كده — ما اتسجلش مرتين.',
   });
+};
+
+/** Payload fingerprint bound to the idempotency key (STEP3-4):
+ *  same key + same payload = duplicate retry; same key + different
+ *  payload = key reuse, refused — never silently answered with the
+ *  first order. Stored as idemFp in the payment_reference envelope. */
+const checkoutFingerprint = (canonical: Row): string =>
+  createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
+
+const fingerprintMatches = (row: Row, fingerprint: string): boolean => {
+  const stored = envelopeIdempotencyFingerprint(row);
+  // Legacy rows without a fingerprint keep duplicate semantics.
+  return !stored || stored === fingerprint;
 };
 
 export default async function handler(
@@ -220,6 +243,35 @@ export default async function handler(
   const idempotencyKeyHash = /^[A-Za-z0-9_-]{16,128}$/.test(idempotencyKey)
     ? createHash('sha256').update(idempotencyKey).digest('hex')
     : '';
+  // A receipt only proves a prepaid transfer; COD/card orders never
+  // claim one (a stray path must not burn someone else's receipt).
+  const effectiveReceiptUrl =
+    paymentMethod === 'instapay' || paymentMethod === 'vodafone_cash'
+      ? paymentReceiptUrl
+      : '';
+  const fingerprint = checkoutFingerprint({
+    slug: subdomain,
+    name: customerName.trim(),
+    phone: customerPhone.replace(/[^\d]/g, ''),
+    gov: customerGovernorate,
+    address: customerAddress.trim(),
+    notes: notes.trim(),
+    method: paymentMethod,
+    promo: promoCode.trim().toUpperCase(),
+    receipt: effectiveReceiptUrl,
+    lines: [...lines]
+      .map((l) => [l.productId, l.quantity, l.selectedSize ?? '', l.selectedColor ?? ''])
+      .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
+  });
+  const duplicateOrReuse = (row: Row): boolean => {
+    if (fingerprintMatches(row, fingerprint)) {
+      duplicateResponse(res, row);
+    } else {
+      fail(res, 409, 'idempotency_key_reused',
+        'حصل تعارض في تسجيل الطلب — حدّث الصفحة وحاول تاني من الأول.');
+    }
+    return true;
+  };
   let orderId = generateOrderId();
 
   try {
@@ -233,25 +285,25 @@ export default async function handler(
         idempotencyKeyHash,
       );
       if (existing) {
-        duplicateResponse(res, existing);
+        duplicateOrReuse(existing);
         return;
       }
     }
 
-    if (paymentReceiptUrl) {
-      const claimed = await fetchTenantOrderByReceipt(cfg, paymentReceiptUrl);
+    if (effectiveReceiptUrl) {
+      const claimed = await fetchTenantOrderByReceipt(cfg, effectiveReceiptUrl);
       if (claimed) {
         if (
           idempotencyKeyHash &&
           str(claimed.idempotency_key_hash, 128) === idempotencyKeyHash
         ) {
-          duplicateResponse(res, claimed);
+          duplicateOrReuse(claimed);
           return;
         }
         fail(res, 409, 'receipt_already_used', 'صورة الإيصال دي مستخدمة في طلب تاني — ارفع إيصال التحويل بتاع طلبك.');
         return;
       }
-      const verdict = await verifyReceiptObject(cfg, subdomain, paymentReceiptUrl);
+      const verdict = await verifyReceiptObject(cfg, subdomain, effectiveReceiptUrl);
       if (!verdict.ok) {
         fail(
           res,
@@ -288,7 +340,7 @@ export default async function handler(
       const receiptRequired =
         (paymentMethod === 'instapay' && payment.instapay.requireReceipt) ||
         (paymentMethod === 'vodafone_cash' && payment.vodafoneCash.requireReceipt);
-      if (receiptRequired && !paymentReceiptUrl) {
+      if (receiptRequired && !effectiveReceiptUrl) {
         fail(res, 400, 'receipt_required', 'ارفع صورة إيصال التحويل الأول عشان نأكد طلبك');
         return;
       }
@@ -309,6 +361,7 @@ export default async function handler(
         priced.lines,
         'deduct',
         orderId,
+        { economy: isEconomyRow(storeRow) },
       );
       if ('errorAr' in deducted) {
         fail(res, 409, 'insufficient_stock', deducted.errorAr);
@@ -337,6 +390,8 @@ export default async function handler(
         bundleDiscount: priced.bundleDiscount,
         bundleLabel: priced.bundleLabel ?? '',
         freeShipping: priced.freeShipping,
+        paymentStatus: paymentStatusFor(paymentMethod, effectiveReceiptUrl),
+        idemFp: fingerprint,
         cogsTotal: priced.cogsTotal,
         netProfit: priced.netProfit,
       };
@@ -373,7 +428,7 @@ export default async function handler(
         subtotal_amount: priced.subtotal,
         cogs_total: priced.cogsTotal,
         net_profit: priced.netProfit,
-        ...(paymentReceiptUrl ? { payment_receipt_url: paymentReceiptUrl } : {}),
+        ...(effectiveReceiptUrl ? { payment_receipt_url: effectiveReceiptUrl } : {}),
         ...(idempotencyKeyHash ? { idempotency_key_hash: idempotencyKeyHash } : {}),
         payment_reference: JSON.stringify(envelope),
       };
@@ -394,7 +449,7 @@ export default async function handler(
       if (atomic.kind === 'created') {
         inserted = { row: atomic.row, strippedColumns: [] };
       } else if (atomic.kind === 'duplicate') {
-        duplicateResponse(res, atomic.row);
+        duplicateOrReuse(atomic.row);
         return;
       } else if (atomic.kind === 'conflict') {
         continue;
@@ -412,32 +467,32 @@ export default async function handler(
         // have COMMITTED. Legacy fallback here double-deducts and,
         // without an idempotency key, remints display_id into a
         // second order. Probe for the committed row instead; if
-        // none is visible yet, fail 502 — the client's retry with
-        // the same idempotency key resolves as a duplicate.
-        const committed =
-          (idempotencyKeyHash
-            ? await fetchTenantOrderByIdempotency(
-                cfg,
-                subdomain,
-                idempotencyKeyHash,
-              )
-            : null) ??
-          (await fetchTenantOrder(cfg, subdomain, { displayId: orderId }));
+        // none is visible yet, answer checkout_unknown — the
+        // client's retry with the same idempotency key + payload
+        // fingerprint resolves as a duplicate, never a second order.
+        const byKey = await probeTenantOrderByIdempotency(cfg, subdomain, idempotencyKeyHash);
+        const byDisplay = byKey.row
+          ? byKey
+          : await probeTenantOrder(cfg, subdomain, { displayId: orderId });
+        const committed = byKey.row ?? byDisplay.row;
         if (committed) {
-          duplicateResponse(res, committed);
+          duplicateOrReuse(committed);
           return;
         }
-        if (paymentReceiptUrl) {
-          const claimed = await fetchTenantOrderByReceipt(
-            cfg,
-            paymentReceiptUrl,
-          );
-          if (claimed) {
-            fail(res, 409, 'receipt_already_used', 'صورة الإيصال دي مستخدمة في طلب تاني — ارفع إيصال التحويل بتاع طلبك.');
+        if (effectiveReceiptUrl) {
+          const claimed = await probeTenantOrderByReceipt(cfg, effectiveReceiptUrl);
+          if (claimed.readable && claimed.row) {
+            if (fingerprintMatches(claimed.row, fingerprint)) {
+              duplicateResponse(res, claimed.row);
+            } else {
+              fail(res, 409, 'receipt_already_used', 'صورة الإيصال دي مستخدمة في طلب تاني — ارفع إيصال التحويل بتاع طلبك.');
+            }
             return;
           }
         }
-        fail(res, 502, 'order_insert_failed', atomic.errorAr);
+        fail(res, 502, 'checkout_unknown',
+          'طلبك ممكن يكون اتسجل — ما تطلبش تاني دلوقتي. حدّث الصفحة وحاول بنفس البيانات، ولو اتسجل هنقولك رقمه.',
+          { unknown: true });
         return;
       } else if (atomic.kind === 'failed') {
         // Deterministic DB error: transaction rolled back fully —
@@ -452,6 +507,10 @@ export default async function handler(
       if (!inserted) {
         // Legacy pre-SQL saga: CAS deduct, insert, compensate on
         // failure so stock and orders never disagree.
+        // Probe-before-compensate (STEP3-4): ambiguous CAS/insert
+        // outcomes are probed for their stamp/row before any
+        // inverse move; unknown answers checkout_unknown with NO
+        // compensation and NO second attempt.
         const cas = await casUpdateStore(
           cfg,
           storeRow,
@@ -460,37 +519,93 @@ export default async function handler(
           { requireActive: true },
         );
         if (cas.conflict) continue;
-        if (!cas.ok || !cas.row) {
-          fail(res, 502, 'stock_update_failed', cas.errorAr ?? 'حفظ مخزون المتجر فشل — حاول تاني.');
-          return;
+        if (!cas.ok) {
+          if (cas.ambiguous) {
+            const verdict = await probeCasStamp(
+              cfg, subdomain,
+              str(nextConfig.configUpdatedAt, 120),
+              configStampOfRow(storeRow),
+            );
+            if (verdict === 'unknown') {
+              fail(res, 502, 'checkout_unknown',
+                'طلبك ممكن يكون اتسجل — ما تطلبش تاني دلوقتي. حدّث الصفحة وحاول بنفس البيانات.',
+                { unknown: true });
+              return;
+            }
+            if (verdict === 'absent') {
+              fail(res, 502, 'stock_update_failed', cas.errorAr ?? 'حفظ مخزون المتجر فشل — حاول تاني.');
+              return;
+            }
+            // 'landed': deduction committed, proceed to insert.
+          } else {
+            fail(res, 502, 'stock_update_failed', cas.errorAr ?? 'حفظ مخزون المتجر فشل — حاول تاني.');
+            return;
+          }
         }
         const legacy = await insertTenantOrderRow(cfg, orderRow);
         if (!legacy.ok) {
+          if (legacy.ambiguous) {
+            const byKey = await probeTenantOrderByIdempotency(cfg, subdomain, idempotencyKeyHash);
+            const byDisplay = byKey.row
+              ? byKey
+              : await probeTenantOrder(cfg, subdomain, { displayId: orderId });
+            const committed = byKey.row ?? byDisplay.row;
+            if (committed && fingerprintMatches(committed, fingerprint)) {
+              // Insert landed; the deduction stands. Answer as the
+              // duplicate it is — never restore stock under it.
+              duplicateResponse(res, committed);
+              return;
+            }
+            if (!byKey.readable || !byDisplay.readable || committed) {
+              fail(res, 502, 'checkout_unknown',
+                'طلبك ممكن يكون اتسجل — ما تطلبش تاني دلوقتي. حدّث الصفحة وحاول بنفس البيانات.',
+                { unknown: true });
+              return;
+            }
+            // Both probes readable and empty: insert definitively
+            // did not land, compensation below is safe.
+          }
           let restored = false;
+          let restoreUnknown = false;
           for (let r = 0; r < 5 && !restored; r += 1) {
             const fresh = await fetchStoreRow(cfg, subdomain);
-            if (!fresh) break;
-            const back = applyStockExact(productsOf(fresh), priced.lines, 'restore', orderId);
-            if ('errorAr' in back) break;
+            if (!fresh) { restoreUnknown = true; break; }
+            const back = applyStockExact(
+              productsOf(fresh), priced.lines, 'restore', orderId,
+              { economy: isEconomyRow(fresh) },
+            );
+            if ('errorAr' in back) { restoreUnknown = true; break; }
+            const stamp = freshConfigStamp();
             const undo = await casUpdateStore(
               cfg,
               fresh,
-              { ...obj(fresh.store_config), products: back.products, configUpdatedAt: freshConfigStamp() },
+              { ...obj(fresh.store_config), products: back.products, configUpdatedAt: stamp },
               { salesDelta: -priced.total, ordersDelta: -1 },
             );
-            restored = undo.ok;
-            if (!undo.conflict) break;
+            if (undo.ok) { restored = true; break; }
+            if (undo.conflict) continue;
+            if (undo.ambiguous) {
+              const verdict = await probeCasStamp(
+                cfg, subdomain, stamp, configStampOfRow(fresh),
+              );
+              if (verdict === 'landed') { restored = true; break; }
+              if (verdict === 'absent') continue;
+              restoreUnknown = true;
+              break;
+            }
+            restoreUnknown = true;
+            break;
           }
           if (legacy.duplicate) {
             const winner = idempotencyKeyHash
               ? await fetchTenantOrderByIdempotency(cfg, subdomain, idempotencyKeyHash)
               : null;
             if (winner) {
-              duplicateResponse(res, winner);
+              duplicateOrReuse(winner);
               return;
             }
-            if (paymentReceiptUrl) {
-              const claimed = await fetchTenantOrderByReceipt(cfg, paymentReceiptUrl);
+            if (effectiveReceiptUrl) {
+              const claimed = await fetchTenantOrderByReceipt(cfg, effectiveReceiptUrl);
               if (claimed) {
                 fail(res, 409, 'receipt_already_used', 'صورة الإيصال دي مستخدمة في طلب تاني — ارفع إيصال التحويل بتاع طلبك.');
                 return;
@@ -511,6 +626,8 @@ export default async function handler(
               return;
             }
             // Unrelated collision only: remint and retry the loop.
+            // NOTE: orderRow.display_id/envelope still carry the old
+            // id until the next loop iteration rebuilds them.
             orderId = generateOrderId();
             continue;
           }
@@ -519,7 +636,7 @@ export default async function handler(
             legacy.stockSchemaMissing ? 503 : 502,
             legacy.stockSchemaMissing ? 'stock_schema_missing' : 'order_insert_failed',
             legacy.errorAr ?? 'تسجيل الطلب فشل — حاول تاني.',
-            { stockRestored: restored },
+            { stockRestored: restored, ...(restoreUnknown ? { unknown: true } : {}) },
           );
           return;
         }
@@ -534,9 +651,57 @@ export default async function handler(
       // NOTE: the legacy client send in TenantLiveStore must be
       // removed by the coordinator or the owner gets two emails.
       let ownerEmailNotified = false;
+      // Owner-email trace (dual-commerce SQL owner_email_notifications):
+      // claim a queued row BEFORE sending, mark sent/failed after.
+      // Best-effort: pre-SQL the table is absent and every trace call
+      // fails soft — the order/email flow never depends on it. The
+      // unique (store, order, kind) key makes a duplicate checkout
+      // retry unable to mint a second trace row.
+      const traceOwnerEmail = async (
+        patch: Row,
+        insert: boolean,
+      ): Promise<void> => {
+        try {
+          if (insert) {
+            await supabaseRest(cfg, 'owner_email_notifications', {
+              method: 'POST',
+              headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+              body: JSON.stringify(patch),
+            });
+          } else {
+            await supabaseRest(
+              cfg,
+              'owner_email_notifications?store_subdomain=eq.' +
+                `${encodeURIComponent(subdomain)}&order_display_id=eq.` +
+                `${encodeURIComponent(orderId)}&kind=eq.new_order`,
+              {
+                method: 'PATCH',
+                headers: { Prefer: 'return=minimal' },
+                body: JSON.stringify(patch),
+              },
+            );
+          }
+        } catch {
+          // Trace is observability, never a checkout blocker.
+        }
+      };
       try {
         const ownerEmail = str(storeRow.owner_email, 200).toLowerCase();
         if (EMAIL_RE.test(ownerEmail)) {
+          await traceOwnerEmail(
+            {
+              store_subdomain: subdomain,
+              order_display_id: orderId,
+              kind: 'new_order',
+              recipient_canonical_email:
+                canonicalizeEmail(ownerEmail) || ownerEmail,
+              status: 'queued',
+              attempts: 1,
+              next_retry_at: new Date(Date.now() + 2 * 60_000).toISOString(),
+              updated_at: new Date().toISOString(),
+            },
+            true,
+          );
           const brandName = str(storeRow.brand_name, 120) || subdomain;
           const itemsText = priced.lines
             .map(
@@ -580,9 +745,40 @@ export default async function handler(
             },
           });
           ownerEmailNotified = result.ok;
+          await traceOwnerEmail(
+            result.ok
+              ? {
+                  status: 'sent',
+                  provider: result.provider,
+                  last_error_code: null,
+                  sent_at: new Date().toISOString(),
+                  next_retry_at: null,
+                  updated_at: new Date().toISOString(),
+                }
+              : {
+                  status: 'failed',
+                  provider: result.provider,
+                  last_error_code:
+                    str(result.errorAr, 200) || 'send_failed',
+                  next_retry_at: new Date(
+                    Date.now() + 2 * 60_000,
+                  ).toISOString(),
+                  updated_at: new Date().toISOString(),
+                },
+            false,
+          );
         }
       } catch {
         ownerEmailNotified = false;
+        await traceOwnerEmail(
+          {
+            status: 'failed',
+            last_error_code: 'send_exception',
+            next_retry_at: new Date(Date.now() + 2 * 60_000).toISOString(),
+            updated_at: new Date().toISOString(),
+          },
+          false,
+        );
       }
 
       res.status(200).json({
@@ -600,6 +796,7 @@ export default async function handler(
           bundleDiscount: priced.bundleDiscount,
           bundleLabel: priced.bundleLabel ?? null,
           freeShipping: priced.freeShipping,
+          paymentStatus: paymentStatusFor(paymentMethod, effectiveReceiptUrl),
           total: priced.total,
         },
         ...(inserted.strippedColumns.length

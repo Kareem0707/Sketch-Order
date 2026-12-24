@@ -498,9 +498,19 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     // DB-10: ONLY the truth row's terminal state flips back to
     // pending. A stale terminal admin mirror must never flip a
     // live/approved website order back to pending_review.
-    const isRejectedResubmit = w
-      ? isTerminalOrderStatus(str(w.status, 40))
-      : isTerminalOrderStatus(str(a?.status, 40));
+    // STEP1: ARCHIVED is final (soft-delete) — resend must never
+    // resurrect it. Only rejected/cancelled resubmit to pending.
+    const truthStatus = str(w?.status ?? a?.status, 40).toLowerCase();
+    if ((w || a) && truthStatus === 'archived') {
+      res.status(409).json({
+        ok: false, stage: 'lookup', code: 'order_archived',
+        errorCode: 'order_archived',
+        messageAr: 'الطلب ده مؤرشف ومش متاح لإعادة الإرسال — ابدأ طلب جديد.',
+        orderCode,
+      });
+      return;
+    }
+    const isRejectedResubmit = ['rejected', 'cancelled', 'canceled'].includes(truthStatus);
     if (order.plan === 'custom') {
       order.promoCode = '';
       order.referralCode = '';
@@ -675,6 +685,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
             const referral = await validateReferral(cfg, order.promoCode, {
               slug: order.subdomain,
               email: order.customerEmail,
+              phone: order.whatsapp,
             });
             if (!referral.valid) {
               res.status(400).json({
@@ -779,6 +790,18 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         ok: false, stage: 'validation', code: 'receipt_required',
         errorCode: 'receipt_required',
         messageAr: 'إعادة بناء الطلب محتاجة صورة إيصال التحويل — ارفعها وحاول تاني.',
+        orderCode,
+      });
+      return;
+    }
+    // STEP1: rejected resubmit REQUIRES a NEW receipt in this
+    // payload — resending the old (rejected) receipt unchanged
+    // must not flip the order back to pending.
+    if (isRejectedResubmit && order.plan !== 'custom' && !payloadReceiptDataUrl && !receiptRef) {
+      res.status(400).json({
+        ok: false, stage: 'validation', code: 'new_receipt_required',
+        errorCode: 'new_receipt_required',
+        messageAr: 'الطلب اترفض قبل كده — ارفع إيصال تحويل جديد عشان يرجع للمراجعة.',
         orderCode,
       });
       return;
@@ -974,7 +997,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         };
         // DB-10 conditional flip: still terminal at write time.
         const flipGuard =
-          '&status=in.(rejected,cancelled,canceled,archived)';
+          '&status=in.(rejected,cancelled,canceled)';
         let flip = await supabaseRest(
           cfg,
           `website_orders?display_id=eq.${encodeURIComponent(orderCode)}${flipGuard}`,
@@ -1052,7 +1075,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       // as submit); released below if the insert fails. Referral
       // orders claim nothing — tracking row recorded after insert.
       if (order.promoCode && !order.referralCode) {
-        const claimed = await claimPromoUse(cfg, order.promoCode, order.discountPct, orderCode);
+        const claimed = await claimPromoUse(cfg, order.promoCode, order.discountPct, orderCode, { email: order.customerEmail, phone: order.whatsapp });
         if (!claimed.ok) {
           res.status(claimed.status).json({
             ok: false, stage: 'promo', code: claimed.code,
@@ -1097,6 +1120,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         resend_count: resendCount,
         last_resent_at: lastResentAt,
       };
+      // STEP1 minimal = all ORIGINAL schema columns (config kept).
       const minimal: Row = {
         display_id: orderCode,
         client_name: order.clientName,
@@ -1110,7 +1134,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         template_id: order.templateId,
         template_name: order.templateName,
         payment_method: order.paymentMethod,
+        transaction_ref: order.transactionRef || null,
+        receipt_path: uploadedLegacyPath || null,
+        receipt_name: order.receiptName || null,
+        notes: order.notes || null,
         status: 'pending_review',
+        store_config: order.storeConfig,
       };
       const inserted = await supabaseInsertResilient(cfg, 'website_orders', full, minimal, {
         timeoutMs: 20000,
@@ -1119,6 +1148,19 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       if (inserted.result.ok && !inserted.usedMinimal) resendCountPersisted = true;
       if (inserted.usedMinimal) {
         warnings.push('الطلب الأساسي اتعاد بناؤه بالبيانات الأساسية بس (المايجريشن لسه ما اتطبقش).');
+        // STEP1 backfill non-minimal fields column-by-column; name losses.
+        const lost: string[] = [];
+        for (const [col, val] of Object.entries(full)) {
+          if (col in minimal || val === undefined) continue;
+          const bf = await supabaseRest(
+            cfg,
+            `website_orders?display_id=eq.${encodeURIComponent(orderCode)}`,
+            { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ [col]: val }) },
+            8000,
+          ).catch(() => null);
+          if (!bf?.ok) lost.push(col);
+        }
+        if (lost.length) warnings.push(`أعمدة ما اتسجلتش على الطلب المعاد بناؤه: ${lost.join(', ')} — شغّل مايجريشن STEP1.`);
       }
       if (!inserted.result.ok) {
         // Rebuilt order did not land: release the promo claim so a
@@ -1210,7 +1252,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       const err = dbError('admin_orders_upsert', adminUpsert.result);
       warnings.push(`نسخة الطلب في لوحة الأدمن (admin_orders) ما اتحدّثتش ${formatDbError(err)} — الطلب الأساسي سليم.`);
     }
-    if (isRejectedResubmit && sync.adminOrders) statusFlipped = true;
 
     // --- 3. tenant_stores (insert-ignore; never downgrade) ---------
     if (order.subdomain && order.plan && order.templateId) {
@@ -1244,7 +1285,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         // to pending; an active store is never downgraded.
         await supabaseRest(
           cfg,
-          `tenant_stores?subdomain=eq.${encodeURIComponent(order.subdomain)}&status=in.(suspended,archived)`,
+          `tenant_stores?subdomain=eq.${encodeURIComponent(order.subdomain)}&status=in.(suspended,archived)&owner_email=ilike.${encodeURIComponent(order.customerEmail)}`,
           {
             method: 'PATCH',
             headers: { Prefer: 'return=minimal' },
@@ -1290,14 +1331,27 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
 
-    if (isRejectedResubmit && !statusFlipped) {
-      res.status(502).json({
-        ok: false, stage: 'resend_status', code: 'status_flip_failed',
-        errorCode: 'resend_failed',
-        messageAr: 'إعادة الإرسال ما رجّعتش الطلب لحالة المراجعة — حاول تاني أو كلّمنا واتساب.',
-        orderCode, sync, warnings,
-      });
-      return;
+    if (isRejectedResubmit) {
+      // STEP1 truthful status: read back the actual status; never
+      // report pending unless the DB says pending.
+      const rb = await fetchOne(
+        cfg,
+        w
+          ? `website_orders?display_id=eq.${encodeURIComponent(orderCode)}&select=status&limit=1`
+          : `admin_orders?order_code=eq.${encodeURIComponent(orderCode)}&select=status&limit=1`,
+      );
+      const actual = str(rb.row?.status, 40);
+      if (!['pending_review', 'pending'].includes(actual)) {
+        res.status(502).json({
+          ok: false, stage: 'resend_status', code: 'status_flip_failed',
+          errorCode: 'resend_failed',
+          messageAr: 'إعادة الإرسال ما رجّعتش الطلب لحالة المراجعة — حاول تاني أو كلّمنا واتساب.',
+          orderCode, sync, warnings, status: actual || order.status,
+        });
+        return;
+      }
+      statusFlipped = true;
+      order.status = 'pending_review';
     }
 
     // --- 5. Receipt bytes for the CID attachment -------------------
@@ -1363,13 +1417,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     if (sync.adminOrders) {
       await markEmailNotified(
         'admin_orders', 'order_code', orderCode, email.ok, email.provider,
-        email.ok ? null : email.errorAr || 'email_failed',
+        email.ok ? null : email.errorAr || 'email_failed', 'admin',
       );
     }
     if (sync.websiteOrders) {
       await markEmailNotified(
         'website_orders', 'display_id', orderCode, email.ok, email.provider,
-        email.ok ? null : email.errorAr || 'email_failed',
+        email.ok ? null : email.errorAr || 'email_failed', 'admin',
       );
     }
     if (!email.ok && email.errorAr) warnings.push(email.errorAr);
@@ -1378,6 +1432,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       ok: true,
       auth: isAdminResend ? 'admin' : 'owner',
       orderCode,
+      orderId: orderCode,
       resendCount,
       lastResentAt,
       resendCountPersisted,
@@ -1389,7 +1444,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         receiptAttached: email.receiptAttached,
       },
       status: isRejectedResubmit ? 'pending_review' : order.status,
-      resubmitted: isRejectedResubmit,
+      resubmitted: isRejectedResubmit && statusFlipped,
       breakdown: priceBreakdown({
         plan: order.plan ?? '',
         originalAmount: order.originalAmount,

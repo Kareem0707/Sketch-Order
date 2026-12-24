@@ -90,6 +90,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       const result = await validateReferralCode(cfg, str(body.code, 80), {
         slug: str(body.buyerSlug ?? body.slug, 120),
         email: str(body.buyerEmail ?? body.email, 200),
+        phone: str(body.buyerPhone ?? body.phone ?? body.whatsapp, 40),
       });
       res.status(200).json({
         ok: true,

@@ -634,8 +634,42 @@ export async function claimPromoUse(
   rawCode: string,
   claimedPct: number | null,
   orderCode?: string,
+  buyer?: { email?: string; phone?: string },
 ): Promise<PromoClaimResult> {
   const code = rawCode.trim().toUpperCase();
+  // STEP1 partner self-use: the coupon's own partner (canonical
+  // email OR Egyptian mobile) can never redeem it on their own
+  // order and earn commission on themselves. Checked before any
+  // claim/RPC so a self-use burns nothing. Pre-affiliate-SQL the
+  // partner columns are absent and the check is inert (no partner
+  // coupons exist yet either).
+  if (buyer?.email || buyer?.phone) {
+    const pre = await supabaseRest(
+      cfg,
+      `admin_promo_codes?code=eq.${encodeURIComponent(code)}&select=partner_email,partner_phone&limit=1`,
+      {},
+      5000,
+    ).catch(() => null);
+    const prow = (pre?.ok && Array.isArray(pre.data) ? pre.data[0] : null) as
+      | Record<string, unknown>
+      | null;
+    if (prow) {
+      const partnerEmail = canonicalizeEmail(str(prow.partner_email, 200));
+      const buyerEmail = canonicalizeEmail(buyer.email ?? '');
+      const partnerPhone = normalizePhoneEg(str(prow.partner_phone, 40));
+      const buyerPhone = normalizePhoneEg(buyer.phone ?? '');
+      if (
+        (partnerEmail && buyerEmail && partnerEmail === buyerEmail) ||
+        (partnerPhone && buyerPhone && partnerPhone === buyerPhone)
+      ) {
+        return {
+          ok: false, status: 400, code: 'partner_self_use',
+          messageAr: 'ما ينفعش تستخدم كود الشريك بتاعك على طلبك نفسه — شيله وحاول تاني.',
+          detail: `promo ${code} partner self-use`,
+        };
+      }
+    }
+  }
   // DB-26 idempotent claim: redeem_promo_code_for_order binds the
   // use to this order in one transaction (promo_redemptions unique
   // order_code). A timeout is ambiguous — probe the redemption row
@@ -844,6 +878,41 @@ export async function releasePromoUse(
   return false;
 }
 
+// STEP1 idempotency fingerprint: same orderCode + DIFFERENT payload
+// is a conflict, not a duplicate success. Hash covers identity,
+// money-shaping fields and the ordered config (volatile timestamps
+// stripped); receipt form (data URL vs uploaded path) is excluded
+// so a legitimate retry that re-uploads still dedupes.
+function stableStringify(v: unknown): string {
+  if (v === null || typeof v !== 'object') return JSON.stringify(v) ?? 'null';
+  if (Array.isArray(v)) return `[${v.map(stableStringify).join(',')}]`;
+  const entries = Object.entries(v as Record<string, unknown>)
+    .filter(([k]) => k !== 'configUpdatedAt')
+    .sort(([a], [b]) => a.localeCompare(b));
+  return `{${entries.map(([k, val]) => `${JSON.stringify(k)}:${stableStringify(val)}`).join(',')}}`;
+}
+async function orderFingerprint(order: OrderInput): Promise<string> {
+  const canonical = stableStringify({
+    email: canonicalizeEmail(order.customerEmail),
+    phone: order.whatsapp,
+    slug: order.subdomain,
+    plan: order.plan,
+    templateId: order.templateId,
+    brandName: order.brandName.trim().toLowerCase(),
+    paymentMethod: order.paymentMethod,
+    promoCode: order.promoCode,
+    governorate: order.governorate,
+    storeConfig: order.storeConfig,
+  });
+  const digest = await globalThis.crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(canonical),
+  );
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
 // ---------------------------------------------------------------------------
 // Handler — zero unhandled 500s: the whole body is wrapped and every
 // failure answers structured JSON { ok:false, stage, code, details,
@@ -962,7 +1031,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     // price changed after the original save.
     const byCode = await supabaseRest(
       cfg,
-      `website_orders?display_id=eq.${encodeURIComponent(order.orderCode)}&select=id,display_id,subdomain,status,customer_email,referral_code,referrer_slug,selected_plan,amount,original_amount,discount_pct,promo_code,store_config&limit=1`,
+      `website_orders?display_id=eq.${encodeURIComponent(order.orderCode)}&select=*&limit=1`,
     );
     if (!byCode.ok && byCode.status >= 400) {
       const err = dbError('website_orders_lookup', byCode);
@@ -989,6 +1058,27 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         canonicalizeEmail(str(existingByCode.customer_email, 200)) !== '' &&
         canonicalizeEmail(str(existingByCode.customer_email, 200)) ===
           canonicalizeEmail(order.customerEmail);
+      const fingerprint = await orderFingerprint(order);
+      const storedFingerprint = str(existingByCode.idempotency_fingerprint, 128);
+      const legacyMismatch =
+        str(existingByCode.selected_plan, 40) !== order.plan ||
+        str(existingByCode.template_id, 80).toLowerCase() !== order.templateId ||
+        normalizePhoneEg(str(existingByCode.whatsapp_number, 40)) !== order.whatsapp ||
+        str(existingByCode.payment_method, 40) !== order.paymentMethod;
+      if (
+        str(existingByCode.subdomain) === order.subdomain &&
+        ownerMatches &&
+        ((storedFingerprint && storedFingerprint !== fingerprint) ||
+          (!storedFingerprint && legacyMismatch))
+      ) {
+        res.status(409).json({
+          ok: false, savedToCloud: false, stage: 'idempotency',
+          code: 'idempotency_conflict', errorCode: 'idempotency_conflict',
+          messageAr: 'رقم الطلب ده اتستخدم قبل كده ببيانات مختلفة — ابدأ طلب جديد برقم جديد.',
+          orderCode: order.orderCode,
+        });
+        return;
+      }
       if (str(existingByCode.subdomain) === order.subdomain && ownerMatches) {
         // Heal a referral row whose recording failed on the first
         // attempt (unique on referred slug/code — safe to replay).
@@ -1044,6 +1134,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
           savedToCloud: true,
           duplicate: true,
           orderCode: order.orderCode,
+          orderId: order.orderCode,
           sync: { websiteOrders: true },
           breakdown: priceBreakdown({
             plan: str(existingByCode.selected_plan, 40) || order.plan,
@@ -1160,6 +1251,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
           const referral = await validateReferral(cfg, order.promoCode, {
             slug: order.subdomain,
             email: order.customerEmail,
+            phone: order.whatsapp,
           });
           if (
             !referral.valid ||
@@ -1239,10 +1331,17 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       });
       return;
     }
-    const byStore = await supabaseRest(
+    let byStore = await supabaseRest(
       cfg,
-      `tenant_stores?subdomain=eq.${encodeURIComponent(order.subdomain)}&select=subdomain,status&limit=1`,
+      `tenant_stores?subdomain=eq.${encodeURIComponent(order.subdomain)}&select=subdomain,status,owner_email,store_epoch&limit=1`,
     );
+    if (!byStore.ok) {
+      // Pre-epoch SQL: owner still readable, epoch treated as 1.
+      byStore = await supabaseRest(
+        cfg,
+        `tenant_stores?subdomain=eq.${encodeURIComponent(order.subdomain)}&select=subdomain,status,owner_email&limit=1`,
+      );
+    }
     const existingStore = byStore.ok && Array.isArray(byStore.data) && byStore.data.length
       ? (byStore.data[0] as Record<string, unknown>)
       : null;
@@ -1257,13 +1356,32 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
     const reusableStore = Boolean(existingStore);
+    // STEP1 slug epoch: reuse by a DIFFERENT canonical owner starts
+    // a new epoch; same-owner re-register keeps it. The epoch rides
+    // the order + store rows so approval can detect the change even
+    // after submit overwrites owner_email (the old DB-09 hole), and
+    // tenant data can be scoped per epoch (SQL fragment).
+    const prevStoreEpoch = Math.max(
+      1,
+      Math.floor(Number(existingStore?.store_epoch)) || 1,
+    );
+    const slugOwnerChanged = Boolean(
+      existingStore &&
+        canonicalizeEmail(str(existingStore.owner_email, 200)) &&
+        canonicalizeEmail(order.customerEmail) &&
+        canonicalizeEmail(str(existingStore.owner_email, 200)) !==
+          canonicalizeEmail(order.customerEmail),
+    );
+    const slugEpoch = existingStore
+      ? prevStoreEpoch + (slugOwnerChanged ? 1 : 0)
+      : 1;
 
     // Atomic promo claim (FLOW-2/3), bound to this order: from here
     // every failure return must release the claim (unless the order
     // row landed) and success keeps it — used_count moves exactly
     // once per saved discounted order.
     if (order.plan !== 'custom' && order.promoCode && !order.referralCode) {
-      const claimed = await claimPromoUse(cfg, order.promoCode, order.discountPct, order.orderCode);
+      const claimed = await claimPromoUse(cfg, order.promoCode, order.discountPct, order.orderCode, { email: order.customerEmail, phone: order.whatsapp });
       if (!claimed.ok) {
         res.status(claimed.status).json({
           ok: false, savedToCloud: false, stage: 'promo', code: claimed.code,
@@ -1415,17 +1533,23 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       // ignores this key; the post-readback PATCH below stamps it
       // on that path (same pattern as server_verified).
       terms_accepted_at: new Date().toISOString(),
+      idempotency_fingerprint: await orderFingerprint(order),
+      store_epoch: slugEpoch,
       // Only ever true with verified-identity proof (above); omitted
       // otherwise so the column default (false) stands.
       ...(identityServerVerified ? { server_verified: true } : {}),
     };
     // Minimal core payload (original schema.sql columns only) for the
     // schema-resilient retry when the live DB is behind the code.
+    // STEP1: minimal = ORIGINAL schema columns only, but ALL of
+    // them — store_config/notes/receipt fields are base columns and
+    // must never be dropped by the resilient retry.
     const websiteMinimal: Record<string, unknown> = {
       id: rowUuid,
       display_id: order.orderCode,
       client_name: order.clientName,
       customer_email: order.customerEmail || null,
+      is_google_verified: order.isGoogleVerified,
       whatsapp_number: order.whatsapp,
       brand_name: order.brandName,
       subdomain: order.subdomain,
@@ -1435,8 +1559,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       template_id: order.templateId,
       template_name: order.templateName,
       payment_method: order.paymentMethod,
+      transaction_ref: order.transactionRef || null,
       receipt_path: receipt.websiteReceiptPath,
+      receipt_name: order.receiptName || null,
+      receipt_uploaded_at: order.receiptDataUrl || order.receiptPath ? new Date().toISOString() : null,
+      notes: order.notes || null,
       status: 'pending_review',
+      store_config: order.storeConfig,
     };
     // Mirror rows are built up-front so the atomic RPC and the
     // sequential fallback write byte-identical payloads.
@@ -1479,17 +1608,23 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       owner_email: order.customerEmail || null,
       plan_tier: order.plan,
       status: 'pending',
+      is_live: false,
       template_id: order.templateId,
       store_config: order.storeConfig ?? {},
+      store_epoch: slugEpoch,
+      sales_total: 0,
+      orders_count: 0,
     };
     const storeMinimal: Record<string, unknown> = {
       subdomain: order.subdomain,
       brand_name: order.brandName,
       owner_name: order.clientName,
       owner_phone: order.whatsapp,
+      owner_email: order.customerEmail || null,
       plan_tier: order.plan,
       status: 'pending',
       template_id: order.templateId,
+      store_config: order.storeConfig ?? {},
     };
 
     // 1-3. ATOMIC write (M5): one RPC transaction lands
@@ -1609,6 +1744,26 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         return;
       }
       sync.websiteOrders = true;
+      if (usedMinimal) {
+        // STEP1: backfill every non-minimal field column-by-column
+        // (promo/referral/money/terms/fingerprint/epoch). Columns
+        // that truly do not exist yet are NAMED in the warning —
+        // never a silent config/commission loss.
+        const lost: string[] = [];
+        for (const [col, val] of Object.entries(websiteRow)) {
+          if (col in websiteMinimal || val === undefined) continue;
+          const bf = await supabaseRest(
+            cfg,
+            `website_orders?id=eq.${encodeURIComponent(rowUuid)}`,
+            { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ [col]: val }) },
+            8000,
+          ).catch(() => null);
+          if (!bf?.ok) lost.push(col);
+        }
+        if (lost.length) {
+          warnings.push(`أعمدة لسه مش في قاعدة البيانات وما اتسجلتش على الطلب: ${lost.join(', ')} — شغّل مايجريشن STEP1.`);
+        }
+      }
 
       // Mirrors. The order is saved; failures here are warnings,
       // never a lost order and never a fake all-synced claim.
@@ -1688,6 +1843,19 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     // (the sequential insert already carried it; is.null keeps the
     // original stamp). Pre-fortress-SQL the column is absent and
     // the buyer is told honestly via warnings.
+    // STEP1: fingerprint + epoch stamps on the atomic-RPC path
+    // (fixed column list ignores them; is.null keeps originals).
+    for (const [col, val] of [
+      ['idempotency_fingerprint', websiteRow.idempotency_fingerprint],
+      ['store_epoch', slugEpoch],
+    ] as const) {
+      await supabaseRest(
+        cfg,
+        `website_orders?id=eq.${encodeURIComponent(rowUuid)}&${col}=is.null`,
+        { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ [col]: val }) },
+        8000,
+      ).catch(() => null);
+    }
     const termsStamp = await supabaseRest(
       cfg,
       `website_orders?id=eq.${encodeURIComponent(rowUuid)}&terms_accepted_at=is.null`,
@@ -1752,29 +1920,68 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     }
 
     if (reusableStore) {
-      // Slug reused after rejection: the suspended/archived store row
-      // becomes THIS order's pending store (new owner/config), never
-      // left suspended pointing at the old rejected order.
-      const revive = await supabaseRest(
+      // STEP1 slug reuse reset: the suspended/archived row becomes
+      // THIS order's pending store. A different owner inherits
+      // NOTHING — payment/shipping/domain/counters/approval are
+      // cleared and the epoch bumps; same owner keeps their own
+      // payment/shipping. Guarded to non-live statuses so a racing
+      // activation is never downgraded; missing columns are
+      // stripped one by one (pre-SQL) with the reset still applied
+      // to every column that exists.
+      const reviveRow: Record<string, unknown> = {
+        brand_name: order.brandName,
+        owner_name: order.clientName,
+        owner_phone: order.whatsapp,
+        owner_email: order.customerEmail || null,
+        plan_tier: order.plan,
+        status: 'pending',
+        is_live: false,
+        template_id: order.templateId,
+        store_config: order.storeConfig ?? {},
+        store_epoch: slugEpoch,
+        approved_at: null,
+        rejection_reason: null,
+        ...(slugOwnerChanged
+          ? {
+              payment_settings_json: null,
+              shipping_rates_json: null,
+              sales_total: 0,
+              orders_count: 0,
+              custom_domain: null,
+              vercel_status: null,
+            }
+          : {}),
+      };
+      let revive = await supabaseRest(
         cfg,
-        `tenant_stores?subdomain=eq.${encodeURIComponent(order.subdomain)}`,
-        {
-          method: 'PATCH',
-          headers: { Prefer: 'return=minimal' },
-          body: JSON.stringify({
-            brand_name: order.brandName,
-            owner_name: order.clientName,
-            owner_phone: order.whatsapp,
-            owner_email: order.customerEmail || null,
-            plan_tier: order.plan,
-            status: 'pending',
-            template_id: order.templateId,
-            store_config: order.storeConfig ?? {},
-          }),
-        },
+        `tenant_stores?subdomain=eq.${encodeURIComponent(order.subdomain)}&status=neq.active&status=neq.pending`,
+        { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify(reviveRow) },
       ).catch(() => null);
-      if (revive?.ok) sync.merchantStore = true;
-      else warnings.push('سجل المتجر القديم (الموقوف) ما اتفعّلش كمعلّق للطلب الجديد — هيتعمل وقت الاعتماد.');
+      for (const col of ['store_epoch','is_live','approved_at','rejection_reason','payment_settings_json','shipping_rates_json','custom_domain','vercel_status']) {
+        if (revive?.ok || !JSON.stringify(revive?.data ?? '').includes(col)) continue;
+        delete reviveRow[col];
+        revive = await supabaseRest(
+          cfg,
+          `tenant_stores?subdomain=eq.${encodeURIComponent(order.subdomain)}&status=neq.active&status=neq.pending`,
+          { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify(reviveRow) },
+        ).catch(() => null);
+      }
+      if (revive?.ok && Array.isArray(revive.data) && revive.data.length === 1) {
+        sync.merchantStore = true;
+        if (slugOwnerChanged) {
+          warnings.push('الرابط كان لمالك مختلف — إعدادات الدفع/الشحن والدومين والعدادات اتصفّرت وبدأ epoch جديد.');
+        }
+      } else {
+        warnings.push('سجل المتجر القديم (الموقوف) ما اتفعّلش كمعلّق للطلب الجديد — هيتعمل وقت الاعتماد.');
+      }
+    } else if (sync.merchantStore) {
+      // Fresh store (atomic RPC ignores store_epoch): stamp it.
+      await supabaseRest(
+        cfg,
+        `tenant_stores?subdomain=eq.${encodeURIComponent(order.subdomain)}&store_epoch=is.null`,
+        { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ store_epoch: slugEpoch }) },
+        8000,
+      ).catch(() => null);
     }
 
     // admin_customers (counters bumped — this is a NEW order) +
@@ -1879,11 +2086,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         : email.errorAr || 'email_failed';
     if (sync.adminOrders) {
       await markEmailNotified(
-        'admin_orders', 'order_code', order.orderCode, email.ok, email.provider, emailError,
+        'admin_orders', 'order_code', order.orderCode, email.ok, email.provider, emailError, 'admin',
       );
     }
     await markEmailNotified(
-      'website_orders', 'display_id', order.orderCode, email.ok, email.provider, emailError,
+      'website_orders', 'display_id', order.orderCode, email.ok, email.provider, emailError, 'admin',
     );
     if (!email.ok && email.errorAr) warnings.push(email.errorAr);
 
@@ -1891,7 +2098,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       ok: true,
       savedToCloud: true,
       orderCode: order.orderCode,
-      orderId: rowUuid,
+      // STEP1: client-facing id is the SK code (tracking rejects UUIDs).
+      orderId: order.orderCode,
       slug: order.subdomain,
       atomic,
       verified: true,

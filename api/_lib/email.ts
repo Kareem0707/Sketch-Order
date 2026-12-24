@@ -60,7 +60,7 @@ export type EmailProvider = 'resend' | 'emailjs' | 'none';
 export type EmailChannel = 'resend' | 'emailjs' | 'resend+emailjs' | 'none';
 
 export interface EmailResult {
-  /** True when at least one recipient actually got the email. */
+  /** True ONLY when the primary recipient got it (owner copy alone = false). */
   ok: boolean;
   /** Actual delivery channel(s) — record this, don't assume. */
   provider: EmailChannel;
@@ -367,14 +367,14 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
     const provider: EmailChannel =
       channels.length === 2 ? 'resend+emailjs' : (channels[0] ?? 'none');
     return {
-      ok: deliveredTo.length > 0,
+      ok: primaryDelivered, // STEP1: owner copy alone != notified
       provider,
       channels,
       deliveredTo,
       adminDelivered: primaryDelivered,
       ownerCopyDelivered,
       senderPath: senderPath(primary, replyTo),
-      ...(deliveredTo.length
+      ...(primaryDelivered
         ? {}
         : {
             errorAr:
@@ -425,14 +425,14 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
   const provider: EmailChannel =
     channels.length === 2 ? 'resend+emailjs' : (channels[0] ?? 'none');
   return {
-    ok: deliveredTo.length > 0,
+    ok: primaryDelivered, // STEP1: owner copy alone != notified
     provider,
     channels,
     deliveredTo,
     adminDelivered: primaryDelivered,
     ownerCopyDelivered,
     senderPath: senderPath(primary, replyTo),
-    ...(deliveredTo.length
+    ...(primaryDelivered
       ? {}
       : {
           errorAr:

@@ -51,7 +51,6 @@ import {
   parseBody,
   str,
   supabaseRest,
-  supabaseRestAllPages,
   supabaseServiceConfig,
   withTimeoutAbortable,
   type ApiRequest,
@@ -74,24 +73,44 @@ import {
 
 type Row = Record<string, unknown>;
 
-async function listMerged(cfg: SupabaseConfig): Promise<Row[] | null> {
-  // DB-23: paginated to completion in (created_at,id) order — the
-  // old limit=200 silently hid every older order from the admin.
+const WEBSITE_LIST_COLS =
+  'id,display_id,client_name,customer_email,whatsapp_number,brand_name,subdomain,selected_plan,plan_name,amount,payment_method,transaction_ref,receipt_path,receipt_name,notes,status,rejection_reason,created_at,approved_at,email_notified,admin_email_notified,customer_email_notified';
+const ADMIN_LIST_COLS =
+  'id,order_code,customer_name,customer_email,customer_phone,store_name,store_slug,plan_id,template_slug,amount_egp,payment_method,receipt_url,status,email_notified,admin_email_notified,customer_email_notified,email_channel,email_error,rejection_reason,admin_notes,created_at';
+const stripNewEmailCols = (cols: string): string =>
+  cols.replace(',admin_email_notified,customer_email_notified', '');
+
+/** STEP1 admin pagination: bounded page (limit/offset) with explicit
+ *  columns — never select=* over both tables. Mirror-only rows are
+ *  merged from the same bounded window; hasMore is honest. */
+async function listMerged(
+  cfg: SupabaseConfig,
+  limit: number,
+  offset: number,
+): Promise<{ orders: Row[]; hasMore: boolean } | null> {
+  const fetchWindow = async (table: string, cols: string) => {
+    const path = (c: string) =>
+      `${table}?select=${c}&order=created_at.desc,id.desc&limit=${limit + offset + 1}&offset=0`;
+    let res = await supabaseRest(cfg, path(cols));
+    if (!res.ok) res = await supabaseRest(cfg, path(stripNewEmailCols(cols)));
+    return res;
+  };
   const [adminRead, websiteRead] = await Promise.all([
-    supabaseRestAllPages(cfg, 'admin_orders?select=*'),
-    supabaseRestAllPages(cfg, 'website_orders?select=*'),
+    fetchWindow('admin_orders', ADMIN_LIST_COLS),
+    fetchWindow('website_orders', WEBSITE_LIST_COLS),
   ]);
-  if (!websiteRead.complete) return null;
-  const adminRows = adminRead.rows;
+  if (!websiteRead.ok || !Array.isArray(websiteRead.data)) return null;
+  const websiteRows = websiteRead.data as Row[];
+  const adminRows =
+    adminRead.ok && Array.isArray(adminRead.data) ? (adminRead.data as Row[]) : [];
   const adminByCode = new Map<string, Row>();
   for (const row of adminRows) {
     const code = str(row.order_code, 40).toUpperCase();
     if (code) adminByCode.set(code, row);
   }
-
   const merged: Row[] = [];
   const seen = new Set<string>();
-  for (const w of websiteRead.rows) {
+  for (const w of websiteRows) {
     const code = str(w.display_id, 40).toUpperCase();
     const a = code ? adminByCode.get(code) : undefined;
     if (code) seen.add(code);
@@ -121,7 +140,9 @@ async function listMerged(cfg: SupabaseConfig): Promise<Row[] | null> {
       notes: str(w.notes, 1000) || null,
       status: str(w.status, 40),
       adminStatus: a ? str(a.status, 40) : null,
-      emailNotified: a ? a.email_notified === true : null,
+      emailNotified: a ? (a.customer_email_notified ?? a.email_notified) === true : null,
+      adminEmailNotified: a ? a.admin_email_notified === true : null,
+      customerEmailNotified: a ? (a.customer_email_notified ?? a.email_notified) === true : null,
       emailChannel: a ? str(a.email_channel, 40) || null : null,
       emailError: a ? str(a.email_error, 500) || null : null,
       rejectionReason: str(w.rejection_reason, 500) || (a ? str(a.rejection_reason, 500) || null : null),
@@ -158,7 +179,9 @@ async function listMerged(cfg: SupabaseConfig): Promise<Row[] | null> {
       notes: null,
       status: str(a.status, 40),
       adminStatus: str(a.status, 40),
-      emailNotified: a.email_notified === true,
+      emailNotified: (a.customer_email_notified ?? a.email_notified) === true,
+      adminEmailNotified: a.admin_email_notified === true,
+      customerEmailNotified: (a.customer_email_notified ?? a.email_notified) === true,
       emailChannel: str(a.email_channel, 40) || null,
       emailError: str(a.email_error, 500) || null,
       rejectionReason: str(a.rejection_reason, 500) || null,
@@ -168,7 +191,8 @@ async function listMerged(cfg: SupabaseConfig): Promise<Row[] | null> {
     });
   }
   merged.sort((x, y) => str(y.createdAt, 60).localeCompare(str(x.createdAt, 60)));
-  return merged;
+  const page = merged.slice(offset, offset + limit);
+  return { orders: page, hasMore: merged.length > offset + limit };
 }
 
 interface ApproveOutcome {
@@ -182,6 +206,7 @@ interface ApproveOutcome {
   currentStatus?: string;
   alreadyApproved?: boolean;
   emailAlreadyNotified?: boolean;
+  blockedReason?: string;
 }
 
 const asObj = (v: unknown): Row =>
@@ -244,6 +269,9 @@ interface StampResult {
   /** Pre-stamp tenant row (null when the stamp created it). */
   snapshot: Row | null;
   warnings: string[];
+  /** configUpdatedAt token this stamp wrote (rollback guard). */
+  stampToken: string;
+  stampOwnerEmail: string;
 }
 
 /**
@@ -272,14 +300,23 @@ async function stampTenantStore(
   // starts FRESH — the previous owner's products, merchant/payment
   // settings and counters are never inherited. Same owner (re-
   // approval) keeps the merge behaviour.
-  const newOwnerEmail =
-    str(stamp?.ownerEmail, 200) || str(order.customer_email, 200);
+  // STEP1 DB-authoritative stamp: owner/plan/brand/phone/template
+  // come from the ORDER row, never the admin-client stamp payload
+  // (payload only supplies storeConfig). A crafted/stale stamp can
+  // no longer hand the store to another owner or plan.
+  const newOwnerEmail = str(order.customer_email, 200);
   const prevOwnerEmail = snapshot ? str(snapshot.owner_email, 200) : '';
+  const orderEpoch = Math.floor(Number(order.store_epoch)) || 0;
+  const snapshotEpoch = Math.floor(Number(snapshot?.store_epoch)) || 0;
   const ownerEpochChanged = Boolean(
     snapshot &&
-      canonicalizeEmail(prevOwnerEmail) &&
-      canonicalizeEmail(newOwnerEmail) &&
-      canonicalizeEmail(prevOwnerEmail) !== canonicalizeEmail(newOwnerEmail),
+      ((canonicalizeEmail(prevOwnerEmail) &&
+        canonicalizeEmail(newOwnerEmail) &&
+        canonicalizeEmail(prevOwnerEmail) !== canonicalizeEmail(newOwnerEmail)) ||
+        // Submit already overwrote owner_email on revive; the epoch
+        // stamped on the order is the surviving evidence.
+        (orderEpoch > 0 && snapshotEpoch > 0 && orderEpoch > snapshotEpoch) ||
+        (orderEpoch > 1 && snapshotEpoch === 0)),
   );
   if (ownerEpochChanged) {
     warnings.push(
@@ -302,21 +339,24 @@ async function stampTenantStore(
         : stampedConfig,
     ),
     ),
-    str(order.template_id, 80) || str(stamp?.templateId, 80),
+    str(order.template_id, 80),
   );
   const now = new Date().toISOString();
+  // Rollback guard token: only the row carrying THIS stamp may be
+  // rolled back by this approval attempt.
+  (mergedConfig as Row).configUpdatedAt = now;
   const row: Row = {
     subdomain: storeSlug,
-    brand_name: str(stamp?.brandName, 160) || str(order.brand_name, 160),
-    owner_name: str(stamp?.ownerName, 160) || str(order.client_name, 160),
-    owner_phone: str(stamp?.ownerPhone, 60) || str(order.whatsapp_number, 60),
-    owner_email: str(stamp?.ownerEmail, 200) || str(order.customer_email, 200) || null,
-    plan_tier: str(stamp?.planTier, 40) || str(order.selected_plan, 40) || 'standard',
+    brand_name: str(order.brand_name, 160),
+    owner_name: str(order.client_name, 160),
+    owner_phone: str(order.whatsapp_number, 60),
+    owner_email: newOwnerEmail || null,
+    plan_tier: str(order.selected_plan, 40) || 'standard',
     status: 'active',
     is_live: true,
     approved_at: ownerEpochChanged ? now : str(snapshot?.approved_at, 60) || now,
     // Row template authority: the order's template wins over the payload.
-    template_id: str(order.template_id, 80) || str(stamp?.templateId, 80),
+    template_id: str(order.template_id, 80),
     store_config: mergedConfig,
     // Counters: preserve same-owner live store's; new/epoch at 0.
     ...(snapshot && !ownerEpochChanged
@@ -329,6 +369,17 @@ async function stampTenantStore(
       : ownerEpochChanged
         ? { payment_settings_json: null }
         : {}),
+    // STEP1 epoch reset: shipping/domain/vercel/rejection never
+    // carry across owners; epoch advances to the order's epoch.
+    ...(ownerEpochChanged
+      ? {
+          shipping_rates_json: null,
+          custom_domain: null,
+          vercel_status: null,
+          rejection_reason: null,
+        }
+      : {}),
+    ...(orderEpoch > 0 ? { store_epoch: orderEpoch } : {}),
   };
   let upsert = await supabaseRest(cfg, 'tenant_stores?on_conflict=subdomain', {
     method: 'POST',
@@ -337,7 +388,7 @@ async function stampTenantStore(
   });
   // Pre-migration columns: strip and retry (status='active' alone
   // still activates; is_live mirrors it via trigger once migrated).
-  for (const column of ['payment_settings_json', 'is_live', 'approved_at']) {
+  for (const column of ['payment_settings_json', 'is_live', 'approved_at', 'shipping_rates_json', 'custom_domain', 'vercel_status', 'rejection_reason', 'store_epoch']) {
     if (upsert.ok || !JSON.stringify(upsert.data ?? '').includes(column)) continue;
     delete row[column];
     warnings.push(`عمود ${column} لسه مش موجود في قاعدة البيانات — الاعتماد كمل من غيره.`);
@@ -348,7 +399,7 @@ async function stampTenantStore(
     });
   }
   if (!upsert.ok) {
-    return { ok: false, snapshot, warnings: [...warnings, 'حفظ/تفعيل متجر العميل (tenant_stores) فشل — الاعتماد وقف قبل أي إيميل أو إحالة.'] };
+    return { ok: false, snapshot, stampToken: now, stampOwnerEmail: newOwnerEmail, warnings: [...warnings, 'حفظ/تفعيل متجر العميل (tenant_stores) فشل — الاعتماد وقف قبل أي إيميل أو إحالة.'] };
   }
   // Readback verify: the store really is active with the stamp.
   const verify = await supabaseRest(
@@ -360,9 +411,9 @@ async function stampTenantStore(
       ? (verify.data[0] as Row)
       : null;
   if (!verified || str(verified.status, 40) !== 'active') {
-    return { ok: false, snapshot, warnings: [...warnings, 'التحقق بعد تفعيل المتجر فشل — الاعتماد وقف قبل أي إيميل أو إحالة.'] };
+    return { ok: false, snapshot, stampToken: now, stampOwnerEmail: newOwnerEmail, warnings: [...warnings, 'التحقق بعد تفعيل المتجر فشل — الاعتماد وقف قبل أي إيميل أو إحالة.'] };
   }
-  return { ok: true, snapshot, warnings };
+  return { ok: true, snapshot, stampToken: now, stampOwnerEmail: newOwnerEmail, warnings };
 }
 
 /** Undo a stamp (and any partial status flip) after a later step
@@ -375,11 +426,20 @@ async function rollbackApproval(
   snapshot: Row | null,
   prevWebsiteStatus: string,
   prevAdminStatus: string,
+  guard: { claimToken?: string; stampToken?: string; stampOwnerEmail?: string } = {},
 ): Promise<string[]> {
   const warnings: string[] = [];
+  // STEP1 guarded rollback: tenant row is touched ONLY while it
+  // still carries THIS attempt's stamp (owner + configUpdatedAt
+  // token). A concurrent winner's live store is never reverted.
+  const tenantGuard =
+    (guard.stampOwnerEmail
+      ? `&owner_email=ilike.${encodeURIComponent(guard.stampOwnerEmail)}`
+      : '') +
+    (guard.stampToken
+      ? `&store_config->>configUpdatedAt=eq.${encodeURIComponent(guard.stampToken)}`
+      : '');
   if (snapshot) {
-    // DB-09: FULL rollback — every snapshot column the stamp could
-    // have touched, not a subset (counters/payment/shipping too).
     const restore: Row = {
       brand_name: snapshot.brand_name,
       owner_name: snapshot.owner_name,
@@ -391,43 +451,50 @@ async function rollbackApproval(
       store_config: snapshot.store_config,
     };
     for (const col of [
-      'is_live',
-      'approved_at',
-      'sales_total',
-      'orders_count',
-      'payment_settings_json',
-      'shipping_rates_json',
-      'custom_domain',
-      'vercel_status',
-      'rejection_reason',
+      'is_live', 'approved_at', 'sales_total', 'orders_count',
+      'payment_settings_json', 'shipping_rates_json', 'custom_domain',
+      'vercel_status', 'rejection_reason', 'store_epoch',
     ]) {
       if (col in snapshot) restore[col] = snapshot[col] ?? null;
     }
     const res = await supabaseRest(
       cfg,
-      `tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}`,
-      { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(restore) },
+      `tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}${tenantGuard}`,
+      { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify(restore) },
     );
-    if (!res.ok) warnings.push('الرجوع بسجل المتجر لحالته قبل الاعتماد فشل — راجعه يدوياً.');
+    if (!res.ok || !Array.isArray(res.data) || res.data.length !== 1) {
+      warnings.push('الرجوع بسجل المتجر ما اتعملش (الحارس منع لمس نسخة أحدث/فائزة) — راجعه يدوياً لو لزم.');
+    }
   } else if (storeSlug) {
     const res = await supabaseRest(
       cfg,
-      `tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}`,
-      { method: 'DELETE', headers: { Prefer: 'return=minimal' } },
+      `tenant_stores?subdomain=eq.${encodeURIComponent(storeSlug)}${tenantGuard}`,
+      { method: 'DELETE', headers: { Prefer: 'return=representation' } },
     );
-    if (!res.ok) warnings.push('حذف سجل المتجر اللي الاعتماد أنشأه فشل — راجعه يدوياً.');
+    if (!res.ok || !Array.isArray(res.data) || res.data.length !== 1) {
+      warnings.push('حذف سجل المتجر اللي الاعتماد أنشأه ما اتعملش (حارس الملكية) — راجعه يدوياً لو لزم.');
+    }
   }
   if (prevWebsiteStatus && prevWebsiteStatus !== 'deployed_live') {
+    // Guarded by claim token: only OUR claimed transition reverts.
+    const tokenGuard = guard.claimToken
+      ? `&approved_at=eq.${encodeURIComponent(guard.claimToken)}`
+      : '';
     const res = await supabaseRest(
       cfg,
-      `website_orders?display_id=eq.${encodeURIComponent(orderCode)}&status=eq.deployed_live`,
+      `website_orders?display_id=eq.${encodeURIComponent(orderCode)}&status=in.(approved_building,deployed_live)${tokenGuard}`,
       {
         method: 'PATCH',
-        headers: { Prefer: 'return=minimal' },
-        body: JSON.stringify({ status: prevWebsiteStatus }),
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({
+          status: prevWebsiteStatus === 'approved_building' ? 'pending_review' : prevWebsiteStatus,
+          approved_at: null,
+        }),
       },
     );
-    if (!res.ok) warnings.push('الرجوع بحالة الطلب الأساسي فشل — راجعها يدوياً.');
+    if (!res.ok || !Array.isArray(res.data) || res.data.length !== 1) {
+      warnings.push('الرجوع بحالة الطلب الأساسي ما اتعملش (حارس التوكن) — راجعها يدوياً لو لزم.');
+    }
   }
   if (prevAdminStatus && prevAdminStatus !== 'approved') {
     const res = await supabaseRest(
@@ -467,10 +534,16 @@ async function approveOrder(
   }
   const storeSlug = str(order.subdomain, 80);
   const prevWebsiteStatus = str(order.status, 40);
-  const adminFound = await supabaseRest(
+  let adminFound = await supabaseRest(
     cfg,
-    `admin_orders?order_code=eq.${encodeURIComponent(orderCode)}&select=status,email_notified&limit=1`,
+    `admin_orders?order_code=eq.${encodeURIComponent(orderCode)}&select=status,email_notified,customer_email_notified,receipt_url&limit=1`,
   );
+  if (!adminFound.ok) {
+    adminFound = await supabaseRest(
+      cfg,
+      `admin_orders?order_code=eq.${encodeURIComponent(orderCode)}&select=status,email_notified,receipt_url&limit=1`,
+    );
+  }
   const adminRow =
     adminFound.ok && Array.isArray(adminFound.data) && adminFound.data.length
       ? (adminFound.data[0] as Row)
@@ -511,17 +584,78 @@ async function approveOrder(
         warnings: [],
         alreadyApproved: true,
         emailAlreadyNotified:
-          adminRow?.email_notified === true || order.email_notified === true,
+          (adminRow?.customer_email_notified ?? adminRow?.email_notified) === true ||
+          (order.customer_email_notified ?? order.email_notified) === true,
       };
     }
     // Order says live but the store is not active: fall through and
     // re-stamp (self-heal) before any credit/email.
   }
 
-  // 1) Stamp + activate the tenant store.
+  // STEP1 custom-plan guard: a direct custom order is a QUOTE until
+  // a price is recorded AND a receipt exists — it can never be
+  // approved into a free live store.
+  const isCustom = str(order.selected_plan, 40) === 'custom';
+  const hasReceipt = Boolean(
+    str(order.receipt_path, 500) || str(adminRow?.receipt_url, 500),
+  );
+  const hasAmount = typeof order.amount === 'number' && order.amount > 0;
+  if (isCustom && prevWebsiteStatus !== 'deployed_live' && (!hasAmount || !hasReceipt)) {
+    return {
+      ok: false, atomic: true, storeSlug,
+      warnings: ['طلب مخصص من غير سعر مسجل وإيصال دفع — الاعتماد ممنوع لحد ما يتسجل السعر ويترفع الإيصال.'],
+      blockedReason: 'custom_unpaid',
+      currentStatus: prevWebsiteStatus,
+    };
+  }
+
+  // STEP1 CAS FIRST: claim the transition pending -> approved_building
+  // with an approved_at token BEFORE stamping. Exactly one concurrent
+  // approve wins; losers stamp nothing and roll nothing back. A stale
+  // approved_building claim (>2min, crashed attempt) is reclaimable
+  // by CAS on its old token. deployed_live self-heal skips the claim.
+  let claimToken = '';
+  if (prevWebsiteStatus !== 'deployed_live') {
+    claimToken = new Date().toISOString();
+    let claimGuard = '';
+    if (prevWebsiteStatus === 'approved_building') {
+      const prevApprovedAt = str(order.approved_at, 60);
+      const ageMs = prevApprovedAt ? Date.now() - Date.parse(prevApprovedAt) : Infinity;
+      if (ageMs < 120_000) {
+        return { ok: false, atomic: true, storeSlug, warnings: [], notPending: true, currentStatus: 'approved_building' };
+      }
+      claimGuard = prevApprovedAt
+        ? `&approved_at=eq.${encodeURIComponent(prevApprovedAt)}`
+        : '&approved_at=is.null';
+    } else if (['pending_review', 'pending'].includes(prevWebsiteStatus)) {
+      claimGuard = `&status=in.(pending_review,pending)`;
+    } else {
+      return { ok: false, atomic: true, storeSlug, warnings: [], notPending: true, currentStatus: prevWebsiteStatus };
+    }
+    const claim = await supabaseRest(
+      cfg,
+      `website_orders?display_id=eq.${encodeURIComponent(orderCode)}${prevWebsiteStatus === 'approved_building' ? '&status=eq.approved_building' : ''}${claimGuard}`,
+      {
+        method: 'PATCH',
+        headers: { Prefer: 'return=representation' },
+        body: JSON.stringify({ status: 'approved_building', approved_at: claimToken }),
+      },
+    );
+    if (!claim.ok || !Array.isArray(claim.data) || claim.data.length !== 1) {
+      return { ok: false, atomic: true, storeSlug, warnings: [], notPending: true, currentStatus: prevWebsiteStatus };
+    }
+  }
+  // 1) Stamp + activate the tenant store (claim winner only).
   const stamped = await stampTenantStore(cfg, order, stamp);
+  const rollbackGuard = () => ({
+    claimToken,
+    stampToken: stamped.stampToken,
+    stampOwnerEmail: stamped.stampOwnerEmail,
+  });
   if (!stamped.ok) {
-    return { ok: false, atomic: false, storeSlug, warnings: stamped.warnings };
+    const warnings = [...stamped.warnings];
+    warnings.push(...(await rollbackApproval(cfg, orderCode, storeSlug, stamped.snapshot, prevWebsiteStatus, prevAdminStatus, rollbackGuard())));
+    return { ok: false, atomic: false, storeSlug, warnings };
   }
   const warnings = [...stamped.warnings];
 
@@ -540,11 +674,11 @@ async function approveOrder(
       atomic = true;
       marked = true;
     } else if (verdict.error === 'not_found') {
-      warnings.push(...(await rollbackApproval(cfg, orderCode, storeSlug, stamped.snapshot, prevWebsiteStatus, prevAdminStatus)));
+      warnings.push(...(await rollbackApproval(cfg, orderCode, storeSlug, stamped.snapshot, prevWebsiteStatus, prevAdminStatus, rollbackGuard())));
       return { ok: false, atomic: true, storeSlug, warnings, notFound: true };
     } else if (verdict.error === 'not_pending') {
       // FLOW-49: atomic verdict — never fall through to sequential.
-      warnings.push(...(await rollbackApproval(cfg, orderCode, storeSlug, stamped.snapshot, prevWebsiteStatus, prevAdminStatus)));
+      warnings.push(...(await rollbackApproval(cfg, orderCode, storeSlug, stamped.snapshot, prevWebsiteStatus, prevAdminStatus, rollbackGuard())));
       return {
         ok: false,
         atomic: true,
@@ -557,14 +691,13 @@ async function approveOrder(
   }
   if (!marked) {
     warnings.push('مايجريشن المزامنة لسه ما اتطبقش — الاعتماد اتعمل بخطوات متتابعة مش ذرّية.');
-    const now = new Date().toISOString();
     const websiteUpdate = await supabaseRest(
       cfg,
-      `website_orders?display_id=eq.${encodeURIComponent(orderCode)}&status=in.(pending_review,approved_building)`,
+      `website_orders?display_id=eq.${encodeURIComponent(orderCode)}&status=eq.approved_building${claimToken ? `&approved_at=eq.${encodeURIComponent(claimToken)}` : ''}`,
       {
         method: 'PATCH',
         headers: { Prefer: 'return=representation' },
-        body: JSON.stringify({ status: 'deployed_live', approved_at: now }),
+        body: JSON.stringify({ status: 'deployed_live' }),
       },
     );
     if (
@@ -572,12 +705,12 @@ async function approveOrder(
       Array.isArray(websiteUpdate.data) &&
       websiteUpdate.data.length === 0
     ) {
-      warnings.push(...(await rollbackApproval(cfg, orderCode, storeSlug, stamped.snapshot, prevWebsiteStatus, prevAdminStatus)));
+      warnings.push(...(await rollbackApproval(cfg, orderCode, storeSlug, stamped.snapshot, prevWebsiteStatus, prevAdminStatus, rollbackGuard())));
       return { ok: false, atomic: false, storeSlug, warnings, notPending: true };
     }
     if (!websiteUpdate.ok) {
       warnings.push('تحديث حالة الطلب الأساسي فشل — الاعتماد اترجع بالكامل.');
-      warnings.push(...(await rollbackApproval(cfg, orderCode, storeSlug, stamped.snapshot, prevWebsiteStatus, prevAdminStatus)));
+      warnings.push(...(await rollbackApproval(cfg, orderCode, storeSlug, stamped.snapshot, prevWebsiteStatus, prevAdminStatus, rollbackGuard())));
       return { ok: false, atomic: false, storeSlug, warnings };
     }
     const adminUpdate = await supabaseRest(
@@ -604,7 +737,7 @@ async function approveOrder(
       : null;
   if (!verifiedOrder || str(verifiedOrder.status, 40) !== 'deployed_live') {
     warnings.push('التحقق بعد الاعتماد فشل — الاعتماد اترجع قبل أي إيميل.');
-    warnings.push(...(await rollbackApproval(cfg, orderCode, storeSlug, stamped.snapshot, prevWebsiteStatus, prevAdminStatus)));
+    warnings.push(...(await rollbackApproval(cfg, orderCode, storeSlug, stamped.snapshot, prevWebsiteStatus, prevAdminStatus, rollbackGuard())));
     return { ok: false, atomic, storeSlug, warnings };
   }
 
@@ -995,8 +1128,8 @@ async function fireCustomerDecisionEmail(
     timeoutResult,
   );
   const error = result.ok ? null : result.errorAr;
-  await markEmailNotified('admin_orders', 'order_code', orderCode, result.ok, result.provider, error);
-  await markEmailNotified('website_orders', 'display_id', orderCode, result.ok, result.provider, error);
+  await markEmailNotified('admin_orders', 'order_code', orderCode, result.ok, result.provider, error, 'customer');
+  await markEmailNotified('website_orders', 'display_id', orderCode, result.ok, result.provider, error, 'customer');
   return { notified: result.ok, provider: result.provider, errorAr: result.ok ? '' : result.errorAr };
 }
 
@@ -1032,8 +1165,17 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
 
   try {
     if (req.method === 'GET') {
-      const orders = await listMerged(cfg);
-      if (!orders) {
+      const q = req.query ?? {};
+      const rawLimit = Number(Array.isArray(q.limit) ? q.limit[0] : q.limit);
+      const rawOffset = Number(Array.isArray(q.offset) ? q.offset[0] : q.offset);
+      const limit = Number.isFinite(rawLimit) && rawLimit > 0
+        ? Math.min(500, Math.floor(rawLimit))
+        : 200;
+      const offset = Number.isFinite(rawOffset) && rawOffset > 0
+        ? Math.floor(rawOffset)
+        : 0;
+      const listed = await listMerged(cfg, limit, offset);
+      if (!listed) {
         res.status(502).json({
           ok: false,
           errorCode: 'list_failed',
@@ -1041,7 +1183,18 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         });
         return;
       }
-      res.status(200).json({ ok: true, orders, count: orders.length });
+      res.status(200).json({
+        ok: true,
+        orders: listed.orders,
+        count: listed.orders.length,
+        pagination: {
+          limit,
+          offset,
+          returned: listed.orders.length,
+          hasMore: listed.hasMore,
+          nextOffset: listed.hasMore ? offset + limit : null,
+        },
+      });
       return;
     }
 
@@ -1173,6 +1326,17 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         errorCode: 'not_found',
         messageAr: 'الطلب ده مش موجود على السيرفر.',
         orderCode,
+      });
+      return;
+    }
+    if (outcome.blockedReason) {
+      res.status(409).json({
+        ok: false,
+        errorCode: outcome.blockedReason,
+        messageAr: outcome.warnings[0] ?? 'الاعتماد ممنوع حالياً.',
+        orderCode,
+        status: outcome.currentStatus ?? '',
+        warnings: outcome.warnings,
       });
       return;
     }

@@ -52,7 +52,7 @@ import {
   type RestResult,
   type SupabaseConfig,
 } from './server.ts';
-import { normalizeEmail, normalizeSlug } from './normalize.ts';
+import { normalizeEmail, normalizePhoneEg, normalizeSlug } from './normalize.ts';
 import { appendPurchasedTemplate } from './purchased-templates.ts';
 import { logAdminAudit } from './admin-guard.ts';
 
@@ -152,7 +152,7 @@ export interface ReferralValidation {
 export async function validateReferralCode(
   cfg: SupabaseConfig,
   rawCode: string,
-  buyer: { slug?: string; email?: string } = {},
+  buyer: { slug?: string; email?: string; phone?: string } = {},
 ): Promise<ReferralValidation> {
   const code = normalizeReferralCode(rawCode);
   const referrerSlug = parseReferralCode(code);
@@ -179,9 +179,14 @@ export async function validateReferralCode(
   // referrer owner are the same person (self-referral).
   const buyerEmail = canonicalizeEmail(buyer.email ?? '');
   const ownerCanonical = canonicalizeEmail(store.ownerEmail);
+  // STEP1: same Egyptian mobile = same person even with a fresh
+  // email alias (multi-email self-referral farming).
+  const buyerPhone = normalizePhoneEg(buyer.phone ?? '');
+  const ownerPhone = normalizePhoneEg(store.ownerPhone);
   if (
     (buyerSlug && buyerSlug === store.slug) ||
-    (buyerEmail && ownerCanonical && buyerEmail === ownerCanonical)
+    (buyerEmail && ownerCanonical && buyerEmail === ownerCanonical) ||
+    (buyerPhone && ownerPhone && buyerPhone === ownerPhone)
   ) {
     return { ...found, reason: 'self_referral' };
   }

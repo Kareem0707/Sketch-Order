@@ -376,7 +376,7 @@ async function claimNotification(code: string, force: boolean): Promise<NotifyCl
   const claim: NotifyClaim = {
     ...base, table, keyColumn, claimedAt, adminRow,
   };
-  if (!force && (row.admin_notified_at || row.email_notified === true)) {
+  if (!force && (row.admin_notified_at || row.admin_email_notified === true)) {
     return { ...claim, state: 'already' };
   }
   // Primary CAS: admin_notified_at IS NULL -> now.
@@ -388,11 +388,13 @@ async function claimNotification(code: string, force: boolean): Promise<NotifyCl
   if (primary !== 'error') {
     return { ...claim, state: primary, via: 'admin_notified_at' };
   }
-  // Pre-SQL fallback CAS: email_notified = false -> true.
+  // STEP1 fallback CAS on the ADMIN flag only — legacy
+  // email_notified is the customer-decision flag and must not be
+  // claimed by an admin notification.
   const fallback = await casPatch(
     table, keyColumn, code,
-    force ? '' : '&email_notified=eq.false',
-    { email_notified: true },
+    force ? '' : '&admin_email_notified=eq.false',
+    { admin_email_notified: true },
   );
   if (fallback !== 'error') {
     return { ...claim, state: fallback, via: 'email_notified' };
@@ -409,7 +411,7 @@ async function releaseClaim(claim: NotifyClaim, code: string): Promise<void> {
       { admin_notified_at: null },
     );
   } else if (claim.via === 'email_notified') {
-    await casPatch(claim.table, claim.keyColumn, code, '', { email_notified: false });
+    await casPatch(claim.table, claim.keyColumn, code, '&admin_email_notified=eq.true', { admin_email_notified: false });
   }
 }
 
@@ -730,7 +732,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       order,
     );
     if (!result.ok) await releaseClaim(claim, code);
-    await markEmailNotified('admin_orders', 'order_code', order.orderCode, result.ok, result.provider);
+    await markEmailNotified('admin_orders', 'order_code', order.orderCode, result.ok, result.provider, result.ok ? null : result.errorAr || 'email_failed', 'admin');
     res.status(200).json({ ...result, orderCode: order.orderCode });
   } catch {
     // Graceful by contract: an email failure must never look like a

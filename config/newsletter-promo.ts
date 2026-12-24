@@ -37,9 +37,11 @@ export function resolveNewsletterPromo(
   storeConfig: unknown,
 ): NewsletterPromo {
   const cfg = asRecord(storeConfig);
+  // merchantSettings wins: the portal AHLAN10 toggle writes there,
+  // so turning it OFF must override any stale top-level copy.
   const raw =
-    cfg.newsletterPromo ??
     asRecord(cfg.merchantSettings).newsletterPromo ??
+    cfg.newsletterPromo ??
     // called directly with a merchantSettings object
     (cfg.promoCodes !== undefined || cfg.payments !== undefined
       ? cfg.newsletterPromo

@@ -10,6 +10,15 @@
 // real; an admin GET defaults to dry-run. A real run is audit-
 // logged (MAINTENANCE_RUN) with the full summary as metadata.
 //
+// STEP5-6 (2026-12-24): hard 18s budget for the whole run (jobs
+// share one deadline, ~1.5s reserved for audit+response; a job
+// that cannot start in budget reports skipped, never overruns),
+// missing-table detection covers Postgres 42P01 / PostgREST
+// PGRST205 (isSchemaError only knew missing COLUMN), and every
+// deletion rechecks its evidence immediately before deleting
+// (orphans: fresh reference rescan; row prunes: the DELETE itself
+// re-asserts the expiry predicate).
+//
 // Jobs (each reports ok/skipped/failed — one failure never hides
 // the others, and nothing is deleted on incomplete evidence):
 //  1. Orphan storage objects >48h in receipts / order-receipts /
@@ -29,13 +38,13 @@ import {
   envNotConfiguredBody,
   fetchWithTimeout,
   header,
-  isSchemaError,
   parseBody,
   str,
   supabaseRest,
   supabaseRestAllPages,
   supabaseServiceConfig,
   type ApiRequest,
+  type Deadline,
   type ApiResponse,
   type SupabaseConfig,
 } from '../server.ts';
@@ -47,6 +56,39 @@ const ORPHAN_MIN_AGE_MS = 48 * 60 * 60 * 1000;
 const ORPHAN_DELETE_CAP = 200;
 const ERROR_LOG_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const BUCKETS = ['receipts', 'order-receipts', 'support-attachments'] as const;
+/** Whole-run budget; jobs get BUDGET - reserve (audit + response). */
+const CRON_BUDGET_MS = 18_000;
+const CRON_RESERVE_MS = 1_500;
+/** A job/sub-call needs at least this much budget to start. */
+const MIN_SLICE_MS = 750;
+
+/** Missing table OR column: 42P01/PGRST205 (table) and
+ *  42703/PGRST204 (column). server.ts isSchemaError covers only
+ *  the column pair, so a not-yet-applied table (store_orders,
+ *  api_rate_limits, error logs…) used to read as an incomplete
+ *  scan and block orphan deletion / report failure instead of
+ *  'absent'. Message fallback for PostgREST variants. */
+function isMissingTableOrColumn(result: {
+  data: unknown;
+  status: number;
+}): boolean {
+  const d =
+    result.data && typeof result.data === 'object'
+      ? (result.data as Record<string, unknown>)
+      : {};
+  const code = str(d.code, 40);
+  if (['42P01', 'PGRST205', '42703', 'PGRST204'].includes(code)) return true;
+  const message = str(d.message, 500).toLowerCase();
+  return (
+    /relation .* does not exist/.test(message) ||
+    message.includes('could not find the table') ||
+    (message.includes('could not find the') && message.includes('column'))
+  );
+}
+
+/** Timeout for one sub-call: its own cap, never past the budget. */
+const sliceMs = (deadline: Deadline, cap: number): number =>
+  Math.max(0, Math.min(cap, deadline.remainingMs()));
 type Bucket = (typeof BUCKETS)[number];
 
 function secretMatches(provided: string, expected: string): boolean {
@@ -124,7 +166,10 @@ interface ReferenceScan {
   sources: Record<string, string>;
 }
 
-async function scanReferences(cfg: SupabaseConfig): Promise<ReferenceScan> {
+async function scanReferences(
+  cfg: SupabaseConfig,
+  deadline: Deadline,
+): Promise<ReferenceScan> {
   const refs = new Map<Bucket, Set<string>>(
     BUCKETS.map((b) => [b, new Set<string>()]),
   );
@@ -140,10 +185,10 @@ async function scanReferences(cfg: SupabaseConfig): Promise<ReferenceScan> {
     const page = await supabaseRestAllPages(
       cfg,
       `${table}?select=${select}`,
-      { order, pageSize: 1000, deadlineMs: 12000 },
+      { order, pageSize: 1000, deadlineMs: sliceMs(deadline, 6000) },
     );
     if (!page.complete) {
-      if (isSchemaError(page.result)) {
+      if (isMissingTableOrColumn(page.result)) {
         // Table/column absent => it cannot reference anything.
         sources[table] = 'absent';
         return;
@@ -235,7 +280,7 @@ async function listBucket(
                 sortBy: { column: 'name', order: 'asc' },
               }),
             },
-            Math.max(1000, Math.min(8000, deadline.remainingMs())),
+            Math.max(250, Math.min(8000, deadline.remainingMs())),
           );
         } catch {
           return { objects, complete: false, error: 'list network error' };
@@ -282,9 +327,11 @@ async function deleteObjects(
   cfg: SupabaseConfig,
   bucket: Bucket,
   paths: string[],
+  deadline: Deadline,
 ): Promise<number> {
   let deleted = 0;
   for (let i = 0; i < paths.length; i += 50) {
+    if (deadline.remainingMs() < MIN_SLICE_MS) break;
     const batch = paths.slice(i, i + 50);
     try {
       const res = await fetchWithTimeout(
@@ -298,7 +345,7 @@ async function deleteObjects(
           },
           body: JSON.stringify({ prefixes: batch }),
         },
-        10000,
+        sliceMs(deadline, 8000),
       );
       if (!res.ok) continue;
       const data = (await res.json().catch(() => null)) as unknown;
@@ -313,8 +360,9 @@ async function deleteObjects(
 async function orphanJob(
   cfg: SupabaseConfig,
   dryRun: boolean,
+  deadline: Deadline,
 ): Promise<Record<string, unknown>> {
-  const scan = await scanReferences(cfg);
+  const scan = await scanReferences(cfg, deadline);
   const now = Date.now();
   const candidates: StorageObject[] = [];
   const perBucket: Record<string, Record<string, unknown>> = {};
@@ -322,7 +370,7 @@ async function orphanJob(
   let listingComplete = true;
 
   for (const bucket of BUCKETS) {
-    const listed = await listBucket(cfg, bucket, 15000);
+    const listed = await listBucket(cfg, bucket, sliceMs(deadline, 6000));
     scanned += listed.objects.length;
     if (!listed.complete) listingComplete = false;
     const referenced = scan.refs.get(bucket) ?? new Set<string>();
@@ -378,17 +426,61 @@ async function orphanJob(
     };
   }
 
+  // RECHECK BEFORE DELETE (STEP5-6): the reference scan above can
+  // be stale by the time listing finishes — an order placed
+  // meanwhile may now reference a candidate receipt. Rescan every
+  // reference source immediately before deleting and drop any
+  // candidate that became referenced (or whose age no longer
+  // qualifies). An incomplete recheck deletes NOTHING.
+  if (deadline.remainingMs() < MIN_SLICE_MS) {
+    return {
+      status: 'skipped', dryRun: false, scanned,
+      referenceSources: scan.sources,
+      referencesComplete: true,
+      listingComplete,
+      candidateCount: candidates.length,
+      deleted: 0,
+      reason: 'budget exhausted before the pre-delete recheck — nothing deleted',
+      perBucket, sample,
+    };
+  }
+  const recheck = await scanReferences(cfg, deadline);
+  if (!recheck.complete) {
+    return {
+      status: 'skipped', dryRun: false, scanned,
+      referenceSources: recheck.sources,
+      referencesComplete: false,
+      listingComplete,
+      candidateCount: candidates.length,
+      deleted: 0,
+      reason:
+        'pre-delete reference recheck incomplete — deletion skipped so a newly referenced receipt can never be removed',
+      perBucket, sample,
+    };
+  }
+  const recheckNow = Date.now();
+  const confirmed = capped.filter((c) => {
+    const referenced = recheck.refs.get(c.bucket) ?? new Set<string>();
+    return (
+      !referenced.has(c.path) &&
+      c.createdAtMs !== null &&
+      recheckNow - c.createdAtMs >= ORPHAN_MIN_AGE_MS
+    );
+  });
+
   let deleted = 0;
   for (const bucket of BUCKETS) {
-    const paths = capped.filter((c) => c.bucket === bucket).map((c) => c.path);
-    if (paths.length) deleted += await deleteObjects(cfg, bucket, paths);
+    const paths = confirmed.filter((c) => c.bucket === bucket).map((c) => c.path);
+    if (paths.length) deleted += await deleteObjects(cfg, bucket, paths, deadline);
   }
   return {
     status: 'ok', dryRun: false, scanned,
-    referenceSources: scan.sources,
+    referenceSources: recheck.sources,
     referencesComplete: true,
+    recheckedBeforeDelete: true,
     listingComplete,
     candidateCount: candidates.length,
+    confirmedAfterRecheck: confirmed.length,
     deleted,
     cap: ORPHAN_DELETE_CAP,
     perBucket, sample,
@@ -402,14 +494,15 @@ async function orphanJob(
 async function rateLimitJob(
   cfg: SupabaseConfig,
   dryRun: boolean,
+  deadline: Deadline,
 ): Promise<Record<string, unknown>> {
   const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const expired = await supabaseRestAllPages(
     cfg,
     `api_rate_limits?select=key&expires_at=lt.${encodeURIComponent(cutoff)}`,
-    { order: 'key.asc', pageSize: 1000, deadlineMs: 8000 },
+    { order: 'key.asc', pageSize: 1000, deadlineMs: sliceMs(deadline, 4000) },
   );
-  if (!expired.complete && isSchemaError(expired.result)) {
+  if (!expired.complete && isMissingTableOrColumn(expired.result)) {
     return { status: 'skipped', reason: 'api_rate_limits table absent' };
   }
   if (dryRun) {
@@ -425,7 +518,7 @@ async function rateLimitJob(
     cfg,
     'rpc/prune_api_rate_limits',
     { method: 'POST', body: JSON.stringify({ p_batch: 5000 }) },
-    10000,
+    sliceMs(deadline, 5000),
   );
   if (rpc.ok && typeof rpc.data === 'number') {
     return { status: 'ok', dryRun: false, deleted: rpc.data, via: 'rpc' };
@@ -437,13 +530,17 @@ async function rateLimitJob(
     .slice(0, 5000);
   let deleted = 0;
   for (let i = 0; i < keys.length; i += 200) {
+    if (deadline.remainingMs() < MIN_SLICE_MS) break;
     const batch = keys.slice(i, i + 200);
     const inList = batch.map((k) => `"${k.replace(/"/g, '')}"`).join(',');
     const del = await supabaseRest(
       cfg,
-      `api_rate_limits?key=in.(${encodeURIComponent(inList)})`,
+      // Recheck in the DELETE itself: a key refreshed (new expiry)
+      // since the scan no longer matches and survives.
+      `api_rate_limits?key=in.(${encodeURIComponent(inList)})` +
+        `&expires_at=lt.${encodeURIComponent(cutoff)}`,
       { method: 'DELETE', headers: { Prefer: 'return=representation' } },
-      10000,
+      sliceMs(deadline, 5000),
     );
     if (del.ok && Array.isArray(del.data)) deleted += del.data.length;
   }
@@ -456,6 +553,7 @@ async function rateLimitJob(
 async function errorLogJob(
   cfg: SupabaseConfig,
   dryRun: boolean,
+  deadline: Deadline,
 ): Promise<Record<string, unknown>> {
   const cutoff = new Date(Date.now() - ERROR_LOG_RETENTION_MS).toISOString();
   const tables: Record<string, unknown> = {};
@@ -464,9 +562,9 @@ async function errorLogJob(
     const old = await supabaseRestAllPages(
       cfg,
       `${table}?select=id&created_at=lt.${encodeURIComponent(cutoff)}`,
-      { order: 'id.asc', pageSize: 1000, deadlineMs: 8000 },
+      { order: 'id.asc', pageSize: 1000, deadlineMs: sliceMs(deadline, 4000) },
     );
-    if (!old.complete && isSchemaError(old.result)) {
+    if (!old.complete && isMissingTableOrColumn(old.result)) {
       tables[table] = 'absent';
       continue;
     }
@@ -482,12 +580,15 @@ async function errorLogJob(
     const ids = old.rows.map((r) => str(r.id, 60)).filter(Boolean).slice(0, 1000);
     let deleted = 0;
     for (let i = 0; i < ids.length; i += 200) {
+      if (deadline.remainingMs() < MIN_SLICE_MS) break;
       const batch = ids.slice(i, i + 200);
+      // Recheck in the DELETE itself (age predicate re-asserted).
       const del = await supabaseRest(
         cfg,
-        `${table}?id=in.(${batch.map(encodeURIComponent).join(',')})`,
+        `${table}?id=in.(${batch.map(encodeURIComponent).join(',')})` +
+          `&created_at=lt.${encodeURIComponent(cutoff)}`,
         { method: 'DELETE', headers: { Prefer: 'return=representation' } },
-        10000,
+        sliceMs(deadline, 5000),
       );
       if (del.ok && Array.isArray(del.data)) deleted += del.data.length;
     }
@@ -504,12 +605,13 @@ async function errorLogJob(
 
 async function summaryJob(
   cfg: SupabaseConfig,
+  deadline: Deadline,
 ): Promise<Record<string, unknown>> {
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
   const audit = await supabaseRestAllPages(
     cfg,
     `admin_audit_logs?select=action_type&created_at=gte.${encodeURIComponent(since)}`,
-    { order: 'created_at.desc,id.desc', pageSize: 1000, deadlineMs: 8000 },
+    { order: 'created_at.desc,id.desc', pageSize: 1000, deadlineMs: sliceMs(deadline, 4000) },
   );
   const byAction = new Map<string, number>();
   for (const row of audit.rows) {
@@ -520,13 +622,13 @@ async function summaryJob(
     cfg,
     'store_abuse_reports?status=eq.new&select=id&limit=1000',
     {},
-    8000,
+    sliceMs(deadline, 4000),
   );
   const suspended = await supabaseRest(
     cfg,
     'tenant_stores?status=eq.suspended&select=subdomain&limit=1000',
     {},
-    8000,
+    sliceMs(deadline, 4000),
   );
   return {
     status: 'ok',
@@ -540,7 +642,7 @@ async function summaryJob(
     abuseReportsNew: abuse.ok && Array.isArray(abuse.data)
       ? abuse.data.length
       : null,
-    abuseReportsTableMissing: !abuse.ok && isSchemaError(abuse),
+    abuseReportsTableMissing: !abuse.ok && isMissingTableOrColumn(abuse),
     suspendedStores:
       suspended.ok && Array.isArray(suspended.data)
         ? suspended.data.length
@@ -595,11 +697,22 @@ export default async function handler(
         : method === 'GET' && !isCron;
 
   const startedAt = new Date().toISOString();
+  const startedMs = Date.now();
+  // One shared deadline for all jobs; the reserve keeps the audit
+  // write + response inside the 18s whole-run budget.
+  const deadline = createDeadline(CRON_BUDGET_MS - CRON_RESERVE_MS);
   const jobs: Record<string, Record<string, unknown>> = {};
   const run = async (
     name: string,
     fn: () => Promise<Record<string, unknown>>,
   ): Promise<void> => {
+    if (deadline.remainingMs() < MIN_SLICE_MS) {
+      jobs[name] = {
+        status: 'skipped',
+        reason: `18s budget exhausted before ${name} could start`,
+      };
+      return;
+    }
     try {
       jobs[name] = await fn();
     } catch {
@@ -607,10 +720,14 @@ export default async function handler(
     }
   };
 
-  await run('orphanStorage', () => orphanJob(cfg, dryRun));
-  await run('rateLimits', () => rateLimitJob(cfg, dryRun));
-  await run('errorLogs', () => errorLogJob(cfg, dryRun));
-  await run('summary', () => summaryJob(cfg));
+  try {
+    await run('orphanStorage', () => orphanJob(cfg, dryRun, deadline));
+    await run('rateLimits', () => rateLimitJob(cfg, dryRun, deadline));
+    await run('errorLogs', () => errorLogJob(cfg, dryRun, deadline));
+    await run('summary', () => summaryJob(cfg, deadline));
+  } finally {
+    deadline.dispose();
+  }
 
   const failed = Object.values(jobs).some((j) => j.status === 'failed');
   const summary = {
@@ -619,6 +736,8 @@ export default async function handler(
     actor: isCron ? 'cron' : 'admin',
     startedAt,
     finishedAt: new Date().toISOString(),
+    budgetMs: CRON_BUDGET_MS,
+    elapsedMs: Date.now() - startedMs,
     jobs,
   };
 

@@ -777,27 +777,38 @@ export async function markEmailNotified(
   notified: boolean,
   channel: string,
   error?: string | null,
+  audience?: 'admin' | 'customer',
 ): Promise<void> {
   const cfg = supabaseServiceConfig();
   if (!cfg) return;
   const path = `${table}?${keyColumn}=eq.${encodeURIComponent(code)}`;
-  await supabaseRest(cfg, path, {
-    method: 'PATCH',
-    headers: { Prefer: 'return=minimal' },
-    body: JSON.stringify({ email_notified: notified }),
-  }, 5000);
-  // Separate best-effort patches: fail harmlessly pre-migration
-  // (email_channel / email_error columns land in the M4/M5 migration).
-  await supabaseRest(cfg, path, {
-    method: 'PATCH',
-    headers: { Prefer: 'return=minimal' },
-    body: JSON.stringify({ email_channel: channel }),
-  }, 5000);
-  await supabaseRest(cfg, path, {
-    method: 'PATCH',
-    headers: { Prefer: 'return=minimal' },
-    body: JSON.stringify({ email_error: error ? str(error, 500) : null }),
-  }, 5000);
+  const patch = (body: Record<string, unknown>) =>
+    supabaseRest(cfg, path, {
+      method: 'PATCH',
+      headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify(body),
+    }, 5000);
+  // STEP1: admin-notification and customer-decision delivery are
+  // SEPARATE flags. Legacy email_notified mirrors the CUSTOMER flag
+  // only (approval congrats gating); an admin notification must
+  // never set it (it used to suppress the customer email/referral
+  // congrats) and a customer email must never claim admin notified.
+  // Unspecified audience keeps legacy behaviour (custom quotes).
+  if (audience) {
+    const prefix = audience === 'admin' ? 'admin' : 'customer';
+    await patch({
+      [`${prefix}_email_notified`]: notified,
+      [`${prefix}_notified_at`]: notified ? new Date().toISOString() : null,
+    });
+    await patch({ [`${prefix}_email_channel`]: channel });
+    await patch({
+      [`${prefix}_email_error`]: error ? str(error, 500) : null,
+    });
+    if (audience === 'admin') return;
+  }
+  await patch({ email_notified: notified });
+  await patch({ email_channel: channel });
+  await patch({ email_error: error ? str(error, 500) : null });
 }
 
 // ---------------------------------------------------------------------------
