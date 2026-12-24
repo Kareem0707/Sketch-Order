@@ -195,6 +195,7 @@ import { safeJsonParse } from '../lib/safe';
 import {
   deletePreclearSnapshot,
   loadStudioDraftAsync,
+  readStudioDraftSync,
   readPreclearSnapshot,
   readStudioDraftMetaSync,
   writePreclearSnapshot,
@@ -3258,7 +3259,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // Draft restore: same rules as before — restore the saved draft when no
   // explicit template was requested, or when the requested template IS the
   // draft's template. A different requested template starts fresh.
-  const rawDraft = !initialConfig ? loadStudioDraft() : null;
+  const rawDraft = !initialConfig ? (initialTemplateId ? readStudioDraftSync(initialTemplateId) : loadStudioDraft()) : null;
   // A draft whose config lost its product/category arrays (quota-
   // truncated or hand-edited localStorage) would crash the preview on
   // first render — discard it and start from the template defaults.
@@ -3727,6 +3728,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     void deletePreclearSnapshot(selectedTemplateId);
   };
   const handleBuy = () => {
+    saveStudioDraftRef.current(false);
     if (storeConfig.canvasCleared && (!storeConfig.storeName.trim() || (storeConfig.products ?? []).length === 0)) {
       setUploadError(lang === 'en' ? 'Your store is still empty — add a store name and at least one product before reserving, or restore the original content.' : 'متجرك لسه فاضي — اكتب اسم المتجر وضيف منتج واحد على الأقل قبل الحجز، أو استرجع المحتوى الأصلي.');
       setOpenSection((storeConfig.products ?? []).length === 0 ? 'products' : 'identity');
@@ -4025,7 +4027,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     studioEditedRef.current = true;
     autosaveDirtyRef.current = true;
     setAutosaveState('saving');
-    const t = setTimeout(() => saveStudioDraft(false), 800);
+    const t = setTimeout(() => saveStudioDraft(false), 250);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeConfig, selectedTemplateId, selectedFont, fontTouched, selectedSchemeId]);
@@ -5214,16 +5216,17 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
 
           <span
             data-autosave-indicator
+            data-studio-save-status={autosaveState}
             data-autosave-state={autosaveState}
             aria-live="polite"
             className={`shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-black whitespace-nowrap ${autosaveState === 'error' ? 'border-red-300 text-red-600' : autosaveState === 'saved' ? 'border-emerald-300 text-emerald-700' : 'border-black/15 opacity-70'} ${'hidden md:inline-flex'}`}
           >
             {autosaveState === 'saving'
-              ? lang === 'en' ? 'Saving…' : 'بيتحفظ…'
+              ? lang === 'en' ? 'Saving…' : 'جار الحفظ…'
               : autosaveState === 'error'
                 ? lang === 'en' ? 'Save failed' : 'الحفظ فشل'
                 : autosaveState === 'saved'
-                  ? lang === 'en' ? 'Saved' : 'اتحفظ'
+                  ? lang === 'en' ? 'Saved' : 'تم الحفظ'
                   : lang === 'en' ? 'Autosave on' : 'حفظ تلقائي'}
             {autosaveState === 'saved' && lastSavedAt && (
               <span className="hidden lg:inline">{lastSavedAt}</span>
@@ -5542,16 +5545,17 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             </button>
             <span
             data-autosave-indicator
+            data-studio-save-status={autosaveState}
             data-autosave-state={autosaveState}
             aria-live="polite"
             className={`shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] font-black whitespace-nowrap ${autosaveState === 'error' ? 'border-red-300 text-red-600' : autosaveState === 'saved' ? 'border-emerald-300 text-emerald-700' : 'border-black/15 opacity-70'} ${'inline-flex'}`}
           >
             {autosaveState === 'saving'
-              ? lang === 'en' ? 'Saving…' : 'بيتحفظ…'
+              ? lang === 'en' ? 'Saving…' : 'جار الحفظ…'
               : autosaveState === 'error'
                 ? lang === 'en' ? 'Save failed' : 'الحفظ فشل'
                 : autosaveState === 'saved'
-                  ? lang === 'en' ? 'Saved' : 'اتحفظ'
+                  ? lang === 'en' ? 'Saved' : 'تم الحفظ'
                   : lang === 'en' ? 'Autosave' : 'تلقائي'}
             {autosaveState === 'saved' && lastSavedAt && (
               <span className="hidden lg:inline">{lastSavedAt}</span>

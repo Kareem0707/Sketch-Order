@@ -39,8 +39,9 @@ import type { CustomStoreConfig, TemplateId } from '../types';
 /** localStorage key — unchanged from the pre-IDB draft so existing
  *  drafts, cross-tab events and the userScope registry keep working. */
 export const STUDIO_DRAFT_KEY = 'sketch_studio_draft_v1';
+export const studioDraftKeyForTemplate = (templateId: string) => `${STUDIO_DRAFT_KEY}:${templateId}`;
 
-const DB_NAME = 'sketch_studio_draft_idb_v1';
+const DB_NAME = 'sketch_studio_media_v1';
 const DB_VERSION = 2;
 const STORE_NAME = 'drafts';
 const PRECLEAR_STORE = 'preclear';
@@ -102,15 +103,15 @@ export function isStudioDraftMeta(value: unknown): value is StudioDraftMeta {
 }
 
 /** Synchronous local read (full draft only; meta-only → null). */
-export function readStudioDraftSync(): StudioDraft | null {
+export function readStudioDraftSync(templateId?: string): StudioDraft | null {
   try {
     const raw =
       typeof localStorage === 'undefined'
         ? null
-        : localStorage.getItem(STUDIO_DRAFT_KEY);
+        : localStorage.getItem(templateId ? studioDraftKeyForTemplate(templateId) : STUDIO_DRAFT_KEY) ?? (templateId ? localStorage.getItem(STUDIO_DRAFT_KEY) : null);
     if (!raw) return null;
     const parsed = safeJsonParse<unknown>(raw, null);
-    return isStudioDraft(parsed) ? parsed : null;
+    return isStudioDraft(parsed) && (!templateId || parsed.templateId === templateId) ? parsed : null;
   } catch {
     return null;
   }
@@ -278,7 +279,8 @@ export function writeStudioDraft(input: StudioDraft): StudioDraftSaveResult {
   let localSaved = false;
   let metaSaved = false;
   try {
-    localSaved = safeLocalSet(STUDIO_DRAFT_KEY, JSON.stringify(draft));
+    localSaved = safeLocalSet(studioDraftKeyForTemplate(draft.templateId), JSON.stringify(draft));
+    if (localSaved) safeLocalSet(STUDIO_DRAFT_KEY, JSON.stringify(draft));
   } catch {
     localSaved = false;
   }
@@ -293,7 +295,8 @@ export function writeStudioDraft(input: StudioDraft): StudioDraftSaveResult {
       draftStorage: 'indexeddb',
     };
     try {
-      metaSaved = safeLocalSet(STUDIO_DRAFT_KEY, JSON.stringify(meta));
+      metaSaved = safeLocalSet(studioDraftKeyForTemplate(draft.templateId), JSON.stringify(meta));
+      if (metaSaved) safeLocalSet(STUDIO_DRAFT_KEY, JSON.stringify(meta));
     } catch {
       metaSaved = false;
     }
@@ -370,6 +373,7 @@ export async function clearStudioDraftStore(): Promise<void> {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(STUDIO_DRAFT_KEY);
+      for (let i = localStorage.length - 1; i >= 0; i -= 1) { const k = localStorage.key(i); if (k?.startsWith(`${STUDIO_DRAFT_KEY}:`)) localStorage.removeItem(k); }
       // BLOCK3-4: preclear snapshots hold the merchant's whole
       // config — they were never wiped on account switch.
       for (let i = localStorage.length - 1; i >= 0; i -= 1) {
