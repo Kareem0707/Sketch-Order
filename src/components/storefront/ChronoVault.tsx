@@ -4,6 +4,7 @@
 // cursor, fan-out collection cards. Mobile native: macro zoom loupe
 // (tap/drag), vertical gallery stacks with progress hairline,
 // bottom-sheet checkout. Cart/COD = shared special sheets.
+import { getProductCardCtaLabel } from '../../lib/storefront/productCta';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MerchantLogoMark } from './BrandLogoMark';
 import { Gem, ShoppingBag } from 'lucide-react';
@@ -143,10 +144,10 @@ export const ChronoVault: React.FC<ChronoVaultProps> = (props) => {
           : 'mt-2 flex flex-col items-center gap-2 whitespace-nowrap tabular-nums'}>
           {commerce.price(p)}
           <button type="button" onClick={() => commerce.openQuickAdd(p)}
-            aria-label={`${t.quickAdd}: ${p.name}`}
+            aria-label={`${getProductCardCtaLabel(p, lang)}: ${p.name}`}
             className="sp-tap sp-focus rounded-full px-4 text-[13px] font-black"
             style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
-            {t.quickAdd}
+            {getProductCardCtaLabel(p, lang)}
           </button>
         </div>
       </div>
@@ -214,7 +215,7 @@ export const ChronoVault: React.FC<ChronoVaultProps> = (props) => {
                 <button type="button" onClick={() => commerce.openQuickAdd(featured)}
                   className="sp-tap sp-focus rounded-full px-6 py-3 text-sm font-black"
                   style={{ border: `1px solid ${tokens.hairlineStrong}`, color: INK }}>
-                  {t.quickAdd}
+                  {getProductCardCtaLabel(featured, lang)}
                 </button>
               </div>
             ) : null}
@@ -268,7 +269,7 @@ export const ChronoVault: React.FC<ChronoVaultProps> = (props) => {
           <div className="relative mx-auto mt-14 flex max-w-5xl items-end justify-center">
             {visible.slice(0, 5).map((p, i) => (
               <button key={p.id} type="button" onClick={() => commerce.openQuickAdd(p)}
-                aria-label={`${t.quickAdd}: ${p.name}`}
+                aria-label={`${getProductCardCtaLabel(p, lang)}: ${p.name}`}
                 className="ch-fan sp-focus relative shrink-0"
                 style={{
                   width: 220, marginInlineStart: i ? -56 : 0, zIndex: i,

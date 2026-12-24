@@ -9,6 +9,7 @@
 // critical actions. Cart/checkout = real shared cart + 1-step COD via
 // onCodSubmit (same contract as Inferno). Accent via smart colour
 // tokens (WCAG AA+). Arabic-first, header pill flips en/LTR.
+import { getProductCardCtaLabel } from '../../lib/storefront/productCta';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MerchantLogoMark } from './BrandLogoMark';
 import { ArrowDown, Check, Minus, Plus, ShoppingBag, X } from 'lucide-react';
@@ -220,9 +221,9 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
     setSize(opts.includes('L') ? 'L' : opts[0] ?? '');
     setColor(p.colors?.[0]?.name ?? '');
   };
-  const confirmAdd = () => {
+  const confirmAdd = (chosenSize?: string) => {
     if (!active) return;
-    onAddToCart(active, sanitizeCartSize(active, size), color);
+    onAddToCart(active, sanitizeCartSize(active, chosenSize ?? size), color);
     setActive(null);
     setToast(t.added);
     window.setTimeout(() => setToast(''), 2600);
@@ -281,10 +282,10 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
             ? 'mt-2 flex items-center justify-between gap-2'
             : 'mt-2 flex flex-col items-stretch gap-2 whitespace-nowrap tabular-nums'}>
             {price(p)}
-            <button type="button" onClick={() => openQuickAdd(p)} aria-label={`${t.quickAdd}: ${p.name}`}
+            <button type="button" onClick={() => openQuickAdd(p)} aria-label={`${getProductCardCtaLabel(p, lang)}: ${p.name}`}
               className="mono-tap mono-focus px-4 text-[13px] font-black"
               style={{ background: tokens.accentStrong, color: tokens.accentInk, clipPath: 'polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)' }}>
-              {t.quickAdd}
+              {getProductCardCtaLabel(p, lang)}
             </button>
           </div>
         </div>
@@ -553,7 +554,7 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
             <p className="mt-4 text-xs font-black tracking-wider" style={{ color: tokens.mutedText }}>{t.chooseSize}</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {variantPolicyFor(active).options.map((s) => (
-                <button key={s} type="button" aria-pressed={size === s} onClick={() => setSize(s)}
+                <button key={s} type="button" aria-pressed={size === s} onClick={() => { setSize(s); confirmAdd(s); }}
                   className="mono-tap mono-focus min-w-14 px-4 font-black"
                   style={size === s
                     ? { background: tokens.accentStrong, color: tokens.accentInk }
@@ -574,7 +575,7 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
                 ))}
               </div>
             ) : null}
-            <button type="button" onClick={confirmAdd} className="mono-tap mono-focus mt-6 w-full px-5 text-sm font-black"
+            <button type="button" onClick={() => confirmAdd()} className="mono-tap mono-focus mt-6 w-full px-5 text-sm font-black"
               style={{ background: tokens.accentStrong, color: tokens.accentInk, clipPath: 'polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)' }}>
               {t.addToCart} — {formatPrice(active.price)}
             </button>

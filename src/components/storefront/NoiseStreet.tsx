@@ -4,6 +4,7 @@
 // 3-card fit-check deck, shop-the-look hotspots on the hero look,
 // and a community strip with generic look labels (no handles).
 // Desktop is a wide collage wall; mobile is a thumb deck + dock.
+import { getProductCardCtaLabel } from '../../lib/storefront/productCta';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, MapPin } from 'lucide-react';
 import { useStoreLanguage, type StoreLanguage } from './storeLanguage';
@@ -251,7 +252,7 @@ export const NoiseStreet: React.FC<NoiseStreetProps> = (props) => {
                   <button type="button" onClick={() => commerce.openQuickAdd(p)}
                     className="sp-tap sp-focus px-5 py-2.5 text-sm font-black"
                     style={{ background: tokens.accentStrong, color: tokens.accentInk, borderRadius: 4 }}>
-                    {t.quickAdd}
+                    {getProductCardCtaLabel(p, lang)}
                   </button>
                 </div>
               </article>
@@ -277,7 +278,7 @@ export const NoiseStreet: React.FC<NoiseStreetProps> = (props) => {
         </div>
       </section>
 
-      <TrioGrid variant="noise" desktop={desktop} ink={INK} cardBg={CARD} tokens={tokens}
+      <TrioGrid lang={lang} variant="noise" desktop={desktop} ink={INK} cardBg={CARD} tokens={tokens}
         t={t} categories={categories} filter={filter} onFilter={setFilter}
         shown={shown} commerce={commerce} sectionId="pieces" />
 

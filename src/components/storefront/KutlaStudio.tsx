@@ -7,6 +7,7 @@
 // full-bleed upper fold + sandstone thumb sheet. Signature:
 // Drape Scrubber (fabric caliper) + silhouette + fit finder.
 // Locked layout; brand/copy/images/accent/font/text editable.
+import { getProductCardCtaLabel } from '../../lib/storefront/productCta';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Ruler, Scale } from 'lucide-react';
 import { useStoreLanguage, type StoreLanguage } from './storeLanguage';
@@ -290,7 +291,7 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
             <button type="button" onClick={() => commerce.openQuickAdd(featured)}
               className="sp-tap sp-focus mt-3 w-full py-4 text-sm font-black tracking-[0.18em]"
               style={{ background: tokens.accentStrong, color: tokens.accentInk, minHeight: 52 }}>
-              {t.quickAdd}
+              {getProductCardCtaLabel(featured, lang)}
             </button>
             <button type="button" aria-expanded={specsOpen}
               onClick={() => setSpecsOpen((v) => !v)}
@@ -382,7 +383,7 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
               <SmartStoreImage key={src} src={src} alt={drapeLabel} loading="lazy" data-image-stack="" 
                 className="kt-drape-img absolute inset-0 h-full w-full object-cover"
                 style={{
-                  opacity: i === gsmIdx ? 1 : 0,
+                  opacity: 1, zIndex: i === gsmIdx ? 2 : 1,
                   transform: reduced ? undefined : `scale(${i === gsmIdx ? 1 : 1.06})`,
                 }} />
             ))}
@@ -465,7 +466,7 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
       </section>
       ) : null}
 
-      <TrioGrid variant="kutla" desktop={desktop} ink={INK} cardBg={CARD} tokens={tokens}
+      <TrioGrid lang={lang} variant="kutla" desktop={desktop} ink={INK} cardBg={CARD} tokens={tokens}
         t={t} categories={categories} filter={filter} onFilter={setFilter}
         shown={shown} commerce={commerce} sectionId="pieces"
         badgeFor={(p) => (variantPolicyFor(p).kind === 'apparel' ? `${t.variant}: ${size}` : null)} />

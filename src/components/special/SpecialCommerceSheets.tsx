@@ -50,7 +50,7 @@ export const SpecialCommerceSheets: React.FC<Record<string, any>> = (props) => {
                 <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t.variant}>
                   {variantPolicyFor(active).options.map((s) => (
                     <button key={s} type="button" role="radio" aria-checked={variant === s}
-                      onClick={() => setVariant(s)}
+                      onClick={() => { setVariant(s); confirmAdd(s); }}
                       className="sp-tap sp-focus rounded-full px-4 text-sm font-black"
                       style={{
                         background: variant === s ? tokens.accentStrong : 'transparent',
@@ -63,7 +63,7 @@ export const SpecialCommerceSheets: React.FC<Record<string, any>> = (props) => {
                 </div>
               </div>
             ) : null}
-            <button type="button" onClick={confirmAdd}
+            <button type="button" onClick={() => confirmAdd()}
               className="sp-tap sp-focus mt-6 w-full rounded-full py-3.5 text-[15px] font-black"
               style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
               {t.addToCart} — {formatPrice(active.price)}

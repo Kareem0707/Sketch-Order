@@ -93,9 +93,9 @@ export function useSpecialCommerce(
     setToast(t.added);
     window.setTimeout(() => setToast(''), 2600);
   };
-  const confirmAdd = () => {
+  const confirmAdd = (chosenVariant?: string) => {
     if (!active) return;
-    onAddToCart(active, sanitizeCartSize(active, variant), color);
+    onAddToCart(active, sanitizeCartSize(active, chosenVariant ?? variant), color);
     setActive(null);
     setToast(t.added);
     window.setTimeout(() => setToast(''), 2600);

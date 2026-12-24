@@ -5,6 +5,7 @@
 // light-sweep. Mobile native: numbered spec chips -> detail cards,
 // accordion spec sheets, sticky bottom price+buy bar. Cart/COD =
 // shared special sheets. Accent = WCAG engine.
+import { getProductCardCtaLabel } from '../../lib/storefront/productCta';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MerchantLogoMark } from './BrandLogoMark';
 import { ChevronDown, Cpu, ShoppingBag } from 'lucide-react';
@@ -166,13 +167,13 @@ export const NexusBlueprint: React.FC<NexusBlueprintProps> = (props) => {
           <div className="mt-2 flex items-center justify-between gap-2">
             {commerce.price(p)}
             <button type="button" onClick={() => commerce.openQuickAdd(p)}
-              aria-label={`${t.quickAdd}: ${p.name}`}
+              aria-label={`${getProductCardCtaLabel(p, lang)}: ${p.name}`}
               className="sp-tap sp-focus px-4 font-mono text-[13px] font-black"
               style={{
                 background: tokens.accentStrong, color: tokens.accentInk,
                 clipPath: 'polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)',
               }}>
-              {t.quickAdd}
+              {getProductCardCtaLabel(p, lang)}
             </button>
           </div>
         </div>

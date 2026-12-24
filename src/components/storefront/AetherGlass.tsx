@@ -5,6 +5,7 @@
 // highlights. Mobile native: full-height story cards with
 // gradient-warmth scroll, note chips bottom sheet, floating cart
 // orb. Cart/COD = shared special sheets. Accent = WCAG engine.
+import { getProductCardCtaLabel } from '../../lib/storefront/productCta';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MerchantLogoMark } from './BrandLogoMark';
 import { ShoppingBag, Sparkles } from 'lucide-react';
@@ -143,10 +144,10 @@ export const AetherGlass: React.FC<AetherGlassProps> = (props) => {
           : 'mt-2 flex flex-col items-center gap-2 whitespace-nowrap tabular-nums'}>
           {commerce.price(p)}
           <button type="button" onClick={() => commerce.openQuickAdd(p)}
-            aria-label={`${t.quickAdd}: ${p.name}`}
+            aria-label={`${getProductCardCtaLabel(p, lang)}: ${p.name}`}
             className="sp-tap sp-focus rounded-full px-4 text-[13px] font-black"
             style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
-            {t.quickAdd}
+            {getProductCardCtaLabel(p, lang)}
           </button>
         </div>
       </div>

@@ -45,7 +45,7 @@ export const ScrubImage: React.FC<ScrubImageProps> = ({
         src={back}
         alt=""
         aria-hidden="true"
-        className={`absolute inset-0 w-full h-full object-cover opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none ${showBack ? 'opacity-100' : ''}`}
+        className={`absolute inset-0 w-full h-full object-cover opacity-100 transition-opacity duration-300 pointer-events-none ${showBack ? 'opacity-100' : ''}`}
       />
       {showToggle && (
         <button

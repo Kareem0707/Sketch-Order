@@ -5,6 +5,7 @@
 // colorway compare switcher. Mobile native: swipe carousel one pair
 // per swipe with tint morph to the colorway, thumb size ribbon
 // EU/US, 1-tap cart dock. Cart/COD = shared special sheets.
+import { getProductCardCtaLabel } from '../../lib/storefront/productCta';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MerchantLogoMark } from './BrandLogoMark';
 import { ShoppingBag, Zap } from 'lucide-react';
@@ -155,10 +156,10 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
           <div className="mt-2 flex items-center justify-between gap-2">
             {commerce.price(p)}
             <button type="button" onClick={() => commerce.openQuickAdd(p)}
-              aria-label={`${t.quickAdd}: ${p.name}`}
+              aria-label={`${getProductCardCtaLabel(p, lang)}: ${p.name}`}
               className="sp-tap sp-focus flex items-center gap-1 rounded-full px-4 text-[13px] font-black"
               style={{ background: INK, color: BG }}>
-              <Zap size={14} /> {t.quickAdd}
+              <Zap size={14} /> {getProductCardCtaLabel(p, lang)}
             </button>
           </div>
         </div>
@@ -253,7 +254,7 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
                 <button type="button" onClick={() => commerce.openQuickAdd(featured)}
                   className="sp-tap sp-focus -skew-x-6 px-6 py-3 text-sm font-black"
                   style={{ background: INK, color: BG }}>
-                  {t.quickAdd}
+                  {getProductCardCtaLabel(featured, lang)}
                 </button>
               </div>
             ) : null}

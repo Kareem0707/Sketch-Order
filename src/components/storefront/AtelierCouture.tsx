@@ -15,6 +15,7 @@
 // derived on the dark surfaces, so accentText/mutedText stay AA for
 // any merchant accent. Cover = demo = Studio: firstFoldOnly renders
 // this exact hero at native 1280×800 / 390×844.
+import { getProductCardCtaLabel } from '../../lib/storefront/productCta';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MerchantLogoMark } from './BrandLogoMark';
 import { ArrowDown, ArrowUpRight, Ruler, ShoppingBag } from 'lucide-react';
@@ -519,10 +520,10 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0 flex-1">{priceLine(p)}</div>
             <button type="button" onClick={() => commerce.openQuickAdd(p)}
-              aria-label={`${t.quickAdd}: ${p.name}`}
+              aria-label={`${getProductCardCtaLabel(p, lang)}: ${p.name}`}
               className="sp-tap sp-focus shrink-0 px-4 text-[13px] font-black"
               style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
-              {t.quickAdd}
+              {getProductCardCtaLabel(p, lang)}
             </button>
           </div>
         ) : (
@@ -533,10 +534,10 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
           <>
             <div className="mt-2.5">{priceLine(p)}</div>
             <button type="button" onClick={() => commerce.openQuickAdd(p)}
-              aria-label={`${t.quickAdd}: ${p.name}`}
+              aria-label={`${getProductCardCtaLabel(p, lang)}: ${p.name}`}
               className="sp-tap sp-focus mt-2.5 w-full text-[13px] font-black"
               style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
-              {t.quickAdd}
+              {getProductCardCtaLabel(p, lang)}
             </button>
           </>
         )}

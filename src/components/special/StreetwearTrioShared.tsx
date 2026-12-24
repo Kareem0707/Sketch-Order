@@ -5,6 +5,7 @@
 // section and ALL of its copy (the copy registry extracts the world
 // files); this shell renders only strings passed in. Layout is
 // prop-driven (desktop boolean) — no viewport breakpoint classes.
+import { getProductCardCtaLabel } from '../../lib/storefront/productCta';
 import React from 'react';
 import { ShoppingBag } from 'lucide-react';
 import type { CustomProduct, TextHighlightRule } from '../../types';
@@ -41,7 +42,7 @@ const LazySketchBadge: React.FC = () => {
     return () => io.disconnect();
   }, [visible]);
   return (
-    <span ref={ref} className="inline-flex h-[20px] w-[150px] items-center justify-center">
+    <span ref={ref} className="inline-flex h-[36px] w-[170px] items-center justify-center">
       {visible ? (
         <React.Suspense fallback={null}>
           <SketchBadge />
@@ -191,6 +192,7 @@ export const TrioGrid: React.FC<{
   commerce: TrioCommerce;
   badgeFor?: (p: CustomProduct) => string | null;
   sectionId: string;
+  lang?: StoreLanguage;
 }> = (p) => {
   const radius = p.variant === 'noise' ? 4 : 0;
   const card = (prod: CustomProduct, i: number) => (
@@ -273,7 +275,7 @@ export const TrioGrid: React.FC<{
           <button
             type="button"
             onClick={() => p.commerce.openQuickAdd(prod)}
-            aria-label={`${p.t.quickAdd}: ${prod.name}`}
+            aria-label={`${getProductCardCtaLabel(prod, p.lang ?? 'ar')}: ${prod.name}`}
             className="sp-tap sp-focus px-4 text-[13px] font-black"
             style={{
               background: p.tokens.accentStrong,
@@ -281,7 +283,7 @@ export const TrioGrid: React.FC<{
               borderRadius: radius,
             }}
           >
-            {p.t.quickAdd}
+            {getProductCardCtaLabel(prod, p.lang ?? 'ar')}
           </button>
         </div>
       </div>

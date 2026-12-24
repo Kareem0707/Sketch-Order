@@ -186,10 +186,11 @@ async function networkFirst(request, cacheName) {
     }
     return response;
   } catch (err) {
-    const cached =
-      (await cache.match(request)) ||
-      (await cache.match('/')) ||
-      (await caches.match('/offline.html'));
+    if (request.mode === 'navigate') {
+      const offline = await caches.match('/offline.html');
+      if (offline) return offline;
+    }
+    const cached = await cache.match(request);
     if (cached) return cached;
     throw err;
   }

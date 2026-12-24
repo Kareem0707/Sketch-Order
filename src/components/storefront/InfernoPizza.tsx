@@ -1284,7 +1284,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
               <SmartStoreImage decoding="async"
                 src={MAP_IMG}
                 alt={t.locationLine}
-                className="aspect-[16/10] w-full object-cover opacity-80 transition-opacity group-hover:opacity-100"
+                className="aspect-[16/10] w-full object-cover opacity-100"
                 loading="lazy"
               />
               <span className="absolute bottom-2.5 start-2.5 flex items-center gap-1 rounded-full bg-black/65 px-3 py-1.5 text-[11px] font-extrabold text-white backdrop-blur">

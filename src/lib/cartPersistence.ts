@@ -17,7 +17,7 @@
 import type { CartItem, CustomProduct } from '../types';
 import { safeJsonParse, safeLocalSet } from './safe';
 
-export const CART_KEY_PREFIX = 'sketch_cart_v1:';
+export const CART_KEY_PREFIX = 'sketch_cart:';
 const CART_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_LINES = 100;
 
@@ -45,8 +45,11 @@ export interface RestoredCart {
   droppedNames: string[];
 }
 
-const keyFor = (slug: string): string =>
-  `${CART_KEY_PREFIX}${slug.trim().toLowerCase()}`;
+const keyFor = (scope: string): string => {
+  const [slug, ...epochParts] = scope.trim().toLowerCase().split(':');
+  const epoch = epochParts.join(':') || '1';
+  return `${CART_KEY_PREFIX}${slug}:e${epoch}`;
+};
 
 export function saveCartForSlug(slug: string, cart: CartItem[]): void {
   if (!slug.trim()) return;

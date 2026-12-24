@@ -58,7 +58,7 @@ export function SketchBadge({ storeSlug, mode, signatureMode, themeMode, classNa
         data-sketch-badge="static"
         data-copy-locked
         aria-hidden="true"
-        dir={sealEn ? 'ltr' : 'rtl'} className={`pointer-events-none relative inline-flex h-[20px] shrink-0 select-none items-center gap-1.5 overflow-visible rounded-full border ps-[26px] pe-2.5 ${
+        dir={sealEn ? 'ltr' : 'rtl'} className={`pointer-events-none relative inline-flex h-[20px] shrink-0 select-none items-center gap-1.5 overflow-hidden rounded-full border px-2.5 ${
           dark
             ? 'border-white/[0.16] bg-black/55 text-white shadow-[0_6px_16px_-8px_rgba(0,0,0,0.7)]'
             : 'border-[#141517]/[0.12] bg-white/90 text-[#141517] shadow-[0_6px_16px_-10px_rgba(20,21,23,0.45)]'
@@ -71,12 +71,12 @@ export function SketchBadge({ storeSlug, mode, signatureMode, themeMode, classNa
         <img
           src="/brand/sketch-order-mascot-seal.png"
           alt=""
-          width={24}
-          height={24}
+          width={22}
+          height={22}
           loading="lazy"
           decoding="async"
           draggable={false}
-          className="so-seal-mascot pointer-events-none absolute -top-[8px] start-0.5 h-[24px] w-[24px] shrink-0 select-none object-contain drop-shadow-[0_2px_3px_rgba(0,0,0,0.35)]"
+          style={{ width: 22, height: 22, minWidth: 22, maxWidth: 22, minHeight: 22, maxHeight: 22, objectFit: 'contain' }} className="so-seal-mascot pointer-events-none h-[22px] w-[22px] shrink-0 select-none object-contain"
         />
         <span className="shrink-0 text-[7px] font-bold leading-none opacity-70">{sealEn ? 'Built with' : 'مبني بـ'}</span>
         <span dir="ltr" className="shrink-0 text-[8.5px] font-extrabold leading-none">

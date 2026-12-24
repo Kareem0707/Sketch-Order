@@ -5,6 +5,7 @@
 // layer picked from the real catalog, added together). Desktop is
 // a wide lab bench; mobile is a thumb-zone stack with snap rows.
 // Cart/COD = shared special sheets. Prop-driven layout only.
+import { getProductCardCtaLabel } from '../../lib/storefront/productCta';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FlaskConical, Layers, Plus } from 'lucide-react';
 import type { CustomProduct } from '../../types';
@@ -210,7 +211,7 @@ export const VoidRaw: React.FC<VoidRawProps> = (props) => {
               <button type="button" onClick={() => commerce.openQuickAdd(featured)}
                 className="sp-tap sp-focus shrink-0 px-6 py-3 text-sm font-black"
                 style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
-                {t.quickAdd}
+                {getProductCardCtaLabel(featured, lang)}
               </button>
             </div>
           ) : null}
@@ -324,7 +325,7 @@ export const VoidRaw: React.FC<VoidRawProps> = (props) => {
         </div>
       </section>
 
-      <TrioGrid variant="void" desktop={desktop} ink={INK} cardBg={CARD} tokens={tokens}
+      <TrioGrid lang={lang} variant="void" desktop={desktop} ink={INK} cardBg={CARD} tokens={tokens}
         t={t} categories={categories} filter={filter} onFilter={setFilter}
         shown={shown} commerce={commerce} sectionId="pieces" />
       <TrioFooter storeName={storeName} footer={t.footer} tokens={tokens} desktop={desktop} />
