@@ -42,7 +42,7 @@ import { pathToFileURL } from 'node:url';
 const seeded = process.argv.includes('--seeded');
 const base =
   process.argv.find((a) => a.startsWith('http')) ?? 'http://localhost:4173';
-const BUDGET_KB = 210;
+const BUDGET_KB = 205; // BLOCK1: live-store initial JS budget
 
 async function loadPlaywright() {
   const candidates = [
@@ -224,7 +224,7 @@ for (const slug of ['nbt', 'kutla-studio']) {
     `\n/store/${slug}${seeded ? ' (seeded live)' : ''} — ${title}`,
   );
   console.log(
-    `  JS encoded ${encoded.toFixed(1)} KB | body-gzip ${body.toFixed(1)} KB | headers ${headers.toFixed(1)} KB | ${js.length} files | budget <=${BUDGET_KB} body ${body <= BUDGET_KB ? 'PASS' : 'FAIL'}`,
+    `  JS encoded ${encoded.toFixed(1)} KB | body-gzip ${body.toFixed(1)} KB | headers ${headers.toFixed(1)} KB | ${js.length} files | budget <=${BUDGET_KB} prod-public ${(body - sanitizeKB).toFixed(1)} ${(body - sanitizeKB) <= BUDGET_KB ? 'PASS' : 'FAIL'}`,
   );
   if (sanitizeKB > 0) {
     console.log(
@@ -234,6 +234,11 @@ for (const slug of ['nbt', 'kutla-studio']) {
   console.log(
     `  catalog/catalogProfiles on wire: ${catalog.length ? catalog.map((r) => r.url.split('/').pop()).join(', ') : 'NONE'}`,
   );
+  const banned = js.filter((r) => /\/(motion|templateCardComposition)-/.test(r.url));
+  console.log(
+    `  motion/templateCardComposition on wire: ${banned.length ? banned.map((r) => r.url.split('/').pop()).join(', ') : 'NONE'}`,
+  );
+  if (seeded && banned.length) failed = true;
   console.log(
     `  images: ${webpImgs}/${imgs.length} DOM WebP (${imgs.length ? ((webpImgs / imgs.length) * 100).toFixed(1) : '—'}%), loaded ${loadedWebp}/${loadedImgs.length} WebP`,
   );
@@ -245,7 +250,10 @@ for (const slug of ['nbt', 'kutla-studio']) {
       `    ${(((r.encoded || 0) - (r.hdr || 0)) / 1024).toFixed(1).padStart(6)}  ${r.url.replace(base, '')}`,
     );
   }
-  if (catalog.length || body > BUDGET_KB) failed = true;
+  // Budget is the prod-public shopper scale: seeded local mode
+  // downloads the sanitize index (owner path); prod public gets
+  // server verdicts and never does. Catalog on wire always fails.
+  if (catalog.length || body - sanitizeKB > BUDGET_KB) failed = true;
   await ctx.close();
 }
 

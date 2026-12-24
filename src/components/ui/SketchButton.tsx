@@ -43,7 +43,7 @@ interface SketchButtonAsAnchor extends SketchButtonBaseProps {
 
 export type SketchButtonProps = SketchButtonAsButton | SketchButtonAsAnchor;
 
-// Size -> token: sm is the compact .sketch-btn-sm (min-h 40px,
+// Size -> token: sm is the compact .sketch-btn-sm (min-h 44px,
 // 1.75px ink, 3px shadow — the nav-ctrl scale); md/lg are
 // .sketch-btn (min-h 48/52px, 2px ink, 4px shadow). min-height,
 // never fixed height: long Arabic labels wrap to 2-3 lines in

@@ -193,8 +193,11 @@ import { StoreContactProvider } from '../lib/storeContact';
 import { safeFiniteNonNeg } from '../lib/safe';
 import { safeJsonParse } from '../lib/safe';
 import {
+  deletePreclearSnapshot,
   loadStudioDraftAsync,
+  readPreclearSnapshot,
   readStudioDraftMetaSync,
+  writePreclearSnapshot,
   writeStudioDraft,
 } from '../lib/studioDraftStore';
 
@@ -971,6 +974,16 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
     },
     [onAddToCartProp, showPreviewToast],
   );
+  // Prompt2 sized-CTA isolation: a card CTA on a multi-size product
+  // must never silently add sizes[0] — it opens the product so the
+  // size is chosen explicitly (cart lines stay isolated per size).
+  // QuickSizeMatrix cards already expose the size choice on-card.
+  const needsSizeChoice = (p: CustomProduct) =>
+    (p.sizes?.length ?? 0) > 1 && !features?.quickSize;
+  const cardCta = (p: CustomProduct, color?: string) => {
+    if (needsSizeChoice(p)) { onExpand(p.id); return; }
+    onAddToCart(p, undefined, color);
+  };
   // Toasts render through the portalled ToastContainer: clamped to an
   // 8px gutter + safe-area, wrapping instead of running off-screen
   // (the old fixed nowrap pill clipped at the viewport edge), lifted
@@ -2506,11 +2519,11 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                           <div className="px-2 pb-2">
                             <button
                               type="button"
-                              onClick={() => onAddToCart(p)}
+                              onClick={() => cardCta(p)}
                               className="w-full py-2 rounded-xl text-[var(--on-acc,#FFFFFF)] text-xs font-black flex items-center justify-center gap-1"
                               style={{ backgroundColor: 'var(--acc, #D9722B)' }}
                             >
-                              <Plus className="w-3.5 h-3.5" />{t('studio.072')}
+                              <Plus className="w-3.5 h-3.5" />{needsSizeChoice(p) ? st('اختر المقاس وأضف') : t('studio.072')}
                             </button>
                           </div>
                         </article>
@@ -2540,11 +2553,11 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                               <div className="px-2 pb-2">
                                 <button
                                   type="button"
-                                  onClick={() => onAddToCart(p)}
+                                  onClick={() => cardCta(p)}
                                   className="w-full py-2 rounded-xl text-[var(--on-acc,#FFFFFF)] text-xs font-black flex items-center justify-center gap-1"
                                   style={{ backgroundColor: 'var(--acc, #D9722B)' }}
                                 >
-                                  <Plus className="w-3.5 h-3.5" />{t('studio.072')}
+                                  <Plus className="w-3.5 h-3.5" />{needsSizeChoice(p) ? st('اختر المقاس وأضف') : t('studio.072')}
                                 </button>
                               </div>
                             </article>
@@ -2580,10 +2593,10 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                           </button>
                           <button
                             type="button"
-                            onClick={() => onAddToCart(p)}
+                            onClick={() => cardCta(p)}
                             className="w-9 h-9 rounded-full text-[var(--on-acc,#FFFFFF)] flex items-center justify-center shrink-0"
                             style={{ backgroundColor: 'var(--acc, #D9722B)' }}
-                            aria-label={t('studio.072')}
+                            aria-label={needsSizeChoice(p) ? st('اختر المقاس وأضف') : t('studio.072')}
                           >
                             <Plus className="w-4 h-4" />
                           </button>
@@ -2627,10 +2640,10 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                           </button>
                           <button
                             type="button"
-                            onClick={() => onAddToCart(p)}
+                            onClick={() => cardCta(p)}
                             className="absolute bottom-3 right-3 w-10 h-10 rounded-full text-white flex items-center justify-center shadow-lg"
                             style={{ backgroundColor: 'var(--acc, #D9722B)' }}
-                            aria-label={t('studio.072')}
+                            aria-label={needsSizeChoice(p) ? st('اختر المقاس وأضف') : t('studio.072')}
                           >
                             <Plus className="w-4 h-4" />
                           </button>
@@ -2767,10 +2780,10 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                             <button
                               type="button"
                               disabled={isSoldOut(p)}
-                              onClick={() => onAddToCart(p, undefined, cardVariantOf(p)?.nameAr)}
+                              onClick={() => cardCta(p, cardVariantOf(p)?.nameAr)}
                               className="ml-auto w-8 h-8 rounded-full text-[var(--on-acc,#FFFFFF)] flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
                               style={{ backgroundColor: 'var(--acc, #D9722B)' }}
-                              aria-label={isSoldOut(p) ? t('editor.stockOut') : t('studio.072')}
+                              aria-label={isSoldOut(p) ? t('editor.stockOut') : needsSizeChoice(p) ? st('اختر المقاس وأضف') : t('studio.072')}
                             >
                               <ShoppingBag className="w-4 h-4" />
                             </button>
@@ -2778,11 +2791,11 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                             <button
                               type="button"
                               disabled={isSoldOut(p)}
-                              onClick={() => onAddToCart(p, undefined, cardVariantOf(p)?.nameAr)}
+                              onClick={() => cardCta(p, cardVariantOf(p)?.nameAr)}
                               className={`w-full rounded-xl text-[var(--on-acc,#FFFFFF)] font-black flex items-center justify-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed ${widePreview ? 'py-3 text-sm' : 'py-2 text-xs'}`}
                               style={{ backgroundColor: 'var(--acc, #D9722B)' }}
                             >
-                              {isSoldOut(p) ? t('editor.stockOut') : (<><Plus className="w-3.5 h-3.5" />{t('studio.072')}</>)}</button>
+                              {isSoldOut(p) ? t('editor.stockOut') : (<><Plus className="w-3.5 h-3.5" />{needsSizeChoice(p) ? st('اختر المقاس وأضف') : t('studio.072')}</>)}</button>
                           )}
                         </div>
                       </article>
@@ -3652,16 +3665,28 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // template switch stops Restore from overwriting the new template
   // with the previous template's whole config.
   useEffect(() => {
+    let cancelled = false;
     try {
       const raw = localStorage.getItem(`sketch_preclear_${selectedTemplateId}`);
-      setPreClearSnapshot(raw ? (JSON.parse(raw) as CustomStoreConfig) : null);
-    } catch { setPreClearSnapshot(null); }
+      if (raw) {
+        setPreClearSnapshot(JSON.parse(raw) as CustomStoreConfig);
+        return () => { cancelled = true; };
+      }
+    } catch { /* fall through to IndexedDB */ }
+    // BLOCK3-4: quota-sized snapshots live in IndexedDB (the
+    // localStorage write in clearCanvas silently failed for them).
+    setPreClearSnapshot(null);
+    void readPreclearSnapshot(selectedTemplateId).then((config) => {
+      if (!cancelled && config) setPreClearSnapshot(config);
+    });
+    return () => { cancelled = true; };
   }, [selectedTemplateId]);
   const clearCanvas = () => {
     if (!clearOpts.texts && !clearOpts.images && !clearOpts.products) return;
     const snapshot = JSON.parse(JSON.stringify(storeConfig)) as CustomStoreConfig;
     setPreClearSnapshot(snapshot);
-    try { localStorage.setItem(`sketch_preclear_${selectedTemplateId}`, JSON.stringify(snapshot)); } catch { /* in-memory restore still works */ }
+    try { localStorage.setItem(`sketch_preclear_${selectedTemplateId}`, JSON.stringify(snapshot)); } catch { /* IndexedDB copy below is the quota-proof one */ }
+    void writePreclearSnapshot(selectedTemplateId, snapshot);
     setStoreConfig((p) => {
       const next: CustomStoreConfig = { ...p, canvasCleared: true };
       if (clearOpts.texts) {
@@ -3699,6 +3724,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     setExpandedId(null);
     setPreClearSnapshot(null);
     try { localStorage.removeItem(`sketch_preclear_${selectedTemplateId}`); } catch { /* noop */ }
+    void deletePreclearSnapshot(selectedTemplateId);
   };
   const handleBuy = () => {
     if (storeConfig.canvasCleared && (!storeConfig.storeName.trim() || (storeConfig.products ?? []).length === 0)) {
@@ -3806,6 +3832,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     'idle' | 'saving' | 'saved' | 'error'
   >('idle');
   const autosaveSeqRef = useRef(0);
+  // BLOCK3-4: an edit inside the 800ms debounce used to die on
+  // reload/tab-kill (measured: fast reload kept the old name).
+  // Dirty flag + pagehide/visibility flush below close that gap;
+  // writeStudioDraft's localStorage mirror is synchronous.
+  const autosaveDirtyRef = useRef(false);
   const studioEditedRef = useRef(false);
   const [uploadError, setUploadError] = useState('');
   // MT-1 optimistic concurrency: this tab edits from a known draft
@@ -3872,6 +3903,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
 
   const saveStudioDraft = (showFlash = false, force = false) => {
     if (draftBleedBlockRef.current) return;
+    autosaveDirtyRef.current = false;
     // Local CAS: if storage no longer holds the revision this tab
     // edited from, another tab saved meanwhile — do not overwrite
     // it locally, in the cloud, or on the live store.
@@ -3991,11 +4023,32 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       return;
     }
     studioEditedRef.current = true;
+    autosaveDirtyRef.current = true;
     setAutosaveState('saving');
     const t = setTimeout(() => saveStudioDraft(false), 800);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeConfig, selectedTemplateId, selectedFont, fontTouched, selectedSchemeId]);
+
+  // BLOCK3-4 flush: reload / tab-kill / app-switch inside the
+  // debounce window saves synchronously (local mirror first, IDB
+  // put started) instead of losing the guest's last edit.
+  const saveStudioDraftRef = useRef(saveStudioDraft);
+  saveStudioDraftRef.current = saveStudioDraft;
+  useEffect(() => {
+    const flush = () => {
+      if (autosaveDirtyRef.current) saveStudioDraftRef.current(false);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   // STEP1: IndexedDB draft restore. The sync local mirror already
   // painted; if IDB holds a NEWER draft (quota-sized, meta-only
@@ -5163,7 +5216,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             data-autosave-indicator
             data-autosave-state={autosaveState}
             aria-live="polite"
-            className={`shrink-0 items-center gap-1 text-[11px] font-black whitespace-nowrap ${autosaveState === 'error' ? 'text-red-600' : 'opacity-60'} ${'hidden md:inline-flex'}`}
+            className={`shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-black whitespace-nowrap ${autosaveState === 'error' ? 'border-red-300 text-red-600' : autosaveState === 'saved' ? 'border-emerald-300 text-emerald-700' : 'border-black/15 opacity-70'} ${'hidden md:inline-flex'}`}
           >
             {autosaveState === 'saving'
               ? lang === 'en' ? 'Saving…' : 'بيتحفظ…'
@@ -5171,7 +5224,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 ? lang === 'en' ? 'Save failed' : 'الحفظ فشل'
                 : autosaveState === 'saved'
                   ? lang === 'en' ? 'Saved' : 'اتحفظ'
-                  : ''}
+                  : lang === 'en' ? 'Autosave on' : 'حفظ تلقائي'}
             {autosaveState === 'saved' && lastSavedAt && (
               <span className="hidden lg:inline">{lastSavedAt}</span>
             )}
@@ -5491,7 +5544,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             data-autosave-indicator
             data-autosave-state={autosaveState}
             aria-live="polite"
-            className={`shrink-0 items-center gap-1 text-[11px] font-black whitespace-nowrap ${autosaveState === 'error' ? 'text-red-600' : 'opacity-60'} ${'inline-flex'}`}
+            className={`shrink-0 items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px] font-black whitespace-nowrap ${autosaveState === 'error' ? 'border-red-300 text-red-600' : autosaveState === 'saved' ? 'border-emerald-300 text-emerald-700' : 'border-black/15 opacity-70'} ${'inline-flex'}`}
           >
             {autosaveState === 'saving'
               ? lang === 'en' ? 'Saving…' : 'بيتحفظ…'
@@ -5499,7 +5552,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 ? lang === 'en' ? 'Save failed' : 'الحفظ فشل'
                 : autosaveState === 'saved'
                   ? lang === 'en' ? 'Saved' : 'اتحفظ'
-                  : ''}
+                  : lang === 'en' ? 'Autosave' : 'تلقائي'}
             {autosaveState === 'saved' && lastSavedAt && (
               <span className="hidden lg:inline">{lastSavedAt}</span>
             )}

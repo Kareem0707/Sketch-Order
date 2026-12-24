@@ -3,17 +3,14 @@
 // The "architectural drafting stamp" seam: a 1px top hairline with two
 // 9x9 SVG crosshairs at the logical start/end edges (opacity 0.45) and
 // an optional centered 64px hand-drawn ink micro-wave that draws itself
-// (motion pathLength 0 -> 1) once in viewport.
+// once when the footer mounts (the footer chunk itself only loads near
+// the viewport on the live store, so mount ≈ in view).
 //
-// Motion: minimal `m` components from motion/react-m; they pick up their
-// animation features from the nearest <LazyMotion> — SketchSignatureFooter
-// provides LazyMotion + MotionConfig reducedMotion="user" at its root.
-// Rendered standalone (no LazyMotion ancestor) the seam degrades
-// gracefully to a static hairline + crosshairs.
-import { path as MPath, svg as MSvg } from 'motion/react-m';
-
+// BLOCK1: CSS-only draw (stroke-dashoffset) — the motion library no
+// longer rides the live-store footer for a 64px wave. Reduced motion:
+// wave renders fully drawn, no animation.
 export interface DraftingSeamDividerProps {
-  /** Draw the centered 64px ink micro-wave once in viewport. Default true. */
+  /** Draw the centered 64px ink micro-wave once. Default true. */
   animateWave?: boolean;
   className?: string;
 }
@@ -48,6 +45,7 @@ export function DraftingSeamDivider({ animateWave = true, className }: DraftingS
       className={`relative h-px w-full ${className ?? ''}`}
       style={{ backgroundColor: 'var(--ft-border, rgba(15,23,42,0.12))' }}
     >
+      <style>{`@keyframes so-seam-draw{from{stroke-dashoffset:70}to{stroke-dashoffset:0}}.so-seam-wave{stroke-dasharray:70;animation:so-seam-draw .9s ease-out both}@media (prefers-reduced-motion:reduce){.so-seam-wave{animation:none}}`}</style>
       {/* Crosshairs sit centred on the hairline at the logical edges. */}
       <span className="absolute start-0 top-1/2 -translate-y-1/2 text-[var(--ft-muted,rgba(17,17,17,0.6))]">
         <Crosshair className="block" />
@@ -57,24 +55,21 @@ export function DraftingSeamDivider({ animateWave = true, className }: DraftingS
       </span>
       {animateWave && (
         <span className="absolute start-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 bg-[var(--ft-bg,#FFFFFF)] px-2 text-[var(--ft-accent,#D9722B)]">
-          <MSvg
+          <svg
             width="64"
             height="12"
             viewBox="0 0 64 12"
             fill="none"
             className="block"
           >
-            <MPath
+            <path
               d={WAVE_PATH}
               stroke="currentColor"
               strokeWidth="1.4"
               strokeLinecap="round"
-              initial={{ pathLength: 0, opacity: 0 }}
-              whileInView={{ pathLength: 1, opacity: 1 }}
-              viewport={{ once: true, margin: '-40px' }}
-              transition={{ duration: 0.9, ease: 'easeOut' }}
+              className="so-seam-wave"
             />
-          </MSvg>
+          </svg>
         </span>
       )}
     </div>

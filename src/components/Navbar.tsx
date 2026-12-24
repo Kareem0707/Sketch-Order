@@ -12,6 +12,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { playClick } from '../utils/soundEffects';
+import { useOverlayHistory } from '../hooks/useOverlayHistory';
 // Phase 1.6 Navbar-lite: the shell imports NO identity code
 // (useMyStores / MyStoreCard / Google sign-in / account menu all
 // drag supabase-js + userSync). It paints from localStorage hints
@@ -250,6 +251,14 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, [loadIdentity, refreshMyStores]);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  // Prompt2 back: phone/browser Back closes an open header menu
+  // (incl. empty «متاجري») instead of leaving the page. One entry
+  // for the menu group — switching menus keeps it, Back closes all.
+  useOverlayHistory(mySitesOpen || langMenuOpen || accountMenuOpen, () => {
+    setMySitesOpen(false);
+    setLangMenuOpen(false);
+    setAccountMenuOpen(false);
+  });
   // «تبديل الحساب» loading/error: the menu stays open showing
   // «جاري فتح حسابات Google...» until the chooser redirect unloads
   // the page (or the switch fails and the error shows in-menu).
@@ -466,7 +475,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         playClick();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }}
-      className="flex items-center group shrink-0 focus:outline-hidden"
+      className="relative flex items-center group shrink-0 focus:outline-hidden after:absolute after:-inset-2 after:content-['']"
       title={t('nav.001')}
     >
       <img loading="eager" decoding="async"
@@ -689,7 +698,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           setLangMenuOpen(false);
           setAccountMenuOpen((prev) => !prev);
         }}
-        className={`${navCtrlIcon} overflow-hidden p-0`}
+        className={`${navCtrlIcon} p-0`}
         title={clientProfile ? t('nav.046', { name: clientProfile.name }) : t('nav.018')}
         aria-label={t('nav.018')}
         aria-expanded={accountMenuOpen}

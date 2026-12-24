@@ -6057,7 +6057,7 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
             <button
               type="button"
               onClick={() => onPreview(template)}
-              className="sketch-btn-sm sketch-btn--secondary fx-btn flex !min-h-[34px] items-center gap-1.5 !px-3.5 !py-1 text-[11px] font-black whitespace-nowrap"
+              className="sketch-btn-sm sketch-btn--secondary fx-btn flex !min-h-11 items-center gap-1.5 !px-3.5 !py-1 text-[11px] font-black whitespace-nowrap"
             >
               <ArrowUpLeft className="h-3.5 w-3.5" />
               <span>
@@ -6067,7 +6067,7 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
             <button
               type="button"
               onClick={() => onUseTemplate(template)}
-              className="sketch-btn-sm fx-btn flex !min-h-[34px] items-center gap-1.5 !px-3.5 !py-1 text-[11px] font-black whitespace-nowrap bg-[#9A3412] text-white hover:bg-[#7C2D12]"
+              className="sketch-btn-sm fx-btn flex !min-h-11 items-center gap-1.5 !px-3.5 !py-1 text-[11px] font-black whitespace-nowrap bg-[#9A3412] text-white hover:bg-[#7C2D12]"
             >
               <span>{t('gallery.useTemplate')}</span>
               <ArrowLeft className="h-3.5 w-3.5 ltr:rotate-180" />
@@ -6130,7 +6130,7 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
           <button
             type="button"
             onClick={() => onPreview(template)}
-            className="sketch-btn-sm sketch-btn--secondary fx-btn flex !min-h-[40px] items-center justify-center gap-1.5 !px-3.5 !py-1 text-[11px] font-black"
+            className="sketch-btn-sm sketch-btn--secondary fx-btn flex !min-h-11 items-center justify-center gap-1.5 !px-3.5 !py-1 text-[11px] font-black"
           >
             <ArrowUpLeft className="h-4 w-4 text-[#9A3412] dark:text-[#FDBA74]" />
             <span>
@@ -6140,7 +6140,7 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
           <button
             type="button"
             onClick={() => onUseTemplate(template)}
-            className="sketch-btn-sm fx-btn flex !min-h-[40px] items-center justify-center gap-1.5 !px-3.5 !py-1 text-[11px] font-black bg-[#9A3412] text-white"
+            className="sketch-btn-sm fx-btn flex !min-h-11 items-center justify-center gap-1.5 !px-3.5 !py-1 text-[11px] font-black bg-[#9A3412] text-white"
           >
             <span>{t('gallery.useTemplate')}</span>
             <ArrowLeft className="h-4 w-4 ltr:rotate-180" />

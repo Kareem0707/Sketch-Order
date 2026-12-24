@@ -267,34 +267,19 @@ export const Subtitle: React.FC<{ ctx: Ctx; className?: string; style?: React.CS
 
 export const Img: React.FC<{ ctx: Ctx; src: string; kind?: 'hero' | 'product'; className?: string; style?: React.CSSProperties }> = ({
   ctx, src, kind = 'hero', className = '', style,
-}) => {
-  // STEP5 opacity: same global fade-in as SmartStoreImage
-  // (data-img-loaded + index.css @layer components). This raw
-  // <img> keeps its own imageAttrs cover sizing — converting it
-  // to SmartStoreImage would change cover slot behaviour — and
-  // deliberately does NOT take data-smart-store-image, so
-  // ImageOverrideBoundary handling is unchanged. Loaded state
-  // keyed to src; cached-complete checked in the ref; error
-  // reveals instead of leaving an invisible hero.
-  const [loadedSrc, setLoadedSrc] = React.useState<string | null>(null);
-  const imgLoaded = !src || loadedSrc === src;
-  return (
-    <img
-      {...imageAttrs(src, ctx.props.surface, ctx.mode, kind)}
-      data-img-loaded={imgLoaded ? 'true' : 'false'}
-      ref={(node) => {
-        if (node && node.complete && node.naturalWidth > 0) setLoadedSrc(src);
-      }}
-      onLoad={() => setLoadedSrc(src)}
-      onError={() => setLoadedSrc(src)}
-      alt=""
-      draggable={false}
-      loading={ctx.props.isCover ? 'lazy' : undefined}
-      className={`${className} ${ctx.props.isCover && kind === 'hero' ? 'antialiased [image-rendering:-webkit-optimize-contrast]' : ''}`}
-      style={style}
-    />
-  );
-};
+}) => (
+  // BLOCK1 opacity ban: paints progressively at opacity 1, never
+  // transparent-until-loaded. Raw <img> (no data-smart-store-image)
+  // so ImageOverrideBoundary handling is unchanged.
+  <img
+    {...imageAttrs(src, ctx.props.surface, ctx.mode, kind)}
+    alt=""
+    draggable={false}
+    loading={ctx.props.isCover ? 'lazy' : undefined}
+    className={`${className} ${ctx.props.isCover && kind === 'hero' ? 'antialiased [image-rendering:-webkit-optimize-contrast]' : ''}`}
+    style={style}
+  />
+);
 
 export const FloatingHeader: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
   const { props, lang, mode } = ctx;

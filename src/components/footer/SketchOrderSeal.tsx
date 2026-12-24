@@ -39,14 +39,13 @@ import { SITE_URL } from '../../config/siteUrl';
 import { useEffect, useRef, useState } from 'react';
 import { useStoreLanguage } from '../storefront/storeLanguage';
 import { useLanguage } from '../../i18n';
-import type { Transition } from 'motion/react';
 import { ArrowUpLeft } from 'lucide-react';
 
 export type SketchOrderSealMode = 'standard' | 'minimal' | 'whitelabel';
 export type SketchOrderSealThemeMode = 'light' | 'dark';
 
 /** Stamp spring shared by the seal + footer micro-motion. */
-export const SPRING_STAMP: Transition = {
+export const SPRING_STAMP: { type: 'spring'; stiffness: number; damping: number; mass: number } = {
   type: 'spring',
   stiffness: 500,
   damping: 30,
@@ -110,25 +109,25 @@ export function SketchOrderSeal({ storeSlug, mode, signatureMode, themeMode, cla
       onClick={() => {
         if (typeof navigator !== 'undefined') navigator.vibrate?.(10);
       }}
-      className={`so-seal group relative inline-flex h-[34px] min-h-[34px] items-center gap-2 overflow-visible rounded-full border ps-[54px] pe-3.5 transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F97316] active:scale-[0.97] ${
+      className={`so-seal group relative inline-flex h-[34px] min-h-[34px] items-center gap-2 overflow-visible rounded-full border ps-[30px] pe-3.5 transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F97316] active:scale-[0.97] ${
         dark
           ? 'border-white/[0.14] bg-white/[0.06] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_10px_24px_-12px_rgba(0,0,0,0.65)] hover:border-[#F97316]/55 hover:bg-white/[0.11]'
           : 'border-[#141517]/[0.11] bg-white/[0.92] text-[#141517] shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_10px_24px_-14px_rgba(20,21,23,0.35)] hover:border-[#F97316]/60 hover:bg-white'
       } ${className ?? ''}`}
     >
       {/* Mascot breakout: transparent PNG popping OUTSIDE the pill rim,
-          no circle/box wrapper. Asset is 122x128 tight-cropped, so at
-          50px display it carries ~2.4x density (crisp on Retina). */}
+          no circle/box wrapper. Latest explicit cap (2026-12-24):
+          mascot <=24px both dimensions, hover included. */}
       <img
         src={MASCOT_SRC}
         alt=""
         aria-hidden="true"
-        width={50}
-        height={52}
+        width={24}
+        height={24}
         loading="eager"
         decoding="sync"
         draggable={false}
-        className={`so-seal-mascot pointer-events-none absolute -top-[18px] start-1 h-[52px] w-[50px] shrink-0 select-none object-contain transition-transform duration-300 ease-out group-hover:-translate-y-1 group-hover:scale-105 ${
+        className={`so-seal-mascot pointer-events-none absolute -top-[5px] start-1 h-[24px] w-[24px] shrink-0 select-none object-contain transition-transform duration-300 ease-out group-hover:-translate-y-1 ${
           dark
             ? 'drop-shadow-[0_4px_8px_rgba(0,0,0,0.55)] drop-shadow-[0_0_1px_rgba(255,255,255,0.28)]'
             : 'drop-shadow-[0_4px_6px_rgba(20,21,23,0.22)]'

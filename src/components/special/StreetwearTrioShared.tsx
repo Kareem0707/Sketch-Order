@@ -11,11 +11,45 @@ import type { CustomProduct, TextHighlightRule } from '../../types';
 import { StoreLanguagePill, type StoreLanguage } from '../storefront/storeLanguage';
 import { BrandLogoMark, useStoreBrand } from '../storefront/BrandLogoMark';
 import { StyledRichHeadline, rulesForFields } from '../storefront/StyledRichHeadline';
-// STEP 4: seal badge is footer-only; lazy so Special first paint
-// skips it. Fallback reserves the exact 20px pill height.
+// BLOCK1: seal badge is footer-only; lazy AND visibility-gated so
+// a cold store visit never downloads it (rendered below the fold,
+// React.lazy alone still fetched it immediately). Placeholder
+// reserves the exact 20px pill height — zero CLS when it lands.
 const SketchBadge = React.lazy(() =>
   import('../footer/SketchBadge').then((m) => ({ default: m.SketchBadge })),
 );
+const LazySketchBadge: React.FC = () => {
+  const ref = React.useRef<HTMLSpanElement>(null);
+  const [visible, setVisible] = React.useState(false);
+  React.useEffect(() => {
+    if (visible) return;
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisible(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '600px 0px' },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [visible]);
+  return (
+    <span ref={ref} className="inline-flex h-[20px] w-[150px] items-center justify-center">
+      {visible ? (
+        <React.Suspense fallback={null}>
+          <SketchBadge />
+        </React.Suspense>
+      ) : null}
+    </span>
+  );
+};
 import type { SpecialAccentTokens } from '../../utils/special-color-tokens';
 import { specialAccentVars } from '../../utils/special-color-tokens';
 import type { CommerceCopy } from './SpecialCommerce';
@@ -327,9 +361,7 @@ export const TrioFooter: React.FC<{
       {p.footer}
     </p>
     <div className="mt-8 flex justify-center">
-      <React.Suspense fallback={<span className="inline-flex h-[20px] w-[150px]" aria-hidden />}>
-        <SketchBadge />
-      </React.Suspense>
+      <LazySketchBadge />
     </div>
   </footer>
 );

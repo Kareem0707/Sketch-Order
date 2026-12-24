@@ -260,7 +260,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 } sketch-border-2`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="w-9 h-9 rounded-full bg-[#C2410C] text-white dark:bg-[#D9722B] dark:text-white flex items-center justify-center font-black text-sm">
+                  <span className="w-9 h-9 rounded-full bg-[#C2410C] text-white dark:bg-[#D9722B] dark:text-[#0F0F0F] flex items-center justify-center font-black text-sm">
                     1
                   </span>
                   <SketchBadge variant="subtle" size="compact">{t('app.017')}</SketchBadge>
@@ -282,7 +282,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 } sketch-border-1`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="w-9 h-9 rounded-full bg-[#C2410C] text-white dark:bg-[#D9722B] dark:text-white flex items-center justify-center font-black text-sm">
+                  <span className="w-9 h-9 rounded-full bg-[#C2410C] text-white dark:bg-[#D9722B] dark:text-[#0F0F0F] flex items-center justify-center font-black text-sm">
                     2
                   </span>
                   <SketchBadge variant="subtle" size="compact">{t('app.021')}</SketchBadge>
@@ -304,7 +304,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 } sketch-border-3`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="w-9 h-9 rounded-full bg-[#C2410C] text-white dark:bg-[#D9722B] dark:text-white flex items-center justify-center font-black text-sm">
+                  <span className="w-9 h-9 rounded-full bg-[#C2410C] text-white dark:bg-[#D9722B] dark:text-[#0F0F0F] flex items-center justify-center font-black text-sm">
                     3
                   </span>
                   <SketchBadge variant="subtle" size="compact">{t('app.025')}</SketchBadge>

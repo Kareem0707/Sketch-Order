@@ -8,11 +8,13 @@
 // every other Arabic letter goes through the transliteration map
 // below, Latin text is lowercased, anything that is not [a-z0-9]
 // becomes a hyphen, repeats collapse, and the result is capped at
-// 32 characters (never ending on a hyphen). An input that is only
+// 50 characters (BLOCK3-4: aligned with the server's
+// MAX_NEW_SLUG_LENGTH=50 in api/_lib/order-validation.ts — the
+// client used to truncate at 32 a slug the server would accept) (never ending on a hyphen). An input that is only
 // filler words (or empty) yields '' so the caller can keep the field
 // empty instead of inventing a slug.
 
-const MAX_SLUG_LENGTH = 32;
+export const MAX_SLUG_LENGTH = 50;
 
 // Filler words that describe "a store" rather than naming the brand.
 // Matched as whole words, with the definite article and the common

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // @ts-nocheck
-// STEP5 audit (2026-12-24, local, static, no network):
-//  A. Global image opacity fade-in — SmartStoreImage exposes
-//     data-img-loaded, index.css @layer components fades it in,
+// BLOCK1 audit (local, static, no network):
+//  A. Image opacity ban — no img is opacity 0 while loading and
+//     no img sits under an opacity-0 .reveal/.fx-pre ancestor;
 //     all 10 Specials render through SmartStoreImage (no raw
 //     <img> bypass), intentional opacity (scrub crossfade, Kutla
 //     drape stack, hero blur echo, Inferno map dim) is preserved
@@ -25,35 +25,28 @@ const t = (name, cond, extra = '') => {
   console.log(`${cond ? 'PASS' : 'FAIL'} ${name}${extra ? ` — ${extra}` : ''}`);
 };
 
-// --- A1. SmartStoreImage opacity state machine ---
+// --- A1. SmartStoreImage: no loaded-opacity state machine ---
 const smart = read('src/components/storefront/SmartStoreImage.tsx');
-t('smart: data-img-loaded exposed', smart.includes("data-img-loaded={imgLoaded ? 'true' : 'false'}"));
-t('smart: loaded keyed to effectiveSrc (src swap re-arms fade)',
-  smart.includes('loadedSrc === effectiveSrc') && smart.includes('const effectiveSrc ='));
-t('smart: onLoad marks loaded + caller onLoad preserved',
-  smart.includes('setLoadedSrc(effectiveSrc)') && smart.includes('onLoad?.(event)') && smart.includes('onLoad={handleLoad}'));
-t('smart: cached-complete marked loaded via ref (no flash)',
-  smart.includes('node.complete && node.naturalWidth > 0'));
-t('smart: caller ref forwarded (function + object)',
-  smart.includes("typeof ref === 'function'") && smart.includes('ref={mergedRef}'));
-t('smart: final error reveals instead of invisible hole',
-  /no fallback left[\s\S]{0,200}setLoadedSrc\(effectiveSrc\)/.test(smart));
+t('smart: no data-img-loaded / loadedSrc opacity state',
+  !smart.includes('data-img-loaded') && !smart.includes('loadedSrc'));
+t('smart: caller onLoad/onError + ref pass through',
+  smart.includes('onLoad={onLoad}') && smart.includes('ref={ref}'));
 t('smart: security fallback untouched (sanitized original only)',
   smart.includes('const safeSrc = safeImageUrl(src)') && smart.includes('usingFallback'));
 t('smart: no inline opacity override (utilities/inline win)',
   !/style=\{[^}]*opacity/.test(smart));
 
-// --- A2. CSS fade rules ---
+// --- A2. CSS opacity ban ---
 const css = read('src/index.css');
-const layerAt = css.indexOf('@layer components');
-const fadeAt = css.indexOf("img[data-img-loaded='false']");
-t('css: fade rules inside @layer components (utilities win)',
-  layerAt > -1 && fadeAt > layerAt);
-t('css: loading state transparent + 0.35s opacity transition',
-  /\[data-img-loaded='false'\] \{\s*opacity: 0;/.test(css) &&
-    css.includes('transition: opacity 0.35s ease'));
-t('css: reduced motion = visible immediately, no transition',
-  /prefers-reduced-motion: reduce\) \{[\s\S]{0,400}img\[data-img-loaded='false'\] \{\s*opacity: 1;/.test(css));
+t('css: smart imgs opacity 1 in @layer components',
+  /@layer components \{[\s\S]{0,300}img\[data-smart-store-image\][\s\S]{0,120}opacity: 1;/.test(css));
+t('css: no img opacity-0 loading rule anywhere in index.css',
+  !/img\[[^\]]*\][^{]*\{[^}]*opacity:\s*0[;}]/.test(css));
+const sfCss = read('src/storefront.css');
+t('css: .reveal:has(img) ancestor guard opacity 1',
+  sfCss.includes('.reveal:has(img) { opacity: 1; }'));
+t('css: .fx-pre:has(img) ancestor guard opacity 1',
+  /\.fx-pre\.fx-pre\.fx-pre:has\(img\)[^}]*opacity: 1;/.test(sfCss));
 
 // --- A3. Specials + global coverage ---
 const specials = [
@@ -78,8 +71,8 @@ const countSmart = (dir) =>
     if (!e.name.endsWith('.tsx')) return n;
     return n + (read(join(dir, e.name)).match(/<SmartStoreImage\b/g) ?? []).length;
   }, 0);
-t('hero variants: heroShared Img carries same data-img-loaded fade',
-  read('src/components/storefront/heroShared.tsx').includes("data-img-loaded={imgLoaded ? 'true' : 'false'}"));
+t('hero variants: heroShared Img has no loaded-opacity state',
+  !read('src/components/storefront/heroShared.tsx').includes('data-img-loaded'));
 const usages = countSmart('src');
 t('global: SmartStoreImage usages >= 150', usages >= 150, `${usages} usages`);
 
@@ -115,5 +108,5 @@ t('buy: BuyStoreModal shell paints same render (data-buy-shell-ms)',
 t('buy: showcase onBuyTemplate opens modal (not a no-op)',
   /onBuyTemplate=\{\(_tId\) => \{[\s\S]{0,200}setOrderModalOpen\(true\)/.test(app));
 
-console.log(`\nSTEP5 CUSTOMIZE-BUY + OPACITY AUDIT: ${pass} pass, ${fail} fail`);
+console.log(`\nBLOCK1 CUSTOMIZE-BUY + OPACITY-BAN AUDIT: ${pass} pass, ${fail} fail`);
 process.exit(fail ? 1 : 0);

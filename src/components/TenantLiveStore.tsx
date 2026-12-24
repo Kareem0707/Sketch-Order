@@ -64,7 +64,6 @@ import {
   fetchPendingStoreBySlugLite as fetchPendingStoreBySlug,
 } from '../lib/storefrontData';
 import { isSupabaseConfigured } from '../lib/supabaseConfig';
-import { startVisibilityPoll } from '../lib/visibilityPoll';
 import {
   resolvePaymentSettings, enabledCheckoutMethods, discountPctFor,
   type CheckoutPaymentMethod,
@@ -129,7 +128,7 @@ import { prepaidPrice } from '../lib/merchantPayments';
 import {
   TURNSTILE_WAIT_AR,
   turnstileLocalBlock,
-} from '../utils/turnstile-loader';
+} from '../utils/turnstile-gate';
 // Module 1: widget chunk loads only when a checkout surface needs it.
 const TurnstileWidget = React.lazy(() =>
   import('./security/TurnstileWidget').then((m) => ({ default: m.TurnstileWidget })),
@@ -230,6 +229,25 @@ const OnVisible: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     </div>
   );
 };
+// BLOCK1 skeleton continuity: ONE skeleton geometry for store
+// loading + paradigm chunk fallback (mirrors index.html inline
+// skeleton + App StoreRouteSkeleton). The paradigm branch used to
+// fall back to a blank min-h-screen div — skeleton -> blank ->
+// store flash/CLS on every paradigm store.
+const StoreSkeleton: React.FC<{ label: string; busy?: boolean; children?: React.ReactNode }> = ({ label, busy = true, children }) => {
+  const b = 'animate-pulse bg-white/10';
+  return (
+    <div role="status" aria-busy={busy} data-page-skeleton data-store-skeleton className="min-h-[100dvh] w-full bg-[#0D0F12] px-4 py-6 text-white [overflow-anchor:none]">
+      <div className="mx-auto w-full max-w-5xl space-y-4">
+        <div className="flex h-16 items-center justify-between"><div className={`h-8 w-32 rounded-full ${b}`} /><div className={`h-11 w-11 rounded-full ${b}`} /></div>
+        <div className={`min-h-[320px] rounded-3xl sm:min-h-[420px] ${b}`} />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="space-y-2"><div className={`aspect-[4/5] rounded-2xl ${b}`} /><div className={`h-4 w-4/5 rounded-full ${b}`} /><div className={`h-4 w-2/5 rounded-full ${b}`} /></div>)}</div>
+        <p className="pt-2 text-center text-sm font-black opacity-70">{label}</p>
+        {children}
+      </div>
+    </div>
+  );
+};
 import { safeFiniteNonNeg } from '../lib/safe';
 // Pass B: feature sections are lazy — a store downloads only the
 // sections its template actually renders (most render none).
@@ -286,7 +304,11 @@ const TenantCartCheckout = React.lazy(() =>
     default: m.TenantCartCheckout,
   })),
 );
-import { AccessibleModal } from './ui/AccessibleModal';
+// BLOCK1: confirmation modal logic loads only after an order is
+// confirmed — never in the store's initial JS.
+const AccessibleModal = React.lazy(() =>
+  import('./ui/AccessibleModal').then((m) => ({ default: m.AccessibleModal })),
+);
 import { Ltr } from './ui/Bidi';
 import {
   clearCartForSlug,
@@ -1123,7 +1145,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  useEffect(() => {
  if (!showCountdown) return;
  // MT-5: countdown ticks only while visible; refresh on return.
- return startVisibilityPoll(() => setEoNow(Date.now()), 1000);
+ // BLOCK1: poller chunk loads only for countdown stores.
+ let stop: (() => void) | undefined;
+ let cancelled = false;
+ void import('../lib/visibilityPoll').then((m) => {
+   if (!cancelled) stop = m.startVisibilityPoll(() => setEoNow(Date.now()), 1000);
+ });
+ return () => { cancelled = true; stop?.(); };
  }, [showCountdown]);
 
  useEffect(() => {
@@ -1256,22 +1284,15 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
 
  if (!store) {
  const en = (routeLang ?? storeLang) === 'en';
- const b = 'animate-pulse bg-white/10';
  return (
- <div role="status" aria-busy={!storeSlowLoading} data-page-skeleton data-store-skeleton className="min-h-[100dvh] w-full bg-[#0D0F12] px-4 py-6 text-white [overflow-anchor:none]">
-   <div className="mx-auto w-full max-w-5xl space-y-4">
-     <div className="flex h-16 items-center justify-between"><div className={`h-8 w-32 rounded-full ${b}`} /><div className={`h-11 w-11 rounded-full ${b}`} /></div>
-     <div className={`min-h-[320px] rounded-3xl sm:min-h-[420px] ${b}`} />
-     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[0,1,2,3].map((i) => <div key={i} className="space-y-2"><div className={`aspect-[4/5] rounded-2xl ${b}`} /><div className={`h-4 w-4/5 rounded-full ${b}`} /><div className={`h-4 w-2/5 rounded-full ${b}`} /></div>)}</div>
-     <p className="pt-2 text-center text-sm font-black opacity-70">{en ? 'Loading the store...' : st('جاري تحميل المتجر المستقل...')}</p>
+ <StoreSkeleton label={en ? 'Loading the store...' : st('جاري تحميل المتجر المستقل...')} busy={!storeSlowLoading}>
      {storeSlowLoading ? (
        <div data-slow-retry className="mx-auto max-w-md space-y-3 rounded-3xl border-2 border-white/20 bg-white/5 p-5 text-center">
          <p className="text-sm font-black">{en ? 'This is taking longer than usual. Check your connection and retry.' : 'التحميل طول شوية — اتأكد من النت وحاول تاني.'}</p>
          <button type="button" onClick={() => window.location.reload()} className="min-h-11 rounded-full bg-[#C2410C] px-6 py-2.5 text-sm font-black text-white">{en ? 'Retry' : 'حاول تاني'}</button>
        </div>
      ) : null}
-   </div>
- </div>
+ </StoreSkeleton>
  );
  }
 
@@ -2246,12 +2267,15 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
       disabled={isSoldOut(prod)}
       onClick={(e) => {
        e.stopPropagation();
+       // Prompt2: multi-size card CTA opens the product to choose a size;
+       // never silently adds sizes[0] (cart lines isolated per size).
+       if ((prod.sizes?.length ?? 0) > 1) { openProduct(prod); return; }
        handleAddToCart(prod, prod.sizes?.[0] || selectedSize, cardVariantOf(prod)?.nameAr || prod.colors?.[0]?.name || selectedColor);
       }}
       className="w-full py-2 rounded-full text-[var(--on-acc,#FFFFFF)] font-black text-xs disabled:opacity-50 disabled:cursor-not-allowed"
       style={{ backgroundColor: 'var(--acc, #D9722B)' }}
      >
-      {isSoldOut(prod) ? st('نفذت الكمية') : st('أضف إلى السلة')}
+      {isSoldOut(prod) ? st('نفذت الكمية') : (prod.sizes?.length ?? 0) > 1 ? st('اختر المقاس وأضف') : st('أضف إلى السلة')}
      </button>
     </div>
    </div>
@@ -2297,11 +2321,14 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
     disabled={isSoldOut(prod)}
     onClick={(e) => {
      e.stopPropagation();
+     // Prompt2: multi-size card CTA opens the product to choose a size;
+     // never silently adds sizes[0] (cart lines isolated per size).
+     if ((prod.sizes?.length ?? 0) > 1) { openProduct(prod); return; }
      handleAddToCart(prod, prod.sizes?.[0] || selectedSize, cardVariantOf(prod)?.nameAr || prod.colors?.[0]?.name || selectedColor);
     }}
     className="w-10 h-10 rounded-full text-[var(--on-acc,#FFFFFF)] shrink-0 flex items-center justify-center shadow disabled:opacity-40 disabled:cursor-not-allowed"
     style={{ backgroundColor: 'var(--acc, #D9722B)' }}
-    aria-label={isSoldOut(prod) ? st('نفذت الكمية') : st('أضف للسلة')}
+    aria-label={isSoldOut(prod) ? st('نفذت الكمية') : (prod.sizes?.length ?? 0) > 1 ? st('اختر المقاس وأضف') : st('أضف للسلة')}
    >
     <Plus className="w-5 h-5" />
    </button>
@@ -2333,10 +2360,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
      disabled={isSoldOut(prod)}
      onClick={(e) => {
       e.stopPropagation();
+      // Prompt2: multi-size card CTA opens the product to choose a size;
+      // never silently adds sizes[0] (cart lines isolated per size).
+      if ((prod.sizes?.length ?? 0) > 1) { openProduct(prod); return; }
       handleAddToCart(prod, prod.sizes?.[0] || selectedSize, cardVariantOf(prod)?.nameAr || prod.colors?.[0]?.name || selectedColor);
      }}
      className="w-11 h-11 rounded-full bg-white text-slate-900 shrink-0 flex items-center justify-center shadow-lg disabled:opacity-40 disabled:cursor-not-allowed"
-     aria-label={isSoldOut(prod) ? st('نفذت الكمية') : st('أضف للسلة')}
+     aria-label={isSoldOut(prod) ? st('نفذت الكمية') : (prod.sizes?.length ?? 0) > 1 ? st('اختر المقاس وأضف') : st('أضف للسلة')}
     >
      <Plus className="w-5 h-5" />
     </button>
@@ -2478,10 +2508,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  },
  };
  const paradigmEl = (
- <Suspense fallback={<div className="min-h-screen" style={{ backgroundColor: liveToneRaw.bgPage }} aria-hidden="true" />}>
+ <Suspense fallback={<StoreSkeleton label={st('جاري تحميل المتجر المستقل...')} />}>
  <ParadigmStorefront
  flag={paradigmFlag}
- fallback={<div className="min-h-screen" style={{ backgroundColor: liveToneRaw.bgPage }} aria-hidden="true" />}
+ fallback={<StoreSkeleton label={st('جاري تحميل المتجر المستقل...')} />}
  props={{
  ...paradigmProps,
  ...(paradigmFlag === 'infernoPizza' || paradigmFlag === 'monolithDrop' || paradigmFlag === 'atelierCouture' || paradigmFlag === 'strideKinetic' || paradigmFlag === 'nexusBlueprint' || paradigmFlag === 'aetherGlass' || paradigmFlag === 'chronoVault' || paradigmFlag === 'voidRaw' || paradigmFlag === 'kutlaStudio' || paradigmFlag === 'noiseStreet'
@@ -3106,7 +3136,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
      pick (legacy values normalized), else the template's archetype. */}
  {activePage === 'home' && !features?.bentoHero && isSectionOn(storeConfig, 'heroBanner') && collectionHeroImg && (
  <div style={{ order: liveOrderOf('heroBanner') }}>
- <Suspense fallback={<div className="min-h-[320px]" aria-hidden="true" />}><StorefrontFirstFold externalHeader
+ <Suspense fallback={<div className="min-h-[560px] lg:min-h-[88vh]" aria-hidden="true" />}><StorefrontFirstFold externalHeader
  layout="responsive"
  name={storeConfig.storeName}
  slug={store.templateId}
@@ -4020,7 +4050,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* 7. ORDER CONFIRMATION MODAL */}
  {/* ======================================================== */}
  {orderConfirmed && (
- <AccessibleModal
+ <Suspense fallback={null}><AccessibleModal
  label={st('تم تأكيد طلبك بنجاح!')}
  onClose={() => setOrderConfirmed(null)}
  className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md p-4 flex justify-center overflow-y-auto overscroll-contain animate-fadeIn"
@@ -4074,7 +4104,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {st('متابعة التسوق')}
  </button>
  </div>
- </AccessibleModal>
+ </AccessibleModal></Suspense>
  )}
 
  {/* Easy-orders sticky buy bar + floating WhatsApp + social-proof toast.

@@ -2542,7 +2542,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  playClick();
  onBackToHome();
  }}
- className="flex items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl border border-inherit/30 hover:border-[#D9722B] dark:border-[#D9722B]/60"
+ data-portal-back=""
+ className="flex min-h-11 items-center gap-1.5 text-xs font-bold px-3 py-2 rounded-xl border border-inherit/30 hover:border-[#D9722B] dark:border-[#D9722B]/60"
  >
  <ArrowRight className="w-4 h-4 ml-0.5" />
  <span>{t('portal.070')}</span>
@@ -2708,6 +2709,17 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {switchingAccount && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
  {switchingAccount ? t('auth.005') : t('portal.077')}
  </button>
+ {/* Prompt2 empty «متاجري» back: explicit in-card exit, not only
+     the header button (empty state must never feel like a trap). */}
+ <button
+ type="button"
+ data-portal-empty-back=""
+ onClick={() => {
+ playClick();
+ onBackToHome();
+ }}
+ className="w-full min-h-11 py-2.5 rounded-2xl border-2 border-inherit/30 font-black text-xs opacity-70 hover:opacity-100"
+ >{t('portal.070')}</button>
  </div>
  ) : (
  <div

@@ -41,8 +41,9 @@ import type { CustomStoreConfig, TemplateId } from '../types';
 export const STUDIO_DRAFT_KEY = 'sketch_studio_draft_v1';
 
 const DB_NAME = 'sketch_studio_draft_idb_v1';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_NAME = 'drafts';
+const PRECLEAR_STORE = 'preclear';
 const DRAFT_ID = 'current';
 
 export interface StudioDraft {
@@ -166,6 +167,12 @@ function openDb(): Promise<IDBDatabase> {
         if (!db.objectStoreNames.contains(STORE_NAME)) {
           db.createObjectStore(STORE_NAME, { keyPath: 'id' });
         }
+        // v2 (BLOCK3-4): clear-canvas restore snapshots. They were
+        // localStorage-only, so a quota-sized config (data:-URL
+        // images) lost its one-tap restore on reload.
+        if (!db.objectStoreNames.contains(PRECLEAR_STORE)) {
+          db.createObjectStore(PRECLEAR_STORE, { keyPath: 'id' });
+        }
       };
       request.onsuccess = () => {
         const db = request.result;
@@ -189,12 +196,13 @@ function openDb(): Promise<IDBDatabase> {
 function runTx<T>(
   mode: IDBTransactionMode,
   run: (store: IDBObjectStore) => IDBRequest<T>,
+  storeName: string = STORE_NAME,
 ): Promise<T> {
   return openDb().then(
     (db) =>
       new Promise<T>((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, mode);
-        const request = run(tx.objectStore(STORE_NAME));
+        const tx = db.transaction(storeName, mode);
+        const request = run(tx.objectStore(storeName));
         request.onsuccess = () => resolve(request.result);
         request.onerror = () =>
           reject(request.error ?? new Error('indexedDB request failed'));
@@ -304,6 +312,57 @@ export async function loadStudioDraftAsync(): Promise<StudioDraft | null> {
   return newerDraft(local, idb);
 }
 
+// ---------------------------------------------------------------------------
+// Clear-canvas restore snapshots (per template, IndexedDB)
+// ---------------------------------------------------------------------------
+
+export async function writePreclearSnapshot(
+  templateId: string,
+  config: CustomStoreConfig,
+): Promise<boolean> {
+  const epoch = draftEpoch;
+  try {
+    const clean = JSON.parse(JSON.stringify(config)) as CustomStoreConfig;
+    if (epoch !== draftEpoch) return false;
+    await runTx(
+      'readwrite',
+      (store) => store.put({ id: templateId, config: clean }),
+      PRECLEAR_STORE,
+    );
+    return epoch === draftEpoch;
+  } catch {
+    return false;
+  }
+}
+
+export async function readPreclearSnapshot(
+  templateId: string,
+): Promise<CustomStoreConfig | null> {
+  const epoch = draftEpoch;
+  try {
+    const row = await runTx<{ id: string; config: CustomStoreConfig } | undefined>(
+      'readonly',
+      (store) => store.get(templateId),
+      PRECLEAR_STORE,
+    );
+    if (epoch !== draftEpoch) return null;
+    const config = row?.config;
+    return config && Array.isArray(config.products) && Array.isArray(config.categories)
+      ? config
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function deletePreclearSnapshot(templateId: string): Promise<void> {
+  try {
+    await runTx('readwrite', (store) => store.delete(templateId), PRECLEAR_STORE);
+  } catch {
+    // IDB unavailable: nothing persisted to delete.
+  }
+}
+
 /** Wipe both layers (sign-out / account switch). The epoch bump
  *  invalidates any in-flight put/get from before the wipe. */
 export async function clearStudioDraftStore(): Promise<void> {
@@ -311,12 +370,19 @@ export async function clearStudioDraftStore(): Promise<void> {
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.removeItem(STUDIO_DRAFT_KEY);
+      // BLOCK3-4: preclear snapshots hold the merchant's whole
+      // config — they were never wiped on account switch.
+      for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+        const key = localStorage.key(i);
+        if (key?.startsWith('sketch_preclear_')) localStorage.removeItem(key);
+      }
     }
   } catch {
     // Private mode: nothing persisted to remove.
   }
   try {
     await runTx('readwrite', (store) => store.delete(DRAFT_ID));
+    await runTx('readwrite', (store) => store.clear(), PRECLEAR_STORE);
   } catch {
     // IDB unavailable: local wipe above is the best we can do.
   }

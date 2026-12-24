@@ -10,6 +10,7 @@ import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import type { CustomProduct } from '../../types';
 
 import { SmartStoreImage } from './SmartStoreImage';
+import { useStoreLanguage } from './storeLanguage';
 interface LookbookStripProps {
   products: CustomProduct[];
   currency: string;
@@ -31,6 +32,7 @@ export const LookbookStrip: React.FC<LookbookStripProps> = ({
   onOpenProduct,
   onAddToCart,
 }) => {
+  const { st } = useStoreLanguage();
   const rowRef = useRef<HTMLDivElement>(null);
   if (products.length === 0) return null;
   const fmt = (n: number) => (formatPrice ? formatPrice(n) : `${n} ${currency}`);
@@ -89,13 +91,15 @@ export const LookbookStrip: React.FC<LookbookStripProps> = ({
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
+                  // Prompt2: multi-size CTA opens product to choose size.
+                  if ((p.sizes?.length ?? 0) > 1) { onOpenProduct(p); return; }
                   onAddToCart(p, p.sizes?.[0] ?? '', p.colors?.[0]?.name ?? '', 1);
                 }}
                 className="w-full py-2 rounded-full text-white font-black text-xs flex items-center justify-center gap-1 transition-transform active:scale-95"
                 style={{ backgroundColor: accent, color: onAccText }}
               >
                 <Plus className="w-3.5 h-3.5" />
-                أضف للسلة
+                {(p.sizes?.length ?? 0) > 1 ? st('اختر المقاس وأضف') : st('أضف للسلة')}
               </button>
             </div>
           </article>

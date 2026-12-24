@@ -23,17 +23,12 @@
 // verified niche bank via nextVerifiedNicheImage (registry lite),
 // excluding every URL already tried — never the merchant logo/upload.
 //
-// STEP5 opacity (2026-12-24): every image fades in on load instead
-// of painting progressively / popping. State is exposed as
-// data-img-loaded="false|true" and the opacity/transition rules
-// live in index.css @layer components, so caller utilities and
-// inline styles (scrub crossfade, Kutla drape stack, blur echo,
-// hover-zoom transitions) always win over the fade. Cached images
-// are marked loaded synchronously via the ref check (no flash);
-// a final error reveals the alt instead of staying invisible.
-// Caller onLoad/onError still fire. Covers all 10 Specials and
-// every paradigm surface, since they render through this component.
-import { createContext, memo, useCallback, useContext, useState, type CSSProperties, type ImgHTMLAttributes, type Ref, type SyntheticEvent } from 'react';
+// BLOCK1 opacity ban: images paint progressively at opacity 1 —
+// never transparent-until-loaded (slow/offline CDN = invisible
+// hero/products, dead LCP). No loaded state is tracked; the slot
+// background is the placeholder. Caller utilities/inline styles
+// (scrub crossfade, Kutla drape stack) still win by layer order.
+import { createContext, memo, useContext, useState, type CSSProperties, type ImgHTMLAttributes, type Ref, type SyntheticEvent } from 'react';
 import { getOptimizedImageAttrs, type ImageFocal, type ImageSlot } from '../../utils/smart-image';
 import { safeImageUrl } from '../../utils/safe-url';
 import { nextNicheImageFallbackLite } from '../../lib/brandPreviewLite';
@@ -142,10 +137,6 @@ export const SmartStoreImage = memo(function SmartStoreImage({
   })();
   const usingWebpRetry = Boolean(webpRetryUrl) && !usingFallback;
 
-  // STEP5 opacity: the URL actually rendered right now. Loaded
-  // state is keyed to it (same pattern as failedSrc), so a src
-  // change / WebP retry / niche walk re-arms the fade with no
-  // effect and no stale visible state.
   const effectiveSrc = activeNicheFallback
     ? activeNicheFallback.current
     : usingFallback
@@ -153,31 +144,6 @@ export const SmartStoreImage = memo(function SmartStoreImage({
       : usingWebpRetry
         ? (webpRetryUrl as string)
         : attrs.src;
-  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
-  const imgLoaded = !effectiveSrc || loadedSrc === effectiveSrc;
-
-  const handleLoad = (event: SyntheticEvent<HTMLImageElement>) => {
-    setLoadedSrc(effectiveSrc);
-    onLoad?.(event);
-  };
-
-  // Cached / already-complete images may never fire onLoad after
-  // mount (or after a src swap to a cached URL): mark them loaded
-  // synchronously so they never flash invisible. Forwards to the
-  // caller's ref (function or object) unchanged.
-  const mergedRef = useCallback(
-    (node: HTMLImageElement | null) => {
-      if (node && node.complete && node.naturalWidth > 0) {
-        setLoadedSrc(effectiveSrc);
-      }
-      if (typeof ref === 'function') {
-        (ref as (instance: HTMLImageElement | null) => void)(node);
-      } else if (ref && typeof ref === 'object') {
-        (ref as { current: HTMLImageElement | null }).current = node;
-      }
-    },
-    [effectiveSrc, ref],
-  );
 
   const handleError = (event: SyntheticEvent<HTMLImageElement>) => {
     if (
@@ -210,11 +176,8 @@ export const SmartStoreImage = memo(function SmartStoreImage({
           : null;
       if (next && !tried.includes(next)) {
         setNicheFallback({ forSrc: src, current: next, tried });
-      } else {
-        // STEP5 opacity: no fallback left — reveal (alt/broken
-        // state) rather than leaving an invisible hole forever.
-        setLoadedSrc(effectiveSrc);
       }
+      // No fallback left: alt/broken state paints at opacity 1.
     }
     onError?.(event);
   };
@@ -223,8 +186,7 @@ export const SmartStoreImage = memo(function SmartStoreImage({
     <img
       {...rest}
       data-smart-store-image=""
-      data-img-loaded={imgLoaded ? 'true' : 'false'}
-      ref={mergedRef}
+      ref={ref}
       src={effectiveSrc}
       srcSet={
         activeNicheFallback || usingFallback || usingWebpRetry
@@ -246,7 +208,7 @@ export const SmartStoreImage = memo(function SmartStoreImage({
             } satisfies CSSProperties)
           : style
       }
-      onLoad={handleLoad}
+      onLoad={onLoad}
       onError={handleError}
     />
   );

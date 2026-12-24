@@ -124,7 +124,7 @@ export const ModeSwitcher: React.FC<{
             aria-pressed={isActive}
             onClick={() => onChange(opt.id)}
             title="M"
-            className={`relative z-[1] flex items-center justify-center gap-1.5 rounded-full text-xs font-black whitespace-nowrap transition-colors duration-200 ${compact ? 'min-h-11 px-2' : 'min-h-11 px-2.5 sm:px-3.5'} ${
+            className={`relative z-[1] flex min-w-11 items-center justify-center gap-1.5 rounded-full text-xs font-black whitespace-nowrap transition-colors duration-200 ${compact ? 'min-h-11 px-2' : 'min-h-11 px-2.5 sm:px-3.5'} ${
               isActive
                 ? 'text-white'
                 : isDarkMode

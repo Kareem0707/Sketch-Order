@@ -36,7 +36,6 @@
 // discount tag only when instapayDiscountPct is actually set,
 // signatureMode 'whitelabel' renders null, logical RTL/LTR properties.
 import { useState, type ComponentType, type CSSProperties, type ReactNode, type RefObject } from 'react';
-import { LazyMotion, MotionConfig, domAnimation } from 'motion/react';
 import { ChevronUp, Flag } from 'lucide-react';
 import { useStoreLanguage } from '../storefront/storeLanguage';
 import { safeUrl } from '../../utils/safe-url';
@@ -922,10 +921,10 @@ export function SketchSignatureFooter({
       } as CSSProperties)
     : {};
 
+  // BLOCK1: no motion library in the live-store footer — the seam
+  // wave is CSS-only (DraftingSeamDivider), reduced-motion in CSS.
+  // @container/store: responsive classes key off render width.
   return (
-    <LazyMotion features={domAnimation}>
-      <MotionConfig reducedMotion="user">
-        {/* @container/store: responsive classes key off render width. */}
         <div className="@container/store relative z-10 w-full shrink-0">
           <footer
             role="contentinfo"
@@ -975,7 +974,5 @@ export function SketchSignatureFooter({
             />
           ) : null}
         </div>
-      </MotionConfig>
-    </LazyMotion>
   );
 }

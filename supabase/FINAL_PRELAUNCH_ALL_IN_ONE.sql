@@ -29,7 +29,12 @@
 --     4b. public.get_public_store_by_slug(text) final DTO
 --         (Part 3 section 3 shape + blank-slug NULL guard).
 --     4c. Neutral public views + base-surface revokes (below).
---     4d. In-transaction privilege self-check (fail = rollback).
+--     4d. In-transaction privilege + customize-buy contract
+--         self-check (fail = rollback): privilege matrix, sanitize
+--         EXECUTE grants (anon/authenticated/service_role, never
+--         PUBLIC), all 22 contract fields + logoUrl/images.logo
+--         bridge + canvasCleared boolean-true gate probed through
+--         the final sanitize_public_store_config definition.
 --
 -- PREREQUISITES (fail-loud, whole file aborts if missing):
 -- wave0 / pass-a / pass-b / fortress / stage1+3 era schema, i.e.
@@ -893,22 +898,41 @@ begin
           'backgroundIntensity', p -> 'backgroundIntensity');
       end if;
       declare
-        v_logo text := coalesce(
-          nullif(p -> 'images' ->> 'logo', ''),
-          nullif(p ->> 'logoUrl', ''));
+        v_slot text := nullif(p -> 'images' ->> 'logo', '');
+        v_flat text := nullif(p ->> 'logoUrl', '');
+        v_logo text;
       begin
-        if v_logo is not null and length(v_logo) <= 393216 and (
-          v_logo like 'https://%'
-          or v_logo ~ '^data:image/(png|jpe?g|webp|avif|gif);base64,'
-          or (v_logo not like '//%' and v_logo !~ '^[a-zA-Z][a-zA-Z0-9+.-]*:')
-        ) then
+        -- images.logo wins when persistable; an unpersistable slot
+        -- (blob:/javascript:/oversized) falls back to a valid flat
+        -- logoUrl instead of shadowing it (TS contract parity).
+        v_logo := case
+          when v_slot is not null and length(v_slot) <= 393216 and (
+            v_slot like 'https://%'
+            or v_slot ~ '^data:image/(png|jpe?g|webp|avif|gif);base64,'
+            or (v_slot not like '//%' and v_slot !~ '^[a-zA-Z][a-zA-Z0-9+.-]*:')
+          ) then v_slot
+          when v_flat is not null and length(v_flat) <= 393216 and (
+            v_flat like 'https://%'
+            or v_flat ~ '^data:image/(png|jpe?g|webp|avif|gif);base64,'
+            or (v_flat not like '//%' and v_flat !~ '^[a-zA-Z][a-zA-Z0-9+.-]*:')
+          ) then v_flat
+        end;
+        if v_logo is not null then
           v_out := v_out || jsonb_build_object('logoUrl', v_logo);
-          if jsonb_typeof(v_out -> 'images') <> 'object'
-             or nullif(v_out -> 'images' ->> 'logo', '') is null then
-            v_out := v_out || jsonb_build_object('images',
-              coalesce(v_out -> 'images', '{}'::jsonb)
-              || jsonb_build_object('logo', v_logo));
-          end if;
+          v_out := v_out || jsonb_build_object('images',
+            (case when jsonb_typeof(v_out -> 'images') = 'object'
+                  then v_out -> 'images' else '{}'::jsonb end)
+            || jsonb_build_object('logo', v_logo));
+        elsif v_out ? 'images' then
+          -- Neither spelling persistable: strip the slot too, so a
+          -- crafted javascript:/blob: logo never reaches shoppers
+          -- through the verbatim 'images' allowlist copy.
+          v_out := case
+            when jsonb_typeof(v_out -> 'images') = 'object'
+              then v_out || jsonb_build_object(
+                     'images', (v_out -> 'images') - 'logo')
+            else v_out - 'images'
+          end;
         end if;
       end;
       v_out := v_out || jsonb_build_object(
@@ -1807,22 +1831,41 @@ begin
       'backgroundIntensity', p -> 'backgroundIntensity');
   end if;
   declare
-    v_logo text := coalesce(
-      nullif(p -> 'images' ->> 'logo', ''),
-      nullif(p ->> 'logoUrl', ''));
+    v_slot text := nullif(p -> 'images' ->> 'logo', '');
+    v_flat text := nullif(p ->> 'logoUrl', '');
+    v_logo text;
   begin
-    if v_logo is not null and length(v_logo) <= 393216 and (
-      v_logo like 'https://%'
-      or v_logo ~ '^data:image/(png|jpe?g|webp|avif|gif);base64,'
-      or (v_logo not like '//%' and v_logo !~ '^[a-zA-Z][a-zA-Z0-9+.-]*:')
-    ) then
+    -- images.logo wins when persistable; an unpersistable slot
+    -- (blob:/javascript:/oversized) falls back to a valid flat
+    -- logoUrl instead of shadowing it (TS contract parity).
+    v_logo := case
+      when v_slot is not null and length(v_slot) <= 393216 and (
+        v_slot like 'https://%'
+        or v_slot ~ '^data:image/(png|jpe?g|webp|avif|gif);base64,'
+        or (v_slot not like '//%' and v_slot !~ '^[a-zA-Z][a-zA-Z0-9+.-]*:')
+      ) then v_slot
+      when v_flat is not null and length(v_flat) <= 393216 and (
+        v_flat like 'https://%'
+        or v_flat ~ '^data:image/(png|jpe?g|webp|avif|gif);base64,'
+        or (v_flat not like '//%' and v_flat !~ '^[a-zA-Z][a-zA-Z0-9+.-]*:')
+      ) then v_flat
+    end;
+    if v_logo is not null then
       v_out := v_out || jsonb_build_object('logoUrl', v_logo);
-      if jsonb_typeof(v_out -> 'images') <> 'object'
-         or nullif(v_out -> 'images' ->> 'logo', '') is null then
-        v_out := v_out || jsonb_build_object('images',
-          coalesce(v_out -> 'images', '{}'::jsonb)
-          || jsonb_build_object('logo', v_logo));
-      end if;
+      v_out := v_out || jsonb_build_object('images',
+        (case when jsonb_typeof(v_out -> 'images') = 'object'
+              then v_out -> 'images' else '{}'::jsonb end)
+        || jsonb_build_object('logo', v_logo));
+    elsif v_out ? 'images' then
+      -- Neither spelling persistable: strip the slot too, so a
+      -- crafted javascript:/blob: logo never reaches shoppers
+      -- through the verbatim 'images' allowlist copy.
+      v_out := case
+        when jsonb_typeof(v_out -> 'images') = 'object'
+          then v_out || jsonb_build_object(
+                 'images', (v_out -> 'images') - 'logo')
+        else v_out - 'images'
+      end;
     end if;
   end;
   v_out := v_out || jsonb_build_object(
@@ -2647,8 +2690,17 @@ drop policy if exists "public can read visible template overrides"
 -- ---------------------------------------------------------------------
 -- 4d. In-transaction self-check: the privilege matrix above must
 --     hold before COMMIT, otherwise the whole file rolls back.
+--     Also probes the customize-buy contract through the FINAL
+--     sanitize definition (22 fields + logoUrl/images.logo bridge
+--     + canvasCleared) and its EXECUTE grants/revokes, so a
+--     definition or grant regression aborts the whole release
+--     instead of silently dropping merchant customization for
+--     anonymous shoppers.
 -- ---------------------------------------------------------------------
 do $$
+declare
+  v jsonb;
+  v_key text;
 begin
   if has_table_privilege('anon', 'public.public_tenant_stores', 'select')
      or has_table_privilege('authenticated', 'public.public_tenant_stores', 'select')
@@ -2688,7 +2740,105 @@ begin
        'execute') then
     raise exception 'final-prelaunch: create_tenant_order_atomic is not service_role-only';
   end if;
-  raise notice 'final-prelaunch: privilege self-check passed';
+  -- Customize-buy contract grants: sanitize is a pure transform
+  -- granted to anon/authenticated/service_role, revoked from
+  -- PUBLIC (proacl null would mean default PUBLIC execute).
+  if not has_function_privilege('anon',
+       'public.sanitize_public_store_config(jsonb)', 'execute')
+     or not has_function_privilege('authenticated',
+       'public.sanitize_public_store_config(jsonb)', 'execute')
+     or not has_function_privilege('service_role',
+       'public.sanitize_public_store_config(jsonb)', 'execute') then
+    raise exception 'final-prelaunch: sanitize EXECUTE grant missing';
+  end if;
+  if exists (
+    select 1
+      from pg_catalog.pg_proc pr
+      join pg_catalog.pg_namespace n on n.oid = pr.pronamespace
+     where n.nspname = 'public'
+       and pr.proname in ('sanitize_public_store_config',
+                          'get_public_store_by_slug')
+       and (pr.proacl is null or exists (
+              select 1 from pg_catalog.aclexplode(pr.proacl) a
+               where a.grantee = 0))) then
+    raise exception 'final-prelaunch: public DTO function still executable by PUBLIC';
+  end if;
+  -- All 22 contract fields + logoUrl survive the public DTO;
+  -- a flat logoUrl bridges into images.logo.
+  v := public.sanitize_public_store_config(jsonb_build_object(
+    'storeName', 'Contract Probe',
+    'canvasCleared', true,
+    'backgroundStyle', 'glow',
+    'backgroundIntensity', 'bold',
+    'copyOverrides', jsonb_build_object('a', 'b'),
+    'imageOverrides', jsonb_build_object('a', 'https://example.com/a.webp'),
+    'announcementText', 'announce',
+    'locationText', 'Cairo',
+    'workingHours', '9-5',
+    'contactEmail', 'shop@example.com',
+    'socialLinks', jsonb_build_object('instagram', 'https://instagram.com/x'),
+    'brandNiche', 'fashion',
+    'brandSubStyle', 'street',
+    'nicheBrief', 'brief',
+    'variantsOverride', true,
+    'variantsEnabled', true,
+    'variantDecision', jsonb_build_object('enabled', true),
+    'customNiche', jsonb_build_object('label', 'niche'),
+    'customNicheLabel', 'niche',
+    'brandPreviewPlan', jsonb_build_object('version', 1),
+    'customMediaImages', jsonb_build_array('https://example.com/m.webp'),
+    'showStoreNameWithLogo', false,
+    'logoFrameStyle', 'circle',
+    'logoUrl', 'https://example.com/logo.webp',
+    'products', '[]'::jsonb
+  ));
+  foreach v_key in array array[
+    'canvasCleared','backgroundStyle','backgroundIntensity',
+    'copyOverrides','imageOverrides','announcementText',
+    'locationText','workingHours','contactEmail','socialLinks',
+    'brandNiche','brandSubStyle','nicheBrief','variantsOverride',
+    'variantsEnabled','variantDecision','customNiche',
+    'customNicheLabel','brandPreviewPlan','customMediaImages',
+    'showStoreNameWithLogo','logoFrameStyle','logoUrl'
+  ] loop
+    if not (v ? v_key) then
+      raise exception 'final-prelaunch: contract field % dropped by sanitize_public_store_config', v_key;
+    end if;
+  end loop;
+  if v -> 'images' ->> 'logo' <> 'https://example.com/logo.webp' then
+    raise exception 'final-prelaunch: logoUrl did not bridge into images.logo';
+  end if;
+  if (v -> 'canvasCleared') <> 'true'::jsonb then
+    raise exception 'final-prelaunch: canvasCleared not boolean true';
+  end if;
+  -- images.logo-only synthesizes the flat logoUrl.
+  v := public.sanitize_public_store_config(jsonb_build_object(
+    'images', jsonb_build_object('logo', 'https://example.com/slot.webp'),
+    'products', '[]'::jsonb));
+  if v ->> 'logoUrl' <> 'https://example.com/slot.webp'
+     or v -> 'images' ->> 'logo' <> 'https://example.com/slot.webp' then
+    raise exception 'final-prelaunch: images.logo did not synthesize logoUrl';
+  end if;
+  -- Unpersistable slot falls back to a valid flat logoUrl.
+  v := public.sanitize_public_store_config(jsonb_build_object(
+    'images', jsonb_build_object('logo', 'blob:https://example.com/dead'),
+    'logoUrl', 'https://example.com/flat.webp',
+    'products', '[]'::jsonb));
+  if v ->> 'logoUrl' <> 'https://example.com/flat.webp'
+     or v -> 'images' ->> 'logo' <> 'https://example.com/flat.webp' then
+    raise exception 'final-prelaunch: blob: slot shadowed valid logoUrl';
+  end if;
+  -- Crafted values are dropped, never coerced or passed through.
+  v := public.sanitize_public_store_config(jsonb_build_object(
+    'canvasCleared', 'yes',
+    'images', jsonb_build_object('logo', 'javascript:alert(1)'),
+    'logoUrl', 'javascript:alert(1)',
+    'products', '[]'::jsonb));
+  if v ? 'canvasCleared' or v ? 'logoUrl'
+     or coalesce(v -> 'images' ->> 'logo', '') <> '' then
+    raise exception 'final-prelaunch: crafted canvasCleared/logo survived sanitize';
+  end if;
+  raise notice 'final-prelaunch: privilege + customize-buy contract self-check passed';
 end $$;
 
 commit;

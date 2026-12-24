@@ -30,15 +30,18 @@ for (const id of ['nabta-plants', 'kutla-studio']) {
   for (const p of data.products ?? []) if (p.imageUrl) urls.push(p.imageUrl);
   const unique = [...new Set(urls)];
   const webp = unique.filter(deliveredWebp).length;
-  // +1 platform seal (footer/badge, .webp since FIX3).
+  // +1 platform seal (footer/badge). BLOCK1 honesty: the seal is
+  // the PNG (/brand/sketch-order-mascot-seal.png) — the .webp twin
+  // does not survive the UTF-8-only push and would 404 live, so it
+  // counts as the one non-WebP image, not as WebP.
   const totalWithSeal = unique.length + 1;
-  const webpWithSeal = webp + 1;
+  const webpWithSeal = webp;
   const pct = (webp / unique.length) * 100;
   const pctSeal = (webpWithSeal / totalWithSeal) * 100;
-  console.log(`${id}: ${webp}/${unique.length} template images WebP-delivered (${pct.toFixed(1)}%); incl. seal WebP ${webpWithSeal}/${totalWithSeal} (${pctSeal.toFixed(1)}%)`);
+  console.log(`${id}: ${webp}/${unique.length} template images WebP-delivered (${pct.toFixed(1)}%); incl. PNG seal ${webpWithSeal}/${totalWithSeal} (${pctSeal.toFixed(1)}%)`);
   const nonWebp = unique.filter((u) => !deliveredWebp(u));
   if (nonWebp.length) console.log('  non-WebP:', nonWebp);
   if (pctSeal < 95) failed = true;
 }
-console.log(failed ? 'WEBP AUDIT: FAIL (<95%)' : 'WEBP AUDIT: PASS (>=95% incl. seal)');
+console.log(failed ? 'WEBP AUDIT: FAIL (<95%)' : 'WEBP AUDIT: PASS (>=95% incl. PNG seal)');
 process.exit(failed ? 1 : 0);

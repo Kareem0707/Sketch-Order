@@ -93,7 +93,7 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
       title: t('features.006'),
       titleEn: '24/7 DEDICATED SUPPORT',
       badge: t('features.007'),
-      tagColor: 'bg-[#C2410C] text-white dark:bg-[#D9722B]',
+      tagColor: 'bg-[#C2410C] text-white dark:bg-[#D9722B] dark:text-[#0F0F0F]',
       image: '/assets/features/support-24-7.jpg',
       imageWebp480: '/assets/features/support-24-7-480.webp',
       imageWebp800: '/assets/features/support-24-7-800.webp',
@@ -231,7 +231,8 @@ export const CoreFeaturesSection: React.FC<CoreFeaturesSectionProps> = ({
                         description: feature.titleEn,
                       });
                     }}
-                    className="absolute bottom-2 left-2 p-1.5 rounded-lg bg-black/60 hover:bg-black/80 text-white backdrop-blur-xs transition-colors shadow-sm opacity-0 group-hover:opacity-100"
+                    aria-label={t('features.016')}
+                    className="absolute bottom-2 left-2 flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-black/60 hover:bg-black/80 text-white backdrop-blur-xs transition-colors shadow-sm opacity-100 lg:opacity-0 lg:group-hover:opacity-100 focus-visible:opacity-100"
                     title={t('features.016')}
                   >
                     <Maximize2 className="w-3.5 h-3.5" />

@@ -415,7 +415,6 @@ const VirtualTemplateCard: React.FC<VirtualTemplateCardProps> = React.memo(
           />
         ) : (
           <div
-            aria-hidden="true"
             data-template-skeleton={templateId}
             className="tpl-card-skeleton"
             style={
@@ -423,7 +422,25 @@ const VirtualTemplateCard: React.FC<VirtualTemplateCardProps> = React.memo(
                 ? { height: `${lockedHeight}px`, paddingTop: 0 }
                 : undefined
             }
-          />
+          >
+            {/* Prompt2 Ctrl+F: unmounted (windowed) cards are not in
+                the DOM, so browser find could never reach their
+                names — content-visibility on the mounted thumbnail
+                was not the blocker, unmounting was. The skeleton
+                carries a VISIBLE name/category label (invisible
+                text is found but never highlighted/scrolled to);
+                find scrolls here and the IO window mounts the
+                real card. */}
+            <span
+              className={`pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-1 overflow-hidden p-4 text-center ${
+                cardProps.isDarkMode ? 'text-[#E4E4E7]' : 'text-[#3F3F46]'
+              }`}
+              data-template-findable={templateId}
+            >
+              <span className="text-sm font-black" dir="auto">{entry.nameEn}</span>
+              <span className="text-[11px] font-bold">{entry.categoryBadge} • {entry.tag}</span>
+            </span>
+          </div>
         )}
       </div>
     );

@@ -35,9 +35,16 @@ export function normalizeEgyptianPhone(raw: string): string | null {
   let digits = raw
     .replace(/[٠-٩]/g, (d) => String(ARABIC_INDIC_DIGITS.indexOf(d)))
     .replace(/[۰-۹]/g, (d) => String(EXTENDED_ARABIC_INDIC_DIGITS.indexOf(d)))
-    .replace(/[\s\-()]/g, '');
+    // Fullwidth digits from some phone keyboards / pasted contacts.
+    .replace(/[０-９]/g, (d) => String(d.charCodeAt(0) - 0xff10))
+    // BLOCK3-4: dots are a common grouping separator (0101.234.5678)
+    // alongside spaces/dashes/parentheses.
+    .replace(/[\s\-().]/g, '');
   if (digits.startsWith('+')) digits = digits.slice(1);
   if (digits.startsWith('0020')) digits = digits.slice(4);
+  // International trunk form +20 (0)101…: after the country code a
+  // parenthesised 0 is not dialled — drop it (20 + 0 + 10 digits).
+  if (digits.startsWith('200') && digits.length === 13) digits = digits.slice(3);
   else if (digits.startsWith('20') && digits.length === 12) digits = digits.slice(2);
   if (digits.length === 10 && digits.startsWith('1')) digits = `0${digits}`;
   return EGYPTIAN_PHONE_RE.test(digits) ? digits : null;

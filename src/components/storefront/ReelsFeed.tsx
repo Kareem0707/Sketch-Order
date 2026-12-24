@@ -15,6 +15,7 @@ import { ScrubImage } from './ScrubImage';
 import type { ProductViews } from '../templateFeatures';
 
 import { SmartStoreImage } from './SmartStoreImage';
+import { useStoreLanguage } from './storeLanguage';
 export type ReelsLayout = 'auto' | 'reels' | 'cinema';
 
 interface ReelsFeedProps {
@@ -41,6 +42,7 @@ const ReelCard: React.FC<{
   onAddToCart: (p: CustomProduct, size?: string, color?: string, qty?: number) => void;
   tall?: boolean;
 }> = ({ product, views, currency, accent, onAccText, formatPrice, onOpenProduct, onAddToCart, tall }) => {
+  const { st } = useStoreLanguage();
   const fmt = (n: number) => (formatPrice ? formatPrice(n) : `${n} ${currency}`);
   return (
     <div
@@ -78,12 +80,14 @@ const ReelCard: React.FC<{
           </button>
           <button
             type="button"
-            onClick={() =>
-              onAddToCart(product, product.sizes?.[0] ?? '', product.colors?.[0]?.name ?? '', 1)
-            }
+            onClick={() => {
+              // Prompt2: multi-size CTA opens product to choose size.
+              if ((product.sizes?.length ?? 0) > 1) { onOpenProduct(product); return; }
+              onAddToCart(product, product.sizes?.[0] ?? '', product.colors?.[0]?.name ?? '', 1);
+            }}
             className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-90"
             style={{ backgroundColor: accent, color: onAccText }}
-            aria-label="أضف للسلة"
+            aria-label={(product.sizes?.length ?? 0) > 1 ? st('اختر المقاس وأضف') : st('أضف للسلة')}
           >
             <ShoppingBag className="w-5 h-5" />
           </button>

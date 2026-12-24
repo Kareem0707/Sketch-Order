@@ -1432,6 +1432,7 @@ html.dark .marketplace-liquid-glass {
    header; the CTA keeps its #141517 fill in both modes and gains the
    cream outline/shadow in dark. */
 .sketch-nav-ctrl {
+  position: relative;
   --sketch-nav-ink: #141517;
   border: 1.75px solid var(--sketch-nav-ink);
   border-radius: 10px 15px 11px 14px / 14px 10px 15px 11px;
@@ -1441,6 +1442,13 @@ html.dark .marketplace-liquid-glass {
     box-shadow 140ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
   -webkit-tap-highlight-color: transparent;
+}
+/* Prompt2 targets44: visual stays the settled 38px, hit area is
+   44px+ (38+3+3 tall; narrow icon/متاجري pills 33+6+6 wide). */
+.sketch-nav-ctrl::after {
+  content: '';
+  position: absolute;
+  inset: -3px -6px;
 }
 .sketch-nav-ctrl:hover {
   transform: translate(-1px, -1.5px);
@@ -1544,7 +1552,7 @@ html.dark .sketch-nav-ctrl {
      .sketch-nav-ctrl  header controls   1.75px ink, organic radius
                        10/15/11/14, hard 2px shadow, h32 mobile/38 desktop
      .sketch-btn-sm    compact platform  1.75px ink, organic radius
-                       11/16/12/15, hard 3px shadow, min-h 40px
+                       11/16/12/15, hard 3px shadow, min-h 44px
      .sketch-btn       platform CTA      2px ink, organic radius
                        14/20/13/18, hard 4px shadow, min-h 48px
                        (.sketch-btn--lg: min-h 52px)
@@ -1584,7 +1592,7 @@ html.dark .sketch-nav-ctrl {
     border-width: 1.75px;
     border-radius: 11px 16px 12px 15px / 15px 11px 16px 12px;
     box-shadow: var(--sketch-btn-shadow) var(--sketch-btn-shadow) 0 var(--sketch-btn-ink);
-    min-height: 40px;
+    min-height: 44px;
     padding: 8px 16px;
     font-size: 13px;
   }
@@ -1698,7 +1706,7 @@ html.dark .sketch-nav-ctrl {
    (pt-2 + 40px, lg:hidden). Percentage padding-top resolves against
    the slot WIDTH, so padding-top: calc(62.5% + X) reproduces
    0.625*slotWidth + X with a single node:
-     mobile: 0.625W - 17.5 + 28 + 64 + 48 = 0.625W + 122.5
+     mobile: 0.625W - 17.5 + 28 + 64 + 52 = 0.625W + 126.5 (thumb row 44)
      lg:     0.625W - 17.5 + 28 + 64      = 0.625W + 74.5
    After a card has mounted once, the slot locks its measured px height
    inline (height + padding-top:0), which is exact at that width. */
@@ -1731,8 +1739,9 @@ html.dark .sketch-nav-ctrl {
   animation-play-state: paused !important;
 }
 .tpl-card-skeleton {
+  position: relative;
   height: 0;
-  padding-top: calc(62.5% + 122.5px);
+  padding-top: calc(62.5% + 126.5px);
   border: 1px solid var(--mk-hairline, #e6e3dc);
   border-radius: 20px;
   background:

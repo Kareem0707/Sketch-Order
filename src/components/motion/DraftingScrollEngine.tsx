@@ -185,7 +185,7 @@ export const DraftingScrollEngine: React.FC<DraftingScrollEngineProps> = ({
               data-drafting-node={node.id}
               aria-label={`${node.num} ${rtl ? node.label : node.labelEn}`}
               onClick={() => jump(node.id)}
-              className="group absolute start-1/2 -ms-[13px] flex h-[26px] w-[26px] items-center justify-center"
+              className="group absolute start-1/2 -ms-[13px] flex h-[26px] w-[26px] items-center justify-center after:absolute after:-inset-[9px] after:content-['']"
               style={{ top: fractions[i] * (TRACK_H - 26) }}
             >
               <span

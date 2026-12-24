@@ -122,7 +122,7 @@ export const TemplateMiniCover: React.FC<TemplateMiniCoverProps> = memo(
     const storeName =
       (bpActive && bp.data.storeName?.trim()) || templateDisplayName(meta.nameEn);
     const onAccent = contrastTextOn(meta.accentColor);
-    const accentStrong = ensureContrast(meta.accentColor, onAccent, 3.5);
+    const accentStrong = ensureContrast(meta.accentColor, onAccent, 4.5);
     const priceColor = ensureContrast(meta.accentColor, meta.cardBg);
     const nativeProducts = DEFAULT_PRODUCTS_MAP[meta.id] ?? buildFallbackProducts(meta);
     const products = (

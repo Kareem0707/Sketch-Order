@@ -15,7 +15,12 @@
 //     views, and the store RPC path has the 6s budget + error
 //     (never demo) wiring.
 //   - No Access-Control-Allow-Origin: * anywhere in vercel.json
-//     or api/ (HTML/OG/sitemap included — exact-origin CORS only).
+//     or api/. Vercel adds ACAO * to static responses by default
+//     (live-probed on GET /), so every HTML source in vercel.json
+//     (root, *.html, every SPA rewrite source) must carry the
+//     explicit own-origin ACAO override; /api, /assets, /brand
+//     and icon/og sources must carry none (router exact-origin
+//     CORS / CORP cross-origin stay in charge there).
 //   - STEP 2/3 markers: BuyModalShell sticky footer + pressed
 //     state + first-12 picker, inline data-store-skeleton entry
 //     skeleton (+ CSP hash), offline.html + SW sensitive
@@ -129,7 +134,35 @@ check(
 const acaoStar = grep(['vercel.json', 'api', 'public', 'index.html'], /Access-Control-Allow-Origin['"]?\s*[:=,]\s*['"]\*/);
 check('no ACAO * in vercel/api/public/index', acaoStar === '', acaoStar);
 const vercel = read('vercel.json');
-check('vercel.json has no Access-Control-Allow-Origin header', !vercel.includes('Access-Control-Allow-Origin'));
+{
+  const cfg = JSON.parse(vercel);
+  const acaoBySource = new Map();
+  for (const rule of cfg.headers ?? []) {
+    for (const h of rule.headers ?? []) {
+      if (h.key === 'Access-Control-Allow-Origin') {
+        acaoBySource.set(rule.source, h.value);
+      }
+    }
+  }
+  const htmlSources = new Set(['/', '/index.html', '/offline.html', '/404.html']);
+  for (const r of cfg.rewrites ?? []) {
+    if (r.destination === '/index.html') htmlSources.add(r.source);
+  }
+  const missing = [...htmlSources].filter(
+    (src) => acaoBySource.get(src) !== 'https://sketchorder.vercel.app',
+  );
+  check(
+    'every HTML source overrides Vercel default ACAO * with own origin',
+    missing.length === 0,
+    missing.join(' | '),
+  );
+  const stray = [...acaoBySource.keys()].filter((src) => !htmlSources.has(src));
+  check(
+    'no ACAO on api/assets/brand/icon sources (router + CORP own them)',
+    stray.length === 0,
+    stray.join(' | '),
+  );
+}
 const router = read('api/router.ts');
 check(
   'api CORS exact-origin only',

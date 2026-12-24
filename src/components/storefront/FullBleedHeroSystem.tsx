@@ -112,7 +112,10 @@ export const FullBleedHeroSystem: React.FC<FullBleedHeroSystemProps> = (props) =
       <Suspense
         fallback={
           <div
-            className="min-h-[320px] flex-1"
+            // BLOCK1 CLS: reserve the mobile hero height (560) /
+            // desktop 88vh so the variant chunk landing does not
+            // push <main> down (was 320 -> ~596, CLS 0.169 on nbt).
+            className="min-h-[560px] flex-1 lg:min-h-[88vh]"
             style={{ backgroundColor: ctx.surf.bg }}
             aria-hidden="true"
           />

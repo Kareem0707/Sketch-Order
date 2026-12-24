@@ -70,7 +70,7 @@ const CoverSkeleton: React.FC<{ id: string }> = ({ id }) => (
   <div
     aria-hidden="true"
     data-home-cover-skeleton={id}
-    className="h-0 overflow-hidden rounded-[20px] border border-[var(--mk-hairline,#e6e3dc)] bg-[var(--mk-card,#ffffff)] pt-[calc(62.5%_+_122.5px)] lg:pt-[calc(62.5%_+_74.5px)]"
+    className="h-0 overflow-hidden rounded-[20px] border border-[var(--mk-hairline,#e6e3dc)] bg-[var(--mk-card,#ffffff)] pt-[calc(62.5%_+_126.5px)] lg:pt-[calc(62.5%_+_74.5px)]"
   />
 );
 

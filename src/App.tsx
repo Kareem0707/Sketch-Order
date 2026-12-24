@@ -64,9 +64,9 @@ const FullPageStoreStudio = React.lazy(() =>
 const ClientMerchantPortal = React.lazy(() =>
   import('./components/ClientMerchantPortal').then((m) => ({ default: m.ClientMerchantPortal })),
 );
-const TenantLiveStore = React.lazy(() =>
-  import('./components/TenantLiveStore').then((m) => ({ default: m.TenantLiveStore })),
-);
+const loadTenantLiveStore = () =>
+  import('./components/TenantLiveStore').then((m) => ({ default: m.TenantLiveStore }));
+const TenantLiveStore = React.lazy(loadTenantLiveStore);
 // Admin OS: shell + modules + admin-schema SQL text only load when
 // Kareem opens #secret-admin, never for public visitors.
 const OwnerAdminPage = React.lazy(() =>
@@ -215,6 +215,28 @@ const RouteShell: React.FC<{ label?: string }> = ({ label }) => (
     </div>
   </div>
 );
+
+/**
+ * BLOCK1 skeleton continuity: the store route shows ONE skeleton
+ * geometry from first paint to content — inline index.html skeleton
+ * -> this App shell (slug checking / Tenant chunk Suspense) ->
+ * TenantLiveStore's own skeleton -> store. The old centered-spinner
+ * checking state swapped the whole viewport twice (flash + CLS).
+ * Geometry mirrors TenantLiveStore's skeleton exactly.
+ */
+const StoreRouteSkeleton: React.FC = () => {
+  const b = 'animate-pulse bg-white/10';
+  return (
+    <div role="status" aria-busy="true" data-store-skeleton className="min-h-[100dvh] w-full bg-[#0D0F12] px-4 py-6 text-white [overflow-anchor:none]">
+      <div className="mx-auto w-full max-w-5xl space-y-4">
+        <div className="flex h-16 items-center justify-between"><div className={`h-8 w-32 rounded-full ${b}`} /><div className={`h-11 w-11 rounded-full ${b}`} /></div>
+        <div className={`min-h-[320px] rounded-3xl sm:min-h-[420px] ${b}`} />
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{[0, 1, 2, 3].map((i) => <div key={i} className="space-y-2"><div className={`aspect-[4/5] rounded-2xl ${b}`} /><div className={`h-4 w-4/5 rounded-full ${b}`} /><div className={`h-4 w-2/5 rounded-full ${b}`} /></div>)}</div>
+        <p className="pt-2 text-center text-sm font-black opacity-70">جاري تحميل المتجر المستقل...</p>
+      </div>
+    </div>
+  );
+};
 
 // Unified store link format (Stage 3 M3): <SITE_URL>/store/<slug>
 // — clean path on the configured origin (src/config/siteUrl.ts).
@@ -1355,14 +1377,8 @@ export const App: React.FC = () => {
       );
     }
     if (storeRouteStatus === 'checking') {
-      return (
-        <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white font-sans">
-          <div className="text-center space-y-3">
-            <div className="w-8 h-8 border-4 border-[var(--acc,#D9722B)] dark:border-[#D9722B]/60 border-t-transparent rounded-full animate-spin mx-auto"></div>
-            <p className="font-bold">جاري تحميل المتجر المستقل...</p>
-          </div>
-        </div>
-      );
+      // Same skeleton as inline HTML + TenantLiveStore (no spinner swap).
+      return <StoreRouteSkeleton />;
     }
     if (storeRouteStatus === 'error') {
       return (
@@ -1385,7 +1401,7 @@ export const App: React.FC = () => {
     }
     return (
       <>
-        <Suspense fallback={<RouteShell label="جاري تحميل المتجر المستقل..." />}>
+        <Suspense fallback={<StoreRouteSkeleton />}>
         <TenantLiveStore
           subdomain={activeTenantSubdomain}
           onBackToMerchantPortal={() => openMerchantPortal(activeTenantSubdomain)}

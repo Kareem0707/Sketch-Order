@@ -11,11 +11,13 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { Drawer } from 'vaul';
-import { motion } from 'motion/react';
 import { Check, ChevronLeft, ChevronRight, Minus, Plus, ShoppingBag, Star, X } from 'lucide-react';
 import { useDemoStore } from './DemoStoreContext';
 import { Bdi, storeLangAttrs, useStoreLanguage } from './storeLanguage';
-import { contrastTextOn, hexLuminance } from '../templateCardComposition';
+// BLOCK1: helpers from their source module — importing them via
+// templateCardComposition dragged that 38KB-gz chunk (+ motion)
+// into any surface reusing this drawer.
+import { contrastTextOn, hexLuminance } from '../../utils/theme-contrast';
 import { CrossfadeStoreImage, PromoBadge, StockBadge } from './ProductVariantBits';
 import { galleryForVariant, isSoldOut, variantsOf } from './productVariants';
 import { stockOf, clampQtyToStock, LOW_STOCK_THRESHOLD } from '../../lib/merchantOs';
@@ -165,13 +167,7 @@ export const QuickViewDrawer: React.FC = () => {
 
               {/* Angle switcher: main photo / zoomed detail / in-store context. */}
               <div className="relative aspect-square w-full overflow-hidden rounded-[18px]" style={{ backgroundColor: ink(0.06) }} data-qv-gallery>
-                <motion.div
-                  key={angle}
-                  initial={false}
-                  animate={{ opacity: 1 }}
-                  transition={{ duration: 0.25 }}
-                  className="h-full w-full overflow-hidden"
-                >
+                <div key={angle} className="h-full w-full overflow-hidden">
                   {angle === 'context' && theme ? (
                     <SmartStoreImage loading="lazy" decoding="async" src={theme.previewImage} alt={st('في المتجر')} className="h-full w-full object-cover" />
                   ) : (
@@ -181,7 +177,7 @@ export const QuickViewDrawer: React.FC = () => {
                       className={`h-full w-full object-cover ${angle === 'detail' ? 'scale-[1.9]' : ''}`}
                     />
                   )}
-                </motion.div>
+                </div>
                 {(product.promoBadge || product.stockStatus) && (
                   <span className="absolute bottom-3 start-3 flex flex-wrap gap-1">
                     <PromoBadge product={product} />
@@ -363,16 +359,15 @@ export const QuickViewDrawer: React.FC = () => {
                     <Plus className="h-4 w-4" />
                   </button>
                 </span>
-                <motion.button
+                <button
                   type="button"
-                  whileTap={{ scale: 0.97 }}
                   disabled={soldOut}
                   onClick={() => {
                     if (soldOut) return;
                     demo?.addItem(product, { size: sanitizeCartSize(product, size, { niche: theme?.brandNiche ?? theme?.niche ?? theme?.template.category }), color, qty });
                     setAdded(true);
                   }}
-                  className="flex h-[44px] min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl text-[13.5px] font-bold shadow-lg disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex h-[44px] min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl text-[13.5px] font-bold shadow-lg transition-transform active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50"
                   style={{ backgroundColor: added ? '#16A34A' : accent, color: added ? contrastTextOn('#16A34A') : onAccent }}
                   data-qv-add
                 >
@@ -389,7 +384,7 @@ export const QuickViewDrawer: React.FC = () => {
                       {st('أضف للسلة')}
                     </>
                   )}
-                </motion.button>
+                </button>
               </div>
             </div>
           )}

@@ -74,7 +74,7 @@ import {
 } from '../utils/compress-receipt';
 import { InstaPayLogo, VodafoneCashLogo } from './PaymentMethodLogos';
 import { SketchSelect } from './ui/SketchSelect';
-import { generateStoreSlug } from '../utils/auto-slugify';
+import { generateStoreSlug, MAX_SLUG_LENGTH } from '../utils/auto-slugify';
 import {
   awaitBrandPreviewUrls,
   getBrandPreviewSnapshot,
@@ -699,7 +699,9 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    // the form are their form input, not silent carry-over.)
    const bp = getBrandPreviewSnapshot();
    const bpName = isBrandPreviewActive(bp) ? (bp.data.storeName?.trim() ?? '') : '';
-   const bpPhone = isBrandPreviewActive(bp) ? (bp.data.whatsappPhone?.trim() ?? '') : '';
+   const bpPhoneRaw = isBrandPreviewActive(bp) ? (bp.data.whatsappPhone?.trim() ?? '') : '';
+   const bpPhoneCheck = validateEgyptianPhone(bpPhoneRaw);
+   const bpPhone = bpPhoneCheck.ok ? bpPhoneCheck.normalized : '';
    setDesiredSubdomain(
      studioSlug || generateStoreSlug((cfg ? explicitStudioStoreName(cfg) : '') || bpName),
    );
@@ -1116,6 +1118,8 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    }
    if (!cleanSubdomain) {
      errors.subdomain = t('order.037');
+   } else if (cleanSubdomain.length > MAX_SLUG_LENGTH) {
+     errors.subdomain = lang === 'ar' ? `اسم اللينك آخره ${MAX_SLUG_LENGTH} حرف — قصّره شوية.` : `Link name is at most ${MAX_SLUG_LENGTH} characters — shorten it a little.`;
    } else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanSubdomain) || cleanSubdomain.length < 3) {
      errors.subdomain = lang === 'ar' ? 'اسم اللينك: حروف إنجليزية صغيرة وأرقام وشرطات فقط (3 حروف على الأقل)، مثال: sitra-store' : 'Link name: lowercase English letters, numbers and dashes only (at least 3 characters), e.g. sitra-store';
    } else if (RESERVED_SLUGS.has(cleanSubdomain)) {
@@ -1543,7 +1547,7 @@ ${t('order.155')}`;
  onClose();
  }}
  disabled={isSubmitting}
- className="absolute top-4 end-4 p-2 border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-circle bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white hover:bg-black/[0.04] dark:hover:bg-[#2E2E2E] sketch-shadow-sm transition-transform active:scale-95 disabled:opacity-40"
+ className="absolute top-4 end-4 flex min-h-11 min-w-11 items-center justify-center p-2 border-2 border-[#0F0F0F] dark:border-[#333333] sketch-border-circle bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-white hover:bg-black/[0.04] dark:hover:bg-[#2E2E2E] sketch-shadow-sm transition-transform active:scale-95 disabled:opacity-40"
  aria-label={t('order.046')}
  >
  <X className="w-5 h-5" />
@@ -1846,11 +1850,12 @@ ${t('order.155')}`;
  data-order-field="subdomain"
  aria-required="true"
  value={desiredSubdomain}
- maxLength={32}
+ maxLength={MAX_SLUG_LENGTH}
  onChange={(e) => {
  const rawSlug = e.target.value.toLowerCase().replace(/[\s_]+/g, '-');
- const next = rawSlug.replace(/[^a-z0-9-]/g, '').slice(0, 32);
- setSlugInputNote(rawSlug !== next && next ? (lang === 'ar' ? 'شيلنا الحروف غير المسموحة من اللينك — المسموح حروف إنجليزية وأرقام وشرطات بس.' : 'We removed unsupported characters from the link — only English letters, numbers and dashes are allowed.') : '');
+ const cleanedSlug = rawSlug.replace(/[^a-z0-9-]/g, '');
+ const next = cleanedSlug.slice(0, MAX_SLUG_LENGTH);
+ setSlugInputNote(cleanedSlug.length > MAX_SLUG_LENGTH ? (lang === 'ar' ? `اللينك آخره ${MAX_SLUG_LENGTH} حرف — قصّرناه للحد ده.` : `Store links are at most ${MAX_SLUG_LENGTH} characters — we trimmed it to that limit.`) : rawSlug !== next && next ? (lang === 'ar' ? 'شيلنا الحروف غير المسموحة من اللينك — المسموح حروف إنجليزية وأرقام وشرطات بس.' : 'We removed unsupported characters from the link — only English letters, numbers and dashes are allowed.') : '');
  if (!next) {
  // Clearing the field resets auto-generation from the name.
  setSlugManual(false);
@@ -2127,7 +2132,7 @@ ${t('order.155')}`;
  inputMode="tel"
  autoComplete="tel"
  dir="ltr"
- placeholder={lang === 'ar' ? 'مثال: 01012345678' : 'e.g. 01012345678'}
+ placeholder={lang === 'ar' ? '01xxxxxxxxx — رقم واتساب حقيقي' : '01xxxxxxxxx — a real WhatsApp number'}
  data-order-field="whatsapp"
  aria-required="true"
  aria-invalid={Boolean(stepErrors.whatsapp) || (phoneTouched && formData.whatsapp.trim() !== '' && !validateEgyptianPhone(formData.whatsapp).ok)}
@@ -2290,6 +2295,24 @@ ${t('order.155')}`;
         </div>
       </div>
 
+ {/* BLOCK3-4 honest pricing at the transfer step: step 1's banner
+     is behind the buyer by now, and the sticky footer label alone
+     does not stop a transfer of a provisional amount. Until the
+     server confirms the price, say so HERE and disable copy /
+     open-app below; receipt upload stays available. */}
+ {pricingState.status !== 'ready' && (
+   <div data-pricing-status={pricingState.status} data-pricing-step3 role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-dashed border-[#D9722B]/70 bg-[#D9722B]/10 px-3 py-2.5 text-[11px] font-black leading-relaxed">
+     <span>{pricingState.status === 'loading'
+       ? (lang === 'ar' ? 'بنأكد السعر النهائي من السيرفر… ما تحوّلش لحد ما التأكيد يخلص، عشان المبلغ ما يختلفش.' : 'Confirming the final price from the server… do not transfer until that finishes, so the amount cannot differ.')
+       : (lang === 'ar' ? 'السعر النهائي لسه مش مؤكد من السيرفر — ما تحوّلش دلوقتي. دوس إعادة التأكيد واستنى، ومش هنطلب تحويل قبل ما السعر يتأكد.' : 'The final price is not confirmed by the server yet — do not transfer now. Tap retry and wait; we will not ask for a transfer before the price is confirmed.')}</span>
+     {pricingState.status === 'failed' && (
+       <button type="button" data-pricing-retry onClick={() => { playClick(); void retryPricingFromCloud(); }} className="min-h-11 shrink-0 rounded-lg bg-[#C2410C] px-3 font-black text-white">
+         {lang === 'ar' ? 'إعادة تأكيد السعر' : 'Retry price check'}
+       </button>
+     )}
+   </div>
+ )}
+
  {/* Payment methods — two IDENTICAL cards; selection is the orange
      border + 7% orange wash + filled radio, nothing else changes.
      Full labels, never truncated. Numbers/logic unchanged. */}
@@ -2361,7 +2384,7 @@ ${t('order.155')}`;
 
  <button
  type="button"
- disabled={!(selectedPaymentMethod === 'vodafone_cash' ? VODAFONE_CASH_NUMBER : INSTAPAY_NUMBER)}
+ disabled={pricingState.status !== 'ready' || !(selectedPaymentMethod === 'vodafone_cash' ? VODAFONE_CASH_NUMBER : INSTAPAY_NUMBER)}
  onClick={() =>
  handleCopyText(
  selectedPaymentMethod === 'vodafone_cash' ? VODAFONE_CASH_NUMBER : INSTAPAY_NUMBER,
@@ -2401,7 +2424,11 @@ ${t('order.155')}`;
  </p>
  ) : null}
 
- {selectedPaymentMethod === 'instapay' ? (
+ {selectedPaymentMethod === 'instapay' && pricingState.status !== 'ready' ? (
+ <span aria-disabled="true" className="flex items-center justify-center gap-2 p-2.5 rounded-xl border-2 border-[#0F0F0F]/30 dark:border-white/20 text-xs font-black opacity-60">
+ {lang === 'ar' ? 'فتح إنستاباي بعد تأكيد السعر' : 'Open InstaPay after the price is confirmed'}
+ </span>
+ ) : selectedPaymentMethod === 'instapay' ? (
  <a
  href={INSTAPAY_LINK}
  target="_blank"

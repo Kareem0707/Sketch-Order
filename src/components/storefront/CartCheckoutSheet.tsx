@@ -21,8 +21,10 @@ import { Banknote, Check, Minus, Plus, Smartphone, Trash2, X, Zap } from 'lucide
 import { useDemoStore } from './DemoStoreContext';
 import { useCheckoutA11y } from './checkoutFieldA11y';
 import { Bdi, storeLangAttrs, useStoreLanguage } from './storeLanguage';
-import { contrastTextOn, hexLuminance } from '../templateCardComposition';
-import { prepaidPrice } from '../templateFeatures';
+// BLOCK1: source-module imports only (see QuickViewDrawer) —
+// templateCardComposition/templateFeatures must not ride this sheet.
+import { contrastTextOn, hexLuminance } from '../../utils/theme-contrast';
+import { prepaidPrice } from '../../lib/merchantPayments';
 
 import { SmartStoreImage } from './SmartStoreImage';
 import { cartSizeLabel } from '../../utils/variantPolicy';

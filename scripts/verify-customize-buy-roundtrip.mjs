@@ -478,8 +478,43 @@ check('SQL: all release sanitize definitions carry 22 fields + logoUrl', () => {
         assert.ok(seg.includes(`'${field}'`), `${file}: ${field} missing from allowlist`);
       }
       assert.ok(seg.includes("'canvasCleared', 'true'::jsonb"), `${file}: canvasCleared not boolean-true gated`);
+      // Logo bridge parity with the TS contract: unpersistable
+      // slot falls back to valid flat logoUrl, crafted slot is
+      // stripped from the verbatim 'images' copy.
+      assert.ok(seg.includes('v_slot') && seg.includes('v_flat'), `${file}: logo bridge has no slot/flat fallback`);
+      assert.ok(seg.includes("- 'logo'"), `${file}: crafted images.logo not stripped`);
+      // Grants/revokes ride with every definition: PUBLIC revoked,
+      // anon/authenticated/service_role granted (a bare
+      // 'grant execute ...' with no TO clause is a syntax error
+      // that would abort the whole release file).
+      assert.ok(
+        /revoke all on function public\.sanitize_public_store_config\(jsonb\) from public;\s*grant execute on function public\.sanitize_public_store_config\(jsonb\)\s*to anon, authenticated, service_role;/.test(seg),
+        `${file}: sanitize revoke/grant pair incomplete`,
+      );
     }
   }
+});
+
+check('SQL: FINAL in-transaction self-check probes 22 + logo + grants', () => {
+  const sql = read('../supabase/FINAL_PRELAUNCH_ALL_IN_ONE.sql');
+  const tail = sql.slice(sql.indexOf('4d. In-transaction self-check'));
+  assert.ok(tail.length > 0, 'FINAL 4d self-check missing');
+  for (const field of [...CUSTOMIZE_BUY_CONTRACT_FIELDS, 'logoUrl']) {
+    assert.ok(tail.includes(`'${field}'`), `FINAL self-check: ${field} not probed`);
+  }
+  assert.ok(tail.includes("v -> 'images' ->> 'logo'"), 'FINAL self-check: images.logo bridge not probed');
+  assert.ok(tail.includes("(v -> 'canvasCleared') <> 'true'::jsonb"), 'FINAL self-check: canvasCleared gate not probed');
+  assert.ok(tail.includes("'javascript:alert(1)'"), 'FINAL self-check: crafted logo probe missing');
+  assert.ok(
+    tail.includes("has_function_privilege('anon',\n       'public.sanitize_public_store_config(jsonb)', 'execute')") ||
+      tail.includes("'public.sanitize_public_store_config(jsonb)', 'execute'"),
+    'FINAL self-check: sanitize EXECUTE grant not asserted',
+  );
+  assert.ok(tail.includes('aclexplode') && tail.includes('a.grantee = 0'),
+    'FINAL self-check: PUBLIC execute revoke not asserted');
+  // Self-check must run inside the transaction, before COMMIT.
+  assert.ok(tail.indexOf('self-check passed') < tail.indexOf('commit;'),
+    'FINAL self-check is not before COMMIT');
 });
 
 check('static: autosave indicator + draft store wired in Studio/App', () => {

@@ -61,7 +61,7 @@ export const en: LocaleDict = {
   "nav.026": "Features & guarantee",
   "nav.027": "Packages & prices",
   "nav.028": "Merchant portal",
-  "nav.029": "Sign in with Google to see your sites.",
+  "nav.029": "Sign in with Google to see your stores.",
   "nav.030": "You don't have an activated store on this account yet.",
   "nav.031": "Order your store now",
   "nav.032": "Own your store",

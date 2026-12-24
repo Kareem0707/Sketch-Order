@@ -102,22 +102,41 @@ begin
       'backgroundIntensity', p -> 'backgroundIntensity');
   end if;
   declare
-    v_logo text := coalesce(
-      nullif(p -> 'images' ->> 'logo', ''),
-      nullif(p ->> 'logoUrl', ''));
+    v_slot text := nullif(p -> 'images' ->> 'logo', '');
+    v_flat text := nullif(p ->> 'logoUrl', '');
+    v_logo text;
   begin
-    if v_logo is not null and length(v_logo) <= 393216 and (
-      v_logo like 'https://%'
-      or v_logo ~ '^data:image/(png|jpe?g|webp|avif|gif);base64,'
-      or (v_logo not like '//%' and v_logo !~ '^[a-zA-Z][a-zA-Z0-9+.-]*:')
-    ) then
+    -- images.logo wins when persistable; an unpersistable slot
+    -- (blob:/javascript:/oversized) falls back to a valid flat
+    -- logoUrl instead of shadowing it (TS contract parity).
+    v_logo := case
+      when v_slot is not null and length(v_slot) <= 393216 and (
+        v_slot like 'https://%'
+        or v_slot ~ '^data:image/(png|jpe?g|webp|avif|gif);base64,'
+        or (v_slot not like '//%' and v_slot !~ '^[a-zA-Z][a-zA-Z0-9+.-]*:')
+      ) then v_slot
+      when v_flat is not null and length(v_flat) <= 393216 and (
+        v_flat like 'https://%'
+        or v_flat ~ '^data:image/(png|jpe?g|webp|avif|gif);base64,'
+        or (v_flat not like '//%' and v_flat !~ '^[a-zA-Z][a-zA-Z0-9+.-]*:')
+      ) then v_flat
+    end;
+    if v_logo is not null then
       v_out := v_out || jsonb_build_object('logoUrl', v_logo);
-      if jsonb_typeof(v_out -> 'images') <> 'object'
-         or nullif(v_out -> 'images' ->> 'logo', '') is null then
-        v_out := v_out || jsonb_build_object('images',
-          coalesce(v_out -> 'images', '{}'::jsonb)
-          || jsonb_build_object('logo', v_logo));
-      end if;
+      v_out := v_out || jsonb_build_object('images',
+        (case when jsonb_typeof(v_out -> 'images') = 'object'
+              then v_out -> 'images' else '{}'::jsonb end)
+        || jsonb_build_object('logo', v_logo));
+    elsif v_out ? 'images' then
+      -- Neither spelling persistable: strip the slot too, so a
+      -- crafted javascript:/blob: logo never reaches shoppers
+      -- through the verbatim 'images' allowlist copy.
+      v_out := case
+        when jsonb_typeof(v_out -> 'images') = 'object'
+          then v_out || jsonb_build_object(
+                 'images', (v_out -> 'images') - 'logo')
+        else v_out - 'images'
+      end;
     end if;
   end;
   v_out := v_out || jsonb_build_object(
@@ -150,6 +169,7 @@ end;
 $$;
 revoke all on function public.sanitize_public_store_config(jsonb) from public;
 grant execute on function public.sanitize_public_store_config(jsonb)
+  to anon, authenticated, service_role;
 
 -- Verification: the contract fields survive the public DTO and a
 -- flat logoUrl bridges into images.logo. Raises (rolling back) on
@@ -203,6 +223,53 @@ begin
   end if;
   if (v -> 'canvasCleared') <> 'true'::jsonb then
     raise exception 'customize-buy contract: canvasCleared not true';
+  end if;
+  -- images.logo-only synthesizes the flat logoUrl.
+  v := public.sanitize_public_store_config(jsonb_build_object(
+    'images', jsonb_build_object('logo', 'https://example.com/slot.webp'),
+    'products', '[]'::jsonb));
+  if v ->> 'logoUrl' <> 'https://example.com/slot.webp'
+     or v -> 'images' ->> 'logo' <> 'https://example.com/slot.webp' then
+    raise exception 'customize-buy contract: images.logo did not synthesize logoUrl';
+  end if;
+  -- Unpersistable slot falls back to a valid flat logoUrl.
+  v := public.sanitize_public_store_config(jsonb_build_object(
+    'images', jsonb_build_object('logo', 'blob:https://example.com/dead'),
+    'logoUrl', 'https://example.com/flat.webp',
+    'products', '[]'::jsonb));
+  if v ->> 'logoUrl' <> 'https://example.com/flat.webp'
+     or v -> 'images' ->> 'logo' <> 'https://example.com/flat.webp' then
+    raise exception 'customize-buy contract: blob: slot shadowed valid logoUrl';
+  end if;
+  -- Crafted values are dropped, never coerced or passed through.
+  v := public.sanitize_public_store_config(jsonb_build_object(
+    'canvasCleared', 'yes',
+    'images', jsonb_build_object('logo', 'javascript:alert(1)'),
+    'logoUrl', 'javascript:alert(1)',
+    'products', '[]'::jsonb));
+  if v ? 'canvasCleared' or v ? 'logoUrl'
+     or coalesce(v -> 'images' ->> 'logo', '') <> '' then
+    raise exception 'customize-buy contract: crafted canvasCleared/logo survived';
+  end if;
+  -- Grants: anon/authenticated/service_role execute, PUBLIC does not.
+  if not has_function_privilege('anon',
+       'public.sanitize_public_store_config(jsonb)', 'execute')
+     or not has_function_privilege('authenticated',
+       'public.sanitize_public_store_config(jsonb)', 'execute')
+     or not has_function_privilege('service_role',
+       'public.sanitize_public_store_config(jsonb)', 'execute') then
+    raise exception 'customize-buy contract: sanitize EXECUTE grant missing';
+  end if;
+  if exists (
+    select 1
+      from pg_catalog.pg_proc pr
+      join pg_catalog.pg_namespace n on n.oid = pr.pronamespace
+     where n.nspname = 'public'
+       and pr.proname = 'sanitize_public_store_config'
+       and (pr.proacl is null or exists (
+              select 1 from pg_catalog.aclexplode(pr.proacl) a
+               where a.grantee = 0))) then
+    raise exception 'customize-buy contract: sanitize still executable by PUBLIC';
   end if;
 end;
 $$;

@@ -17,61 +17,17 @@
 // server TURNSTILE_SECRET_KEY, or every protected form is locked
 // by design. VITE_TURNSTILE_ENFORCE is no longer read.
 
-export const TURNSTILE_SITE_KEY: string = (
-  (import.meta.env?.VITE_TURNSTILE_SITE_KEY as string | undefined) ?? ''
-).trim();
-
-export const turnstileClientConfigured = (): boolean => TURNSTILE_SITE_KEY.length > 0;
-
-/** Arabic copy shown when a form is submitted before/without a token. */
-export const TURNSTILE_WAIT_AR =
-  'استنى لحظة — التحقق الأمني لسه بيجهّز. لو ظهرت خانة تحقق كمّلها وبعدين ابعت تاني.';
-export const TURNSTILE_FAILED_AR =
-  'تعذّر إتمام التحقق الأمني — اضغط «إعادة المحاولة» أو حدّث الصفحة للمتابعة';
-
-export type TurnstileAction =
-  | 'admin_login'
-  | 'partner_pin_login'
-  | 'order_submit'
-  | 'order_resend'
-  | 'custom_quote'
-  | 'support_guest_send'
-  | 'order_track'
-  | 'store_checkout'
-  | 'abuse_report'
-  | 'brand_preview_analyze'
-  | 'receipt_upload'
-  | 'support_upload'
-  | 'brand_preview_upload';
-
-export const TURNSTILE_CLIENT_ACTIONS: readonly TurnstileAction[] = [
-  'admin_login',
-  'partner_pin_login',
-  'order_submit',
-  'order_resend',
-  'custom_quote',
-  'support_guest_send',
-  'order_track',
-  'store_checkout',
-  'abuse_report',
-  'brand_preview_analyze',
-  'receipt_upload',
-  'support_upload',
-  'brand_preview_upload',
-];
-
-/**
- * The one local gate every protected form must use. FAIL-CLOSED:
- * returns true (block submission) whenever there is no token, for
- * every action, regardless of site-key configuration. A token is
- * single-use: owners reset the widget after every submit attempt.
- */
-export function turnstileLocalBlock(
-  _action: TurnstileAction,
-  token: string | null | undefined,
-): boolean {
-  return !token;
-}
+// Gate constants/logic live in turnstile-gate (lite, live-store
+// first paint); re-exported here for existing importers.
+export {
+  TURNSTILE_SITE_KEY,
+  turnstileClientConfigured,
+  TURNSTILE_WAIT_AR,
+  TURNSTILE_FAILED_AR,
+  TURNSTILE_CLIENT_ACTIONS,
+  turnstileLocalBlock,
+  type TurnstileAction,
+} from './turnstile-gate.ts';
 
 export interface TurnstileRenderOptions {
   sitekey: string;

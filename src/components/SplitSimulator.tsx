@@ -63,7 +63,7 @@ export const SplitSimulator: React.FC = () => {
  const clipTransition = dragging || reducedMotion ? undefined : 'clip-path 450ms cubic-bezier(0.22, 1, 0.36, 1)';
  // Handle/badge stay fully inside the frame at the 0/100 extremes
  // while the 2px divider itself sits on the true split.
- const handleLeft = `clamp(22px, ${sliderPos}%, calc(100% - 22px))`;
+ const handleLeft = `clamp(24px, ${sliderPos}%, calc(100% - 24px))`;
 
  const setPreset = (val: number) => {
  playClick();
@@ -181,7 +181,7 @@ export const SplitSimulator: React.FC = () => {
  {/* Header Badge */}
  <div className="flex flex-wrap items-center justify-between border-b-2 border-[#0F0F0F] dark:border-[#333333] pb-2 sm:pb-3 gap-1">
  <div className="flex items-center gap-1.5 sm:gap-2">
- <span className="w-5 h-5 sm:w-6 sm:h-6 border-2 border-[#0F0F0F] dark:border-[#D9722B] dark:border-[#D9722B]/60 rounded-full flex items-center justify-center font-bold text-xs bg-[#0F0F0F] dark:bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white dark:text-slate-950">
+ <span className="w-5 h-5 sm:w-6 sm:h-6 border-2 border-[#0F0F0F] dark:border-[#D9722B] dark:border-[#D9722B]/60 rounded-full flex items-center justify-center font-bold text-xs bg-[#0F0F0F] dark:bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-slate-950">
  <Check className="w-3 h-3" />
  </span>
  <span className="text-sm sm:text-lg font-black font-heading whitespace-nowrap text-[#0F0F0F] dark:text-white">{t('simulator.025')}</span>
@@ -214,7 +214,7 @@ export const SplitSimulator: React.FC = () => {
  </div>
 
  {/* Feature 3 */}
- <div className="border-2 border-[#0F0F0F] dark:border-[#D9722B] dark:border-[#D9722B]/60/50 p-3 sketch-border-3 bg-[#0F0F0F] dark:bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-white dark:text-slate-950 sm:col-span-2 text-center text-xs font-bold flex items-center justify-center gap-2">
+ <div className="border-2 border-[#0F0F0F] dark:border-[#D9722B] dark:border-[#D9722B]/60/50 p-3 sketch-border-3 bg-[#0F0F0F] dark:bg-[#D9722B] text-white dark:bg-[#D9722B] dark:text-slate-950 sm:col-span-2 text-center text-xs font-bold flex items-center justify-center gap-2">
  <span>{t('simulator.035')}</span>
  </div>
  </div>
@@ -237,7 +237,7 @@ export const SplitSimulator: React.FC = () => {
  }}
  />
 
- {/* Solid 40px handle — clamped inside the frame at 0/100 so it is
+ {/* Solid 44px handle — clamped inside the frame at 0/100 so it is
      never half-clipped; keyboard-operable slider. */}
  <div
  data-split-handle
@@ -248,7 +248,7 @@ export const SplitSimulator: React.FC = () => {
  aria-valuemax={100}
  aria-valuenow={Math.round(sliderPos)}
  onKeyDown={handleHandleKeyDown}
- className="absolute top-1/2 z-30 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-full border-2 border-[#141517] bg-white text-[#141517] shadow-xl sketch-shadow-lg transition-transform hover:scale-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9722B] dark:border-[#FAF9F6] dark:bg-[#1C1C1C] dark:text-white"
+ className="absolute top-1/2 z-30 flex h-11 w-11 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize items-center justify-center rounded-full border-2 border-[#141517] bg-white text-[#141517] shadow-xl sketch-shadow-lg transition-transform hover:scale-110 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D9722B] dark:border-[#FAF9F6] dark:bg-[#1C1C1C] dark:text-white"
  style={{ left: handleLeft, transitionProperty: dragging || reducedMotion ? 'transform' : 'transform, left', transitionDuration: dragging || reducedMotion ? undefined : '450ms', transitionTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)' }}
  >
  {!hasGrabbed && (

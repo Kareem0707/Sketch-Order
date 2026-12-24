@@ -7,8 +7,9 @@
    (permanently visible white/dark capsule above the pill) and no
    transparency guard behind the mascot pop-out.
    Moved verbatim from platform.css (Worker D block, Module 11,
-   2026-12-12) on 2026-12-24; geometry is Kareem-settled: mascot
-   pops OUT above the pill, large and sharp, no white circle/box. */
+   2026-12-12) on 2026-12-24; mascot pops OUT above the pill, no
+   white circle/box. Latest explicit cap (2026-12-24): <=24px,
+   hover included — no hover scale/rotate (bbox would exceed 24). */
 
 /* =====================================================================
    WORKER D APPEND-ONLY BLOCK (Module 11, 2026-12-12): mascot signature
@@ -91,7 +92,7 @@
     transform: translateY(-1.5px) scale(0.97);
   }
   .so-seal:hover .so-seal-mascot {
-    transform: translateY(-2.5px) rotate(-6deg) scale(1.18);
+    transform: translateY(-2.5px);
   }
   .so-seal:hover .so-seal-ink {
     opacity: 1;

@@ -15,7 +15,7 @@ import {
   EGYPT_GOVERNORATES,
   DEFAULT_GOVERNORATE_SHIPPING_FEES,
 } from '../lib/governorates';
-import { TURNSTILE_WAIT_AR } from '../utils/turnstile-loader';
+import { TURNSTILE_WAIT_AR } from '../utils/turnstile-gate';
 import { useCheckoutA11y } from './storefront/checkoutFieldA11y';
 import { checkPaymentUrl } from '../utils/payment-url-guard';
 
