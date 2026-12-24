@@ -434,7 +434,7 @@ async function rollbackApproval(
   // token). A concurrent winner's live store is never reverted.
   const tenantGuard =
     (guard.stampOwnerEmail
-      ? `&owner_email=ilike.${encodeURIComponent(guard.stampOwnerEmail)}`
+      ? `&owner_email=ilike.${encodeURIComponent(guard.stampOwnerEmail.replace(/([%_\\])/g, '\\$1'))}`
       : '') +
     (guard.stampToken
       ? `&store_config->>configUpdatedAt=eq.${encodeURIComponent(guard.stampToken)}`
@@ -858,7 +858,7 @@ async function runAdminAction(
   // the order email is known (canonical owner check in SQL RPCs).
   const orderOwnerEmail = str(order?.customer_email, 200).toLowerCase();
   const tenantOwnerGuard = orderOwnerEmail
-    ? `&owner_email=ilike.${encodeURIComponent(orderOwnerEmail)}`
+    ? `&owner_email=ilike.${encodeURIComponent(orderOwnerEmail.replace(/([%_\\])/g, '\\$1'))}`
     : '';
   // FLOW-49 fallback guards (pre-RPC schema): reject only from a
   // pending spelling ('pending_review' current, 'pending' legacy);

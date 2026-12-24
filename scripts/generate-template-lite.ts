@@ -42,8 +42,14 @@ import { getTemplateFeatures } from '../src/components/templateFeatures';
 import {
   displayFontForCatalogTemplate,
   heroArchetypeForTemplate,
+  heroPolarityForTemplate,
 } from '../src/lib/heroArchetypes';
 import { paradigmFlagFor } from '../src/components/storefront/paradigmFlag';
+import { brandMarkFor } from '../src/config/brand-logos';
+import {
+  TEMPLATE_BUNDLE_RULES,
+  TEMPLATE_COD_QTY_OPTIONS,
+} from '../config/bundle-pricing';
 import { hexLuminance } from '../src/utils/theme-contrast';
 
 // Must match fnvHash in src/lib/storeSanitize.ts exactly. 6-char
@@ -92,6 +98,19 @@ for (const meta of STUDIO_TEMPLATES) {
     nameEn: meta.nameEn,
     // Baked so the store never imports the catalog for its hero font.
     displayFont: displayFontForCatalogTemplate(meta.id),
+    // STEP 4: baked brand mark so the live store never downloads the
+    // 150-template assignment table to resolve its header glyph.
+    brandMark: brandMarkFor({ templateSlug: meta.id }),
+    // STEP 4: baked hero architecture + polarity so the live store
+    // never downloads the industry assignment tables.
+    heroVariant: heroArchetypeForTemplate(meta.id),
+    heroPolarity: heroPolarityForTemplate(meta.id),
+    // STEP 4: bundle-pricing module loads only for templates with a
+    // bundle rule / COD qty options (threshold alone is already in
+    // templateFeaturesLite/eo, so it does not force the download).
+    ...(TEMPLATE_BUNDLE_RULES[meta.id] || TEMPLATE_COD_QTY_OPTIONS[meta.id]
+      ? { hasPricing: true }
+      : {}),
   };
   writeFileSync(
     join(liteDir, `${meta.id}.ts`),

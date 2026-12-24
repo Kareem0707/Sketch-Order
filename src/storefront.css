@@ -1288,3 +1288,22 @@
 .sf-cta-m { min-height: var(--sf-cta-h-m); }
 .sf-eyebrow { font-size: var(--sf-eyebrow); letter-spacing: 0.18em; }
 .sf-h2 { font-size: var(--sf-h2); line-height: 1.2; }
+
+/* STEP 4 (pre-launch veto): CSS-only store chrome motion. Replaces
+   motion layoutId springs + NumberFlow on the bottom bar / floating
+   cart / header so neither library rides /store/:slug initial JS.
+   Indicator mounts on the newly active tab and settles in place;
+   count/total pop on value change (keyed remount). */
+@keyframes store-bottom-indicator-in {
+  from { opacity: 0; transform: scale(0.82); }
+  to { opacity: 1; transform: scale(1); }
+}
+.store-bottom-indicator { animation: store-bottom-indicator-in 240ms cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+@keyframes store-count-pop-in {
+  from { transform: scale(1.45); }
+  to { transform: scale(1); }
+}
+.store-count-pop { display: inline-block; animation: store-count-pop-in 260ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .store-bottom-indicator, .store-count-pop { animation: none !important; }
+}

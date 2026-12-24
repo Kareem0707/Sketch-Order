@@ -805,26 +805,11 @@ export type { AdminPlanId };
 // CSV (pure, UTF-8 BOM so Excel renders Arabic correctly)
 // ---------------------------------------------------------------------------
 
-export const CSV_BOM = '\uFEFF';
-
-function csvCell(value: string | number | null | undefined): string {
-  let text = value === null || value === undefined ? '' : String(value);
-  // Spreadsheet formula-injection guard: a customer name starting
-  // with =/+/-/@ must not execute as a formula when opened in Excel.
-  if (/^[\s\u0000-\u001f]*[=+\-@|%]/.test(text)) text = `'${text}`; // F7: space/control-prefixed + |/% triggers too
-  if (/[",\n\r]/.test(text)) text = `"${text.replace(/"/g, '""')}"`;
-  return text;
-}
-
-/** Build a CSV string with UTF-8 BOM + CRLF line endings. */
-export function buildCsv(
-  headers: string[],
-  rows: (string | number | null | undefined)[][],
-): string {
-  const lines = [headers.map(csvCell).join(',')];
-  for (const row of rows) lines.push(row.map(csvCell).join(','));
-  return CSV_BOM + lines.join('\r\n') + '\r\n';
-}
+// ATOM07: one central builder (utils/csv) — BOM, RFC 4180
+// quoting, CRLF, formula-injection neutralization for every
+// exporter. Re-exported here for existing admin callers.
+import { buildCsv } from '../../utils/csv';
+export { CSV_BOM, buildCsv } from '../../utils/csv';
 
 const STATUS_LABELS_AR: Record<AdminOrder['status'], string> = {
   pending: 'قيد المراجعة',

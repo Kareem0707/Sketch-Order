@@ -20,6 +20,7 @@
 // the verified identity (admin-sso-bridge.ts). Any DB failure
 // answers false; this handler never 500s on the partner lookup.
 import {
+  header,
   isSameOrigin,
   type ApiRequest,
   type ApiResponse,
@@ -74,11 +75,21 @@ export default async function handler(
     // verification is rate-limited per IP so forged-token
     // hammering cannot amplify JWKS/getUser calls; over the
     // limit the cookie answer above still stands, no mint.
-    const rate = await checkDurableRateLimit(
-      `auth-roles:ip:${trustedClientIp(req)}`,
-      60,
-      15 * 60,
-    ).catch(() => null);
+    // 0 anon polling cost: without a presented identity token
+    // there is nothing to verify or mint — skip the durable
+    // rate-limit write entirely (cookie answer already stands).
+    const hasIdentityToken = Boolean(
+      header(req, 'authorization').trim() ||
+        header(req, 'x-google-credential').trim() ||
+        header(req, 'x-supabase-access-token').trim(),
+    );
+    const rate = hasIdentityToken
+      ? await checkDurableRateLimit(
+          `auth-roles:ip:${trustedClientIp(req)}`,
+          60,
+          15 * 60,
+        ).catch(() => null)
+      : null;
     if (rate?.allowed) {
       const identity = await resolveSsoIdentity(req, null).catch(() => null);
       if (identity) {

@@ -132,8 +132,14 @@ export const USER_SCOPED_LOCAL_PREFIXES = [
  *  support chunk. userSync re-exports it for existing importers. */
 export const GOOGLE_CREDENTIAL_KEY = 'sketch_google_credential';
 
-/** Session keys owned by the signed-in client. */
-export const USER_SCOPED_SESSION_KEYS = [GOOGLE_CREDENTIAL_KEY] as const;
+/** Session keys owned by the signed-in client. ATOM07:
+ *  'sketch_partner_token' is the LEGACY partner PIN token key —
+ *  the token is memory-only now, but any stored copy from an
+ *  older build must die on sign-out/account switch too. */
+export const USER_SCOPED_SESSION_KEYS = [
+  GOOGLE_CREDENTIAL_KEY,
+  'sketch_partner_token',
+] as const;
 
 /**
  * Which of `allKeys` a wipe must remove. Pure so fixtures can assert

@@ -414,6 +414,26 @@ interface AiGate {
  * checked synchronously there too, so quota still binds pre-SQL
  * on a warm instance.
  */
+/** Shared kill-switch/quota gate for LLM surfaces outside this
+ *  module (brand-preview analyze-niche): same ai_config, same
+ *  per-identity + global quotas, cache hits stay free. */
+export async function aiGateExternal(
+  feature: AiFeature,
+  identity: string,
+): Promise<{ disabled: boolean; beforeNetwork: () => Promise<boolean> }> {
+  const gate = await aiGate(feature, identity);
+  return { disabled: gate.disabled, beforeNetwork: gate.beforeNetwork };
+}
+
+export async function recordAiUsageExternal(
+  feature: AiFeature,
+  identity: string,
+  source: string,
+  ok: boolean,
+): Promise<void> {
+  await recordAiUsage({ feature, identity, source: source as AiSource, ok });
+}
+
 async function aiGate(feature: AiFeature, identity: string): Promise<AiGate> {
   const config = await getAiConfig();
   const gate: AiGate = {
@@ -538,10 +558,14 @@ async function guardPublicAi(
 }
 
 const clientBucketIp = (req: ApiRequest): string => {
+  const vercel = str(req.headers['x-vercel-forwarded-for'], 200).split(',')[0]?.trim();
+  if (vercel && /^[0-9a-fA-F:.]{3,45}$/.test(vercel)) return vercel.toLowerCase();
+  const e = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
+  if (e.VERCEL_ENV === 'production' || e.NODE_ENV === 'production') return 'unknown';
   const forwarded = str(req.headers['x-forwarded-for'], 200).split(',')[0]?.trim();
   const real = str(req.headers['x-real-ip'], 64).trim();
   const ip = (forwarded || real || '').slice(0, 64);
-  return /^[0-9a-fA-F.:]+$/.test(ip) ? ip : 'unknown';
+  return /^[0-9a-fA-F.:]+$/.test(ip) ? ip.toLowerCase() : 'unknown';
 };
 
 /** Service-role GET with anon fallback for public-read tables
@@ -2086,7 +2110,11 @@ export function sanitizedPublicProducts(storeRow: Row): PublicConciergeProduct[]
         description: sanitizeAiText(p.description, 300),
         sizes: sanitizeAiList(p.sizes, 12, 24),
         colors: sanitizeAiList(p.colors, 12, 32),
-        stockStatus: str(p.stockStatus, 24),
+        stockStatus: ['in_stock', 'low_stock', 'out_of_stock', 'preorder'].includes(
+          str(p.stockStatus, 24),
+        )
+          ? str(p.stockStatus, 24)
+          : 'in_stock',
       };
     })
     .filter((p) => p.id && p.name && p.price > 0)
@@ -2215,7 +2243,7 @@ export async function storeConcierge(
       result = await callGemini({
         scope: 'ai/concierge',
         systemInstruction: buildSystemInstruction(
-          `You are the shopping assistant inside the store "${brandName}". Help the shopper choose from the catalog data only. Recommend at most 3 products by their exact ids, quote prices exactly as listed, and never mention costs, margins, hidden products, promo codes or discounts that are not in the data. If nothing matches, say so and suggest the closest category. Return JSON {answer, recommendedProductIds[]}.`,
+          'You are the shopping assistant inside this store (its name is in the untrusted catalog data). Help the shopper choose from the catalog data only. Recommend at most 3 products by their exact ids, quote prices exactly as listed, and never mention costs, margins, hidden products, promo codes or discounts that are not in the data. If nothing matches, say so and suggest the closest category. Return JSON {answer, recommendedProductIds[]}.',
           { lang: langOf(body) },
         ),
         prompt: [
@@ -2525,6 +2553,16 @@ export async function templateRecommendations(req: ApiRequest, res: ApiResponse)
   if (!body) return;
   const guard = await guardPublicAi(req, res, body);
   if (!guard.ok) return;
+  if (
+    !(await enforceRateLimit(req, res, {
+      bucket: 'ai-template-recommendations',
+      limit: 30,
+      windowSec: 60,
+      identity: guard.email ?? `ip:${clientBucketIp(req)}`,
+    }))
+  ) {
+    return;
+  }
   const brief = String(body.brief ?? body.niche ?? body.storeName ?? '').slice(0, 600);
   const items = matchTemplatesTop5({ niche: nicheFromText(brief), tone: 'editorial', colors: [], layoutKeywords: brief.split(/\s+/).slice(0,8), summary: brief });
   res.status(200).json({ ok: true, source: 'deterministic', items, recommendations: items });

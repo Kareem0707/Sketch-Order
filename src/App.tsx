@@ -126,6 +126,86 @@ const ModalShell: React.FC<{ label: string }> = ({ label }) => (
   </div>
 );
 
+/**
+ * STEP 2 BuyStoreModal shell (veto): entry-chunk skeleton that
+ * paints in the SAME render as the buy tap (<250ms by
+ * construction — no lazy chunk, no effect round-trip; the open
+ * handlers stamp performance.now() and this shell records the
+ * paint delta on data-buy-shell-ms). Shape mirrors the real
+ * OrderModal first fold: header, template-picker grid, plan row,
+ * and the STICKY footer (plan/total/CTA) pinned from frame one
+ * so the lazy body swaps in with zero layout jump. The body
+ * itself stays lazy; its picker renders the first 12 covers
+ * only (TemplatePicker visibleCount) and pages the rest.
+ */
+const BuyModalShell: React.FC<{ label: string; pressedAt: number | null }> = ({
+  label,
+  pressedAt,
+}) => {
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    // Measure tap -> shell paint for the <250ms budget evidence.
+    const raf = requestAnimationFrame(() => {
+      const el = rootRef.current;
+      if (el && pressedAt != null) {
+        el.dataset.buyShellMs = String(
+          Math.max(0, Math.round(performance.now() - pressedAt)),
+        );
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [pressedAt]);
+  const b = 'animate-pulse rounded-2xl bg-black/10 dark:bg-white/10';
+  return (
+    <div
+      ref={rootRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label={label}
+      aria-busy="true"
+      data-modal-shell
+      data-buy-modal-shell
+      data-pressed="true"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 backdrop-blur-sm sm:items-center sm:p-4"
+    >
+      <div className="flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border-2 border-[#141517] bg-[#FAF9F6] shadow-2xl dark:border-[#333333] dark:bg-[#1C1C1C]">
+        <div className="space-y-3 overflow-hidden p-5 pb-3">
+          <div className="mx-auto h-6 w-2/5 animate-pulse rounded-full bg-black/15 dark:bg-white/15" />
+          <div className="mx-auto h-4 w-3/5 animate-pulse rounded-full bg-black/10 dark:bg-white/10" />
+          <div className="h-11 animate-pulse rounded-2xl bg-black/10 dark:bg-white/10" />
+          {/* Template-picker first page skeleton (body renders 12) */}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-hidden="true">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className={`aspect-[4/3] ${b}`} />
+            ))}
+          </div>
+          <div className="grid grid-cols-3 gap-2" aria-hidden="true">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className={`h-16 ${b}`} />
+            ))}
+          </div>
+        </div>
+        {/* Sticky footer skeleton: same geometry as the real
+            data-order-sticky-footer, pressed CTA state included. */}
+        <div
+          data-buy-shell-footer
+          className="sticky bottom-0 z-20 mt-auto flex items-center gap-2 border-t-2 border-[#141517] bg-[#FAF9F6]/95 px-3 py-2.5 backdrop-blur dark:border-[#333333] dark:bg-[#1C1C1C]/95"
+        >
+          <div className="min-w-0 flex-1 space-y-1.5" aria-hidden="true">
+            <div className="h-3 w-16 animate-pulse rounded-full bg-black/15 dark:bg-white/15" />
+            <div className="h-5 w-24 animate-pulse rounded-full bg-[#C2410C]/50" />
+          </div>
+          <div
+            aria-hidden="true"
+            className="h-11 w-28 shrink-0 scale-95 animate-pulse rounded-2xl bg-[#C2410C]/80 shadow-inner"
+          />
+        </div>
+        <span className="sr-only">{label}</span>
+      </div>
+    </div>
+  );
+};
+
 const RouteShell: React.FC<{ label?: string }> = ({ label }) => (
   <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6] dark:bg-[#0D0F12] text-[#141517] dark:text-white font-sans">
     <div className="text-center space-y-3">
@@ -244,6 +324,9 @@ export const App: React.FC = () => {
   // Global View Routing
   const [viewMode, setViewMode] = useState<ViewMode>('home');
   const [orderModalOpen, setOrderModalOpen] = useState<boolean>(false);
+  // STEP 2 pressed state: stamped synchronously in every buy-open
+  // handler so the shell can prove tap->paint <250ms.
+  const [buyPressedAt, setBuyPressedAt] = useState<number | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<'standard' | 'pro' | 'custom'>('pro');
   const [preselectedFeatures, setPreselectedFeatures] = useState<string[]>([]);
   const [activeCustomStore, setActiveCustomStore] = useState<CustomStoreConfig | null>(null);
@@ -707,14 +790,14 @@ export const App: React.FC = () => {
 
   const handleOpenOrderWithPlan = (plan: 'standard' | 'pro' | 'custom') => {
     setSelectedPlan(plan);
-    setOrderModalOpen(true);
+    setBuyPressedAt(performance.now()); setOrderModalOpen(true);
   };
 
   const handleBuyCustomStore = (config: CustomStoreConfig) => {
     setActiveCustomStore(config);
     setSelectedPlan('pro');
     setPreselectedFeatures(['f-core-store', 'f-core-domain', 'f-core-cart', 'f-ord-whatsapp']);
-    setOrderModalOpen(true);
+    setBuyPressedAt(performance.now()); setOrderModalOpen(true);
   };
 
   // Task A: buildInitialStoreConfig lives in the catalog chunk; load
@@ -729,7 +812,7 @@ export const App: React.FC = () => {
     setActiveCustomStore(null);
     setPreselectedFeatures([]);
     setSelectedPlan('pro');
-    setOrderModalOpen(true);
+    setBuyPressedAt(performance.now()); setOrderModalOpen(true);
   };
 
   const openFullStudio = () => {
@@ -859,7 +942,7 @@ export const App: React.FC = () => {
   // round-trip), so the buy modal shell is on screen immediately
   // while its chunk streams in.
   const orderModalNode = orderModalMounted || orderModalOpen ? (
-    <Suspense fallback={orderModalOpen ? <ModalShell label={lang === 'ar' ? 'جاري فتح نموذج الطلب' : 'Opening order form'} /> : null}>
+    <Suspense fallback={orderModalOpen ? <BuyModalShell label={lang === 'ar' ? 'جاري فتح نموذج الطلب' : 'Opening order form'} pressedAt={buyPressedAt} /> : null}>
       <OrderModal
         isOpen={orderModalOpen}
         onClose={() => setOrderModalOpen(false)}
@@ -927,7 +1010,7 @@ export const App: React.FC = () => {
           }}
           onBuyTemplate={(_tId) => {
             setSelectedPlan('pro');
-            setOrderModalOpen(true);
+            setBuyPressedAt(performance.now()); setOrderModalOpen(true);
           }}
           isDarkMode={isDarkMode}
           onToggleDarkMode={toggleDarkMode}

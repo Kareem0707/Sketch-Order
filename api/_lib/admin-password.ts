@@ -107,6 +107,9 @@ const HEX_RE = /^[0-9a-f]+$/i;
 export function verifyAdminPasswordHash(password: string, stored: unknown): boolean {
   try {
     if (typeof stored !== 'string' || !password) return false;
+    // Bound scrypt input: real credentials are <=72 bytes (admin)
+    // or <=12 digits (partner PIN); a megabyte password is a CPU DoS.
+    if (Buffer.byteLength(password, 'utf8') > 128) return false;
     const parts = stored.split(':');
     if (parts.length !== 2) return false;
     const [saltHex = '', derivedHex = ''] = parts;

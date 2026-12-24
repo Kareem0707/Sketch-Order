@@ -557,10 +557,11 @@ export async function authoritativePlanPrice(
   );
   if (!res.ok) {
     const err = dbError('admin_pricing_plans_lookup', res);
+    console.error(`[orders/submit] pricing ${formatDbError(err)}`);
     return fail(
       502, 'pricing_unavailable',
       'تعذّر التأكد من سعر الباقة من السيرفر — الطلب لم يُحفظ. حاول تاني بعد لحظات.',
-      formatDbError(err),
+      'pricing lookup failed',
     );
   }
   const row = Array.isArray(res.data) && res.data.length
@@ -570,7 +571,7 @@ export async function authoritativePlanPrice(
     return fail(
       409, 'plan_unavailable',
       'الباقة دي مش متاحة للشراء حالياً — اختار باقة تانية أو كلّمنا واتساب.',
-      `admin_pricing_plans row ${ADMIN_PLAN_IDS[plan]} not found`,
+      'plan row not found',
     );
   }
   if (row.is_active === false) {
@@ -714,7 +715,7 @@ export async function claimPromoUse(
         return {
           ok: false, status: 400, code: 'promo_changed',
           messageAr: 'نسبة خصم الكود اتغيّرت — راجع الإجمالي الجديد وحاول تاني.',
-          detail: `promo ${code} db pct ${pct} != claimed ${claimedPct}`,
+          detail: 'promo pct changed',
         };
       }
       return {
@@ -765,10 +766,11 @@ export async function claimPromoUse(
     );
     if (!read.ok) {
       const err = dbError('admin_promo_codes_lookup', read);
+      console.error(`[orders/submit] promo lookup ${formatDbError(err)}`);
       return fail(
         502, 'promo_unavailable',
         'تعذّر التأكد من كود الخصم من السيرفر — الطلب لم يُحفظ. حاول تاني بعد لحظات.',
-        formatDbError(err),
+        'promo lookup failed',
       );
     }
     const promo = Array.isArray(read.data) && read.data.length
@@ -782,13 +784,13 @@ export async function claimPromoUse(
     const maxUses = promo?.max_uses == null ? null : Number(promo.max_uses);
     const exhausted = maxUses != null && Number.isFinite(maxUses) && usedCount >= maxUses;
     if (!promo || promo.is_active === false || expired || exhausted || !pct || pct > 100) {
-      return fail(400, 'promo_invalid', PROMO_INVALID_AR, `promo ${code} not claimable`);
+      return fail(400, 'promo_invalid', PROMO_INVALID_AR, 'promo not claimable');
     }
     if (claimedPct !== null && claimedPct !== pct) {
       return fail(
         400, 'promo_changed',
         'نسبة خصم الكود اتغيّرت — راجع الإجمالي الجديد وحاول تاني.',
-        `promo ${code} db pct ${pct} != claimed ${claimedPct}`,
+        'promo pct changed',
       );
     }
     const nowIso = new Date().toISOString();
@@ -805,10 +807,11 @@ export async function claimPromoUse(
     );
     if (!patch.ok) {
       const err = dbError('admin_promo_codes_claim', patch);
+      console.error(`[orders/submit] promo claim ${formatDbError(err)}`);
       return fail(
         502, 'promo_unavailable',
         'تعذّر تسجيل استخدام كود الخصم — الطلب لم يُحفظ. حاول تاني بعد لحظات.',
-        formatDbError(err),
+        'promo claim failed',
       );
     }
     if (Array.isArray(patch.data) && patch.data.length === 1) {
@@ -1324,7 +1327,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     if (slugOrders.some((r) => !isTerminalOrderStatus(str(r.status, 40)))) {
       res.status(409).json({
         ok: false, savedToCloud: false, stage: 'website_orders_lookup',
-        code: 'slug_taken', details: `subdomain ${order.subdomain} has an active order`,
+        code: 'slug_taken', details: 'slug taken',
         errorCode: 'slug_taken',
         messageAr: 'رابط المتجر ده محجوز لطلب تاني — اختار رابط مختلف.',
         orderCode: order.orderCode,
@@ -1348,7 +1351,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     if (existingStore && storeHoldsSlug(str(existingStore.status, 40))) {
       res.status(409).json({
         ok: false, savedToCloud: false, stage: 'tenant_stores_lookup',
-        code: 'slug_taken', details: `tenant store ${order.subdomain} is ${str(existingStore.status, 40)}`,
+        code: 'slug_taken', details: 'slug taken',
         errorCode: 'slug_taken',
         messageAr: 'رابط المتجر ده مستخدم لمتجر موجود — اختار رابط مختلف.',
         orderCode: order.orderCode,
@@ -1774,7 +1777,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       sync.adminOrders = adminUpsert.result.ok;
       if (!sync.adminOrders) {
         const err = dbError('admin_orders_upsert', adminUpsert.result);
-        warnings.push(`نسخة الطلب في لوحة الأدمن (admin_orders) ما اتحفظتش ${formatDbError(err)} — الطلب الأساسي محفوظ.`);
+        console.error(`[orders/submit] admin mirror ${formatDbError(err)}`);
+        warnings.push('نسخة الطلب في لوحة الأدمن ما اتحفظتش — الطلب الأساسي محفوظ.');
       }
 
       // tenant_stores pending. resolution=ignore-duplicates: an
@@ -1786,7 +1790,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       sync.merchantStore = storeUpsert.result.ok;
       if (!sync.merchantStore) {
         const err = dbError('tenant_stores_upsert', storeUpsert.result);
-        warnings.push(`سجل المتجر المعلّق (tenant_stores) ما اتعملش ${formatDbError(err)} — هيتعمل وقت الاعتماد.`);
+        console.error(`[orders/submit] tenant store ${formatDbError(err)}`);
+        warnings.push('سجل المتجر المعلّق ما اتعملش — هيتعمل وقت الاعتماد.');
       }
     }
 
@@ -1827,7 +1832,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         stage: 'readback_verify',
         code: 'readback_mismatch',
         message: `display_id ${order.orderCode} did not read back with id ${rowUuid} (readback HTTP ${readback.status})`,
-        details: `display_id ${order.orderCode} did not read back with id ${rowUuid}`,
+        details: 'order readback mismatch',
         hint: 'Retry is idempotent: the duplicate check dedupes by order code.',
         errorCode: 'save_failed',
         messageAr: 'حفظ الطلب ما اتأكدش من السيرفر — حاول تاني، ولو الطلب كان اتحفظ مش هيتكرر.',

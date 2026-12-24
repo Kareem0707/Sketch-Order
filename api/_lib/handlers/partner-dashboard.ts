@@ -19,7 +19,7 @@
 //      Google JWT or PIN).
 //   2. PIN login: Turnstile + DUAL durable rate limit (IP bucket
 //      AND identity bucket, 5 per 15 min each — enforceRateLimit's
-//      identity limit is 5, its IP ceiling 15) + scrypt verify
+//      identity limit is 5, IP ceiling pinned to 5 too) + scrypt
 //      against partner_access_code_hash, then the HMAC cookie.
 //      Generic 401 for every failure (unknown email/code, no PIN
 //      set, wrong PIN) so the endpoint enumerates nothing.
@@ -60,6 +60,7 @@ import {
   planNameAr,
   round2,
   verifyPartnerPin,
+  verifyPartnerPinDummy,
   verifyPartnerSessionToken,
   type CouponOrderRow,
   type CouponRecord,
@@ -258,14 +259,15 @@ export async function pinLoginHandler(
   const email = canonicalizeEmail(str(body.email ?? body.partnerEmail, 200));
   const code = str(body.code ?? body.promoCode, 60).toUpperCase().replace(/\s+/g, '');
   const pin = str(body.pin ?? body.accessCode, 20);
-  // Dual rate limit BEFORE credential work: identity bucket 5/15min
-  // (enforceRateLimit also caps the IP bucket at 3x = 15/15min, so
-  // rotating either half still hits a ceiling).
+  // Dual rate limit BEFORE credential work: identity AND IP
+  // buckets both 5/15min (ipLimit pinned), so rotating the
+  // email/code half cannot buy extra PIN guesses from one IP.
   if (
     !(await enforceRateLimit(req, res, {
       bucket: 'partner-pin-login',
       limit: 5,
       windowSec: 15 * 60,
+      ipLimit: 5,
       identity: email || code || 'unknown',
       messageAr: 'محاولات دخول كتير — استنى 15 دقيقة وحاول تاني.',
     }))
@@ -298,7 +300,7 @@ export async function pinLoginHandler(
     'code,partner_name,partner_email,partner_access_code_hash,is_active';
   const query = code
     ? `admin_promo_codes?code=eq.${encodeURIComponent(code)}&select=${select}&limit=5`
-    : `admin_promo_codes?partner_email=ilike.${encodeURIComponent(email)}&select=${select}&limit=50`;
+    : `admin_promo_codes?partner_email=ilike.${encodeURIComponent(email.replace(/([%_\\])/g, '\\$1'))}&select=${select}&limit=50`;
   const read = await supabaseRest(cfg, query, {}, 8000);
   if (!read.ok) {
     // Pre-SQL (partner columns absent) reads as a generic failure
@@ -310,8 +312,9 @@ export async function pinLoginHandler(
     Array.isArray(read.data) ? read.data : []
   ) as Record<string, unknown>[];
   const candidates = rows.filter((row) => {
-    // STEP1: a deactivated coupon's PIN must not log in.
-    if (row.is_active === false) return false;
+    // Only an explicitly active coupon's PIN may log in
+    // (null/missing is_active is not active).
+    if (row.is_active !== true) return false;
     if (code) return str(row.code, 60).toUpperCase() === code;
     return canonicalizeEmail(str(row.partner_email, 200)) === email;
   });
@@ -319,6 +322,7 @@ export async function pinLoginHandler(
   // several coupons; the PIN is per-coupon). No early exit on the
   // first mismatch keeps timing uniform-ish across candidates.
   let matched: Record<string, unknown> | null = null;
+  if (candidates.length === 0) verifyPartnerPinDummy(pin);
   for (const row of candidates) {
     if (verifyPartnerPin(pin, row.partner_access_code_hash)) matched = row;
   }
@@ -354,6 +358,10 @@ export async function partnerLogoutHandler(
   res.setHeader('Cache-Control', 'no-store');
   if (!isSameOrigin(req)) {
     fail(res, 403, 'cross_origin', 'طلب من مصدر غير مسموح.');
+    return;
+  }
+  if ((req.method ?? '').toUpperCase() !== 'POST') {
+    fail(res, 405, 'method_not_allowed', 'طريقة الطلب مش مدعومة.');
     return;
   }
   res.setHeader('Set-Cookie', partnerSessionClearCookieHeader(req));

@@ -22,7 +22,7 @@
 // else EmailJS). ok=true when the quote was saved OR emailed.
 
 import { sendNotificationEmail, type EmailChannel } from '../email.ts';
-import { createDeadline, isSameOrigin, markEmailNotified, type Deadline } from '../server.ts';
+import { createDeadline, esc, fetchWithTimeout, isSameOrigin, markEmailNotified, type Deadline } from '../server.ts';
 import { normalizePhoneEg } from '../normalize.ts';
 import { enforceRateLimit, isHoneypotTripped } from '../rate-limit.ts';
 import { enforceTurnstile } from '../turnstile.ts';
@@ -66,19 +66,8 @@ interface Quote {
 const str = (v: unknown, max = 300): string =>
   typeof v === 'string' ? v.trim().slice(0, max) : v == null ? '' : String(v).trim().slice(0, max);
 
-const esc = (v: string): string =>
-  v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 
-async function fetchWithTimeout(url: string, init: RequestInit, ms = 8000): Promise<Response> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), ms);
-  try {
-    return await fetch(url, { ...init, signal: ctrl.signal });
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 /** #CQ-XXXX — 4 chars, unambiguous alphabet (no 0/O/1/I). */
 function mintQuoteCode(): string {

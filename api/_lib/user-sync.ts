@@ -222,15 +222,18 @@ export async function loadOwnerStoresAndOrders(
   const [storeRows, websiteRows, adminRows] = await Promise.all([
     fetchRowsByEmail(cfg, 'tenant_stores', 'owner_email', email, {
       select: 'tenant_id,subdomain,brand_name,status,is_live,plan_tier,template_id,created_at,approved_at',
+      fallbackSelect: 'tenant_id,subdomain,brand_name,status,created_at',
       idKey: 'tenant_id',
     }),
     fetchRowsByEmail(cfg, 'website_orders', 'customer_email', email, {
       select:
         'id,display_id,subdomain,brand_name,status,selected_plan,plan_name,template_id,template_name,amount,payment_method,created_at,approved_at,rejection_reason',
+      fallbackSelect: 'id,display_id,subdomain,brand_name,status,created_at',
     }),
     fetchRowsByEmail(cfg, 'admin_orders', 'customer_email', email, {
       select:
-        'id,order_code,store_slug,store_name,status,plan_id,template_slug,amount_egp,payment_method,created_at,rejection_reason,admin_notes',
+        'id,order_code,store_slug,store_name,status,plan_id,template_slug,amount_egp,payment_method,created_at,rejection_reason',
+      fallbackSelect: 'id,order_code,store_slug,store_name,status,created_at',
     }),
   ]);
 

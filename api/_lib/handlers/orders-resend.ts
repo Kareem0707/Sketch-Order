@@ -377,7 +377,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     );
     if (admin.failed) {
       const err = dbError('admin_orders_lookup', { ok: false, status: admin.status, data: admin.data });
-      warnings.push(`قراءة نسخة لوحة الأدمن (admin_orders) فشلت ${formatDbError(err)} — هنكمل من الطلب الأساسي.`);
+      console.error(`[orders/resend] admin read ${formatDbError(err)}`);
+      warnings.push('قراءة نسخة لوحة الأدمن فشلت — هنكمل من الطلب الأساسي.');
     }
     const w = website.row;
     const a = admin.row;
@@ -529,7 +530,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     if (!w && !a && !rebuildable) {
       res.status(404).json({
         ok: false, stage: 'lookup', code: 'order_not_found',
-        details: `No website_orders/admin_orders row for ${orderCode} and payload lacks the fields to rebuild it`,
+        details: 'order not rebuildable',
         errorCode: 'order_not_found',
         messageAr: 'الطلب مش موجود على السيرفر والبيانات المبعوتة مش كفاية لإعادة بنائه.',
         orderCode,
@@ -560,7 +561,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     ) {
       res.status(400).json({
         ok: false, stage: 'validation', code: 'special_requires_pro',
-        details: `plan ${order.plan} cannot rebuild special template ${order.templateId}`,
+        details: 'plan/template mismatch',
         errorCode: 'special_requires_pro',
         messageAr: 'قوالب سبيشيال ضمن باقة برو فقط — اختار باقة برو عشان تكمل.',
         orderCode,
@@ -643,7 +644,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
             const err = dbError('admin_promo_codes_lookup', peek);
             res.status(502).json({
               ok: false, stage: 'promo', code: 'promo_unavailable',
-              details: formatDbError(err), errorCode: 'promo_unavailable',
+              details: (console.error(`[orders/resend] promo ${formatDbError(err)}`), 'promo lookup failed'), errorCode: 'promo_unavailable',
               messageAr: 'تعذّر التأكد من كود الخصم من السيرفر — الطلب لم يُحفظ. حاول تاني بعد لحظات.',
               orderCode,
             });
@@ -851,7 +852,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         res.status(columnMissing ? 503 : 502).json({
           ok: false, stage: 'cooldown',
           code: columnMissing ? 'cooldown_schema_missing' : 'cooldown_claim_failed',
-          details: formatDbError(err),
+          details: (console.error(`[orders/resend] cooldown ${formatDbError(err)}`), 'cooldown claim failed'),
           errorCode: columnMissing ? 'cooldown_schema_missing' : 'resend_failed',
           messageAr: columnMissing
             ? 'إعادة الإرسال متوقفة مؤقتاً لحد ما تحديث قاعدة البيانات (عمود last_resent_at) يتطبق — كلّمنا واتساب وهنساعدك فوراً.'
@@ -982,7 +983,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       } else {
         const err = dbError('website_orders_resend_patch', patch);
         warnings.push(
-          `عدّاد إعادة الإرسال ما اتسجلش في الطلب الأساسي ${formatDbError(err)} — شغّل supabase/fix-orders-and-storage.sql.`,
+          (console.error(`[orders/resend] counter ${formatDbError(err)}`), 'عدّاد إعادة الإرسال ما اتسجلش في الطلب الأساسي.'),
         );
       }
       if (isRejectedResubmit) {
@@ -1025,7 +1026,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
           order.status = 'pending_review';
         } else {
           const err = dbError('website_orders_status_flip', flip);
-          warnings.push(`إرجاع الطلب لحالة المراجعة فشل ${formatDbError(err)}.`);
+          console.error(`[orders/resend] revert ${formatDbError(err)}`);
+          warnings.push('إرجاع الطلب لحالة المراجعة فشل.');
         }
       }
       // Backfill/replace the legacy receipt path (replace only on
@@ -1045,7 +1047,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         );
         if (!receiptPatch.ok) {
           const err = dbError('website_orders_receipt_patch', receiptPatch);
-          warnings.push(`ربط الإيصال بالطلب الأساسي فشل ${formatDbError(err)} — الإيصال محفوظ في order-receipts ومرآة الأدمن.`);
+          console.error(`[orders/resend] receipt link ${formatDbError(err)}`);
+          warnings.push('ربط الإيصال بالطلب الأساسي فشل — الإيصال محفوظ.');
         }
       }
     } else if (rebuildable) {
@@ -1064,7 +1067,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       if (activeOwner) {
         res.status(409).json({
           ok: false, stage: 'website_orders_lookup', code: 'slug_taken',
-          details: `subdomain ${order.subdomain} belongs to ${str(activeOwner.display_id)}`,
+          details: 'slug owned by another order',
           errorCode: 'slug_taken',
           messageAr: 'رابط المتجر ده محجوز لطلب تاني — ما ينفعش إعادة بناء الطلب عليه.',
           orderCode,
@@ -1250,7 +1253,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     }
     if (!sync.adminOrders) {
       const err = dbError('admin_orders_upsert', adminUpsert.result);
-      warnings.push(`نسخة الطلب في لوحة الأدمن (admin_orders) ما اتحدّثتش ${formatDbError(err)} — الطلب الأساسي سليم.`);
+      console.error(`[orders/resend] admin mirror ${formatDbError(err)}`);
+      warnings.push('نسخة الطلب في لوحة الأدمن ما اتحدّثتش — الطلب الأساسي سليم.');
     }
 
     // --- 3. tenant_stores (insert-ignore; never downgrade) ---------
@@ -1285,7 +1289,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         // to pending; an active store is never downgraded.
         await supabaseRest(
           cfg,
-          `tenant_stores?subdomain=eq.${encodeURIComponent(order.subdomain)}&status=in.(suspended,archived)&owner_email=ilike.${encodeURIComponent(order.customerEmail)}`,
+          `tenant_stores?subdomain=eq.${encodeURIComponent(order.subdomain)}&status=in.(suspended,archived)&owner_email=ilike.${encodeURIComponent(order.customerEmail.replace(/([%_\\])/g, '\\$1'))}`,
           {
             method: 'PATCH',
             headers: { Prefer: 'return=minimal' },
@@ -1295,7 +1299,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       }
       if (!sync.tenantStore) {
         const err = dbError('tenant_stores_upsert', storeUpsert.result);
-        warnings.push(`سجل المتجر (tenant_stores) ما اتأكدش ${formatDbError(err)} — هيتعمل وقت الاعتماد.`);
+        console.error(`[orders/resend] tenant store ${formatDbError(err)}`);
+        warnings.push('سجل المتجر ما اتأكدش — هيتعمل وقت الاعتماد.');
       }
     } else {
       warnings.push('بيانات المتجر ناقصة — سجل tenant_stores ما اتأكدش.');

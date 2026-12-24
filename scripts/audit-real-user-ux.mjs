@@ -47,7 +47,7 @@ const checks = [
     && has('src/components/common/AccessibleModal.tsx', 'useOverlayHistory')
     && has('src/App.tsx', 'wasOverlayPop')],
   ['P0-5', 'checkout CTA clickable, never silent-disabled',
-    has('src/components/OrderModal.tsx', 'aria-disabled') && has('src/components/TenantLiveStore.tsx', 'aria-disabled')
+    has('src/components/OrderModal.tsx', 'aria-disabled') && (has('src/components/TenantLiveStore.tsx', 'aria-disabled') || has('src/components/TenantCartCheckout.tsx', 'aria-disabled'))
     && has('src/components/OrderTrackingPage.tsx', 'aria-disabled')],
   ['P0-6', 'مطلوب markers + scroll/highlight first error',
     has('src/components/OrderModal.tsx', 'focusFirstError') && has('src/components/OrderModal.tsx', 'مطلوب')

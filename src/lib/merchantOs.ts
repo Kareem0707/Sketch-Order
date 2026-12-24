@@ -25,6 +25,7 @@ import { formatCurrencyEGP, formatDateArLatin, formatNum } from '../utils/format
 import { cairoHour, parseOrderTimestamp, toIsoTimestamp } from './cairoTime';
 import { defaultShippingFeeFor, normalizeGovernorate } from './governorates';
 import { safeFiniteNonNeg, safePct } from './safe';
+import { buildCsv } from '../utils/csv';
 import { newsletterPromoDiscount } from '../../config/newsletter-promo';
 
 export const LOW_STOCK_THRESHOLD = 5;
@@ -543,37 +544,26 @@ export function invoiceHtml(order: TenantCustomerOrder, storeName: string): stri
   return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>فاتورة #${esc(order.id)}</title><style>body{font-family:system-ui,sans-serif;padding:32px;color:#111;font-variant-numeric:tabular-nums}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #ccc;padding:8px;text-align:right}.total{font-size:20px;font-weight:900}</style></head><body><h1>${esc(storeName)}</h1><p>فاتورة طلب #${esc(order.id)} — ${esc(formatDateArLatin(order.createdAt))}</p><p>العميل: ${esc(order.customerName)} — ${esc(order.customerPhone)}<br>${esc(order.customerGovernorate)} — ${esc(order.customerAddress)}</p><table><thead><tr><th>المنتج</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table>${order.shippingFee != null ? `<p>الشحن: ${esc(formatCurrencyEGP(order.shippingFee))}</p>` : ''}${order.discountAmount ? `<p>خصم (${esc(order.promoCode ?? '')}): −${esc(formatCurrencyEGP(order.discountAmount))}</p>` : ''}<p class="total">الإجمالي: ${esc(formatCurrencyEGP(order.totalAmount))} (${esc(pay)})</p></body></html>`;
 }
 
-/** Orders CSV (UTF-8 BOM so Excel reads Arabic). */
+/** Orders CSV (central builder: BOM + RFC 4180 + formula guard). */
 export function ordersToCsv(orders: TenantCustomerOrder[]): string {
-  const head = 'رقم الطلب,التاريخ,العميل,الهاتف,المحافظة,العنوان,المنتجات,الإجمالي,الدفع,الحالة';
-  const cell = (v: string | number): string => {
-    let text = String(v);
-    if (/^[\s\u0000-\u001f]*[=+\-@|%]/.test(text)) text = `'${text}`; // F7: space/control-prefixed + |/% triggers too // formula-injection guard
-    return `"${text.replace(/"/g, '""')}"`;
-  };
-  const lines = orders.map((o) =>
-    [
+  return buildCsv(
+    ['رقم الطلب', 'التاريخ', 'العميل', 'الهاتف', 'المحافظة', 'العنوان', 'المنتجات', 'الإجمالي', 'الدفع', 'الحالة'],
+    orders.map((o) => [
       o.id, formatDateArLatin(o.createdAt), o.customerName, o.customerPhone, o.customerGovernorate,
       o.customerAddress,
       o.items.map((i) => `${i.name} ×${i.quantity}`).join(' + '),
       o.totalAmount, o.paymentMethod, o.status,
-    ].map(cell).join(','),
+    ]),
   );
-  return `﻿${head}\n${lines.join('\n')}`;
 }
 
-/** Customers CSV (UTF-8 BOM so Excel reads Arabic). */
+/** Customers CSV (central builder: BOM + RFC 4180 + formula guard). */
 export function customersToCsv(customers: MerchantCustomer[]): string {
-  const head = 'العميل,الهاتف,المحافظة,عدد الطلبات,طلبات مستلمة,إجمالي المستلم فعلياً,قيمة لسه في الطريق,آخر طلب';
-  const cell = (v: string | number): string => {
-    let text = String(v);
-    if (/^[\s\u0000-\u001f]*[=+\-@|%]/.test(text)) text = `'${text}`; // F7: space/control-prefixed + |/% triggers too // formula-injection guard
-    return `"${text.replace(/"/g, '""')}"`;
-  };
-  const lines = customers.map((c) =>
-    [c.name, c.phone, c.governorate, c.ordersCount, c.deliveredOrdersCount, c.totalSpent, c.pendingAmount, formatDateArLatin(c.lastOrderAt)]
-      .map(cell)
-      .join(','),
+  return buildCsv(
+    ['العميل', 'الهاتف', 'المحافظة', 'عدد الطلبات', 'طلبات مستلمة', 'إجمالي المستلم فعلياً', 'قيمة لسه في الطريق', 'آخر طلب'],
+    customers.map((c) => [
+      c.name, c.phone, c.governorate, c.ordersCount, c.deliveredOrdersCount,
+      c.totalSpent, c.pendingAmount, formatDateArLatin(c.lastOrderAt),
+    ]),
   );
-  return `﻿${head}\n${lines.join('\n')}`;
 }

@@ -195,6 +195,51 @@ export default async function handler(
   // when no CORS grant is issued, and caches must key on it.
   if (!isPublicSeoRoute) res.setHeader('Vary', 'Origin');
   const origin = isPublicSeoRoute ? null : corsOrigin(req);
+  // ATOM08: an Origin header that is present but untrusted is a
+  // hard 403 with NO ACAO grant (not merely a missing grant on a
+  // processed request) — cross-site callers learn nothing and no
+  // state-changing handler runs. No Origin at all (curl, cron,
+  // same-origin GET) is not a CORS request and proceeds to the
+  // handler's own same-origin/CSRF guard.
+  const rawOrigin = req.headers.origin;
+  const presentedOrigin = (Array.isArray(rawOrigin) ? (rawOrigin[0] ?? '') : (rawOrigin ?? '')).trim();
+  if (!isPublicSeoRoute && presentedOrigin && !origin) {
+    res.status(403).json({
+      ok: false,
+      errorCode: 'cross_origin',
+      messageAr: 'طلب من مصدر غير مسموح.',
+    });
+    return;
+  }
+  // Payload cap (413) before any handler work: the largest legit
+  // body is a base64 receipt (~3.3MB chars); 4MB leaves headroom
+  // under Vercel's platform cap and answers structured Arabic
+  // instead of a raw platform error. Chunked bodies without a
+  // Content-Length are still bounded by the platform + per-field
+  // caps in handlers.
+  const contentLength = Number(
+    Array.isArray(req.headers['content-length'])
+      ? req.headers['content-length'][0]
+      : req.headers['content-length'],
+  );
+  if (Number.isFinite(contentLength) && contentLength > 4_000_000) {
+    res.status(413).json({
+      ok: false,
+      errorCode: 'payload_too_large',
+      messageAr: 'حجم البيانات كبير زيادة — صغّر المرفقات وحاول تاني.',
+    });
+    return;
+  }
+  // Source maps are never served (vercel.json rewrites *.map
+  // here): explicit 403, no map body, no existence signal.
+  if (path === '__sourcemap_blocked') {
+    res.status(403).json({
+      ok: false,
+      errorCode: 'forbidden',
+      messageAr: 'المسار ده مش متاح.',
+    });
+    return;
+  }
   if (origin) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     // Stage 1 M5: admin auth rides the HttpOnly cookie, so the

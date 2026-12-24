@@ -2215,6 +2215,7 @@ export const en: LocaleDict = {
   // Marketplace gallery (Worker E, 2026-12-10) — one contiguous block,
   // identical keys in all 5 locales.
   "gallery.title": "Live Store Templates",
+  "gallery.brandAdapted": "Adapted to your niche",
   "gallery.titleShort": "Templates",
   "gallery.countAll": "{count} templates ready to launch",
   "gallery.countFiltered": "{shown} of {total} templates",

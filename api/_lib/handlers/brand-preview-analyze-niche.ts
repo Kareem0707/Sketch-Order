@@ -75,6 +75,7 @@ import {
   type ApiResponse,
 } from '../server.ts';
 import { callGemini } from '../gemini-core.ts';
+import { aiGateExternal, recordAiUsageExternal } from '../ai-agent.ts';
 import { checkDurableRateLimit, safeApiError } from '../rate-limit.ts';
 import type { RateLimitResult } from '../durable-rate-limit.ts';
 import { verifyAdminRequest } from '../auth-verify.ts';
@@ -278,6 +279,10 @@ function rateIdentityIp(req: ApiRequest): string {
     const ip = value.trim().slice(0, 64);
     return /^[0-9a-fA-F.:]+$/.test(ip) ? ip : '';
   };
+  const vercel = valid(header(req, 'x-vercel-forwarded-for').split(',')[0] ?? '');
+  if (vercel) return vercel.toLowerCase();
+  const e = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
+  if (e.VERCEL_ENV === 'production' || e.NODE_ENV === 'production') return 'unknown';
   const real = valid(header(req, 'x-real-ip'));
   if (real) return real;
   const hops = header(req, 'x-forwarded-for').split(',');
@@ -398,6 +403,7 @@ interface PlannerOutcome {
 async function planWithGemini(
   local: NicheAnalysis,
   input: MerchantPlannerInput,
+  beforeNetwork?: () => Promise<boolean>,
 ): Promise<PlannerOutcome | null> {
   // ONE structured call through gemini-core: lightest model,
   // least-thinking encoding for that model, circuit breaker,
@@ -413,6 +419,7 @@ async function planWithGemini(
     timeoutCeilingMs: GEMINI_TIMEOUT_MS,
     cacheTtlMs: 0,
     scope: 'brand-preview/analyze-niche',
+    beforeNetwork,
   });
   if (!gemini.ok || !gemini.json) return null;
   const parsed: unknown = gemini.json;
@@ -866,15 +873,27 @@ export default async function handler(
       return;
     }
 
+    // ai_config kill switch + quotas (studio feature): disabled or
+    // over-quota answers the deterministic local plan, never Gemini.
+    const gate = await aiGateExternal('studio', identityKey).catch(() => null);
     // Parallel identical requests share one Gemini call.
     let pending = inFlight.get(key);
     if (!pending) {
-      pending = planWithGemini(local.analysis, input).finally(() => {
+      pending = (gate && !gate.disabled
+        ? planWithGemini(local.analysis, input, gate.beforeNetwork)
+        : Promise.resolve(null)
+      ).finally(() => {
         if (inFlight.get(key) === pending) inFlight.delete(key);
       });
       inFlight.set(key, pending);
     }
     const gemini = await pending;
+    void recordAiUsageExternal(
+      'studio',
+      identityKey,
+      gemini ? 'gemini' : 'local',
+      true,
+    ).catch(() => undefined);
     if (gemini) cacheSet(key, gemini.result);
     const result = gemini?.result ?? localResult;
     res.status(200).json({

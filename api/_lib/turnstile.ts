@@ -170,10 +170,13 @@ export interface TurnstileVerdict {
 // to keep this module cycle-free: rate-limit re-exports the legacy
 // verifyTurnstile shim from here).
 function clientIp(req: ApiRequest): string {
+  const vercel = header(req, 'x-vercel-forwarded-for').split(',')[0]?.trim() ?? '';
+  if (/^[0-9a-fA-F:.]{3,45}$/.test(vercel)) return vercel.toLowerCase();
+  if (isProduction()) return 'unknown';
   const forwarded = header(req, 'x-forwarded-for').split(',')[0]?.trim();
   const real = header(req, 'x-real-ip').trim();
   const ip = (forwarded || real || '').slice(0, 64);
-  return /^[0-9a-fA-F.:]+$/.test(ip) ? ip : 'unknown';
+  return /^[0-9a-fA-F.:]+$/.test(ip) ? ip.toLowerCase() : 'unknown';
 }
 
 function extractToken(

@@ -1,18 +1,20 @@
 // 10 hero architectures (root-bug batch): capped distribution,
 // polarity balance, distinct Arabic display fonts per niche.
-export type IndustryArchitectureId =
-  | 'fullbleed-cinema-center'
-  | 'focal-centered-layered'
-  | 'bold-colorblock-editorial'
-  | 'dark-bento-tech-grid'
-  | 'monolith-minimal-pedestal'
-  | 'swiss-editorial-magazine'
-  | 'runway-3-panel-lookbook'
-  | 'street-poster-brutalist'
-  | 'interactive-look-checklist'
-  | 'dual-category-visual-split';
-
-export type HeroPolarity = 'dark' | 'rich' | 'warm' | 'light';
+// STEP 4: id/polarity/font vocabulary lives in lib/heroLite.ts so
+// the live store never downloads these assignment tables.
+import type {
+  DisplayFont,
+  HeroPolarity,
+  IndustryArchitectureId,
+} from '../lib/heroLite';
+export type { DisplayFont, HeroPolarity, IndustryArchitectureId };
+export {
+  DISPLAY_FONTS,
+  INDUSTRY_ARCHITECTURE_IDS,
+  LEGACY_ARCHITECTURE_MAP,
+  displayFontStack,
+  normalizeDisplayFont,
+} from '../lib/heroLite';
 
 export interface IndustryArchitecture {
   id: IndustryArchitectureId;
@@ -35,9 +37,6 @@ export const INDUSTRY_ARCHITECTURES: readonly IndustryArchitecture[] = [
   { id: 'dual-category-visual-split', labelAr: 'بوابة فئتين بصريتين', labelEn: 'Dual Category Visual Split', cap: 16, polarities: ['light', 'warm', 'rich'] },
 ];
 
-export const INDUSTRY_ARCHITECTURE_IDS: readonly IndustryArchitectureId[] =
-  INDUSTRY_ARCHITECTURES.map((a) => a.id);
-
 export const ARCHITECTURE_BY_ID: Readonly<Record<IndustryArchitectureId, IndustryArchitecture>> =
   Object.fromEntries(INDUSTRY_ARCHITECTURES.map((a) => [a.id, a])) as Record<
     IndustryArchitectureId,
@@ -50,37 +49,6 @@ export const POLARITY_TARGETS: Readonly<Record<HeroPolarity, number>> = {
   rich: 37,
   warm: 37,
   light: 30,
-};
-
-export const LEGACY_ARCHITECTURE_MAP: Readonly<Record<string, IndustryArchitectureId>> = {
-  'cinema-dark-culinary': 'fullbleed-cinema-center',
-  'vault-luxury-jewelry': 'monolith-minimal-pedestal',
-  'editorial-lookbook-trio': 'runway-3-panel-lookbook',
-  'streetwear-poster-brutalist': 'street-poster-brutalist',
-  'modular-bento-tech': 'dark-bento-tech-grid',
-  'editorial-magazine-books': 'swiss-editorial-magazine',
-  'playful-pop-bento-kids': 'dual-category-visual-split',
-  'warm-pet-care-hub': 'dual-category-visual-split',
-  'kinetic-sport-performance': 'street-poster-brutalist',
-  'shop-the-look-outfit-set': 'interactive-look-checklist',
-  'organic-archway-botanical': 'focal-centered-layered',
-  'luxury-50-50-fragrance': 'bold-colorblock-editorial',
-  'fullbleed-cinema-studio': 'fullbleed-cinema-center',
-  'editorial-50-50-split': 'bold-colorblock-editorial',
-  'apple-bento-grid': 'dark-bento-tech-grid',
-  'minimal-lookbook-trio': 'runway-3-panel-lookbook',
-  'organic-archway-split': 'focal-centered-layered',
-  'street-vault-spotlight': 'street-poster-brutalist',
-  'swiss-arch-grid': 'swiss-editorial-magazine',
-  'hyper-mart-pro': 'dual-category-visual-split',
-  'cinema-center-studio': 'fullbleed-cinema-center',
-  'runway-bottom-editorial': 'runway-3-panel-lookbook',
-  'spatial-glass-corner': 'dark-bento-tech-grid',
-  'poster-masthead-top': 'street-poster-brutalist',
-  'organic-framed-canvas': 'focal-centered-layered',
-  'kinetic-drop-spotlight': 'street-poster-brutalist',
-  'duality-50-50-fullheight': 'bold-colorblock-editorial',
-  'swiss-frame-overlay': 'swiss-editorial-magazine',
 };
 
 export const ARCHITECTURE_PINS: Readonly<Record<string, IndustryArchitectureId>> = {
@@ -202,26 +170,7 @@ export const ID_KEYWORD_CANDIDATES: readonly {
   { match: /aura|audio|headphone|speaker/, candidates: [A.mono, A.bento, A.cinema, A.swiss, A.color, A.dual] },
 ];
 
-export const DISPLAY_FONTS = [
-  'Amiri',
-  'El Messiri',
-  'Reem Kufi',
-  'Lalezar',
-  'Changa',
-  'Marhey',
-  'IBM Plex Sans Arabic',
-  'Cairo',
-] as const;
-export type DisplayFont = (typeof DISPLAY_FONTS)[number];
 
-/** Narrow an untrusted string (lite meta / stored config) to a
- *  DisplayFont; undefined lets callers fall back to Cairo/niche. */
-export function normalizeDisplayFont(value: unknown): DisplayFont | undefined {
-  return typeof value === 'string' &&
-    (DISPLAY_FONTS as readonly string[]).includes(value)
-    ? (value as DisplayFont)
-    : undefined;
-}
 
 const NICHE_DISPLAY_FONT: Readonly<Record<string, DisplayFont>> = {
   perfume: 'Amiri', jewelry: 'Amiri', watches: 'Amiri', modest: 'Amiri',
@@ -340,9 +289,6 @@ export function displayFontForTemplate(
   );
 }
 
-export function displayFontStack(font: DisplayFont): string {
-  return `'${font}', 'Tajawal', 'Cairo', sans-serif`;
-}
 
 /** Solved catalog assignment (caps + adjacency + exact polarity targets;
  * polarity adjacency minimized to 5 forced pairs around dark-only pins). */

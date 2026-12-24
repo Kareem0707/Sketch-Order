@@ -44,7 +44,20 @@ import { formatCurrency, formatDateArLatin, formatNum } from '../utils/format-nu
 
 const PARTNER_PIN_ACTION = 'partner_pin_login' as const;
 
-const PIN_TOKEN_KEY = 'sketch_partner_token';
+// ATOM07: the partner PIN token lives in MEMORY only — never
+// localStorage/sessionStorage (same rule as the admin cookie).
+// The pin-login response also sets the HttpOnly cookie the
+// dashboard fetch already sends (credentials:'include'), so a
+// reload re-authenticates by cookie; the in-memory Bearer is
+// only a same-page supplement. Legacy stored tokens are wiped.
+const LEGACY_PIN_TOKEN_KEY = 'sketch_partner_token';
+let partnerPinTokenMemory = '';
+try {
+  sessionStorage.removeItem(LEGACY_PIN_TOKEN_KEY);
+  localStorage.removeItem(LEGACY_PIN_TOKEN_KEY);
+} catch {
+  // Storage unavailable — nothing to wipe.
+}
 
 // ---------------------------------------------------------------------------
 // Local ar/en dictionary (full parity; no new locale keys needed)
@@ -377,7 +390,7 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
   const authHeaders = useCallback((): Record<string, string> => {
     const headers: Record<string, string> = {};
     try {
-      const pinToken = sessionStorage.getItem(PIN_TOKEN_KEY);
+      const pinToken = partnerPinTokenMemory;
       const googleToken = sessionStorage.getItem(GOOGLE_CREDENTIAL_KEY);
       const token = pinToken || googleToken;
       if (token) headers.Authorization = `Bearer ${token}`;
@@ -425,7 +438,7 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
           // an anonymous first visit just sees the clean gate.
           let hasIdentity = Boolean(getStoredGoogleProfile());
           try {
-            hasIdentity = hasIdentity || Boolean(sessionStorage.getItem(PIN_TOKEN_KEY));
+            hasIdentity = hasIdentity || Boolean(partnerPinTokenMemory);
           } catch {}
           setPhase('gate');
           setGateError(hasIdentity ? STR[lang].notPartner : '');
@@ -495,13 +508,7 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
         return;
       }
       const token = str(rec.token, rec.accessToken, rec.access_token, asRec(rec.data).token);
-      if (token) {
-        try {
-          sessionStorage.setItem(PIN_TOKEN_KEY, token);
-        } catch {
-          // Cookie-only session then.
-        }
-      }
+      if (token) partnerPinTokenMemory = token;
       setPin('');
       const ok = await loadDashboard();
       if (!ok) setGateError((prev) => prev || s.serverError);

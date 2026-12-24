@@ -69,14 +69,19 @@ export function isAllowlistedOrigin(req: ApiRequest): boolean {
     const raw = header(req, name).trim();
     if (!raw) continue;
     sawAny = true;
-    let pageHost = '';
+    let url: URL;
     try {
-      pageHost = new URL(raw).host.toLowerCase();
+      url = new URL(raw);
     } catch {
       return false;
     }
+    const pageHost = url.host.toLowerCase();
+    const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(pageHost);
+    if (!local && url.protocol !== 'https:') return false;
     if (siteHosts.has(pageHost)) continue;
-    if (host && pageHost === host) continue;
+    // Own Vercel deployment host only (preview) — a foreign
+    // Host+Origin pair that merely matches itself never passes.
+    if (host && pageHost === host && pageHost.endsWith('.vercel.app')) continue;
     if (
       !isProductionEnv() &&
       /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(pageHost)

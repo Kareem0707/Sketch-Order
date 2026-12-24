@@ -423,8 +423,16 @@ export async function fetchTemplateOverrides(
   }
   cloudFetchStarted = true;
   try {
+    // Veto lockdown: public catalog reads go through the neutral
+    // public_template_catalog view (no updated_by/updated_at);
+    // admin_template_overrides itself is anon-revoked. Admin
+    // publish/CAS below keep the base table (authenticated RLS).
     const read = await fetchAllPaginated<Record<string, unknown>>((from, to, signal) =>
-      restSelect('admin_template_overrides', '*')
+      restSelect(
+        'public_template_catalog',
+        'template_slug,display_order,is_visible,is_featured,' +
+          'custom_niche_ar,layout_config',
+      )
         .order('template_slug', { ascending: true })
         .range(from, to)
         .abortSignal(signal)

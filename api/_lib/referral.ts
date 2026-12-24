@@ -656,16 +656,16 @@ export async function referralStatusForOwner(
       'subdomain,brand_name,owner_email,owner_name,owner_phone,status,template_id,plan_tier,created_at';
     const batches = await Promise.all([
       fetchRowsByEmail(cfg, 'tenant_stores', 'owner_email', email, {
-        select, idKey: 'subdomain', limit: 1000,
+        select, fallbackSelect: 'subdomain,brand_name,owner_email,status,created_at', idKey: 'subdomain', limit: 1000,
       }),
       canonical && canonical !== email
         ? fetchRowsByEmail(cfg, 'tenant_stores', 'owner_email', canonical, {
-            select, idKey: 'subdomain', limit: 1000,
+            select, fallbackSelect: 'subdomain,brand_name,owner_email,status,created_at', idKey: 'subdomain', limit: 1000,
           })
         : Promise.resolve([] as Row[]),
       canonical
         ? fetchRowsByEmail(cfg, 'tenant_stores', 'owner_canonical_email', canonical, {
-            select, idKey: 'subdomain', limit: 1000,
+            select, fallbackSelect: 'subdomain,brand_name,owner_email,status,created_at', idKey: 'subdomain', limit: 1000,
           }).catch(() => [] as Row[])
         : Promise.resolve([] as Row[]),
     ]);

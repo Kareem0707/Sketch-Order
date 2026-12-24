@@ -1832,9 +1832,9 @@ html.dark .sketch-nav-ctrl {
    holds ONE .tpl-card-skeleton node. The slot itself deliberately has
    NO content-visibility: skipping it would substitute
    contain-intrinsic-size for the skeleton's locked height and shift
-   scroll. The mounted card article keeps content-visibility:auto +
-   contain-intrinsic-size:auto 350px (templateCardComposition), so
-   mounted-but-offscreen cards still skip rendering.
+   scroll. STEP 6: content-visibility:auto lives ONLY on the cover
+   thumbnail stage (templateCardComposition data-cover-thumbnail),
+   never on the whole card article.
    Skeleton geometry mirrors the real card so scroll height is stable
    before first mount: card = p-3.5 (28px) + 16:10 stage of
    (slotWidth - 28px) + footer (pt-3 + ~52px) + mobile thumb row

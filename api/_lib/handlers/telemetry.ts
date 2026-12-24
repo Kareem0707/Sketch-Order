@@ -5,7 +5,7 @@
 // kind/name/message/stack (scrubbed, truncated), route KIND, lang, UA
 // family. No IP, headers, cookies, slugs, or identifiers are logged.
 // Sink is the platform log (Vercel) — no DB table, no SQL needed.
-import { parseBody, str, type ApiRequest, type ApiResponse } from '../server.ts';
+import { isSameOrigin, parseBody, str, type ApiRequest, type ApiResponse } from '../server.ts';
 import { enforceRateLimit } from '../rate-limit.ts';
 
 const KINDS = new Set(['render', 'error', 'unhandledrejection', 'chunk']);
@@ -39,6 +39,10 @@ export default async function handler(
 ): Promise<void> {
   if ((req.method ?? '').toUpperCase() !== 'POST') {
     res.status(405).json({ ok: false, errorCode: 'method_not_allowed' });
+    return;
+  }
+  if (!isSameOrigin(req)) {
+    res.status(403).json({ ok: false, errorCode: 'cross_origin' });
     return;
   }
   if (!(await enforceRateLimit(req, res, { bucket: 'telemetry', limit: 30, windowSec: 60 }))) {

@@ -22,8 +22,8 @@ export type HeroArchetypeId = IndustryArchitectureId;
 export type { DisplayFont, HeroPolarity, IndustryArchitectureId };
 export { displayFontForTemplate };
 
-export const HERO_ARCHETYPES: { id: HeroArchetypeId; labelAr: string }[] =
-  INDUSTRY_ARCHITECTURES.map((a) => ({ id: a.id, labelAr: a.labelAr }));
+export const HERO_ARCHETYPES: { id: HeroArchetypeId; labelAr: string; labelEn: string }[] =
+  INDUSTRY_ARCHITECTURES.map((a) => ({ id: a.id, labelAr: a.labelAr, labelEn: a.labelEn }));
 
 export const LEGACY_HERO_ARCHETYPE_MAP: Readonly<Record<string, HeroArchetypeId>> =
   LEGACY_ARCHITECTURE_MAP;

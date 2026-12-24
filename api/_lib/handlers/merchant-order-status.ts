@@ -48,6 +48,7 @@ import {
   type ApiResponse,
   type SupabaseConfig,
 } from '../server.ts';
+import { enforceRateLimit } from '../rate-limit.ts';
 import { canonicalizeEmail } from '../../../config/referral.ts';
 import {
   applyStockExact,
@@ -56,6 +57,7 @@ import {
   configStampOfRow,
   fetchStoreRow,
   fetchTenantOrder,
+  orderEpochMatchesStore,
   freshConfigStamp,
   isAmbiguousRestFailure,
   isEconomyRow,
@@ -129,7 +131,10 @@ async function authoritative(
     fetchStoreRow(cfg, subdomain),
   ]);
   return {
-    order: orderRow ? orderRowToClient(orderRow) : null,
+    order:
+      orderRow && orderEpochMatchesStore(orderRow, storeRow)
+        ? orderRowToClient(orderRow)
+        : null,
     products: storeRow ? (productsOf(storeRow) as Row[]) : [],
   };
 }
@@ -172,6 +177,7 @@ export default async function handler(
       fail(res, 401, 'auth_required', 'سجّل دخولك بحساب صاحب المتجر الأول.');
       return;
     }
+    if (!(await enforceRateLimit(req, res, { bucket: 'merchant-order-status', limit: 120, windowSec: 60, identity: user.email }))) return;
     const storeRow = await fetchStoreRow(cfg, subdomain);
     if (!storeRow) {
       fail(res, 404, 'store_not_found', 'المتجر ده مش موجود.');
@@ -185,10 +191,12 @@ export default async function handler(
       fail(res, 403, 'not_store_owner', 'الحساب ده مش صاحب المتجر — تغيير حالة الطلبات لصاحب المتجر بس.');
       return;
     }
-    const orderRow = await fetchTenantOrder(cfg, subdomain, {
-      displayId: orderId || undefined,
-      uuid: orderUuid || undefined,
-    });
+    const orderRow = await fetchTenantOrder(
+      cfg,
+      subdomain,
+      { displayId: orderId || undefined, uuid: orderUuid || undefined },
+      storeRow,
+    );
     if (!orderRow) {
       fail(res, 404, 'order_not_found', 'الطلب ده مش موجود في المتجر.');
       return;

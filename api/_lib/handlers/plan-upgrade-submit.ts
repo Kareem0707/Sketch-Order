@@ -32,6 +32,7 @@ import {
   type ApiResponse,
 } from '../server.ts';
 import { normalizeSlug } from '../normalize.ts';
+import { canonicalizeEmail } from '../../../config/referral.ts';
 import {
   UPGRADE_SQL_HINT,
   UPGRADE_TABLE,
@@ -115,7 +116,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
     // Owner security: verified email must own THIS store.
-    if (!store.ownerEmail || store.ownerEmail !== user.email) {
+    if (
+      !store.ownerEmail ||
+      (canonicalizeEmail(store.ownerEmail) || store.ownerEmail.toLowerCase()) !==
+        (canonicalizeEmail(user.email) || user.email.toLowerCase())
+    ) {
       res.status(403).json({
         ok: false, errorCode: 'not_store_owner',
         messageAr: 'طلب الترقية لازم ييجي من حساب صاحب المتجر نفسه.',

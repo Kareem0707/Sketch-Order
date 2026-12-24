@@ -10,14 +10,15 @@
 // with the store's own name, tagline and hero/logo image instead of
 // the platform card.
 //
-// Data source: the sanitized public_tenant_stores view ONLY (anon
-// key preferred, same read config as the sitemap). The view itself
-// filters status='active' and its store_config is allowlist-
-// sanitized, so owner_email / owner_phone / cost prices / promo
-// codes can never reach this response — they are not even selected.
+// Data source: the get_public_store_by_slug RPC ONLY (anon key,
+// minimal DTO — veto lockdown revoked the public list view for
+// anon/authenticated). The RPC filters status='active' and its
+// store_config is allowlist-sanitized, so owner_email /
+// owner_phone / cost prices / promo codes / plan / counters can
+// never reach this response — they are not in the DTO at all.
 // Consequences, deliberately:
 //   - nonexistent slug, pending, suspended and archived stores are
-//     indistinguishable here (none of them are in the view) and all
+//     indistinguishable here (the RPC returns null for all) and all
 //     answer the same generic 404 + noindex card with no store data
 //     and no existence leak;
 //   - an active store that is not approved/live yet (approved_at
@@ -69,13 +70,13 @@ const cleanText = (value: unknown, max: number): string =>
 export function ogImageUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const raw = value.trim();
-  if (!raw || raw.length > 2048 || /[\s"'<>]/.test(raw)) return null;
+  if (!raw || raw.length > 2048 || /[\s"'<>\\]/.test(raw)) return null;
   if (raw.startsWith('/') && !raw.startsWith('//')) {
     return getSiteUrl(raw);
   }
   try {
     const url = new URL(raw);
-    if (url.protocol !== 'https:') return null;
+    if (url.protocol !== 'https:' || url.username || url.password) return null;
     return url.toString();
   } catch {
     return null;
@@ -154,6 +155,29 @@ export function buildGenericOgHtml(): string {
   ].join('\n');
 }
 
+/** STEP 4 og:image order: store hero -> banner -> first visible
+ *  product image -> logo -> platform fallback. Every candidate
+ *  passes ogImageUrl validation (https/site-relative only). */
+export function pickStoreOgImage(
+  config: Record<string, unknown>,
+): string {
+  const images =
+    config.images && typeof config.images === 'object'
+      ? (config.images as Record<string, unknown>)
+      : {};
+  const hero = ogImageUrl(images.hero) ?? ogImageUrl(images.banner);
+  if (hero) return hero;
+  const products = Array.isArray(config.products) ? config.products : [];
+  for (const product of products) {
+    if (!product || typeof product !== 'object') continue;
+    const p = product as Record<string, unknown>;
+    if (p.visible === false) continue;
+    const img = ogImageUrl(p.imageUrl);
+    if (img) return img;
+  }
+  return ogImageUrl(images.logo) ?? getSiteUrl('/og-image.png');
+}
+
 type StoreLookup =
   | { kind: 'found'; card: StoreOgCard }
   | { kind: 'not_public' }
@@ -165,7 +189,7 @@ function cardFromRow(
 ): StoreOgCard | null {
   // Same publication gate as the sitemap: approved + live. Columns
   // absent on a pre-migration schema arrive as undefined and do not
-  // block the card (the view already restricted to active stores).
+  // block the card (the RPC already restricted to active stores).
   if (row.is_live === false) return null;
   if ('approved_at' in row && !row.approved_at) return null;
   let config: Record<string, unknown> = {};
@@ -181,23 +205,15 @@ function cardFromRow(
       config = {};
     }
   }
-  const images =
-    config.images && typeof config.images === 'object'
-      ? (config.images as Record<string, unknown>)
-      : {};
   // storeName first: it is the display name the merchant set in the
   // Studio, while brand_name can be a slug-like placeholder (live
   // nbt: brand_name 'nbt', storeName 'Naseem', verified 2026-12-23
-  // against the public view). brand_name remains the fallback.
+  // against the public DTO). brand_name remains the fallback.
   const name =
     cleanText(config.storeName, 120) || cleanText(row.brand_name, 120) || slug;
   const description =
     cleanText(config.tagline, 300) || GENERIC_DESCRIPTION;
-  const image =
-    ogImageUrl(images.hero) ??
-    ogImageUrl(images.banner) ??
-    ogImageUrl(images.logo) ??
-    getSiteUrl('/og-image.png');
+  const image = pickStoreOgImage(config);
   return {
     slug,
     name,
@@ -210,26 +226,19 @@ function cardFromRow(
 async function lookupStore(slug: string): Promise<StoreLookup> {
   const cfg = publicReadConfig();
   if (!cfg) return { kind: 'unavailable' };
-  const filter = `&subdomain=eq.${encodeURIComponent(slug)}&limit=1`;
-  const base =
-    'public_tenant_stores?select=subdomain,brand_name,status,store_config' +
-    filter;
-  let result = await supabaseRest(
+  // Slug-scoped minimal DTO via RPC (anon EXECUTE). No list view,
+  // no base table, no fallback that widens the surface.
+  const result = await supabaseRest(
     cfg,
-    'public_tenant_stores?select=subdomain,brand_name,status,' +
-      `store_config,is_live,approved_at${filter}`,
-    {},
+    'rpc/get_public_store_by_slug',
+    { method: 'POST', body: JSON.stringify({ p_slug: slug }) },
     5000,
   );
-  if (!result.ok) {
-    // Pre-migration schema (is_live/approved_at absent): the view
-    // already restricts to status='active'; retry with core columns.
-    result = await supabaseRest(cfg, base, {}, 5000);
-  }
-  if (!result.ok || !Array.isArray(result.data)) {
-    return { kind: 'unavailable' };
-  }
-  const row = result.data[0] as Record<string, unknown> | undefined;
+  if (!result.ok) return { kind: 'unavailable' };
+  const row =
+    result.data && typeof result.data === 'object' && !Array.isArray(result.data)
+      ? (result.data as Record<string, unknown>)
+      : null;
   if (!row) return { kind: 'not_public' };
   const card = cardFromRow(slug, row);
   return card ? { kind: 'found', card } : { kind: 'not_public' };

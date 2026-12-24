@@ -471,7 +471,9 @@ export function isAllowedCustomNicheImageUrl(raw: string): boolean {
       !parsed.username &&
       !parsed.password &&
       !parsed.port &&
-      ALLOWED_IMAGE_HOST_SET.has(parsed.hostname.toLowerCase())
+      ALLOWED_IMAGE_HOST_SET.has(parsed.hostname.toLowerCase()) &&
+      !/\.svgz?$/i.test(parsed.pathname) &&
+      !/(?:^|[?&])(?:fm|format)=svg(?:&|$)/i.test(parsed.search)
     );
   } catch {
     return false;
@@ -1356,6 +1358,10 @@ function rateIdentityIp(req: ApiRequest): string {
     const ip = value.trim().slice(0, 64);
     return /^[0-9a-fA-F.:]+$/.test(ip) ? ip : '';
   };
+  const vercel = valid(header(req, 'x-vercel-forwarded-for').split(',')[0] ?? '');
+  if (vercel) return vercel.toLowerCase();
+  const e = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
+  if (e.VERCEL_ENV === 'production' || e.NODE_ENV === 'production') return 'unknown';
   const real = valid(header(req, 'x-real-ip'));
   if (real) return real;
   const hops = header(req, 'x-forwarded-for').split(',');

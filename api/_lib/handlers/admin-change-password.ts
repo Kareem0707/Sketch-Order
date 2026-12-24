@@ -62,7 +62,7 @@ import {
 // Durable cross-instance throttle, checked BEFORE the
 // current-password scrypt verify; strict (fail closed 503 when
 // the durable store is unreachable, same as admin login).
-const RATE_LIMIT_MAX = 10;
+const RATE_LIMIT_MAX = 5;
 const RATE_LIMIT_WINDOW_SEC = 15 * 60;
 
 /** Length-hiding constant-time compare for the bootstrap secret. */

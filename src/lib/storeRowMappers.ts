@@ -28,23 +28,31 @@ export const formatStoredTimestamp = (iso: string | null): string =>
 
 
 export interface TenantStoreRow {
-  tenant_id: string;
+  // Owner-view only: the minimal public DTO (veto lockdown)
+  // omits tenant_id/owner_name/plan_tier/created_at/sales_total/
+  // orders_count/vercel_status entirely.
+  tenant_id?: string;
   subdomain: string;
   brand_name: string;
-  owner_name: string;
+  owner_name?: string;
   // Absent on public-column reads (SEC-18: owner_phone/owner_email
   // are owner-view-only after Wave 0); present on owner reads.
   owner_phone?: string | null;
   owner_email?: string | null;
-  plan_tier: 'standard' | 'pro' | 'custom';
+  plan_tier?: 'standard' | 'pro' | 'custom';
   status: 'active' | 'pending' | 'suspended' | 'archived';
   template_id: string;
   store_config: CustomStoreConfig;
-  created_at: string;
-  sales_total: number;
-  orders_count: number;
-  custom_domain: string | null;
-  vercel_status: 'verified' | 'pending_dns' | 'not_registered' | null;
+  created_at?: string;
+  sales_total?: number;
+  orders_count?: number;
+  custom_domain?: string | null;
+  vercel_status?: 'verified' | 'pending_dns' | 'not_registered' | null;
+  /** Public DTO neutral capability caps (null = uncapped). The
+   *  plan name never leaves the DB; caps keep economy gating and
+   *  Pro headroom exact without it. */
+  limits?: { products?: number | null; categories?: number | null } | null;
+  features?: { ai_concierge?: boolean } | null;
   // Module 2 (supabase/merchant-payments-migration.sql). Optional:
   // absent on rows read before that SQL runs.
   payment_settings_json?: MerchantPaymentSettings | null;
@@ -128,14 +136,23 @@ export function tenantStoreRowToAccount(row: TenantStoreRow): TenantStoreAccount
       ? normalizePaymentSettings(row.payment_settings_json)
       : undefined;
   const shippingFromColumn = shippingSettingsFromColumn(row.shipping_rates_json);
+  // Public DTO: no plan name on the wire. Internal gating keys
+  // off the neutral caps instead — capped catalog = economy
+  // behaviour, uncapped = Pro headroom (incl. AI concierge).
+  // Owner rows keep their real plan_tier untouched.
+  const dtoPlanTier: TenantStoreAccount['planTier'] =
+    row.plan_tier ??
+    (row.limits && row.limits.products == null && row.limits.categories == null
+      ? 'pro'
+      : 'standard');
   return {
-    tenantId: row.tenant_id,
+    tenantId: row.tenant_id ?? '',
     subdomain: row.subdomain,
     brandName: row.brand_name,
-    ownerName: row.owner_name,
+    ownerName: row.owner_name ?? '',
     ownerPhone: row.owner_phone ?? '',
     ownerEmail: row.owner_email ?? undefined,
-    planTier: row.plan_tier,
+    planTier: dtoPlanTier,
     status: row.status,
     templateId: row.template_id as TemplateId,
     storeConfig: {
@@ -151,9 +168,9 @@ export function tenantStoreRowToAccount(row: TenantStoreRow): TenantStoreAccount
         : {}),
     },
     paymentSettingsJson: columnSettings ?? row.store_config?.paymentSettings,
-    createdAt: row.created_at,
-    salesTotal: row.sales_total,
-    ordersCount: row.orders_count,
+    createdAt: row.created_at ?? '',
+    salesTotal: row.sales_total ?? 0,
+    ordersCount: row.orders_count ?? 0,
     customDomain: row.custom_domain ?? undefined,
     vercelStatus: row.vercel_status ?? undefined,
     updatedAt: row.updated_at ?? undefined,

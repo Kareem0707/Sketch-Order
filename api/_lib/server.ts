@@ -77,7 +77,12 @@ export const str = (v: unknown, max = 300): string =>
   typeof v === 'string' ? v.trim().slice(0, max) : v == null ? '' : String(v).trim().slice(0, max);
 
 export const esc = (v: string): string =>
-  v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  v
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 
 export function header(req: ApiRequest, name: string): string {
   const v = req.headers[name] ?? req.headers[name.toLowerCase()];
@@ -95,21 +100,55 @@ export const SITE_HOSTS = new Set(transitionSiteHosts());
  * Host must be in the pair — an evil origin against either host,
  * or a pair origin against a foreign Host, still rejects).
  */
+const isLocalHost = (host: string): boolean =>
+  /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host);
+
+function isProductionRequestEnv(): boolean {
+  const e = env();
+  return e.VERCEL_ENV === 'production' || e.NODE_ENV === 'production';
+}
+
+/**
+ * CSRF origin allowlist (ATOM04/08): every present Origin/Referer
+ * must be https on a known site host (apex/www pair), on this
+ * deployment's own Vercel host (preview domains — Vercel only
+ * routes hosts bound to the project, so pageHost===host there is
+ * not a spoofable pair), or localhost outside production. A
+ * matching-but-foreign Host+Origin pair no longer passes.
+ * State-changing methods additionally REQUIRE an Origin or
+ * Referer: browsers always send Origin on POST fetch/form, so an
+ * absent header on a mutation is a non-browser caller and fails
+ * closed (cookie endpoints included). Safe GET/HEAD without
+ * either header still pass (crawlers, health probes).
+ */
 export function isSameOrigin(req: ApiRequest): boolean {
-  const host = header(req, 'host').toLowerCase();
-  if (!host) return true;
+  const host = header(req, 'host').trim().toLowerCase();
+  const method = (req.method ?? 'GET').toUpperCase();
+  const stateChanging = method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS';
+  let sawAny = false;
   for (const name of ['origin', 'referer']) {
-    const raw = header(req, name);
+    const raw = header(req, name).trim();
     if (!raw) continue;
+    sawAny = true;
+    let url: URL;
     try {
-      const pageHost = new URL(raw).host.toLowerCase();
-      if (pageHost === host) continue;
-      if (SITE_HOSTS.has(pageHost) && SITE_HOSTS.has(host)) continue;
-      return false;
+      url = new URL(raw);
     } catch {
       return false;
     }
+    const pageHost = url.host.toLowerCase();
+    const local = isLocalHost(pageHost);
+    if (local) {
+      if (isProductionRequestEnv()) return false;
+      if (url.protocol !== 'http:' && url.protocol !== 'https:') return false;
+      continue;
+    }
+    if (url.protocol !== 'https:') return false;
+    if (SITE_HOSTS.has(pageHost)) continue;
+    if (host && pageHost === host && pageHost.endsWith('.vercel.app')) continue;
+    return false;
   }
+  if (!sawAny && stateChanging) return false;
   return true;
 }
 
@@ -118,24 +157,17 @@ export async function fetchWithTimeout(
   init: RequestInit,
   ms = 8000,
 ): Promise<Response> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), ms);
-  // VER-02: an external deadline signal (init.signal) must actually
-  // cancel the request, not just lose a Promise.race while the
-  // provider call keeps running (and possibly delivers after the
-  // caller recorded a timeout). Combine both signals.
+  // Every external fetch carries AbortSignal.timeout(ms); an
+  // external deadline signal (init.signal, VER-02) is combined via
+  // AbortSignal.any so it actually cancels the request instead of
+  // losing a Promise.race while the provider call keeps running.
+  const timeoutSignal = AbortSignal.timeout(Math.max(1, ms));
   const external = init.signal ?? undefined;
-  const onExternalAbort = () => ctrl.abort();
-  if (external) {
-    if (external.aborted) ctrl.abort();
-    else external.addEventListener('abort', onExternalAbort, { once: true });
-  }
-  try {
-    return await fetch(url, { ...init, signal: ctrl.signal });
-  } finally {
-    clearTimeout(timer);
-    external?.removeEventListener('abort', onExternalAbort);
-  }
+  const signal =
+    external && typeof AbortSignal.any === 'function'
+      ? AbortSignal.any([external, timeoutSignal])
+      : external ?? timeoutSignal;
+  return await fetch(url, { ...init, signal });
 }
 
 /** A deadline budget shared across sequential provider calls. */
@@ -872,9 +904,8 @@ export async function syncCustomerRecords(
       customer = true;
     } else {
       const err = dbError('admin_customers_rpc', rpc);
-      warnings.push(
-        `تحديث عدّادات العميل بالدالة الذرّية فشل ${formatDbError(err)} — هنحفظ سجل العميل من غير عدّادات.`,
-      );
+      console.error(`[customer-sync] rpc ${formatDbError(err)}`);
+      warnings.push('تحديث عدّادات العميل فشل — هنحفظ سجل العميل من غير عدّادات.');
     }
   }
   if (!customer) {
@@ -908,9 +939,8 @@ export async function syncCustomerRecords(
     customer = upsert.ok;
     if (!customer) {
       const err = dbError('admin_customers_upsert', upsert);
-      warnings.push(
-        `سجل العميل في لوحة الأدمن (admin_customers) ما اتحفظش ${formatDbError(err)} — الطلب الأساسي محفوظ.`,
-      );
+      console.error(`[customer-sync] admin_customers ${formatDbError(err)}`);
+      warnings.push('سجل العميل في لوحة الأدمن ما اتحفظش — الطلب الأساسي محفوظ.');
     }
   }
 
@@ -936,9 +966,8 @@ export async function syncCustomerRecords(
   const userProfile = profile.result.ok;
   if (!userProfile) {
     const err = dbError('user_profiles_upsert', profile.result);
-    warnings.push(
-      `ملف العميل (user_profiles) ما اتحفظش ${formatDbError(err)} — الطلب الأساسي محفوظ.`,
-    );
+    console.error(`[customer-sync] user_profiles ${formatDbError(err)}`);
+    warnings.push('ملف العميل ما اتحفظش — الطلب الأساسي محفوظ.');
   } else if (profile.usedMinimal) {
     warnings.push('ملف العميل (user_profiles) اتحفظ بالبيانات الأساسية بس — أعمدة الملف الكاملة لسه مش في قاعدة البيانات.');
   }
@@ -1070,6 +1099,8 @@ async function fetchGoogleJwks(): Promise<Map<string, KeyObject> | null> {
     for (const jwk of data.keys) {
       const kid = typeof jwk.kid === 'string' ? jwk.kid : '';
       if (!kid || jwk.kty !== 'RSA') continue;
+      if (jwk.use !== undefined && jwk.use !== 'sig') continue;
+      if (jwk.alg !== undefined && jwk.alg !== 'RS256') continue;
       try {
         keys.set(
           kid,
@@ -1138,7 +1169,7 @@ export async function verifySupabaseGoogleAccessToken(
 async function verifyGoogleCredential(credential: string): Promise<VerifiedUser | null> {
   const token = credential.trim();
   const parts = token.split('.');
-  if (parts.length !== 3 || token.length < 40) return null;
+  if (parts.length !== 3 || token.length < 40 || token.length > 8192) return null;
   const [headerPart = '', payloadPart = '', signaturePart = ''] = parts;
   let headerJson: Record<string, unknown>;
   let claims: Record<string, unknown>;
@@ -1226,7 +1257,7 @@ export async function fetchRowsByEmail(
   table: string,
   emailColumn: string,
   email: string,
-  opts: { select?: string; order?: string; limit?: number; idKey?: string } = {},
+  opts: { select?: string; fallbackSelect?: string; order?: string; limit?: number; idKey?: string } = {},
 ): Promise<Record<string, unknown>[]> {
   const select = opts.select ?? '*';
   // tenant_stores' PK is tenant_id (no id column to tiebreak on).
@@ -1248,13 +1279,17 @@ export async function fetchRowsByEmail(
   );
   // Schema-resilient: a select naming a not-yet-migrated column
   // (is_live, rejection_reason…) fails whole-query pre-migration —
-  // retry once with select=* so owner data still loads.
+  // retry once with the caller's NARROW core-column fallback
+  // (never select=*: a whole-row retry would pull receipt/payment/
+  // admin columns into memory for a public-facing lookup). Without
+  // a fallbackSelect the read simply reports what it has.
   if (
-    select !== '*' &&
+    opts.fallbackSelect &&
+    opts.fallbackSelect !== select &&
     results.every((r) => !r.complete && isSchemaError(r.result))
   ) {
     results = await Promise.all(
-      basePaths('*').map((p) =>
+      basePaths(opts.fallbackSelect).map((p) =>
         supabaseRestAllPages(cfg, p, { order, pageSize }),
       ),
     );

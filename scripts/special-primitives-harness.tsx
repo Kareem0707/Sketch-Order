@@ -10,7 +10,8 @@ import { ClipFrame, CornerCrosshairs } from '../src/components/special/primitive
 import { OpticalLens } from '../src/components/special/primitives/lens';
 import { Magnetic, TiltPedestal } from '../src/components/special/primitives/magnetic';
 import { OrbitalDock, VerticalIndexRail } from '../src/components/special/primitives/navigation';
-import { SnapDeck, SpecialBottomSheet } from '../src/components/special/primitives/sheets-decks';
+import { SpecialBottomSheet } from '../src/components/special/primitives/sheets-decks';
+import { SnapDeck } from '../src/components/special/primitives/snap-deck';
 import { ScrollDrawnSeam, VelocityMarquee } from '../src/components/special/primitives/scroll-art';
 import {
   deriveSpecialAccentTokens,

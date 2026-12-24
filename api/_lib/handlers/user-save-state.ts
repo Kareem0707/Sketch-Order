@@ -20,6 +20,7 @@ import {
   type ApiRequest,
   type ApiResponse,
 } from '../server.ts';
+import { enforceRateLimit } from '../rate-limit.ts';
 import { incomingStateFromBody, mergeAndSaveUserState } from '../user-sync.ts';
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
@@ -43,6 +44,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       });
       return;
     }
+    if (!(await enforceRateLimit(req, res, { bucket: 'user-save-state', limit: 120, windowSec: 60, identity: user.email }))) return;
     const cfg = supabaseServiceConfig();
     if (!cfg) {
       res.status(503).json(envNotConfiguredBody({ email: user.email }));

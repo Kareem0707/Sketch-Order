@@ -256,6 +256,7 @@ export function restSelect(source: string, columns: string): RestQuery {
 export async function restRpc(
   fn: string,
   args: Record<string, unknown>,
+  opts?: { timeoutMs?: number },
 ): Promise<RestResult> {
   if (!isSupabaseConfigured || !SUPABASE_URL) {
     return {
@@ -263,20 +264,37 @@ export async function restRpc(
       error: { code: 'unconfigured', message: 'Supabase not configured' },
     };
   }
+  // Optional hard timeout: a hung RPC must surface as an honest
+  // error (code 'timeout') inside the caller's budget, never as
+  // an endless skeleton. No timeout = previous behaviour.
+  const controller =
+    opts?.timeoutMs && opts.timeoutMs > 0 ? new AbortController() : null;
+  const timer = controller
+    ? setTimeout(() => controller.abort(), opts!.timeoutMs)
+    : null;
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
       method: 'POST',
       headers: await restHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(args),
+      signal: controller?.signal,
     });
     if (!res.ok) return { data: null, error: await parseError(res) };
     const data: unknown = await res.json().catch(() => null);
     return { data: data ?? null, error: null };
   } catch (err) {
+    if (controller?.signal.aborted) {
+      return {
+        data: null,
+        error: { code: 'timeout', message: `RPC ${fn} timed out` },
+      };
+    }
     return {
       data: null,
       error: { message: err instanceof Error ? err.message : 'RPC failed' },
     };
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 

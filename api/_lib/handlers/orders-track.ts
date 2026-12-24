@@ -88,9 +88,20 @@ type Row = Record<string, unknown>;
 const WEBSITE_SELECT =
   'id,display_id,subdomain,brand_name,status,selected_plan,plan_name,template_id,template_name,amount,payment_method,customer_email,whatsapp_number,created_at,approved_at,rejection_reason';
 const ADMIN_SELECT =
-  'id,order_code,store_slug,store_name,status,plan_id,template_slug,amount_egp,payment_method,customer_email,customer_phone,created_at,rejection_reason,admin_notes';
+  'id,order_code,store_slug,store_name,status,plan_id,template_slug,amount_egp,payment_method,customer_email,customer_phone,created_at,rejection_reason';
 const STORE_SELECT =
   'tenant_id,subdomain,brand_name,status,is_live,plan_tier,template_id,created_at,approved_at';
+
+// Narrow core-column retry (ATOM extra): a pre-migration column in
+// the rich select retries with ONLY the columns tracking needs —
+// never select=* (receipt/payment/admin columns stay unread).
+const CORE_SELECT: Record<string, string> = {
+  website_orders:
+    'id,display_id,subdomain,brand_name,status,customer_email,whatsapp_number,created_at',
+  admin_orders:
+    'id,order_code,store_slug,store_name,status,customer_email,customer_phone,created_at',
+  tenant_stores: 'tenant_id,subdomain,brand_name,status,created_at',
+};
 
 async function queryRows(
   cfg: SupabaseConfig,
@@ -101,9 +112,9 @@ async function queryRows(
   const tiebreak = table === 'tenant_stores' ? 'tenant_id' : 'id';
   const path = `${table}?select=${select}&${filter}&order=created_at.desc,${tiebreak}.desc&limit=20`;
   let res = await supabaseRest(cfg, path);
-  if (!res.ok && select !== '*') {
-    // Pre-migration column in the select: retry whole-row.
-    res = await supabaseRest(cfg, path.replace(`select=${select}`, 'select=*'));
+  const core = CORE_SELECT[table];
+  if (!res.ok && core && core !== select) {
+    res = await supabaseRest(cfg, path.replace(`select=${select}`, `select=${core}`));
   }
   return res.ok && Array.isArray(res.data) ? (res.data as Row[]) : [];
 }
@@ -175,10 +186,17 @@ async function findByCode(cfg: SupabaseConfig, code: string): Promise<CodeLookup
 
 async function findByOwnerEmail(cfg: SupabaseConfig, email: string): Promise<SanitizedOrder[]> {
   const [website, admin, stores] = await Promise.all([
-    fetchRowsByEmail(cfg, 'website_orders', 'customer_email', email, { select: WEBSITE_SELECT }),
-    fetchRowsByEmail(cfg, 'admin_orders', 'customer_email', email, { select: ADMIN_SELECT }),
+    fetchRowsByEmail(cfg, 'website_orders', 'customer_email', email, {
+      select: WEBSITE_SELECT,
+      fallbackSelect: CORE_SELECT.website_orders,
+    }),
+    fetchRowsByEmail(cfg, 'admin_orders', 'customer_email', email, {
+      select: ADMIN_SELECT,
+      fallbackSelect: CORE_SELECT.admin_orders,
+    }),
     fetchRowsByEmail(cfg, 'tenant_stores', 'owner_email', email, {
       select: STORE_SELECT,
+      fallbackSelect: CORE_SELECT.tenant_stores,
       idKey: 'tenant_id',
     }),
   ]);

@@ -3,10 +3,12 @@
 // anymore so every <loc> follows SITE_URL across the domain
 // cutover).
 //
-// Contents: core platform pages + live merchant stores read ONLY
-// from the sanitized public_tenant_stores view (status='active' in
-// the view itself; approved_at set + is_live=true filtered here, so
-// pending/suspended/archived stores never appear). Clean URLs only.
+// Contents: core platform pages + live merchant stores read from
+// the public_tenant_stores view with the SERVICE key only (veto
+// lockdown revoked anon/authenticated on the view — no public
+// store enumeration; status='active' in the view itself,
+// approved_at set + is_live=true filtered here, so pending/
+// suspended/archived stores never appear). Clean URLs only.
 //
 // Cap/pagination: at most SITEMAP_STORE_CAP store URLs per response
 // (protocol limit is 50,000). Beyond that, ?page=2,3,… walks the
@@ -130,24 +132,31 @@ export function buildSitemapXml(
 }
 
 /**
- * Read config for the sanitized public_tenant_stores view (shared
- * with the store-og handler): anon key preferred, service config
- * only as the no-anon-key fallback. Never used on base tables.
+ * Anon read config for the slug-scoped public RPC (store-og):
+ * get_public_store_by_slug is granted to anon and returns the
+ * minimal DTO for ONE active store — no enumeration surface.
  */
 export function publicReadConfig(): SupabaseConfig | null {
-  // The view is granted to anon; prefer the anon key so this public
-  // document never needs the service role. Fall back to the service
-  // config only when no anon key is configured.
   const url = supabaseUrlFromEnv();
   const anonKey = supabaseAnonKeyFromEnv();
   if (url && anonKey) return { url, serviceKey: anonKey };
   return supabaseServiceConfig();
 }
 
+/**
+ * Service-only config for the sitemap store LIST. The list view
+ * is revoked for anon/authenticated (veto lockdown); without a
+ * service key the sitemap degrades to core pages, never to an
+ * anon enumeration attempt.
+ */
+function storeListConfig(): SupabaseConfig | null {
+  return supabaseServiceConfig();
+}
+
 async function fetchStores(
   page: number,
 ): Promise<{ stores: SitemapStore[]; degradedStage?: string }> {
-  const cfg = publicReadConfig();
+  const cfg = storeListConfig();
   if (!cfg) return { stores: [], degradedStage: 'env' };
   const offset = (page - 1) * SITEMAP_STORE_CAP;
   const base =

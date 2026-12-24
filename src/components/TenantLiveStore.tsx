@@ -8,7 +8,6 @@ import {
  Search,
  CheckCircle2,
  X,
- Send,
  Plus,
  MessageCircle,
  Menu,
@@ -26,7 +25,6 @@ import {
  ShieldCheck,
  Banknote,
  BadgePercent,
- Trash2,
 } from 'lucide-react';
 import type {
  TenantStoreAccount,
@@ -43,13 +41,15 @@ import { formatNum } from '../utils/format-numbers';
 import { parseOrderTimestamp, toIsoTimestamp } from '../lib/cairoTime';
 import { useZeroDelayFirstRow } from './storefront/zeroDelay';
 import { Bdi, loadStoreEn, resolveStoreLanguage, storeCurrencyLabel, storeLangAttrs, storeT, StoreLanguagePill, StoreLanguageProvider, type StoreLanguage } from './storefront/storeLanguage';
+// STEP 4: light motion surface only in the store static closure;
+// the engine runtime defers to idle/first interaction
+// (MotionEffectsDeferred) and never rides initial transferred JS.
+import { motionRootAttrs } from './storefront/motionEffectsLight';
 import {
-  MotionEffectsOverlays,
-  MotionEffectsRoot,
-  motionRootAttrs,
-  useMotionEffects,
-} from './storefront/MotionEffectsEngine';
-import { resolveMotionEffects } from '../config/motion-effects';
+  DeferredMotionEffects,
+  DeferredMotionRoot,
+} from './storefront/MotionEffectsDeferred';
+import { resolveMotionEffects } from '../config/motion-effects-lite';
 import { buttonStyleClass } from '../config/button-styles';
 import { resolveStoreBackground } from '../config/store-background';
 import './storefront/buttonStyles.css';
@@ -72,7 +72,8 @@ import {
 } from '../lib/merchantPayments';
 // Stage 1 K bundle: receiptImage/receiptUpload dynamic-imported
 // in the checkout handler (receipt path only), not static here.
-import { BrandLogoMark } from './storefront/BrandLogoMark';
+import { BrandLogoMark, StoreBrandProvider } from './storefront/BrandLogoMark';
+import type { BrandMarkId } from '../config/brand-logos';
 import { generateIdempotencyKey, generateOrderId } from '../lib/orderIds';
 import type { EasyOrdersOptions } from './studioData';
 // Pass B: layout/design resolution + this template's lite meta only
@@ -80,7 +81,6 @@ import type { EasyOrdersOptions } from './studioData';
 import {
   bottomBarStyleForCart,
   designWorldClassForLite,
-  designWorldVarsForLite,
   isBottomBarCart,
   layoutFamilyForPreset,
   layoutPresetById,
@@ -91,7 +91,11 @@ import {
   type BottomBarTab,
 } from './storeLayoutLite';
 import { loadTemplateLite, type TemplateLiteMeta } from './templateLite';
-import { getColorScheme } from './studioColorSchemes';
+import type { StudioColorScheme } from './studioColorSchemes';
+import {
+  loadDesignWorldVarsLite,
+  loadSchemeLite,
+} from './storeLiteLoaders';
 import { normalizeAxes, sectionVariantClasses } from './sectionVariants';
 // Pass B: bottom chrome is motion-powered — lazy so the motion
 // library streams in after first paint instead of blocking it.
@@ -107,7 +111,7 @@ const FloatingStoreCart = React.lazy(() =>
 );
 import { StorefrontCarousel } from './storefront/StorefrontCarousel';
 import { applyColorMode, deriveSafePalette, safePaletteVars } from '../utils/theme-contrast';
-import { ensureGoogleFontsLoaded, storeThemeVars } from '../utils/dynamic-fonts';
+import { storeThemeVars } from '../utils/storeTheme';
 // Pass B: product page + signature footer (motion seal) load on
 // demand / below the fold, not in the store's first paint.
 const StoreProductPage = React.lazy(() =>
@@ -123,7 +127,6 @@ const SketchSignatureFooter = React.lazy(() =>
 // (meta.featured); generic stores never download it. prepaidPrice
 // moved to merchantPayments (every checkout needs it).
 import { prepaidPrice } from '../lib/merchantPayments';
-import { checkPaymentUrl } from '../utils/payment-url-guard';
 import {
   TURNSTILE_WAIT_AR,
   turnstileLocalBlock,
@@ -133,12 +136,12 @@ const TurnstileWidget = React.lazy(() =>
   import('./security/TurnstileWidget').then((m) => ({ default: m.TurnstileWidget })),
 );
 import type { TemplateFeatures } from './templateFeatures';
-type TemplateFeaturesModule = typeof import('./templateFeatures');
+import { loadTemplateFeaturesLite } from './templateFeaturesLite';
+type TemplateFeaturesLogic = typeof import('./templateFeaturesLogic');
 // Stage 1 K bundle: gate provider from its tiny module — importing
 // it from CodQuickOrder dragged the COD form + SketchSelect into
 // the store static closure. Cod* types stay type-only (erased).
 import { CodTurnstileGateProvider } from './storefront/codTurnstileGate';
-import { useCheckoutA11y } from './storefront/checkoutFieldA11y';
 import type {
   CodFields,
   CodOrder,
@@ -179,11 +182,54 @@ const ImageOverrideBoundary: React.FC<{
   heroImage?: string;
   heroDefault?: string;
   children: React.ReactNode;
-}> = ({ children, ...props }) => (
-  <Suspense fallback={<div style={{ display: 'contents' }}>{children}</div>}>
-    <LazyImageOverrideBoundary {...props}>{children}</LazyImageOverrideBoundary>
-  </Suspense>
-);
+}> = ({ children, ...props }) => {
+  // STEP 4: only stores that actually carry overrides (or a merchant
+  // hero replacing the template default) download the boundary;
+  // other stores render children directly, exactly like the copy
+  // boundary above. SmartStoreImage keeps its own niche fallback.
+  const needed =
+    (props.overrides && Object.keys(props.overrides).length > 0) ||
+    (!!props.heroImage && !!props.heroDefault && props.heroImage !== props.heroDefault);
+  return needed ? (
+    <Suspense fallback={<div style={{ display: 'contents' }}>{children}</div>}>
+      <LazyImageOverrideBoundary {...props}>{children}</LazyImageOverrideBoundary>
+    </Suspense>
+  ) : (
+    <>{children}</>
+  );
+};
+// STEP 4: below-the-fold chrome (signature footer + its motion
+// seal) loads only when it nears the viewport — a shopper who never
+// scrolls there never downloads it. 600px margin streams it in
+// before it can be seen; placeholder reserves footer geometry.
+const OnVisible: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (visible) return;
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setVisible(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '600px 0px' },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [visible]);
+  return (
+    <div ref={ref} style={visible ? undefined : { minHeight: 320 }}>
+      {visible ? children : null}
+    </div>
+  );
+};
 import { safeFiniteNonNeg } from '../lib/safe';
 // Pass B: feature sections are lazy — a store downloads only the
 // sections its template actually renders (most render none).
@@ -191,7 +237,6 @@ const StoryRings = React.lazy(() => import('./storefront/StoryRings').then((m) =
 const ReelsFeed = React.lazy(() => import('./storefront/ReelsFeed').then((m) => ({ default: m.ReelsFeed })));
 const LookbookStrip = React.lazy(() => import('./storefront/LookbookStrip').then((m) => ({ default: m.LookbookStrip })));
 const BundleBar = React.lazy(() => import('./storefront/BundleBar').then((m) => ({ default: m.BundleBar })));
-const CartUpsell = React.lazy(() => import('./storefront/CartUpsell').then((m) => ({ default: m.CartUpsell })));
 const QuickSizeMatrix = React.lazy(() => import('./storefront/QuickSizeMatrix').then((m) => ({ default: m.QuickSizeMatrix })));
 const ScrubImage = React.lazy(() => import('./storefront/ScrubImage').then((m) => ({ default: m.ScrubImage })));
 const Hotspots = React.lazy(() => import('./storefront/Hotspots').then((m) => ({ default: m.Hotspots })));
@@ -204,21 +249,23 @@ const ComparisonBlock = React.lazy(() => import('./storefront/ComparisonBlock').
 // viewport. BUN-01: lazy registry — only this store's paradigm chunk
 // downloads, never all 23.
 import { paradigmFlagFor } from './storefront/paradigmFlag';
+import { normalizeHeroArchetype } from '../lib/heroLite';
 // Pass B: registry (shared storefront deps) loads only for paradigm
 // stores; generic stores never download it.
+// STEP 4: per-flag loader, not the 32-entry registry chunk.
 const ParadigmStorefront = React.lazy(() =>
-  import('./storefront/paradigmRegistry').then((m) => ({
-    default: m.ParadigmStorefront,
+  import('./storefront/ParadigmLive').then((m) => ({
+    default: m.ParadigmLive,
   })),
 );
 import { SmartStoreImage } from './storefront/SmartStoreImage';
+import { safeTelHref } from '../utils/safe-url';
 import { CrossfadeStoreImage, ProductCardBadge, VariantSwatchRow } from './storefront/ProductVariantBits';
 import { galleryForVariant, isHiddenProduct, isSoldOut } from './storefront/productVariants';
 import {
   validateCartStock, blockingStockIssues, clampQtyToStock, stockOf,
   freezeOrderCogs, shippingFeeFor, promoDiscountFor,
 } from '../lib/merchantOs';
-import { EGYPT_GOVERNORATES, DEFAULT_GOVERNORATE_SHIPPING_FEES } from '../lib/governorates';
 // Pass B: generic hero system lazy — paradigm stores never load it.
 const StorefrontFirstFold = React.lazy(() =>
   import('./storefront/StorefrontFirstFold').then((m) => ({
@@ -233,8 +280,11 @@ const StorefrontFirstFold = React.lazy(() =>
 // checkout modal's governorate field — lazy so it leaves the store
 // static closure; preloaded when the cart drawer opens (the step
 // right before checkout) so the modal never waits on it in practice.
-const SketchSelect = React.lazy(() =>
-  import('./ui/SketchSelect').then((m) => ({ default: m.SketchSelect })),
+// STEP 4: cart/checkout presentation chunk (see TenantCartCheckout).
+const TenantCartCheckout = React.lazy(() =>
+  import('./TenantCartCheckout').then((m) => ({
+    default: m.TenantCartCheckout,
+  })),
 );
 import { AccessibleModal } from './ui/AccessibleModal';
 import { Ltr } from './ui/Bidi';
@@ -552,7 +602,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // templateFeatures module, loaded in the load effect below before
  // the store first renders — no palette/feature flash.
  const [templateLite, setTemplateLite] = useState<TemplateLiteMeta | null>(null);
- const [featuresModule, setFeaturesModule] = useState<TemplateFeaturesModule | null>(null);
+ const [loadedScheme, setLoadedScheme] = useState<StudioColorScheme | null>(null);
+ const [loadedWorldVars, setLoadedWorldVars] = useState<Record<string, string> | null>(null);
+ const [loadedFeatures, setLoadedFeatures] = useState<TemplateFeatures | null>(null);
+ const [featuresLogic, setFeaturesLogic] = useState<TemplateFeaturesLogic | null>(null);
  // STEP3-4 single-source pricing: config/bundle-pricing (bundle rule
  // + COD qty offers + free-shipping threshold) and the AHLAN10
  // opt-in resolver load for EVERY template (dynamic chunks, not the
@@ -724,7 +777,6 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const [customerPhone, setCustomerPhone] = useState<string>('');
  const [customerGov, setCustomerGov] = useState<string>('القاهرة');
  const [customerAddress, setCustomerAddress] = useState<string>('');
- const checkoutA11y = useCheckoutA11y();
  const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>('cash_on_delivery');
  const [receiptFile, setReceiptFile] = useState<File | null>(null);
  const [receiptError, setReceiptError] = useState('');
@@ -769,12 +821,34 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  if (cancelled) return;
  if (found && found.status !== 'pending') {
  const lite = await loadTemplateLite(found.templateId);
- const featMod = lite?.featured
-   ? await import('./templateFeatures').catch(() => null)
+ // STEP 4: only this template's feature config; shared resolver
+ // logic only for generic featured stores (paradigm components own
+ // their surface and never call the resolvers).
+ const feat = lite?.featured
+   ? await loadTemplateFeaturesLite(found.templateId)
    : null;
- const [pricingMod, newsletterMod] = await Promise.all([
-   import('../../config/bundle-pricing').catch(() => null),
-   import('../../config/newsletter-promo').catch(() => null),
+ const featLogic =
+   feat && !paradigmFlagFor(feat as Record<string, unknown>)
+     ? await import('./templateFeaturesLogic').catch(() => null)
+     : null;
+ const cfgRecord = found.storeConfig as unknown as Record<string, unknown>;
+ const newsletterExplicit =
+   (cfgRecord.merchantSettings as Record<string, unknown> | undefined)
+     ?.newsletterPromo !== undefined ||
+   cfgRecord.newsletterPromo !== undefined;
+ const [pricingMod, newsletterMod, scheme, worldVars] = await Promise.all([
+   // STEP 4: pricing/newsletter modules only when they can apply.
+   lite?.hasPricing
+     ? import('../../config/bundle-pricing').catch(() => null)
+     : Promise.resolve(null),
+   newsletterExplicit
+     ? import('../../config/newsletter-promo').catch(() => null)
+     : Promise.resolve(null),
+   // STEP 4: only this store's scheme + design-world vars.
+   loadSchemeLite(found.storeConfig.colorSchemeId),
+   loadDesignWorldVarsLite(
+     resolveDesignWorldLite(found.storeConfig, lite?.designWorld),
+   ),
  ]);
  // Bundle trim: EN dictionary is a lazy chunk — preload it during
  // the async store load for English stores so first render is
@@ -784,7 +858,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  }
  if (cancelled) return;
  setTemplateLite(lite);
- setFeaturesModule(featMod);
+ setLoadedScheme(scheme);
+ setLoadedWorldVars(worldVars);
+ setLoadedFeatures(feat);
+ setFeaturesLogic(featLogic);
  setPricingModule(pricingMod);
  setNewsletterModule(newsletterMod);
  setStore(found);
@@ -903,6 +980,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
    if (cartRestoredSlugRef.current === scope) return;
    cartRestoredSlugRef.current = scope;
    const restored = restoreCartForSlug(scope, store.storeConfig.products);
+   // ATOM07: purge the pre-epoch legacy key (sketch_cart_v1:<slug>)
+   // — unread since epoch scoping, it must not linger with a
+   // previous owner's lines on a shared device.
+   clearCartForSlug(subdomain);
    // Economy plan cap mirror (server sells first 40 visible):
    // restored lines past the cap drop with a notice, never checkout
    // into a server refusal after payment.
@@ -1005,7 +1086,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // Shared template features (templateFeatures map), resolved early so
  // the countdown ticker below can depend on them. Undefined for the
  // 186 existing templates — every use below tolerates that.
- const features: TemplateFeatures | undefined = featuresModule?.getTemplateFeatures(store?.templateId);
+ const features: TemplateFeatures | undefined = loadedFeatures ?? undefined;
  const showCountdown = (isEasyOrders && (eo.countdown ?? false)) || (features?.countdown ?? false);
 
  // Paradigm storefronts (Batch 14) need an explicit desktop/mobile
@@ -1068,17 +1149,19 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
    .filter(Boolean)
    .join('|');
  const liveDisplayFont = store
-   ? designWorldVarsForLite(store.storeConfig, templateLite?.designWorld)['--dw-display-font']
+   ? loadedWorldVars?.['--dw-display-font']
    : undefined;
  const liveCatalogDisplayFont = store ? templateLite?.displayFont : undefined;
  useEffect(() => {
    // Store on demand (Task B), one batched CSS2 request.
-   ensureGoogleFontsLoaded(
-     liveFontStack,
-     liveDisplayFont,
-     liveCatalogDisplayFont,
+   void import('../utils/dynamic-fonts').then((m) =>
+     m.ensureGoogleFontsLoaded(
+       liveFontStack,
+       liveDisplayFont,
+       liveCatalogDisplayFont,
      "'Playfair Display', 'Amiri', serif",
-     ...liveHighlightFonts.split('|'),
+       ...liveHighlightFonts.split('|'),
+     ),
    );
  }, [liveFontStack, liveHighlightFonts, liveDisplayFont, liveCatalogDisplayFont]);
  const soundsEnabledFlag = store?.storeConfig.soundsEnabled;
@@ -1097,13 +1180,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // explicit [] -> none). Above the early returns like the hooks around it;
  // mountKey re-attaches once the async store load mounts the root.
  const tenantMotionEffects = resolveMotionEffects(store?.storeConfig);
- const tenantSuppressMarquee =
-   (isEasyOrders ? (eo.announcement ?? 'none') : 'shipping') === 'marquee' ||
-   (features?.marquee ?? false);
- useMotionEffects(tenantRootRef, tenantMotionEffects, {
-   suppressMarqueeStrip: tenantSuppressMarquee,
-   mountKey: store ? subdomain : 'loading',
- });
+ // STEP 4: engine attach is deferred (DeferredMotionEffects in the
+ // generic branch / DeferredMotionRoot in paradigm+product branches).
  // Phase 5 Module 3 header-height measurement — these hooks MUST stay
  // above the early returns too (same b858ae1 rule as above): the header
  // is only mounted on the loaded render, so the effect no-ops while
@@ -1178,7 +1256,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const en = (routeLang ?? storeLang) === 'en';
  const b = 'animate-pulse bg-white/10';
  return (
- <div role="status" aria-busy={!storeSlowLoading} data-page-skeleton className="min-h-[100dvh] w-full bg-[#0D0F12] px-4 py-6 text-white [overflow-anchor:none]">
+ <div role="status" aria-busy={!storeSlowLoading} data-page-skeleton data-store-skeleton className="min-h-[100dvh] w-full bg-[#0D0F12] px-4 py-6 text-white [overflow-anchor:none]">
    <div className="mx-auto w-full max-w-5xl space-y-4">
      <div className="flex h-16 items-center justify-between"><div className={`h-8 w-32 rounded-full ${b}`} /><div className={`h-11 w-11 rounded-full ${b}`} /></div>
      <div className={`min-h-[320px] rounded-3xl sm:min-h-[420px] ${b}`} />
@@ -1313,7 +1391,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // like the customized preview: accent via the --acc var (used by the
  // accent classes below), page/card backgrounds, text colour, and dark
  // handling. No scheme id → today's behavior unchanged.
- const liveScheme = getColorScheme(storeConfig.colorSchemeId);
+ const liveScheme = loadedScheme; // STEP 4 per-scheme lite, loaded with the store
  // Colour mode (Studio dark/light toggle): config.colorMode flips the
  // scheme/template tone into accent-tinted opposite surfaces via the
  // same applyColorMode the Studio preview runs, so preview = live.
@@ -1616,8 +1694,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // the checkout items and the order total — not just the display.
  const bundleResult = pricingModule
    ? pricingModule.applyBundlePricing(cart, bundleRule, pricingModule.codQtyOptionsForTemplate(store.templateId))
-   : featuresModule
-     ? featuresModule.applyBundlePricing(cart, bundleRule)
+   : featuresLogic
+     ? featuresLogic.applyBundlePricing(cart, bundleRule)
      : { lines: cart, discount: 0, applied: false };
  const cartSubtotal = bundleResult.lines.reduce((sum, item) => sum + item.price * item.quantity, 0);
  // Free shipping: canonical config threshold (the server's table)
@@ -1788,10 +1866,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  e.preventDefault();
  if (store.status !== 'active') return; // LIFE-1: never take a receipt for a dead store
  if (cart.length === 0 || checkoutBusy) return;
- if (!checkoutA11y.validate(
-   { name: customerName, phone: customerPhone, address: customerAddress, notes: orderNotes },
-   { lang: storeLang },
- )) return;
+ // Field validation runs in the lazy checkout form (STEP 4);
+ // the server re-validates every order regardless.
  if (turnstileLocalBlock('store_checkout', turnstileTokenRef.current)) {
    setTurnstileWanted(true);
    setStockError(st(TURNSTILE_WAIT_AR));
@@ -2102,7 +2178,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  />
  ) : null;
  const cardViews = (prod: CustomProduct) => {
- const views = featuresModule ? featuresModule.resolveProductViews(prod, features) : { front: prod.imageUrl };
+ const views = featuresLogic ? featuresLogic.resolveProductViews(prod, features) : { front: prod.imageUrl };
  const variant = cardVariantOf(prod);
  const src = variant
  ? galleryForVariant(prod, variant)[0]
@@ -2276,8 +2352,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
    : storeConfig.products.filter((p) => p.category === cat).length;
 
  const renderCategoryPills = () => (
-  <div className="store-categories border-t border-inherit/20 overflow-x-auto scrollbar-none snap-x scroll-smooth">
-   <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center gap-2">
+  <div className="store-categories border-t border-inherit/20 overflow-x-auto scrollbar-none snap-x scroll-smooth md:overflow-x-visible">
+   <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center gap-2 md:flex-wrap">
     {liveCategories.map((cat, i) => (
      <button
       key={i}
@@ -2285,7 +2361,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
        playClick();
        setSelectedCategory(cat);
       }}
-      className={`px-4 py-1.5 rounded-full text-xs font-black whitespace-nowrap snap-start transition-all ${
+      className={`inline-flex min-h-11 items-center px-4 py-1.5 rounded-full text-xs font-black whitespace-nowrap snap-start transition-all ${
        effectiveCategory === cat
         ? 'bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:text-[var(--on-acc,#FFFFFF)] shadow-xs'
         : 'bg-inherit hover:bg-slate-500/10 opacity-85 hover:opacity-100'
@@ -2314,7 +2390,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // Only when all 3 groups resolve — otherwise the normal buy block.
  const activeOutfit = activeProduct && features?.outfitBuilder && bundleRule?.kind === 'allPiecesPercent'
  ? (() => {
- const pieces = featuresModule ? featuresModule.resolveOutfitPieces(storeConfig.products, bundleRule.groups) : [];
+ const pieces = featuresLogic ? featuresLogic.resolveOutfitPieces(storeConfig.products, bundleRule.groups) : [];
  return pieces.length >= 2
  ? { pieces, hotspots: features?.hotspots, bundlePercent: bundleRule.percent }
  : undefined;
@@ -2414,18 +2490,18 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </Suspense>
  );
  return (
- <StoreLanguageProvider lang={storeLang}>
+ <StoreBrandProvider brand={{ brandMark: (templateMeta?.brandMark as BrandMarkId | undefined) ?? null }}><StoreLanguageProvider lang={storeLang}>
  <ShippingSettingsProvider settings={merchantSettings} codExtraFeeEgp={safeFiniteNonNeg(paymentSettings.cod.extraFeeEgp)}>
  <CopyOverrideBoundary overrides={storeConfig.copyOverrides}><ImageOverrideBoundary overrides={storeConfig.imageOverrides} heroImage={storeConfig.images?.hero} heroDefault={templateMeta?.previewImage}>
  <div {...storeLangAttrs(storeLang)} data-store-theme>
- <MotionEffectsRoot effects={tenantMotionEffects} accent={paradigmAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)} dw-${resolveDesignWorldLite(storeConfig, templateMeta?.designWorld)} ${resolveStoreBackground(storeConfig).className}`} style={{ '--acc': paradigmAccent, '--on-acc': livePalette.accentInk, '--acc-text': livePalette.accentText, '--acc-raw': paradigmAccent, '--fx-accent': paradigmAccent, ...designWorldVarsForLite(storeConfig, templateMeta?.designWorld), ...resolveStoreBackground(storeConfig).vars, ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: paradigmAccent }) } as React.CSSProperties}>
+ <DeferredMotionRoot effects={tenantMotionEffects} accent={paradigmAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)} dw-${resolveDesignWorldLite(storeConfig, templateMeta?.designWorld)} ${resolveStoreBackground(storeConfig).className}`} style={{ '--acc': paradigmAccent, '--on-acc': livePalette.accentInk, '--acc-text': livePalette.accentText, '--acc-raw': paradigmAccent, '--fx-accent': paradigmAccent, ...(loadedWorldVars ?? {}), ...resolveStoreBackground(storeConfig).vars, ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: paradigmAccent }) } as React.CSSProperties}>
  <CodTurnstileGateProvider value={codTurnstileGate}>{paradigmEl}</CodTurnstileGateProvider>{(storeConfig.aiConcierge?.enabled && (store.planTier ?? storeConfig.planTier) !== 'standard') ? <StoreAiSurface enabled={storeConfig.aiConcierge?.enabled} planTier={store.planTier ?? storeConfig.planTier} storeName={storeConfig.storeName} storeSlug={subdomain} products={storeConfig.products} currency={currencyLabel} accentColor={storeConfig.accentColor} onAddToCart={(p) => handleAddToCart(p, p.sizes?.[0] ?? '', p.colors?.[0]?.name ?? '', 1)} /> : null}
  {addedToastEl}{turnstileEl}
- </MotionEffectsRoot>
+ </DeferredMotionRoot>
  </div>
  </ImageOverrideBoundary></CopyOverrideBoundary>
  </ShippingSettingsProvider>
- </StoreLanguageProvider>
+ </StoreLanguageProvider></StoreBrandProvider>
  );
  }
 
@@ -2435,11 +2511,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  // storefront return — so no hook ever runs after an early return.
  if (activeProduct) {
  return (
- <StoreLanguageProvider lang={storeLang}>
+ <StoreBrandProvider brand={{ brandMark: (templateMeta?.brandMark as BrandMarkId | undefined) ?? null }}><StoreLanguageProvider lang={storeLang}>
  <ShippingSettingsProvider settings={merchantSettings} codExtraFeeEgp={safeFiniteNonNeg(paymentSettings.cod.extraFeeEgp)}>
  <CopyOverrideBoundary overrides={storeConfig.copyOverrides}><ImageOverrideBoundary overrides={storeConfig.imageOverrides} heroImage={storeConfig.images?.hero} heroDefault={templateMeta?.previewImage}>
  <div {...storeLangAttrs(storeLang)} data-store-theme>
- <MotionEffectsRoot effects={tenantMotionEffects} accent={liveAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)}`} style={{ '--acc': livePalette.accentStrong, '--on-acc': livePalette.accentInk, ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: liveAccent }) } as React.CSSProperties}>
+ <DeferredMotionRoot effects={tenantMotionEffects} accent={liveAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)}`} style={{ '--acc': livePalette.accentStrong, '--on-acc': livePalette.accentInk, ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: liveAccent }) } as React.CSSProperties}>
  <CodTurnstileGateProvider value={codTurnstileGate}><Suspense fallback={<div className="min-h-screen" aria-hidden="true" />}><StoreProductPage
  key={activeProduct.id}
  product={activeProduct}
@@ -2459,7 +2535,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  freeShippingThreshold={freeShipThreshold}
  showGalleryThumbs={eo.galleryThumbs ?? false}
  boughtCount={(eo.socialProofLine ?? false) ? eoBoughtCount(activeProduct.id) : undefined}
- altPhotos={featuresModule ? featuresModule.resolveProductViews(activeProduct, features) : { front: activeProduct.imageUrl }}
+ altPhotos={featuresLogic ? featuresLogic.resolveProductViews(activeProduct, features) : { front: activeProduct.imageUrl }}
  mediaToggles={{ frontBack: features?.frontBack, modelGarment: features?.modelGarment }}
  sizeCalc={features?.sizeCalculator}
  specChips={features?.specChips}
@@ -2497,11 +2573,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  onPlayClick={() => playClick()}
  /></Suspense></CodTurnstileGateProvider>
  {addedToastEl}{turnstileEl}
- </MotionEffectsRoot>
+ </DeferredMotionRoot>
  </div>
  </ImageOverrideBoundary></CopyOverrideBoundary>
  </ShippingSettingsProvider>
- </StoreLanguageProvider>
+ </StoreLanguageProvider></StoreBrandProvider>
  );
  }
 
@@ -2509,7 +2585,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
    suppressMarqueeStrip: showMarquee,
  });
  return (
- <StoreLanguageProvider lang={storeLang}>
+ <StoreBrandProvider brand={{ brandMark: (templateMeta?.brandMark as BrandMarkId | undefined) ?? null }}><StoreLanguageProvider lang={storeLang}>
  <ShippingSettingsProvider settings={merchantSettings} codExtraFeeEgp={safeFiniteNonNeg(paymentSettings.cod.extraFeeEgp)}>
  <CopyOverrideBoundary overrides={storeConfig.copyOverrides}><ImageOverrideBoundary overrides={storeConfig.imageOverrides} heroImage={storeConfig.images?.hero} heroDefault={templateMeta?.previewImage}>
  <div
@@ -2543,7 +2619,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  ...safePaletteVars(livePalette),
  // Design DNA World geometry tokens (design-worlds.ts); paradigm
  // tokens in index.css still override these where both apply.
- ...designWorldVarsForLite(storeConfig, templateMeta?.designWorld),
+ ...(loadedWorldVars ?? {}),
  // Background depth vars (store-background.ts); the .store-bg layers
  // paint over the bgPage backgroundColor below.
  ...resolveStoreBackground(storeConfig).vars,
@@ -2556,7 +2632,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: liveAccent }),
  } as React.CSSProperties}
  >
- <MotionEffectsOverlays effects={tenantMotionEffects} opts={{ suppressMarqueeStrip: showMarquee }} />
+ <DeferredMotionEffects rootRef={tenantRootRef} effects={tenantMotionEffects} opts={{ suppressMarqueeStrip: showMarquee, mountKey: subdomain }} />
  {/* No platform banner above a live store: the shopper sees the
      store itself from y=0. (Demo PreviewTopBar is untouched.) */}
  {/* LIFE-1: suspended/archived stores never reach this branch —
@@ -2787,10 +2863,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
 
  {isHeaderStandard && axes.categories === 'pills' && isEasyOrders && (eo.navRow ?? false) && (
- <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pb-2 hidden lg:flex gap-2 overflow-x-auto">
+ <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pb-2 hidden lg:flex lg:flex-wrap gap-2">
  <button
  onClick={() => { playClick(); setActivePage('home'); }}
- className="shrink-0 px-3 py-1.5 rounded-full text-xs font-black border border-black/15 hover:border-black"
+ className="inline-flex min-h-11 shrink-0 items-center px-3 py-1.5 rounded-full text-xs font-black border border-black/15 hover:border-black"
  >
  {st('الرئيسية')}
  </button>
@@ -2798,7 +2874,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <button
  key={c}
  onClick={() => { playClick(); setSelectedCategory(c); setActivePage('products'); const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
- className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-black ${effectiveCategory === c ? 'text-[var(--on-acc,#FFFFFF)]' : 'border border-black/15 hover:border-black'}`}
+ className={`inline-flex min-h-11 shrink-0 items-center px-3 py-1.5 rounded-full text-xs font-black ${effectiveCategory === c ? 'text-[var(--on-acc,#FFFFFF)]' : 'border border-black/15 hover:border-black'}`}
  style={effectiveCategory === c ? { backgroundColor: 'var(--acc, #D9722B)' } : undefined}
  >
  <Bdi>{st(c)}</Bdi>
@@ -2820,7 +2896,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
      home / offers / products / about. */}
  {isHeaderStandard && (
  <nav className="hidden border-t border-inherit/20 lg:block">
- <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center gap-2 overflow-x-auto scrollbar-none">
+ <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center gap-2">
  {([
  ['home', st('الرئيسية')],
  ['offers', st('العروض')],
@@ -2833,7 +2909,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  playClick();
  setActivePage(page);
  }}
- className={`px-4 py-1.5 rounded-full text-xs font-black whitespace-nowrap transition-all ${
+ className={`inline-flex min-h-11 items-center px-4 py-1.5 rounded-full text-xs font-black whitespace-nowrap transition-all ${
  activePage === page
  ? 'bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] shadow-xs'
  : 'hover:bg-slate-500/10 opacity-90 hover:opacity-100'
@@ -3043,6 +3119,8 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  products={storeConfig.products.slice(0, 4).map((p) => ({ name: p.name, price: p.price, imageUrl: p.imageUrl, originalPrice: p.originalPrice }))}
  categories={liveCategories}
  resolveHeroForTemplate
+ variant={(templateLite?.heroVariant as never) ?? undefined}
+ polarity={normalizeHeroArchetype(storeConfig.heroArchetype) ? undefined : ((templateLite?.heroPolarity as never) ?? undefined)}
  heroArchetypeRaw={storeConfig.heroArchetype}
  displayFontRaw={templateLite?.displayFont}
  lang={storeLang}
@@ -3066,7 +3144,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  className="store-categories sticky z-20 border-b"
  style={{ ...(liveCardBg ? { backgroundColor: liveCardBg, color: liveTone?.textColor } : { backgroundColor: isDarkTemplate ? '#090D16' : '#FFFFFF' }), order: liveOrderOf('categoriesBar'), top: showOverlayHeader ? 0 : liveHeaderH }}
  >
- <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center gap-5 overflow-x-auto scrollbar-none">
+ <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center gap-5 overflow-x-auto scrollbar-none md:flex-wrap md:overflow-x-visible">
  {showOverlayHeader && (
  <span className="shrink-0 truncate text-sm font-black" style={{ color: 'var(--acc, #D9722B)' }}><Bdi>{storeConfig.storeName}</Bdi></span>
  )}
@@ -3074,7 +3152,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <button
  key={cat}
  onClick={() => { playClick(); setSelectedCategory(cat); setActivePage('products'); window.setTimeout(scrollToProducts, 60); }}
- className={`shrink-0 text-sm font-black pb-0.5 border-b-2 whitespace-nowrap ${effectiveCategory === cat ? 'border-[var(--acc-text,#B85A1B)] text-[var(--acc-text,#B85A1B)]' : 'border-transparent opacity-85 hover:opacity-100'}`}
+ className={`inline-flex min-h-11 shrink-0 items-center text-sm font-black pb-0.5 border-b-2 whitespace-nowrap ${effectiveCategory === cat ? 'border-[var(--acc-text,#B85A1B)] text-[var(--acc-text,#B85A1B)]' : 'border-transparent opacity-85 hover:opacity-100'}`}
  >
  <Bdi>{st(cat)}</Bdi>
  </button>
@@ -3199,7 +3277,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
  {activePage === 'home' && features?.storyRings && (
  <Suspense fallback={null}><StoryRings
- rings={featuresModule ? featuresModule.resolveStoryRings(storeConfig.products, liveCategories) : []}
+ rings={featuresLogic ? featuresLogic.resolveStoryRings(storeConfig.products, liveCategories) : []}
  selected={effectiveCategory}
  onSelect={(c) => { playClick(); setSelectedCategory(c); setActivePage('products'); const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
  accent={liveAccent}
@@ -3212,7 +3290,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  accent={liveAccent}
  onAccText={liveOnAcc}
  layout="auto"
- viewsFor={(p) => (featuresModule ? featuresModule.resolveProductViews(p, features) : { front: p.imageUrl })}
+ viewsFor={(p) => (featuresLogic ? featuresLogic.resolveProductViews(p, features) : { front: p.imageUrl })}
  onOpenProduct={openProduct}
  onAddToCart={(p, s, c, q) => handleAddToCart(p, s ?? '', c ?? '', q ?? 1)}
  /></Suspense>
@@ -3254,7 +3332,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  accent={liveAccent}
  onCta={() => {
  if (features.bundleBanner?.mode === 'add' && bundleRule?.kind === 'fixedCombo') {
- const combo = featuresModule ? featuresModule.resolveComboProducts(storeConfig.products, bundleRule) : {};
+ const combo = featuresLogic ? featuresLogic.resolveComboProducts(storeConfig.products, bundleRule) : {};
  if (combo.a) handleAddToCart(combo.a, combo.a.sizes?.[0] ?? '', combo.a.colors?.[0]?.name ?? '', 1);
  if (combo.b) handleAddToCart(combo.b, combo.b.sizes?.[0] ?? '', combo.b.colors?.[0]?.name ?? '', 1);
  setIsCartOpen(true);
@@ -3292,10 +3370,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {st('متجر')} <Bdi>{storeConfig.storeName}</Bdi> {st('— تسوّق أونلاين بسهولة: ادفع عند الاستلام أو عبر إنستاباي، والشحن سريع لجميع المحافظات خلال 24-48 ساعة.')}
  </p>
  <div className="pt-2 space-y-3 text-sm font-bold">
- <p>{st('صاحب المتجر:')} {store.ownerName}</p>
+ {store.ownerName ? <p>{st('صاحب المتجر:')} {store.ownerName}</p> : null}
  <p>
  {st('للتواصل والطلبات:')}{' '}
- <a href={`tel:${contactPhone}`} className="text-[var(--acc-text,#B85A1B)] underline underline-offset-2" dir="ltr">
+ <a href={safeTelHref(contactPhone) || undefined} className="text-[var(--acc-text,#B85A1B)] underline underline-offset-2" dir="ltr">
  {contactPhone}
  </a>
  </p>
@@ -3319,7 +3397,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <button
  key={cat}
  onClick={() => { playClick(); setSelectedCategory(cat); setActivePage('products'); window.setTimeout(scrollToProducts, 60); }}
- className={`text-sm font-black underline underline-offset-4 ${effectiveCategory === cat ? 'text-[var(--acc-text,#B85A1B)]' : 'opacity-70 hover:opacity-100'}`}
+ className={`inline-flex min-h-11 items-center text-sm font-black underline underline-offset-4 ${effectiveCategory === cat ? 'text-[var(--acc-text,#B85A1B)]' : 'opacity-70 hover:opacity-100'}`}
  >
  <Bdi>{st(cat)}</Bdi>
  </button>
@@ -3327,14 +3405,14 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
  ))}
  {(axes.categories === 'list' || axes.categories === 'select') && (activePage === 'home' || activePage === 'products') && ( isSectionOn(storeConfig, 'categoriesBar') && (
- <div className={`store-categories overflow-x-auto scrollbar-none ${axes.categories === 'list' ? 'lg:hidden' : ''}`}>
- <div className="flex items-center gap-2 py-1">
+ <div className={`store-categories overflow-x-auto scrollbar-none md:overflow-x-visible ${axes.categories === 'list' ? 'lg:hidden' : ''}`}>
+ <div className="flex items-center gap-2 py-1 md:flex-wrap">
  {liveCategories.map((cat, i) => (
  <button
  key={i}
  onClick={() => { playClick(); setSelectedCategory(cat); setActivePage('products'); window.setTimeout(scrollToProducts, 60); }}
  aria-pressed={effectiveCategory === cat}
- className={`px-4 py-1.5 rounded-full text-xs font-black whitespace-nowrap transition-all ${
+ className={`inline-flex min-h-11 items-center px-4 py-1.5 rounded-full text-xs font-black whitespace-nowrap transition-all ${
  effectiveCategory === cat
  ? 'bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] shadow-xs'
  : 'border border-inherit/30 opacity-85 hover:opacity-100'
@@ -3354,7 +3432,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <button
  type="button"
  onClick={() => setViewMode('model')}
- className={`px-4 py-1.5 text-xs font-black transition-colors ${viewMode === 'model' ? 'text-[var(--on-acc,#FFFFFF)]' : ''}`}
+ className={`min-h-11 px-4 py-1.5 text-xs font-black transition-colors ${viewMode === 'model' ? 'text-[var(--on-acc,#FFFFFF)]' : ''}`}
  style={viewMode === 'model' ? { backgroundColor: 'var(--acc, #D9722B)' } : undefined}
  aria-pressed={viewMode === 'model'}
  >
@@ -3363,7 +3441,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <button
  type="button"
  onClick={() => setViewMode('garment')}
- className={`px-4 py-1.5 text-xs font-black transition-colors ${viewMode === 'garment' ? 'text-[var(--on-acc,#FFFFFF)]' : ''}`}
+ className={`min-h-11 px-4 py-1.5 text-xs font-black transition-colors ${viewMode === 'garment' ? 'text-[var(--on-acc,#FFFFFF)]' : ''}`}
  style={viewMode === 'garment' ? { backgroundColor: 'var(--acc, #D9722B)' } : undefined}
  aria-pressed={viewMode === 'garment'}
  >
@@ -3845,445 +3923,23 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  )}
 
 
- {/* ======================================================== */}
- {/* 5. SHOPPING CART DRAWER */}
- {/* ======================================================== */}
- {isCartOpen && (
- <AccessibleModal
- label={st('سلة مشترياتك')}
- onClose={() => setIsCartOpen(false)}
- className={`fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex animate-fadeIn ${features?.cartResponsive ? 'items-end sm:items-stretch justify-center sm:justify-end' : 'justify-end'}`}
- panelClassName={`w-full max-w-md flex flex-col justify-between p-6 shadow-2xl ${
- features?.cartResponsive ? 'h-auto max-h-[88dvh] rounded-t-3xl sm:h-full sm:rounded-none' : 'h-full'
- } ${
- isDarkTemplate ? 'bg-[#111827] text-white' : 'bg-white text-slate-900'
- }`}
- panelStyle={liveCardBg ? { backgroundColor: liveCardBg, color: liveTone?.textColor } : undefined}
- panelProps={{
- onTouchStart: features?.cartResponsive ? (e) => { cartTouchStartY.current = e.touches[0].clientY; } : undefined,
- onTouchEnd: features?.cartResponsive ? (e) => { const start = cartTouchStartY.current; cartTouchStartY.current = null; if (start !== null && e.changedTouches[0].clientY - start > 70) setIsCartOpen(false); } : undefined,
- }}
- >
- {features?.cartResponsive && (
- <div className="sm:hidden mx-auto mb-3 h-1.5 w-12 rounded-full bg-slate-300 shrink-0" aria-hidden="true" />
- )}
- {/* Header */}
- <div className="flex items-center justify-between border-b pb-4 border-inherit/20">
- <div className="flex items-center gap-2">
- <ShoppingBag className="w-5 h-5 text-[var(--acc-text,#B85A1B)] dark:text-[#E88B4D]" />
- <h3 className="font-heading font-black text-lg">{st('سلة مشترياتك')} ({cart.length})</h3>
- </div>
- <button
- type="button"
- aria-label={st('إغلاق')}
- onClick={() => setIsCartOpen(false)}
- className="p-1 rounded-full opacity-60 hover:opacity-100"
- >
- <X className="w-5 h-5" />
- </button>
- </div>
- {cartPriceNotice}
-
- {/* Cart Items List */}
- <div className="flex-1 overflow-y-auto py-4 space-y-3">
- {cart.length === 0 ? (
- <div className="text-center py-16 space-y-3 opacity-60">
- <ShoppingBag className="w-12 h-12 mx-auto stroke-1" />
- <p className="font-bold text-sm">{st('سلتك فارغة حالياً')}</p>
- </div>
- ) : (
- // Discounted lines (same order/length as cart, so the index-based
- // qty buttons still line up) — the unit price shown matches the
- // subtotal, not the pre-discount price.
- bundleResult.lines.map((item, index) => (
- <div
- key={`${item.id}-${item.selectedSize ?? ''}-${item.selectedColor ?? ''}`}
- className="p-3 rounded-2xl border border-inherit/20 flex items-center gap-3"
- >
- <SmartStoreImage
- slot="thumbnail"
- src={item.imageUrl}
- alt={item.name}
- className="w-14 h-14 rounded-xl object-contain bg-slate-100 dark:bg-slate-800 p-1"
- />
- <div className="flex-1">
- <h4 className="font-bold text-xs line-clamp-1"><Bdi>{item.name}</Bdi></h4>
- <div className="text-[11px] opacity-60 mt-0.5 font-mono">
- {item.price} {currencyLabel} {item.selectedSize ? `• ${st('المقاس:')} ${item.selectedSize}` : ''}{item.selectedColor ? ` • ${item.selectedColor}` : ''}
- </div>
- <div className="flex items-center gap-2 mt-2">
- <button
- onClick={() => handleUpdateQty(index, -1)}
- className="w-6 h-6 rounded-lg bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-xs font-bold"
- >
- -
- </button>
- <span className="font-mono font-bold text-xs">{item.quantity}</span>
- <button
- onClick={() => handleUpdateQty(index, 1)}
- className="w-6 h-6 rounded-lg bg-slate-200 dark:bg-slate-800 flex items-center justify-center text-xs font-bold"
- >
- +
- </button>
- <button
- type="button"
- aria-label={st('إزالة من السلة')}
- data-cart-remove
- onClick={() => { playClick(); setCart((prev) => prev.filter((_, i) => i !== index)); }}
- className="ms-auto flex items-center gap-1 text-[11px] font-black text-red-500 hover:text-red-600"
- >
- <Trash2 className="h-3.5 w-3.5" />
- {st('إزالة')}
- </button>
- </div>
- </div>
- </div>
- ))
- )}
- </div>
-
- {/* Summary & Checkout CTA */}
- {cart.length > 0 && (
- <div className="border-t pt-4 border-inherit/20 space-y-3">
- {features?.upsell && (
- <Suspense fallback={null}><CartUpsell
- products={storeConfig.products.filter((p) => p.visible !== false)}
- cart={cart}
- keywords={features.upsell.keywords}
- maxPrice={features.upsell.maxPrice}
- title={features.upsell.title}
- currency={currencyLabel}
- accent={liveAccent}
- onAccText={liveOnAcc}
- onAdd={(p) => handleAddToCart(p, p.sizes?.[0] ?? '', p.colors?.[0]?.name ?? '', 1)}
- /></Suspense>
- )}
- {bundleResult.discount > 0 && (
- <p className="text-[11px] font-black text-green-600">{bundleResult.label ?? `${st('وفّرت')} ${Math.round(bundleResult.discount)} ${currencyLabel} ${st('مع عرض الباقة')}`}</p>
- )}
- {freeShipThreshold && freeShipThreshold > 0 && (
- <div className="space-y-1.5">
- <p className="text-[11px] font-bold">
- {eoFreeShipReached
- ? st('مبروك! طلبك مؤهل للشحن المجاني')
- : `${st('أضف')} ${freeShipThreshold - cartSubtotal} ${currencyLabel} ${st('للشحن المجاني')}`}
- </p>
- <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
- <div
- className="h-full rounded-full transition-all"
- style={{ width: `${Math.min(100, (cartSubtotal / (freeShipThreshold ?? 1)) * 100)}%`, backgroundColor: 'var(--acc, #D9722B)' }}
- />
- </div>
- </div>
- )}
- <div className="space-y-1.5 text-xs font-bold">
- <div className="flex justify-between">
- <span className="opacity-70">{st('المجموع الفرعي:')}</span>
- <span className="font-mono">{cartSubtotal} {currencyLabel}</span>
- </div>
- <div className="flex justify-between">
- <span className="opacity-70">{st('مصاريف الشحن:')}</span>
- <span className="font-mono text-[var(--acc-text,#B85A1B)] dark:text-[#E88B4D]">{shippingFee} {currencyLabel}</span>
- </div>
- <div className="flex justify-between text-base font-black pt-2 border-t border-inherit/15">
- <span>{st('الإجمالي الكلي:')}</span>
- <span className="font-mono text-[var(--acc-text,#B85A1B)] dark:text-[#E88B4D]">{grandTotal} {currencyLabel}</span>
- </div>
- </div>
-
- <button
- onClick={() => {
- setIsCartOpen(false);
- setIsCheckoutOpen(true);
- }}
- className="w-full py-4 rounded-2xl bg-[var(--acc,#D9722B)] hover:bg-[#C25E1D] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:hover:bg-[#C25E1D] dark:text-[var(--on-acc,#FFFFFF)] font-black text-sm shadow-xl transition-transform active:scale-95"
- >
- {st('متابعة إلى إتمام الشراء')} 
- </button>
- </div>
- )}
- </AccessibleModal>
- )}
-
- {/* ======================================================== */}
- {/* 6. CHECKOUT MODAL (Customer Details) */}
- {/* ======================================================== */}
- {isCheckoutOpen && (
- <AccessibleModal
- label={st('إتمام الطلب')}
- onClose={() => setIsCheckoutOpen(false)}
- className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm p-4 flex justify-center overflow-y-auto overscroll-contain animate-fadeIn"
- panelClassName={`max-w-md w-full m-auto rounded-3xl p-6 space-y-4 shadow-2xl border ${
- isDarkTemplate
- ? 'bg-[#111827] border-slate-700 text-white'
- : 'bg-white border-slate-200 text-slate-900'
- }`}
- panelStyle={liveCardBg ? { backgroundColor: liveCardBg, color: liveTone?.textColor } : undefined}
- >
- <div className="flex items-center justify-between border-b pb-3 border-inherit/20">
- <h3 className="font-heading font-black text-base">{st('إتمام طلبك من')} <Bdi>{storeConfig.storeName}</Bdi></h3>
- <button
- type="button"
- aria-label={st('إغلاق')}
- onClick={() => setIsCheckoutOpen(false)}
- className="p-1 rounded-full opacity-60 hover:opacity-100"
- >
- <X className="w-5 h-5" />
- </button>
- </div>
- {cartPriceNotice}
-
- <form onSubmit={handleCompleteOrder} noValidate className="space-y-3 text-xs">
- <div>
- <label className="block font-bold mb-1" {...checkoutA11y.labelProps('name')}>{st('اسمك بالكامل:')} <span className="rounded-full bg-[#C2410C] px-1.5 py-px text-[9px] font-black text-white">{st('مطلوب')}</span></label>
- <input
- type="text"
- required
- placeholder={st('مثال: كريم عبد العزيز')}
- value={customerName}
- {...checkoutA11y.fieldProps('name', undefined, { lang: storeLang })}
- onChange={(e) => setCustomerName(e.target.value)}
- className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
- />
- {checkoutA11y.errorEl('name')}
- </div>
-
- <div>
- <label className="block font-bold mb-1" {...checkoutA11y.labelProps('phone')}>{st('رقم الواتساب / الهاتف للتأكيد:')} <span className="rounded-full bg-[#C2410C] px-1.5 py-px text-[9px] font-black text-white">{st('مطلوب')}</span></label>
- <input
- type="tel"
- dir="ltr"
- inputMode="tel"
- autoComplete="tel"
- required
- placeholder="010XXXXXXXX"
- value={customerPhone}
- {...checkoutA11y.fieldProps('phone', undefined, { lang: storeLang })}
- onChange={(e) => setCustomerPhone(e.target.value)}
- className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold"
- />
- {checkoutA11y.errorEl('phone')}
- </div>
-
- <div>
- <label className="block font-bold mb-1" {...checkoutA11y.labelProps('governorate')}>{st('المحافظة:')} <span className="rounded-full bg-[#C2410C] px-1.5 py-px text-[9px] font-black text-white">{st('مطلوب')}</span></label>
- <Suspense fallback={<div aria-hidden="true" className="w-full min-h-[44px] p-2.5 rounded-xl border border-inherit/30 bg-inherit" />}>
- <SketchSelect
-value={customerGov}
-onChange={(v) => { playClick(); setCustomerGov(v); }}
-options={EGYPT_GOVERNORATES.map((g) => {
-const fee = merchantSettings?.shippingFees?.[g] ?? merchantSettings?.shippingFeeDefault ?? DEFAULT_GOVERNORATE_SHIPPING_FEES[g];
-return { value: g, label: `${st(g)} — ${st('الشحن')} ${fee} ${currencyLabel}` };
-})}
-theme={isDarkTemplate ? 'dark' : 'light'}
-aria-label={st('المحافظة')}
-menuFontFamily="var(--store-font-family, inherit)"
-accentColor={liveAccent}
-className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
-id={checkoutA11y.fieldId('governorate')}
-dataAttributes={{ 'data-checkout-governorate': '', 'data-checkout-field': 'governorate' }}
-/>
- </Suspense>
-
- </div>
-
- <div>
- <label className="block font-bold mb-1">{st('طريقة الدفع:')}</label>
- <div data-checkout-pay-methods className="flex flex-wrap gap-1.5" role="group" aria-label={st('طريقة الدفع')}>
- {availablePayMethods.map((v) => {
-   const pct = discountPctFor(paymentSettings, v);
-   const label =
-     v === 'cash_on_delivery'
-       ? st('الدفع عند الاستلام')
-       : v === 'instapay'
-         ? `${st('تحويل إنستاباي')}${pct > 0 ? ` −${pct}%` : ''}`
-         : v === 'vodafone_cash'
-           ? `${st('فودافون كاش')}${pct > 0 ? ` −${pct}%` : ''}`
-           : st('الدفع بالبطاقة البنكية');
-   return (
-     <button
-       key={v}
-       type="button"
-       data-pay-method={v}
-       aria-pressed={activePayMethod === v}
-       onClick={() => { playClick(); setPaymentMethod(v); setReceiptError(''); }}
-       className={`rounded-full px-3 py-1.5 text-xs font-black ${activePayMethod === v ? 'bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)]' : 'border border-black/20 dark:border-white/20'}`}
-     >
-       {label}
-     </button>
-   );
- })}
- </div>
- {/* Merchant payment details for the selected method (Module 2) */}
- {activePayMethod === 'cash_on_delivery' && (codFeeAmount > 0 || paymentSettings.cod.noteAr) && (
-   <p className="mt-2 text-[11px] font-black rounded-xl border border-inherit/20 p-2.5" data-cod-details>
-     {codFeeAmount > 0 && <span>{st('رسوم إضافية عند الاستلام:')} {codFeeAmount} {currencyLabel}</span>}
-     {paymentSettings.cod.noteAr && <span className="block opacity-75">{paymentSettings.cod.noteAr}</span>}
-   </p>
- )}
- {(activePayMethod === 'instapay' || activePayMethod === 'vodafone_cash') && (() => {
-   const isIp = activePayMethod === 'instapay';
-   const value = isIp ? paymentSettings.instapay.accountValue : paymentSettings.vodafoneCash.walletNumber;
-   return (
-     <div className="mt-2 space-y-2 rounded-xl border border-inherit/20 p-3" data-merchant-pay-details={activePayMethod}>
-       <p className="text-[11px] font-black">
-         {isIp ? st('حوّل على إنستاباي المتجر:') : st('حوّل على فودافون كاش المتجر:')}
-       </p>
-       <div className="flex items-center gap-2">
-         <span className="flex-1 min-w-0 truncate text-sm font-black tabular-nums" dir="ltr">{value}</span>
-         <button
-           type="button"
-           data-copy-pay-number
-           onClick={() => {
-             void navigator.clipboard?.writeText(value).then(() => {
-               setCopiedPayNumber(true);
-               window.setTimeout(() => setCopiedPayNumber(false), 2000);
-             }).catch(() => setCopiedPayNumber(false));
-           }}
-           className="shrink-0 rounded-lg bg-[#141517] px-2.5 py-1.5 text-[11px] font-black text-white dark:bg-white dark:text-[#141517]"
-         >
-           {copiedPayNumber ? st('اتنسخ!') : st('نسخ الرقم')}
-         </button>
-       </div>
-       {isIp && paymentSettings.instapay.accountName && (
-         <p className="text-[11px] font-bold opacity-75">{st('اسم صاحب الحساب:')} {paymentSettings.instapay.accountName}</p>
-       )}
-       {isIp && paymentSettings.instapay.paymentLink && (
-         <span className="flex flex-wrap items-center gap-1.5">
-           <a
-             href={paymentSettings.instapay.paymentLink}
-             target="_blank"
-             rel="noreferrer"
-             data-instapay-link
-             className="inline-flex rounded-lg border-2 border-inherit/30 px-2.5 py-1.5 text-[11px] font-black"
-           >
-             {st('فتح رابط إنستاباي')}
-           </a>
-           <span data-payment-host-pill="verified" className="inline-flex items-center gap-1 rounded-full border border-emerald-600/40 bg-emerald-600/10 px-2 py-0.5 text-[10px] font-black text-emerald-700 dark:text-emerald-300">
-             {st('دومين دفع معتمد')}: <span dir="ltr">{checkPaymentUrl(paymentSettings.instapay.paymentLink, 'instapay').host}</span>
-           </span>
-         </span>
-       )}
-       <label className="block">
-         <span className="mb-1 block text-[11px] font-black">
-           {st('صورة إيصال التحويل')}{receiptRequired ? ' *' : ` (${st('اختياري')})`}
-         </span>
-         <input
-           type="file"
-           accept="image/*"
-           data-receipt-upload
-           onChange={(e) => { setReceiptFile(e.target.files?.[0] ?? null); setReceiptError(''); }}
-           className="w-full rounded-xl border border-inherit/30 bg-inherit p-2.5 text-xs font-bold"
-         />
-         {receiptFile && <span className="mt-1 block truncate text-[11px] font-bold opacity-70">{receiptFile.name}</span>}
-       </label>
-       {receiptError && <p role="alert" className="text-[11px] font-black text-red-600 dark:text-red-400">{receiptError}</p>}
+ {/* STEP 4: cart drawer + checkout modal live in the lazy
+     TenantCartCheckout chunk (preloaded once the cart has items);
+     instant shell paints first if it is still streaming. */}
+ {(isCartOpen || isCheckoutOpen) && (
+ <Suspense fallback={(
+   <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex justify-end animate-fadeIn" role="dialog" aria-label={st(isCheckoutOpen ? 'إتمام الطلب' : 'سلة مشترياتك')}>
+     <div className={`w-full max-w-md h-full p-6 shadow-2xl space-y-4 ${isDarkTemplate ? 'bg-[#111827] text-white' : 'bg-white text-slate-900'}`}>
+       <div className="h-6 w-40 rounded-lg bg-current opacity-10 animate-pulse" />
+       <div className="h-24 rounded-2xl bg-current opacity-10 animate-pulse" />
+       <div className="h-24 rounded-2xl bg-current opacity-10 animate-pulse" />
+       <div className="h-12 rounded-2xl bg-current opacity-10 animate-pulse" />
      </div>
-   );
- })()}
- {activePayMethod === 'card' && (
-   <div className="mt-2 space-y-2 rounded-xl border border-inherit/20 p-3" data-card-gateway-details>
-     <div className="flex flex-wrap gap-1.5 grayscale" aria-label={st('البطاقات المقبولة')}>
-       {paymentSettings.onlineGateway.acceptedCards.map((card) => (
-         <span key={card} data-accepted-card={card} className="rounded-md border border-black/25 px-2 py-1 text-[11px] font-black dark:border-white/25">
-           {card === 'visa' ? 'Visa' : card === 'mastercard' ? 'Mastercard' : card === 'meeza' ? 'Meeza' : 'Apple Pay'}
-         </span>
-       ))}
-     </div>
-     <p className="text-[11px] font-bold opacity-75">
-       {st('هنسجل طلبك الأول وبعدين هنفتحلك صفحة الدفع بالبطاقة بتاعة المتجر.')}
-     </p>
-     {paymentSettings.onlineGateway.checkoutUrl && (
-       <span data-payment-host-pill="verified" className="inline-flex items-center gap-1 rounded-full border border-emerald-600/40 bg-emerald-600/10 px-2 py-0.5 text-[10px] font-black text-emerald-700 dark:text-emerald-300">
-         {st('دومين دفع معتمد')}: <span dir="ltr">{checkPaymentUrl(paymentSettings.onlineGateway.checkoutUrl, 'gateway').host}</span>
-       </span>
-     )}
    </div>
- )} </div>
-
- <div>
- <label className="block font-bold mb-1" {...checkoutA11y.labelProps('address')}>{st('العنوان التفصيلي للتوصيل:')} <span className="rounded-full bg-[#C2410C] px-1.5 py-px text-[9px] font-black text-white">{st('مطلوب')}</span></label>
- <input
- type="text"
- required
- placeholder={st('اسم الشارع، رقم العمارة، رقم الشقة')}
- value={customerAddress}
- {...checkoutA11y.fieldProps('address', undefined, { lang: storeLang })}
- onChange={(e) => setCustomerAddress(e.target.value)}
- className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
- />
- {checkoutA11y.errorEl('address')}
- </div>
-
- <div>
- <label className="block font-bold mb-1" {...checkoutA11y.labelProps('notes')}>{st('ملاحظات للمندوب (اختياري):')}</label>
- <textarea
- rows={2}
- placeholder={st('مثال: رن الجرس واسيب الأوردر مع الأمن')}
- value={orderNotes}
- {...checkoutA11y.fieldProps('notes', undefined, { lang: storeLang, textarea: true })}
- onChange={(e) => setOrderNotes(e.target.value)}
- className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-bold"
- />
- {checkoutA11y.errorEl('notes')}
- </div>
-
- {((!isEconomyStore && merchantSettings?.promoCodes?.some((c) => c.active)) || newsletterPromo?.enabled) && (
- <div>
- <label className="block font-bold mb-1" {...checkoutA11y.labelProps('promo')}>{st('كود الخصم (اختياري):')}</label>
- <input {...checkoutA11y.fieldProps('promo')} data-promo-input placeholder="CODE" value={promoCodeInput} onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())} className="w-full p-2.5 rounded-xl border border-inherit/30 bg-inherit font-mono font-bold" />
- {promo && <p className="text-[11px] font-black text-emerald-600 dark:text-emerald-400 mt-1" data-promo-applied>{st('اتطبق خصم')} {promoDiscount} {currencyLabel} بكود {promo.code} ✓</p>}
- </div>
+ )}>
+ <TenantCartCheckout {...{isCartOpen, isCheckoutOpen, setIsCartOpen, setIsCheckoutOpen, st, features, cart, setCart, cartSubtotal, checkoutTotal, grandTotal, shippingFee, freeShipThreshold, eoFreeShipReached, currencyLabel, storeConfig, storeLang, isDarkTemplate, liveAccent, liveOnAcc, liveCardBg, liveTone, handleAddToCart, handleUpdateQty, handleCompleteOrder, playClick, cartTouchStartY, cartPriceNotice, cartStockBlocked, cartStockIssues, stockError, setStockError, bundleResult, customerName, setCustomerName, customerPhone, setCustomerPhone, customerGov, setCustomerGov, customerAddress, setCustomerAddress, orderNotes, setOrderNotes, paymentSettings, merchantSettings, availablePayMethods, activePayMethod, setPaymentMethod, prepaidDiscountAmount, prepaidDiscountPct, codFeeAmount, promoCodeInput, setPromoCodeInput, promoDiscount, newsletterPromo, discountPctFor, receiptFile, setReceiptFile, receiptError, setReceiptError, receiptRequired, receiptUploadNeeded, receiptTurnstileReady, copiedPayNumber, setCopiedPayNumber, checkoutBusy, turnstileReady, setTurnstileWanted, isEconomyStore, promo}} />
+ </Suspense>
  )}
- {cartStockIssues.length > 0 && (
- <div data-stock-warnings className="space-y-1">
- {cartStockIssues.map((issue) => (
- <p key={issue.productId + issue.messageAr} className={`text-[11px] font-black rounded-xl p-2.5 border ${issue.level === 'out' ? 'bg-red-500/10 border-red-500/40 text-red-600 dark:text-red-400' : 'bg-amber-500/10 border-amber-500/40 text-amber-700 dark:text-amber-300'}`}>{issue.messageAr}</p>
- ))}
- </div>
- )}
- {stockError && <p data-stock-error className="text-[11px] font-black rounded-xl p-2.5 border bg-red-500/10 border-red-500/40 text-red-600 dark:text-red-400">{stockError}</p>}
- <div className="p-3 rounded-xl bg-[#D9722B]/10 border border-[#D9722B]/30 font-bold flex justify-between items-center text-xs">
- <span>{st('المبلغ المطلوب تسليمه:')}</span>
- <span data-checkout-total className="text-base font-black font-mono text-[var(--acc-text,#B85A1B)] dark:text-[#E88B4D]">
- {checkoutTotal} {currencyLabel}
- </span>
- </div>
- {prepaidDiscountAmount > 0 && (
- <p className="text-center text-[11px] font-black text-emerald-600 dark:text-emerald-400" data-prepaid-discount>
- {st('وفّرت')} {prepaidDiscountAmount} {currencyLabel} {st('بالدفع المسبق')} (−{prepaidDiscountPct}%)
- </p>
- )}
- {codFeeAmount > 0 && (
- <p className="text-center text-[11px] font-black opacity-70" data-cod-fee-note>
- {st('شامل رسوم الدفع عند الاستلام')} +{codFeeAmount} {currencyLabel}
- </p>
- )}
-
- <button
- type="submit"
- disabled={checkoutBusy}
- aria-disabled={cartStockBlocked.length > 0 || !turnstileReady || (receiptUploadNeeded && !receiptTurnstileReady)}
- onClick={(e) => {
-   if (cartStockBlocked.length > 0) {
-     e.preventDefault();
-     setStockError(cartStockBlocked.map((i) => i.messageAr).join(' — '));
-     document.querySelector('[data-stock-warnings], [data-stock-error]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-   } else if (!turnstileReady || (receiptUploadNeeded && !receiptTurnstileReady)) {
-     e.preventDefault();
-     setTurnstileWanted(true);
-     setStockError(st(TURNSTILE_WAIT_AR));
-   }
- }}
- className={`sticky bottom-0 w-full py-3.5 rounded-2xl bg-[var(--acc,#C2410C)] disabled:opacity-50 hover:bg-[#9A3412] text-[var(--on-acc,#FFFFFF)] font-black text-sm shadow-xl transition-transform active:scale-95 flex items-center justify-center gap-2 ${cartStockBlocked.length > 0 || !turnstileReady ? 'opacity-70' : ''}`}
- >
- <Send className="w-4 h-4" />
- <span>{checkoutBusy ? st('بنبعت طلبك…') : activePayMethod === 'cash_on_delivery' ? st('تأكيد الطلب الآن') : activePayMethod === 'card' ? st('تأكيد الطلب والدفع بالبطاقة') : st('تأكيد وإرسال الطلب الآن')} </span>
- </button>
- </form>
- </AccessibleModal>
- )}
-
  {/* Footer (pinned slot 80): ONE footer only — the Phase 4 signature
      footer <SketchSignatureFooter variant="storefront"> below. The old
      preset-flavour variant blocks (newsletter / trust / links-columns /
@@ -4325,7 +3981,7 @@ dataAttributes={{ 'data-checkout-governorate': '', 'data-checkout-field': 'gover
      hasFloatingBottomDock is true whenever a Module 1 bottom bar
      renders (any cart axis except 'floating' with the floating pill),
      so Band 4 + seal stay fully visible and tappable above it. */}
- <Suspense fallback={null}><SketchSignatureFooter
+ <OnVisible><Suspense fallback={null}><SketchSignatureFooter
  variant="storefront"
  footerStyle={rawAxes.footer}
  themeMode={isDarkTemplate ? 'dark' : 'light'}
@@ -4354,7 +4010,7 @@ dataAttributes={{ 'data-checkout-governorate': '', 'data-checkout-field': 'gover
  window.scrollTo({ top: 0 });
  }}
  onBackToTop={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
- /></Suspense>
+ /></Suspense></OnVisible>
  </div>
  )}
 
@@ -4647,6 +4303,6 @@ dataAttributes={{ 'data-checkout-governorate': '', 'data-checkout-field': 'gover
  </div>
  </ImageOverrideBoundary></CopyOverrideBoundary>
  </ShippingSettingsProvider>
- </StoreLanguageProvider>
+ </StoreLanguageProvider></StoreBrandProvider>
  );
 };

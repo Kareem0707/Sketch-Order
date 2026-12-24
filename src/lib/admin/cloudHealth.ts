@@ -29,7 +29,7 @@ export const MASTER_CLOUD_SYNC_INSTRUCTIONS_AR =
  * api/_lib/supabase-admin.ts.
  */
 export const SERVICE_ROLE_KEY_WRONG_ROLE_WARNING_AR =
-  'تنبيه هام: المتغير SUPABASE_SERVICE_ROLE_KEY في Vercel يحتوي على مفتاح anon العادي وليس مفتاح service_role السري — انسخ مفتاح service_role من Supabase Settings -> API.';
+  'تنبيه هام: متغير مفتاح الخدمة (Service Role) في Vercel يحتوي على مفتاح anon العادي وليس مفتاح service_role السري — انسخ مفتاح service_role من Supabase Settings -> API.';
 
 export interface CloudHealthCheck {
   ready: boolean;

@@ -40,7 +40,6 @@ import {
 import { cloudSyncEntryRows } from '../lib/userScope';
 import {
   queryOwnerTenantStores,
-  queryPublicTenantStores,
   type TenantStoreQueryBuilder,
 } from '../lib/tenantStoreReads';
 
@@ -511,30 +510,24 @@ export async function fetchPendingStoreBySlug(
     tenant_stores: ['subdomain'],
   };
   for (const spec of TABLE_SPECS) {
-    // FLOW-24: anonymous holding-page lookup touches only the
-    // public tenant-store view; order tables (select '*') are
-    // authenticated-owner reads under RLS.
-    if (!authenticated && spec.table !== 'tenant_stores') continue;
+    // Veto lockdown: public list view revoked (and active-only,
+    // so the anon pending lookup through it was dead); anon
+    // holding detection rides slug-status RPCs. Authenticated
+    // owner/order reads only here.
+    if (!authenticated) continue;
     for (const col of slugCols[spec.table]) {
       try {
-        // SEC-18: tenant_stores via owner view (a signed-in owner
-        // sees their pending store) with a public-columns fallback;
-        // never select('*') on the base table.
+        // SEC-18: tenant_stores via owner view only (a signed-in
+        // owner sees their pending store); never select('*') on
+        // the base table, no revoked public-view fallback.
         const build = (q: TenantStoreQueryBuilder) =>
           q.ilike(col, slug.replace(/[%_\\]/g, (c) => `\\${c}`)).limit(5);
-        // L7: anon touches ONLY the sanitized public view; the
-        // owner view (owner_email columns) is session-only.
-        let { data, error } =
+        const { data, error } =
           spec.table === 'tenant_stores'
-            ? authenticated
-              ? await queryOwnerTenantStores(build)
-              : await queryPublicTenantStores(build)
+            ? await queryOwnerTenantStores(build)
             : await build(
                 supabase.from(spec.table).select('*') as unknown as TenantStoreQueryBuilder,
               );
-        if (spec.table === 'tenant_stores' && authenticated && error) {
-          ({ data, error } = await queryPublicTenantStores(build));
-        }
         if (error || !data) continue;
         for (const row of data as Row[]) {
           const entry = rowToMyStoreEntry(row, spec.source);

@@ -41,7 +41,7 @@ import {
   sendNotificationEmail,
   type EmailChannel,
 } from '../email.ts';
-import { adminOrderUrl, isSameOrigin, markEmailNotified } from '../server.ts';
+import { adminOrderUrl, esc, fetchWithTimeout, isSameOrigin, markEmailNotified } from '../server.ts';
 import { verifyAdminRequest } from '../auth-verify.ts';
 import { enforceRateLimit } from '../rate-limit.ts';
 import { getAdminGateUrl, getStoreUrl, siteUrl } from '../siteUrl.ts';
@@ -102,20 +102,9 @@ interface AdminOrderPayload {
 const str = (v: unknown, max = 300): string =>
   typeof v === 'string' ? v.trim().slice(0, max) : v == null ? '' : String(v).trim().slice(0, max);
 
-const esc = (v: string): string =>
-  v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 
 
-async function fetchWithTimeout(url: string, init: RequestInit, ms = 8000): Promise<Response> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), ms);
-  try {
-    return await fetch(url, { ...init, signal: ctrl.signal });
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 function planLabel(raw: string): string {
   switch (raw.toLowerCase()) {
@@ -191,7 +180,25 @@ function normalizeOrder(input: Record<string, unknown>): AdminOrderPayload | nul
     paymentLabel: paymentLabel(str(input.paymentMethod ?? input.payment_method, 40)),
     amountLabel: amount.label,
     amountValue: amount.value,
-    receiptUrl: rawReceipt.startsWith('https://') ? rawReceipt : '',
+    // Admin-email link allowlist: only our Supabase storage / site
+    // hosts — a caller-supplied https URL must not become a
+    // phishing link inside the admin's inbox.
+    receiptUrl: (() => {
+      try {
+        const u = new URL(rawReceipt);
+        const ok =
+          u.protocol === 'https:' &&
+          !u.username &&
+          !u.password &&
+          (u.hostname.endsWith('.supabase.co') ||
+            u.hostname === 'sketchorder.vercel.app' ||
+            u.hostname === 'sketchorder.net' ||
+            u.hostname === 'www.sketchorder.net');
+        return ok ? u.toString() : '';
+      } catch {
+        return '';
+      }
+    })(),
     receiptName: str(input.receiptName ?? input.receiptImageName ?? input.receipt_name, 160),
     receiptDataUrl,
     governorate: str(input.governorate, 80),

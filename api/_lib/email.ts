@@ -316,7 +316,12 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
     };
   }
 
-  const fromName = (opts.fromName ?? '').trim() || SENDER_FROM_NAME;
+  // Header-injection guard: merchant-controlled brand names reach
+  // subject/from_name — CR/LF/control chars never reach a provider.
+  const cleanHeader = (v: string, max: number): string =>
+    v.replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+  const subject = cleanHeader(opts.subject ?? '', 300) || 'Sketch Order';
+  const fromName = cleanHeader(opts.fromName ?? '', 120) || SENDER_FROM_NAME;
   const budget: EmailBudget = {
     signal: opts.signal,
     deadlineAt: opts.deadlineAt ?? Date.now() + 12_000,
@@ -328,7 +333,7 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
     //    from_name + reply_to (customer) as template params.
     let primaryDelivered = false;
     if (
-      await sendViaEmailJs(primary, opts.subject, opts.emailJsParams ?? {}, fromName, replyTo, budget)
+      await sendViaEmailJs(primary, subject, opts.emailJsParams ?? {}, fromName, replyTo, budget)
     ) {
       primaryDelivered = true;
       note('emailjs', primary);
@@ -340,7 +345,7 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
       if (
         await sendViaResend(
           ownerCopy,
-          opts.subject,
+          subject,
           opts.html,
           opts.text,
           replyTo,
@@ -357,7 +362,7 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
     if (!primaryDelivered && resendDomainVerified()) {
       if (
         await sendViaResend(
-          primary, opts.subject, opts.html, opts.text, replyTo, opts.attachments, fromName, budget,
+          primary, subject, opts.html, opts.text, replyTo, opts.attachments, fromName, budget,
         )
       ) {
         primaryDelivered = true;
@@ -388,7 +393,7 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
   // sink the other.
   let primaryDelivered = false;
   if (
-    await sendViaResend(primary, opts.subject, opts.html, opts.text, replyTo, opts.attachments, fromName, budget)
+    await sendViaResend(primary, subject, opts.html, opts.text, replyTo, opts.attachments, fromName, budget)
   ) {
     primaryDelivered = true;
     note('resend', primary);
@@ -398,7 +403,7 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
     if (
       await sendViaResend(
         ownerCopy,
-        opts.subject,
+        subject,
         opts.html,
         opts.text,
         replyTo,
@@ -416,7 +421,7 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
   // not reach it (the expected path for sketchorder.eg@gmail.com
   // until a Resend domain is verified).
   if (!primaryDelivered) {
-    if (await sendViaEmailJs(primary, opts.subject, opts.emailJsParams ?? {}, fromName, replyTo, budget)) {
+    if (await sendViaEmailJs(primary, subject, opts.emailJsParams ?? {}, fromName, replyTo, budget)) {
       primaryDelivered = true;
       note('emailjs', primary);
     }

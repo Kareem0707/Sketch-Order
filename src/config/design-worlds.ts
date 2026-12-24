@@ -259,8 +259,24 @@ export const DESIGN_WORLDS: Record<DesignWorldId, DesignWorld> = {
 
 export const DESIGN_WORLD_LIST: readonly DesignWorld[] = Object.values(DESIGN_WORLDS);
 
+export const DESIGN_WORLD_IDS: readonly DesignWorldId[] = [
+  'editorial-serif',
+  'neo-brutalist-pop',
+  'soft-organic',
+  'spatial-glass',
+  'dark-cinema',
+  'artisan-market',
+  'swiss-grid',
+  'zen-minimal',
+];
+
 export function isDesignWorldId(value: unknown): value is DesignWorldId {
-  return typeof value === 'string' && value in DESIGN_WORLDS;
+  // ID list (not `value in DESIGN_WORLDS`) so light importers
+  // (storeLayoutLite on /store/:slug) tree-shake the world table.
+  return (
+    typeof value === 'string' &&
+    (DESIGN_WORLD_IDS as readonly string[]).includes(value)
+  );
 }
 
 /** The meta traits the classifier reads (StudioTemplateMeta satisfies it). */

@@ -137,7 +137,8 @@ export async function appendPurchasedTemplate(
       schemaMissing,
       warningAr: schemaMissing
         ? 'عمود purchased_templates لسه مش في قاعدة البيانات — شغّل supabase/master-cloud-sync.sql عشان القوالب المشتراة تتسجل على ملف العميل.'
-        : `تسجيل القالب المشترى على ملف العميل فشل ${formatDbError(dbError('purchased_templates_read', read))} — الطلب الأساسي محفوظ.`,
+        : (console.error(`[purchased-templates] read ${formatDbError(dbError('purchased_templates_read', read))}`),
+          'تسجيل القالب المشترى على ملف العميل فشل — الطلب الأساسي محفوظ.'),
       entries: [],
     };
   }
@@ -155,7 +156,8 @@ export async function appendPurchasedTemplate(
       schemaMissing,
       warningAr: schemaMissing
         ? 'عمود purchased_templates لسه مش في قاعدة البيانات — شغّل supabase/master-cloud-sync.sql عشان القوالب المشتراة تتسجل على ملف العميل.'
-        : `تسجيل القالب المشترى على ملف العميل فشل ${formatDbError(dbError('purchased_templates_upsert', upsert))} — الطلب الأساسي محفوظ.`,
+        : (console.error(`[purchased-templates] upsert ${formatDbError(dbError('purchased_templates_upsert', upsert))}`),
+          'تسجيل القالب المشترى على ملف العميل فشل — الطلب الأساسي محفوظ.'),
       entries: merged,
     };
   }

@@ -2216,6 +2216,7 @@ export const ar: LocaleDict = {
   // Marketplace gallery (Worker E, 2026-12-10) — one contiguous block,
   // identical keys in all 5 locales.
   "gallery.title": "قوالب المتاجر الحية",
+  "gallery.brandAdapted": "مُكيّف لمجالك",
   "gallery.titleShort": "القوالب",
   "gallery.countAll": "{count} قالب جاهز للتشغيل",
   "gallery.countFiltered": "{shown} من {total} قالب",

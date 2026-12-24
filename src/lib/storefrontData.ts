@@ -46,7 +46,6 @@ import { isSupabaseConfigured } from './supabaseConfig';
 import {
   fetchPublicStoreBySlug,
   queryOwnerTenantStores,
-  queryPublicTenantStores,
   type TenantStoreQueryBuilder,
 } from './tenantStoreReads';
 
@@ -294,32 +293,30 @@ export async function fetchPendingStoreBySlugLite(
   }
 
   if (!isSupabaseConfigured) return null;
-  // FLOW-24: anonymous touches only the public tenant-store view;
-  // order tables are authenticated-owner reads under RLS.
+  // Veto lockdown: the public list view is revoked for
+  // anon/authenticated, and it only ever held ACTIVE stores, so
+  // the anonymous pending lookup through it was already dead —
+  // anon holding detection rides the slug-status RPCs in
+  // TenantLiveStore. Order/owner tables are authenticated reads.
   const specs: { table: string; slugCol: string }[] = authenticated
     ? [
         { table: 'admin_orders', slugCol: 'store_slug' },
         { table: 'website_orders', slugCol: 'subdomain' },
         { table: 'tenant_stores', slugCol: 'subdomain' },
       ]
-    : [{ table: 'tenant_stores', slugCol: 'subdomain' }];
+    : [];
   for (const spec of specs) {
     try {
       const build = (q: TenantStoreQueryBuilder) =>
         q
           .ilike(spec.slugCol, slug.replace(/[%_\\]/g, (c) => `\\${c}`))
           .limit(5);
-      // L7: anon touches ONLY the sanitized public view; the
-      // owner view (owner_email columns) is session-only.
-      let { data, error } =
+      // Owner view is session-only; no public-view fallback
+      // (revoked — veto lockdown).
+      const { data, error } =
         spec.table === 'tenant_stores'
-          ? authenticated
-            ? await queryOwnerTenantStores(build)
-            : await queryPublicTenantStores(build)
+          ? await queryOwnerTenantStores(build)
           : await build(restSelect(spec.table, '*'));
-      if (spec.table === 'tenant_stores' && authenticated && error) {
-        ({ data, error } = await queryPublicTenantStores(build));
-      }
       if (error || !data) continue;
       for (const row of data as Row[]) {
         const entry = pendingEntry(

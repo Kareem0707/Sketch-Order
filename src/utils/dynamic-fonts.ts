@@ -41,7 +41,6 @@
 // this: they are inline styles on the styled phrase and keep winning
 // over the inherited store font, by design.
 
-import { contrastTextOn, withAlpha } from './theme-contrast';
 
 /**
  * Canonical family name -> CSS2 axis spec. Covers every Studio picker
@@ -218,44 +217,11 @@ export function ensureGoogleFontLoaded(
   return ensureGoogleFontsLoaded(stackOrFamily);
 }
 
-export interface StoreThemeInput {
-  /** Merchant-picked (config.fontFamily) or template-meta stack. */
-  fontFamily?: string | null;
-  /** config.accentColor as picked in the Studio. */
-  accentColor?: string | null;
-  /** Optional secondary accent; absent -> consumers fall back to
-   *  --store-accent (no --store-accent-secondary is emitted). */
-  accentSecondary?: string | null;
-}
-
-/**
- * Root style tokens binding the Studio font + accent to a storefront.
- * Spread into the root element's style (cast to CSSProperties at the
- * call site, like the existing --acc tokens). Empty inputs emit
- * nothing, preserving today's rendering for configs without them.
- */
-export function storeThemeVars(input: StoreThemeInput): Record<string, string> {
-  const vars: Record<string, string> = {};
-  const fontFamily = input.fontFamily?.trim();
-  if (fontFamily) {
-    vars['--store-font-family'] = fontFamily;
-    vars['--store-font'] = fontFamily;
-    vars.fontFamily = 'var(--store-font-family)';
-  }
-  const accent = input.accentColor?.trim();
-  if (accent) {
-    vars['--store-accent'] = accent;
-    vars['--store-accent-ink'] = contrastTextOn(accent);
-    vars['--store-accent-soft'] = withAlpha(accent, 0.12);
-  }
-  const secondary = input.accentSecondary?.trim();
-  if (secondary) {
-    vars['--store-accent-secondary'] = secondary;
-    vars['--store-accent-secondary-ink'] = contrastTextOn(secondary);
-    vars['--store-accent-secondary-soft'] = withAlpha(secondary, 0.12);
-  }
-  return vars;
-}
+export {
+  storeThemeVars,
+  type StoreThemeInput,
+} from './storeTheme';
+import { storeThemeVars, type StoreThemeInput } from './storeTheme';
 
 /**
  * Imperative variant for non-React roots: load the font, then set the

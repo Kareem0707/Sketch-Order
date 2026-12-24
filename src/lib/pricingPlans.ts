@@ -6,8 +6,9 @@
 //     are null and showDiscountBadge is false — NO before-price or
 //     offer is invented; a discount badge appears only after Kareem
 //     sets one in the admin panel and publishes.
-//   - Published plans live in Supabase `admin_pricing_plans` (public
-//     SELECT on active rows) with a localStorage mirror. A successful
+//   - Published plans live in Supabase `admin_pricing_plans`;
+//     public reads use the public_pricing_plans view (active,
+//     display columns) with a localStorage mirror. A successful
 //     cloud fetch replaces the mirror; a failed fetch (unconfigured /
 //     table missing / offline) keeps it, so the public pricing section
 //     and the checkout modal always render.
@@ -16,9 +17,10 @@
 //     supabase/admin-schema.sql because the public SELECT policy
 //     only exposes active, unexpired codes — without the RPC an
 //     expired/inactive code is indistinguishable from a typo.
-//     Before the SQL is run, validation falls back to the public
-//     SELECT + the local mirror (codes Kareem created on this
-//     device). Redemption is server-only: /api/orders/submit claims
+//     ATOM07: no anon SELECT fallback (select('*') leaked
+//     partner/commission); RPC failure falls to the local mirror
+//     (codes Kareem created on this device). Redemption is
+//     server-only: /api/orders/submit claims
 //     one use atomically bound to the saved order (Wave 1) — the
 //     browser never increments used_count.
 //   - This module must never import admin-only UI or the admin SQL.
@@ -521,8 +523,19 @@ export function effectivePlans(): PublishedPlan[] {
 export async function refreshPricingFromCloud(): Promise<boolean> {
   if (!isSupabaseConfigured) return false;
   try {
+    // Veto lockdown: anonymous pricing reads go through the
+    // neutral public_pricing_plans view (active, display columns
+    // only); admin_pricing_plans itself is anon-revoked. Admin
+    // publish/load below keep the base table (authenticated RLS).
     const read = await fetchAllPaginated<Record<string, unknown>>((from, to, signal) =>
-      restSelect('admin_pricing_plans', '*')
+      restSelect(
+        'public_pricing_plans',
+        'id,name_ar,name_en,subtitle_ar,badge_ar,current_price_egp,' +
+          'compare_at_price_egp,discount_pct,show_discount_badge,' +
+          'is_custom_price,custom_price_label_ar,shimmer_enabled,' +
+          'cta_text_ar,features_json,highlight_pills_json,note_ar,' +
+          'sort_order,is_active',
+      )
         .eq('is_active', 'true')
         .order('sort_order', { ascending: true })
         .order('id', { ascending: true })
@@ -805,7 +818,7 @@ export interface PromoValidation {
   code: string;
   discountPct: number | null;
   /** Where the verdict came from. */
-  source: 'rpc' | 'cloud' | 'local' | 'none' | 'referral';
+  source: 'rpc' | 'local' | 'none' | 'referral';
   /** 'referral' when the code is a store's {SLUG}SK coupon (10%). */
   kind?: 'promo' | 'referral';
   /** Referrer store slug/name for referral codes (checkout copy). */
@@ -816,9 +829,10 @@ export interface PromoValidation {
 }
 
 /**
- * Validate a typed code. Order: SECURITY DEFINER RPC (authoritative,
- * distinguishes inactive/expired/exhausted) → public SELECT (active +
- * unexpired only, pre-SQL) → local mirror (same-device codes).
+ * Validate a typed code. Order: validate_promo_code RPC
+ * (authoritative, distinguishes inactive/expired/exhausted) →
+ * local mirror (same-device codes). Never an anon table SELECT:
+ * admin_promo_codes carries partner/commission columns.
  */
 export async function validatePromoCode(
   rawCode: string,
@@ -845,24 +859,9 @@ export async function validatePromoCode(
         };
       }
     } catch {
-      // RPC missing (SQL not run yet) — fall through to SELECT/local.
-    }
-    try {
-      const { data, error } = await restSelect('admin_promo_codes', '*')
-        .eq('code', code)
-        .maybeSingle();
-      if (!error && data) {
-        const promo = sanitizePromo(data);
-        const status = validatePromoRecord(promo);
-        return {
-          status,
-          code,
-          discountPct: status === 'ok' && promo ? promo.discountPct : null,
-          source: 'cloud',
-        };
-      }
-    } catch {
-      // Table missing — local mirror below.
+      // RPC unreachable — local mirror below. ATOM07: NO anon
+      // SELECT fallback on admin_promo_codes: select('*') leaked
+      // partner/commission columns to any anonymous visitor.
     }
   }
 

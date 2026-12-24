@@ -31,10 +31,19 @@ export { safeApiError } from './safe-error.ts';
  * limiting entirely.
  */
 export function clientIp(req: ApiRequest): string {
+  // ATOM09: only Vercel's edge-set x-vercel-forwarded-for is
+  // trusted in production — plain x-forwarded-for/x-real-ip are
+  // client-forgeable and rotating them reset every IP bucket.
+  const vercel = header(req, 'x-vercel-forwarded-for').split(',')[0]?.trim() ?? '';
+  if (/^[0-9a-fA-F:.]{3,45}$/.test(vercel)) return vercel.toLowerCase();
+  const e = env();
+  if (e.VERCEL_ENV === 'production' || e.NODE_ENV === 'production') {
+    return 'unknown';
+  }
   const forwarded = header(req, 'x-forwarded-for').split(',')[0]?.trim();
   const real = header(req, 'x-real-ip').trim();
   const ip = (forwarded || real || '').slice(0, 64);
-  return /^[0-9a-fA-F.:]+$/.test(ip) ? ip : 'unknown';
+  return /^[0-9a-fA-F.:]+$/.test(ip) ? ip.toLowerCase() : 'unknown';
 }
 
 /**
@@ -63,6 +72,9 @@ export interface EnforceRateLimitOptions {
   /** Extra identity (email/phone/code/visitorId); hashed downstream. */
   identity?: string;
   messageAr?: string;
+  /** IP-bucket ceiling override (default 3x limit for shared NAT).
+   *  Credential endpoints pin this to the identity limit (5/15). */
+  ipLimit?: number;
 }
 
 /**
@@ -81,7 +93,7 @@ export async function enforceRateLimit(
   // (shared NAT / carrier egress) but still a hard ceiling.
   const ipResult = await checkDurableRateLimit(
     `${opts.bucket}:ip:${clientIp(req)}`,
-    opts.limit * 3,
+    opts.ipLimit ?? opts.limit * 3,
     opts.windowSec,
   );
   const identityResult = opts.identity
@@ -133,10 +145,17 @@ export async function verifyTurnstile(
   if (action) {
     return (await verifyTurnstileToken(req, body, action)).ok;
   }
-  // Legacy no-action call: success-only check (still fail-closed
-  // when the secret is set, still honouring monitor mode).
+  // Legacy no-action call: success-only check, fail-closed when
+  // the secret is set; a missing secret fails closed in
+  // production/unknown env (dev pass mirrors turnstile.ts).
   const secret = (env().TURNSTILE_SECRET_KEY || '').trim();
-  if (!secret) return true;
+  if (!secret) {
+    const e = env();
+    const prod = e.VERCEL_ENV === 'production' || e.NODE_ENV === 'production';
+    const nonProd = ['development', 'test', 'preview'].includes(e.VERCEL_ENV ?? '')
+      || ['development', 'test', 'preview'].includes(e.NODE_ENV ?? '');
+    return !prod && nonProd;
+  }
   const token = (
     (typeof body?.turnstileToken === 'string' && body.turnstileToken) ||
     (typeof body?.['cf-turnstile-response'] === 'string' &&

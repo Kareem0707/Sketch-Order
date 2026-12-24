@@ -378,7 +378,7 @@ export async function approveUpgrade(
     return {
       ok: false, atomic: false, already: false, storeSlug: '',
       tableMissing: isMissingSchema(found),
-      warnings: [...warnings, formatDbError(dbError('plan_upgrade_lookup', found))],
+      warnings: [...warnings, (console.error(`[plan-upgrade] lookup ${formatDbError(dbError('plan_upgrade_lookup', found))}`), 'قراءة طلب الترقية فشلت — حاول تاني.')],
     };
   }
   const req = Array.isArray(found.data) && found.data.length ? (found.data[0] as Row) : null;
@@ -415,7 +415,7 @@ export async function approveUpgrade(
   if (!patched.length) {
     return {
       ok: false, atomic: false, already: false, storeSlug,
-      warnings: [...warnings, `تحديث باقة المتجر فشل ${formatDbError(dbError('tenant_stores_plan_patch', storePatch))}`],
+      warnings: [...warnings, (console.error(`[plan-upgrade] patch ${formatDbError(dbError('tenant_stores_plan_patch', storePatch))}`), 'تحديث باقة المتجر فشل — حاول الاعتماد تاني.')],
     };
   }
   // Readback: the plan we claim upgraded must read back as pro.

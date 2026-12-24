@@ -38,6 +38,7 @@ import {
   envNotConfiguredBody,
   fetchWithTimeout,
   header,
+  isSameOrigin,
   parseBody,
   str,
   supabaseRest,
@@ -667,6 +668,16 @@ export default async function handler(
   }
 
   const isCron = cronAuthorized(req);
+  // Cookie-authenticated manual runs are state-changing: CSRF
+  // origin allowlist required. The CRON_SECRET bearer path is
+  // not a cookie and stays exempt (Vercel cron sends no Origin).
+  if (!isCron && !isSameOrigin(req)) {
+    res.status(403).json({
+      ok: false, errorCode: 'cross_origin',
+      messageAr: 'طلب من مصدر غير مسموح.',
+    });
+    return;
+  }
   const adminActor = isCron ? null : await verifyAdminDefensive(req);
   if (!isCron && !adminActor) {
     res.status(401).json({

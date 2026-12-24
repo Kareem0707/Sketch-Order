@@ -428,6 +428,11 @@ export default async function handler(
         subtotal_amount: priced.subtotal,
         cogs_total: priced.cogsTotal,
         net_profit: priced.netProfit,
+        // Stamp the store incarnation this order belongs to
+        // (slug-reuse epoch); stripped on insert pre-SQL.
+        ...(Math.floor(Number(storeRow.store_epoch)) > 0
+          ? { store_epoch: Math.floor(Number(storeRow.store_epoch)) }
+          : {}),
         ...(effectiveReceiptUrl ? { payment_receipt_url: effectiveReceiptUrl } : {}),
         ...(idempotencyKeyHash ? { idempotency_key_hash: idempotencyKeyHash } : {}),
         payment_reference: JSON.stringify(envelope),

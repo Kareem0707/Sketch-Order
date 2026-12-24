@@ -575,6 +575,14 @@ export const hashPartnerPin = (pin: string): string => hashAdminPassword(pin);
 export const verifyPartnerPin = (pin: string, stored: unknown): boolean =>
   /^\d{4,12}$/.test(pin) && verifyAdminPasswordHash(pin, stored);
 
+// Fixed dummy hash for timing-equalized generic 401s: unknown
+// email/code (or no active candidate) still pays one scrypt.
+const DUMMY_PIN_HASH =
+  'ede3ba9aaa75b9735edf6a1b65bc2bac:d7a6b12eb7e132abd53f82357346df313c960b0ca9ebe34fc117d496a2822922ddfa7815b43475cef8617b9ad374d9825e9ac0bcdae2685bb2596e20b4f7e563';
+export const verifyPartnerPinDummy = (pin: string): void => {
+  verifyAdminPasswordHash(/^\d{4,12}$/.test(pin) ? pin : '00000000', DUMMY_PIN_HASH);
+};
+
 // ---------------------------------------------------------------------------
 // Partner session cookie (HMAC pattern mirrored from admin-session.ts:
 // v2-style payload+signature, domain-separated signing input, short

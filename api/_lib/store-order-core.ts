@@ -968,8 +968,28 @@ export const freshConfigStamp = (): string =>
 const OPTIONAL_ORDER_COLUMNS = new Set([
   'shipping_fee', 'promo_code', 'discount_amount', 'subtotal_amount',
   'cogs_total', 'net_profit', 'payment_receipt_url', 'payment_reference',
-  'idempotency_key_hash',
+  'idempotency_key_hash', 'store_epoch',
 ]);
+
+/**
+ * Slug-reuse epoch guard (zero-break): an order belongs to the
+ * current store incarnation unless BOTH epochs are present and
+ * differ. NULL/missing on either side is legacy (pre-epoch SQL or
+ * pre-stamp row) and stays visible to its owner — rejecting it
+ * would orphan real orders; a present-and-different epoch is a
+ * previous owner's order under a reused slug and must never be
+ * read or mutated by the new owner.
+ */
+export function orderEpochMatchesStore(
+  orderRow: Row | null,
+  storeRow: Row | null,
+): boolean {
+  if (!orderRow || !storeRow) return true;
+  const orderEpoch = Math.floor(Number(orderRow.store_epoch)) || 0;
+  const storeEpoch = Math.floor(Number(storeRow.store_epoch)) || 0;
+  if (orderEpoch <= 0 || storeEpoch <= 0) return true;
+  return orderEpoch === storeEpoch;
+}
 
 const missingColumnOf = (data: unknown): string => {
   const message = str(obj(data).message, 500);
@@ -1055,6 +1075,7 @@ export async function fetchTenantOrder(
   cfg: SupabaseConfig,
   subdomain: string,
   orderRef: { displayId?: string; uuid?: string },
+  storeRow?: Row | null,
 ): Promise<Row | null> {
   const filter = orderRef.uuid
     ? `id=eq.${encodeURIComponent(orderRef.uuid)}`
@@ -1064,7 +1085,21 @@ export async function fetchTenantOrder(
     `tenant_orders?tenant_subdomain=eq.${encodeURIComponent(subdomain)}&${filter}&select=*&limit=1`,
   );
   if (!res.ok || !Array.isArray(res.data) || res.data.length === 0) return null;
-  return res.data[0] as Row;
+  const row = res.data[0] as Row;
+  // Epoch guard when the caller already holds the store row;
+  // without one, fetch just the epoch (narrow select, fail-open
+  // only when the column/row is unreadable pre-SQL).
+  let store = storeRow ?? null;
+  if (!store) {
+    const epochRes = await supabaseRest(
+      cfg,
+      `tenant_stores?subdomain=eq.${encodeURIComponent(subdomain)}&select=store_epoch&limit=1`,
+    ).catch(() => null);
+    if (epochRes?.ok && Array.isArray(epochRes.data) && epochRes.data.length) {
+      store = epochRes.data[0] as Row;
+    }
+  }
+  return orderEpochMatchesStore(row, store) ? row : null;
 }
 
 /** Best-effort inventory_logs mirror (merchant-os table; absent

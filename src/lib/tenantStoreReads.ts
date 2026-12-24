@@ -5,10 +5,12 @@
 // tenant_stores once Pass A SQL runs — the raw store_config held
 // costPrice, hidden products, merchant promoCodes and private
 // payment details, enumerable by anyone. Public reads go through:
-//   get_public_store_by_slug(p_slug)  — sanitized RPC (allowlist
-//     store_config: visible products only, no costPrice/sku/
-//     variantStock, no promoCodes, enabled payment methods only)
-//   public.public_tenant_stores       — same sanitizer, list reads
+//   get_public_store_by_slug(p_slug)  — sanitized RPC, minimal DTO
+//     (allowlist store_config: visible products only, no costPrice/
+//     sku/variantStock, no promoCodes, enabled payment methods only;
+//     NO tenant_id/owner_name/plan_tier/sales/orders counters —
+//     prelaunch-veto-lockdown.sql). The old public list view is
+//     REVOKED for anon/authenticated: no store enumeration.
 // Owner/admin reads keep public.owner_tenant_stores (full row,
 // own stores / admin all) and ONLY with a Supabase session —
 // Stage 4 L7 removed every anon base-table fallback: an
@@ -26,22 +28,30 @@
 import { getRestAccessToken, hasRestSession, restRpc, restSelect } from './restClient';
 import { isSupabaseConfigured } from './supabaseConfig';
 
-/** Columns the sanitized public view/RPC expose. */
+/** Keys the minimal public DTO (get_public_store_by_slug) exposes.
+ *  Deliberately NO tenant_id/owner_name/plan_tier/sales_total/
+ *  orders_count/created_at/vercel_status (veto lockdown); neutral
+ *  `limits`/`features` carry the derived capability caps instead
+ *  of the plan name. Documentation/contract constant — the DTO
+ *  arrives as one JSONB object, never a column select. */
 export const TENANT_STORE_PUBLIC_COLUMNS =
+  'subdomain,brand_name,status,template_id,store_config,custom_domain,' +
+  'payment_settings_json,shipping_rates_json,is_live,approved_at,' +
+  'updated_at,store_epoch,limits,features';
+
+/** Owner/admin view columns (full row the mappers read). */
+export const TENANT_STORE_OWNER_COLUMNS =
   'tenant_id,subdomain,brand_name,owner_name,plan_tier,status,template_id,' +
   'store_config,created_at,sales_total,orders_count,custom_domain,' +
-  'vercel_status,payment_settings_json,shipping_rates_json,is_live,approved_at,updated_at,store_epoch';
+  'vercel_status,payment_settings_json,shipping_rates_json,is_live,' +
+  'approved_at,updated_at,store_epoch,owner_email,owner_phone,' +
+  'rejection_reason,plan_id';
 
-/** Public columns + the owner/admin-only fields the mappers read. */
-export const TENANT_STORE_OWNER_COLUMNS =
-  `${TENANT_STORE_PUBLIC_COLUMNS},owner_email,owner_phone,rejection_reason,plan_id`;
-
-// schema.sql-era subsets for the missing-column retry (pre-migration DB).
-const TENANT_STORE_PUBLIC_CORE_COLUMNS =
-  'tenant_id,subdomain,brand_name,owner_name,plan_tier,status,template_id,' +
-  'store_config,created_at,sales_total,orders_count,custom_domain,vercel_status';
+// schema.sql-era subset for the missing-column retry (pre-migration DB).
 const TENANT_STORE_OWNER_CORE_COLUMNS =
-  `${TENANT_STORE_PUBLIC_CORE_COLUMNS},owner_email,owner_phone`;
+  'tenant_id,subdomain,brand_name,owner_name,plan_tier,status,template_id,' +
+  'store_config,created_at,sales_total,orders_count,custom_domain,' +
+  'vercel_status,owner_email,owner_phone';
 
 export interface TenantStoreQueryResult {
   // PostgREST rows (array, or a single row for .single()/.maybeSingle()).
@@ -225,33 +235,10 @@ export async function fetchPortalOwnerStores(
 }
 
 /**
- * Public/storefront list read: sanitized public_tenant_stores
- * view ONLY (L7 — no base-table fallback, public columns or
- * otherwise). A view failure is returned to the caller.
- */
-export async function queryPublicTenantStores(
-  build: QueryBuild,
-): Promise<TenantStoreQueryResult> {
-  const fromView = await runSelect(
-    'public_tenant_stores',
-    TENANT_STORE_PUBLIC_COLUMNS,
-    build,
-  );
-  if (!fromView.error) return fromView;
-  if (isMissingColumnError(fromView.error)) {
-    return runSelect(
-      'public_tenant_stores',
-      TENANT_STORE_PUBLIC_CORE_COLUMNS,
-      build,
-    );
-  }
-  return fromView;
-}
-
-/**
- * DB-01: one active store by slug through the sanitized
- * get_public_store_by_slug RPC, public view as the only fallback
- * (L7: never the base table). data = row | null.
+ * DB-01 + veto lockdown: one active store by slug through the
+ * sanitized minimal-DTO get_public_store_by_slug RPC ONLY (no
+ * public-view/base-table fallback — the view is revoked for
+ * anon/authenticated). data = DTO | null.
  */
 export async function fetchPublicStoreBySlug(
   slug: string,
@@ -260,25 +247,42 @@ export async function fetchPublicStoreBySlug(
   if (!isSupabaseConfigured || !clean) {
     return { data: null, error: { code: 'unconfigured', message: 'Supabase not configured' } };
   }
-  // RPC 5xx recovery: one retry after a short backoff, then the
-  // sanitized public view. A transient 500 must never read as
-  // "store does not exist" (demo/not-found mask upstream).
+  // STEP 3 budget: the whole lookup settles inside 6s. A fast 5xx
+  // gets ONE retry after a short backoff (still inside the budget);
+  // a timeout or a second failure returns the error so callers show
+  // error+retry — never demo/not-found, and never the revoked
+  // public list view as a fallback.
+  const deadline = Date.now() + 6_000;
+  let lastError: TenantStoreQueryResult['error'] = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
     try {
-      const { data, error } = await restRpc('get_public_store_by_slug', {
-        p_slug: clean,
-      });
+      const { data, error } = await restRpc(
+        'get_public_store_by_slug',
+        { p_slug: clean },
+        { timeoutMs: remaining },
+      );
       if (!error) return { data: data ?? null, error: null };
-      const status = (error as { status?: number }).status ?? 0;
-      if (status < 500) break;
-      if (attempt === 0) {
+      lastError = error;
+      const status = error.status ?? 0;
+      if (error.code === 'timeout' || status < 500) break;
+      if (attempt === 0 && deadline - Date.now() > 1_200) {
         await new Promise((resolve) => setTimeout(resolve, 600));
+      } else {
+        break;
       }
-    } catch {
+    } catch (err) {
+      lastError = {
+        message: err instanceof Error ? err.message : 'public store RPC failed',
+      };
       break;
     }
   }
-  return queryPublicTenantStores((q) => q.eq('subdomain', clean).maybeSingle());
+  return {
+    data: null,
+    error: lastError ?? { code: 'timeout', message: 'public store RPC timed out' },
+  };
 }
 
 /**
