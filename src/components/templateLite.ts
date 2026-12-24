@@ -33,6 +33,11 @@ export interface TemplateLiteMeta {
   featured?: boolean;
   nameEn: string;
   displayFont: DisplayFont;
+  /** STEP 4: baked brand-mark id (brandMarkFor at generation). */
+  brandMark?: string;
+  hasPricing?: boolean;
+  heroVariant?: string;
+  heroPolarity?: string;
 }
 
 const liteModules = import.meta.glob<{ default: TemplateLiteMeta }>(
