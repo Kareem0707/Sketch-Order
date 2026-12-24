@@ -52,7 +52,6 @@ export interface TenantStoreRow {
    *  plan name never leaves the DB; caps keep economy gating and
    *  Pro headroom exact without it. */
   limits?: { products?: number | null; categories?: number | null } | null;
-  features?: { ai_concierge?: boolean } | null;
   // Module 2 (supabase/merchant-payments-migration.sql). Optional:
   // absent on rows read before that SQL runs.
   payment_settings_json?: MerchantPaymentSettings | null;
@@ -138,7 +137,7 @@ export function tenantStoreRowToAccount(row: TenantStoreRow): TenantStoreAccount
   const shippingFromColumn = shippingSettingsFromColumn(row.shipping_rates_json);
   // Public DTO: no plan name on the wire. Internal gating keys
   // off the neutral caps instead — capped catalog = economy
-  // behaviour, uncapped = Pro headroom (incl. AI concierge).
+  // behaviour, uncapped = Pro headroom.
   // Owner rows keep their real plan_tier untouched.
   const dtoPlanTier: TenantStoreAccount['planTier'] =
     row.plan_tier ??

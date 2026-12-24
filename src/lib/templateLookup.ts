@@ -7,13 +7,22 @@
 // display-name slug ('sketch'), or the id minus a trailing '-order',
 // case-insensitive, normalizing spaces/underscores/hyphens — so
 // 'SKETCH-ORDER', 'sketch order' and 'sketch' all resolve to Sketch.
+//
+// FIX3: catalog-free. The old implementation imported STUDIO_TEMPLATES
+// from studioData, so every /store/:slug DB miss (and every demo link)
+// downloaded catalog + catalogProfiles (~160KB gz) just to map a slug
+// to a template. Now the generated slug index (150 id|displaySlug
+// pairs, ~2KB) resolves the id and ONLY the matched template's
+// galleryLite module (meta + exact products/categories/niche/tagline)
+// loads — per-template lazy, same data templateCardTheme resolved
+// from the catalog maps (verify-gallery-lite probe).
 // ---------------------------------------------------------------------------
 
+import { TEMPLATE_SLUG_INDEX } from '../components/templateSlugLite';
 import {
-  STUDIO_TEMPLATES,
-  templateDisplayName,
-  type StudioTemplateMeta,
-} from '../components/studioData';
+  loadGalleryCardData,
+  type GalleryCardData,
+} from '../components/galleryLite';
 
 /** Lowercase, trim, spaces/underscores -> hyphens, collapse repeats. */
 export function normalizeTemplateSlug(raw: string): string {
@@ -25,23 +34,36 @@ export function normalizeTemplateSlug(raw: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-/** Every key a template answers to: id, id minus '-order', display-name slug. */
-function templateSlugKeys(t: StudioTemplateMeta): string[] {
-  const keys = [normalizeTemplateSlug(t.id)];
-  // 'sketch-order' <-> 'sketch': the only '-order' id in the catalog.
-  const withoutOrder = t.id.replace(/-order$/, '');
-  if (withoutOrder !== t.id) keys.push(normalizeTemplateSlug(withoutOrder));
-  // English display-name slug: 'Sketch — Website Templates…' -> 'sketch'.
-  keys.push(normalizeTemplateSlug(templateDisplayName(t.nameEn)));
-  return keys;
-}
-
-/** Find a template by slug OR id (see above). Undefined when nothing matches. */
-export function findTemplateBySlug(
+/** Template id for a slug, or undefined. Same keys as the old
+ *  catalog lookup: id, id minus '-order', display-name slug.
+ *  First match in catalog order wins (duplicate display slugs). */
+export function findTemplateIdBySlug(
   raw: string | null | undefined,
-): StudioTemplateMeta | undefined {
+): string | undefined {
   if (!raw) return undefined;
   const needle = normalizeTemplateSlug(raw);
   if (!needle) return undefined;
-  return STUDIO_TEMPLATES.find((t) => templateSlugKeys(t).includes(needle));
+  for (const entry of TEMPLATE_SLUG_INDEX) {
+    const sep = entry.indexOf('|');
+    const id = entry.slice(0, sep);
+    const displaySlug = entry.slice(sep + 1);
+    if (
+      needle === id ||
+      needle === displaySlug ||
+      needle === id.replace(/-order$/, '')
+    ) {
+      return id;
+    }
+  }
+  return undefined;
+}
+
+/** Resolve a slug to the template's per-template lite data
+ *  (meta + card data), or null for an unknown slug. */
+export async function loadTemplateBySlug(
+  raw: string | null | undefined,
+): Promise<GalleryCardData | null> {
+  const id = findTemplateIdBySlug(raw);
+  if (!id) return null;
+  return loadGalleryCardData(id);
 }

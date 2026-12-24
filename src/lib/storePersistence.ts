@@ -942,7 +942,6 @@ export function mergeStoreConfigs(
     fontFamily: incoming.fontFamily,
     sizeGuide: incoming.sizeGuide,
     soundsEnabled: incoming.soundsEnabled,
-    aiConcierge: incoming.aiConcierge ?? base.aiConcierge,
     storeLanguage: incoming.storeLanguage,
     textHighlights: incoming.textHighlights,
     offerEndsAt: incoming.offerEndsAt,

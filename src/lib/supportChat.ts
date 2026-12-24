@@ -35,7 +35,7 @@ const isHeicFile = (file: File): boolean => {
 };
 
 export const MASCOT_SRC = '/brand/support-mascot.png';
-export const MASCOT_FALLBACK_SRC = '/brand/sketch-order-mascot-seal.png';
+export const MASCOT_FALLBACK_SRC = '/brand/sketch-order-mascot-seal.webp';
 export const MAX_ATTACHMENTS = 4;
 export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 // HEIC/HEIF are pickable so Safari can convert them to WebP before

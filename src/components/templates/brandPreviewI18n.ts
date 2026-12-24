@@ -131,8 +131,6 @@ export const BP_EN: Record<string, string> = {
     ' — your description overrode the manual niche selection.',
   'تم تحليل نشاطك: {label}.{note} راجع البيانات واضغط تطبيق.':
     'Your business was analysed: {label}.{note} Review the data and press Apply.',
-  'التحليل الذكي مش متاح دلوقتي، فطبّقنا وصفك محليًا: {label}.{note} تقدر تغيّر المجال يدويًا.':
-    'Smart analysis is unavailable right now, so we applied your description locally: {label}.{note} You can change the niche manually.',
   'وصلت للحد الأقصى {count} منتج.': 'You reached the maximum of {count} products.',
   'منتج {n}': 'Product {n}',
   'أخدنا أول {count} صور بس — ده الحد الأقصى المتاح.':
@@ -171,8 +169,8 @@ export const BP_EN: Record<string, string> = {
   'وصفك هو الأساس في التحليل — لو كتبت وصف مختلف عن المجال اللي اخترته، هنمشي ورا وصفك ونسمّي مجالك المخصص منه.':
     'Your description drives the analysis — if it differs from the niche you picked, we follow your description and name your custom niche from it.',
   'جارٍ تحليل نشاطك…': 'Analysing your business…',
-  'تحليل نشاطي بالذكاء الاصطناعي وتكملة القوالب':
-    'Analyse my business with AI and complete the templates',
+  'تحليل نشاطي وتكملة القوالب':
+    'Analyse my business and complete the templates',
   'خطوات تحليل النشاط': 'Business analysis steps',
   'هيتطبق على {count} قالب': 'Applies to {count} templates',
   '{count} قوالب خاصة': '{count} Special templates',
@@ -300,7 +298,7 @@ export const BP_EN: Record<string, string> = {
   ' • {specials} قوالب خاصة • {variants} نسخة عائلات':
     ' • {specials} Special templates • {variants} family variants',
   'تطبيق على الـ{count} قالب الآن': 'Apply to all {count} templates now',
-  // Variant-decision reasons (template-blueprints defaults; an AI
+  // Variant-decision reasons (template-blueprints defaults; a
   // plan's free-text reasonAr is generated content, shown as-is)
   'أوقفتَ المقاسات والألوان يدويًا.': 'You turned sizes & colours off manually.',
   'فعّلتَ المقاسات والألوان يدويًا.': 'You turned sizes & colours on manually.',

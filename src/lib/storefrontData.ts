@@ -61,10 +61,13 @@ export async function loadTenantStoreLite(
 ): Promise<TenantStoreAccount | null> {
   if (!isSupabaseConfigured) {
     // Local/offline mode keeps the full client index (no server to
-    // ask for verdicts).
-    await ensureSanitizeIndex();
+    // ask for verdicts) — but only when a local store actually
+    // exists for this slug (FIX3): a miss must not download the
+    // ~38KB-gz sanitize index just to answer not-found/demo.
     const local = readLocalStores()[subdomain] ?? null;
-    return local ? hydrateStore(local) : null;
+    if (!local) return null;
+    await ensureSanitizeIndex();
+    return hydrateStore(local);
   }
   try {
     // Row first (Phase 1.5): the sanitize index is no longer

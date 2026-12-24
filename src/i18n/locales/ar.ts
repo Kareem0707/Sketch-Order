@@ -2213,6 +2213,9 @@ export const ar: LocaleDict = {
   "nav.051": "تسجيل الخروج",
   "nav.052": "تبديل الحساب",
   "nav.053": "تسجيل الخروج واختيار حساب جوجل آخر",
+  "nav.901": "جاري تحميل متاجرك...",
+  "nav.902": "تحديث الحالة الآن ↻",
+  "nav.903": "تتبع طلب برقم الطلب أو الرابط",
   // Marketplace gallery (Worker E, 2026-12-10) — one contiguous block,
   // identical keys in all 5 locales.
   "gallery.title": "قوالب المتاجر الحية",

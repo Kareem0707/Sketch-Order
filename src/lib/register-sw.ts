@@ -30,6 +30,44 @@ export const registerServiceWorker = (): void => {
           // worker itself skipWaiting()s + cleans old versioned
           // caches on activate.
           registration.update().catch(() => undefined);
+          // FIX4+5 offline: hand the worker the asset URLs this
+          // page already loaded (route chunks fetched before it
+          // took control) so an offline reload of the visited
+          // route boots instead of erroring on a missing chunk.
+          navigator.serviceWorker.ready
+            .then((ready) => {
+              const sent = new Set<string>();
+              const post = () => {
+                const urls = performance
+                  .getEntriesByType('resource')
+                  .map((e) => e.name)
+                  .filter(
+                    (u) =>
+                      u.startsWith(window.location.origin + '/assets/') &&
+                      !sent.has(u),
+                  );
+                urls.forEach((u) => sent.add(u));
+                if (urls.length) {
+                  ready.active?.postMessage({ type: 'CACHE_URLS', urls });
+                }
+              };
+              post();
+              // Below-fold lazy chunks land after the first snapshot;
+              // keep handing new asset URLs to the worker (debounced)
+              // so the whole visited route is offline-capable.
+              let timer = 0;
+              try {
+                const observer = new PerformanceObserver(() => {
+                  window.clearTimeout(timer);
+                  timer = window.setTimeout(post, 800);
+                });
+                observer.observe({ type: 'resource', buffered: true });
+              } catch {
+                window.setTimeout(post, 3000);
+                window.setTimeout(post, 8000);
+              }
+            })
+            .catch(() => undefined);
         })
         .catch(() => undefined);
     };

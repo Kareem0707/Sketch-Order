@@ -8,9 +8,9 @@
 // preview activates (registry.ensureNicheEngineLoaded(niche)), and
 // merge paths read the loaded bank synchronously, falling back to
 // the niche engine's built-in suggestion bank until it arrives.
-// Gemini customization stays on the existing analyze-niche endpoint:
-// its hero/description/products override these banks when present;
-// the banks are the deterministic fallback, never a replacement.
+// The analyze-niche endpoint's deterministic hero/description/
+// products override these banks when present; the banks are the
+// fallback, never a replacement.
 
 export interface NicheCopyVariantText {
   heroTitle: string;

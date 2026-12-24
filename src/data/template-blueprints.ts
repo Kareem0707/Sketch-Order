@@ -1,5 +1,5 @@
-// Sketch Order — Template blueprints for the Gemini brand-preview
-// planner (Worker C, 2026-12-19).
+// Sketch Order — Template blueprints for the deterministic
+// brand-preview planner (Worker C, 2026-12-19).
 //
 // LAZY BY CONSTRUCTION: this module is imported only by
 //   (a) the analyze-niche API handler (server bundle), and
@@ -370,28 +370,6 @@ export function blueprintForTemplate(
     BLUEPRINT_BY_ID[templateId] ??
     (familyId ? BLUEPRINT_BY_ID[familyId] : undefined)
   );
-}
-
-/**
- * Token-compact blueprint digest for the Gemini prompt: one line per
- * blueprint with only what copy generation needs (budgets, tone,
- * widgets, overlay, angles). Full objects would burn the 9s budget.
- */
-export function compactBlueprintsForPrompt(): string {
-  return ALL_BLUEPRINTS.map((b) =>
-    [
-      b.id,
-      b.kind === 'special' ? 'SPECIAL' : 'family',
-      `tone=${b.tone}`,
-      `hero<=${b.hero.maxWords}w/${b.hero.maxChars}c/${b.hero.lines}lines`,
-      `sub<=${b.subtitle.maxWords}w/${b.subtitle.maxChars}c`,
-      b.announcement ? `ann<=${b.announcement.maxWords}w` : 'ann=none',
-      `cardTitle<=${b.card.titleMaxWords}w`,
-      `widgets=${b.widgets.join('+')}`,
-      `overlay=${b.overlay.style}@${b.overlay.opacity}`,
-      `angles=${b.copyAngles.join('/')}`,
-    ].join(' '),
-  ).join('\n');
 }
 
 // ---------------------------------------------------------------------------

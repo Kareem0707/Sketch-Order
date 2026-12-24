@@ -19,67 +19,43 @@
 // (gate login mints the cookie), after which the entry shows.
 // ---------------------------------------------------------------------------
 
-import { ADMIN_SESSION_STORAGE_KEYS } from '../../config/admin-auth';
+// FIX3: synchronous shell state lives in adminSessionLite.ts (the
+// App entry imports only that); this module owns the API surface
+// and re-exports the lite names so existing imports are unchanged.
+import {
+  ADMIN_SESSION_CACHE_TTL_MS as SESSION_CACHE_TTL_MS,
+  UNAUTHENTICATED_ADMIN_SESSION as UNAUTHENTICATED,
+  clearAdminSessionCache,
+  clearAuthHint,
+  getCachedAdminSession,
+  hasAuthHint,
+  markAdminSessionAuthenticated,
+  notifyAdminUnauthorized,
+  registerAdminSessionFetcher,
+  setCachedAdminSession as setCachedSession,
+  wipeLegacyAdminStorage,
+  type AdminSessionState,
+} from './adminSessionLite';
 
-/** Fired (window) whenever the cached session state changes. */
-export const ADMIN_SESSION_CHANGE_EVENT = 'sketch-admin-session-change';
-/** Fired (window) when an admin API call answers 401 — back to gate. */
-export const ADMIN_UNAUTHORIZED_EVENT = 'sketch-admin-unauthorized';
+export {
+  ADMIN_SESSION_CHANGE_EVENT,
+  ADMIN_UNAUTHORIZED_EVENT,
+  AUTH_HINT_KEY,
+  clearAdminSessionCache,
+  clearAuthHint,
+  getCachedAdminSession,
+  hasAuthHint,
+  isDeviceAdminAuthenticated,
+  markAdminSessionAuthenticated,
+  markAuthHint,
+  notifyAdminUnauthorized,
+  setDeviceAdminAuthenticated,
+  wipeLegacyAdminStorage,
+  type AdminSessionState,
+} from './adminSessionLite';
 
-export interface AdminSessionState {
-  authenticated: boolean;
-  isOwner: boolean;
-  /** Alias of isOwner: the cookie-session admin flag (Stage 1 G).
-   *  This — never a client-side email comparison — is how UI
-   *  surfaces recognise the platform admin. */
-  isAdmin: boolean;
-  /** Owner email ONLY if the server session payload carries it
-   *  (B contract: session returns no email — normally null). */
-  email: string | null;
-  expiresAt: string | null;
-  checkedAt: number;
-}
+let inflightSession: Promise<AdminSessionState> | null = null;
 
-const UNAUTHENTICATED: AdminSessionState = {
-  authenticated: false,
-  isOwner: false,
-  isAdmin: false,
-  email: null,
-  expiresAt: null,
-  checkedAt: 0,
-};
-
-const SESSION_CACHE_TTL_MS = 30_000;
-
-// UX24 P0-1 (2026-12-24): anonymous visitors must make ZERO
-// /api/admin/session (and /api/auth/roles) calls. The Navbar shield
-// probe ran for every guest. Gate non-forced probes behind a
-// non-sensitive auth hint: a stored Google profile, a Supabase auth
-// key's mere presence (key name only, value never read), or the
-// hint flag set on admin/Google sign-in. The hint grants nothing —
-// every admin API still requires the HttpOnly cookie server-side.
-// /secret-admin (and aliases) always probe: that is the first-entry
-// path for an owner whose browser has no hint yet, and a successful
-// gate login / SSO exchange writes the hint for later visits.
-export const AUTH_HINT_KEY = 'sketch_auth_hint_v1';
-export const hasAuthHint = (): boolean => {
-  if (typeof window === 'undefined') return false;
-  try {
-    if (window.localStorage.getItem(AUTH_HINT_KEY) === '1') return true;
-    if (window.localStorage.getItem('sketch_customer_google_account')) return true;
-    for (let i = 0; i < window.localStorage.length; i += 1) {
-      const key = window.localStorage.key(i) ?? '';
-      if (key.startsWith('sb-') && key.endsWith('-auth-token')) return true;
-    }
-  } catch { /* storage unavailable: treat as anonymous */ }
-  return false;
-};
-export const markAuthHint = (): void => {
-  try { window.localStorage.setItem(AUTH_HINT_KEY, '1'); } catch {}
-};
-export const clearAuthHint = (): void => {
-  try { window.localStorage.removeItem(AUTH_HINT_KEY); } catch {}
-};
 const isSecretAdminPath = (): boolean => {
   try {
     const path = window.location.pathname.toLowerCase();
@@ -90,57 +66,6 @@ const isSecretAdminPath = (): boolean => {
     );
   } catch { return false; }
 };
-let cachedSession: AdminSessionState | null = null;
-let inflightSession: Promise<AdminSessionState> | null = null;
-
-/**
- * Wipe every legacy admin-token storage key from BOTH storages.
- * Runs on module load (boot) and on account switch / logout.
- * Nothing reads these keys any more; this only deletes them so a
- * pre-Stage-1 token can never revive anything.
- */
-export const wipeLegacyAdminStorage = (): void => {
-  if (typeof window === 'undefined') return;
-  for (const key of [...ADMIN_SESSION_STORAGE_KEYS, 'sketch_admin_session']) {
-    try {
-      window.localStorage.removeItem(key);
-    } catch {}
-    try {
-      window.sessionStorage.removeItem(key);
-    } catch {}
-  }
-};
-
-wipeLegacyAdminStorage();
-
-const dispatchSessionChange = (): void => {
-  if (typeof window === 'undefined') return;
-  try {
-    window.dispatchEvent(
-      new CustomEvent(ADMIN_SESSION_CHANGE_EVENT, {
-        detail: cachedSession ?? UNAUTHENTICATED,
-      }),
-    );
-  } catch {}
-};
-
-const setCachedSession = (next: AdminSessionState): AdminSessionState => {
-  const prev = cachedSession;
-  cachedSession = next;
-  if (
-    !prev ||
-    prev.authenticated !== next.authenticated ||
-    prev.isOwner !== next.isOwner ||
-    prev.email !== next.email
-  ) {
-    dispatchSessionChange();
-  }
-  return next;
-};
-
-/** Last known session state (null = never checked this page load). */
-export const getCachedAdminSession = (): AdminSessionState | null =>
-  cachedSession;
 
 const boolField = (
   data: Record<string, unknown> | null,
@@ -167,14 +92,15 @@ export const fetchAdminSession = (
   // cache the negative (checkedAt stays 0) so a sign-in moments
   // later probes for real instead of waiting out a TTL.
   if (!force && !hasAuthHint() && !isSecretAdminPath()) {
-    return Promise.resolve(cachedSession?.authenticated ? cachedSession : UNAUTHENTICATED);
+    return Promise.resolve(getCachedAdminSession()?.authenticated ? (getCachedAdminSession() as AdminSessionState) : UNAUTHENTICATED);
   }
+  const cached = getCachedAdminSession();
   if (
     !force &&
-    cachedSession &&
-    Date.now() - cachedSession.checkedAt < SESSION_CACHE_TTL_MS
+    cached &&
+    Date.now() - cached.checkedAt < SESSION_CACHE_TTL_MS
   ) {
-    return Promise.resolve(cachedSession);
+    return Promise.resolve(cached);
   }
   if (inflightSession) return inflightSession;
   inflightSession = (async (): Promise<AdminSessionState> => {
@@ -227,76 +153,8 @@ export const fetchAdminSession = (
   return inflightSession;
 };
 
-/**
- * Synchronous compat check for the App shell route guard: true
- * only when the server-confirmed cookie session is already cached
- * as authenticated. Unknown/stale triggers a background session
- * check (the gate modal also checks on open and auto-enters when
- * the cookie is valid, so Kareem is never locked out by the
- * async check). Never reads web storage.
- */
-export const isDeviceAdminAuthenticated = (): boolean => {
-  if (
-    !cachedSession ||
-    Date.now() - cachedSession.checkedAt >= SESSION_CACHE_TTL_MS
-  ) {
-    void fetchAdminSession().catch(() => undefined);
-  }
-  return cachedSession?.authenticated === true;
-};
-
-/** Record a just-completed gate login (cookie already set by API). */
-export const markAdminSessionAuthenticated = (
-  email?: string | null,
-): void => {
-  wipeLegacyAdminStorage();
-  markAuthHint();
-  setCachedSession({
-    authenticated: true,
-    isOwner: true,
-    isAdmin: true,
-    email: email?.trim().toLowerCase() || cachedSession?.email || null,
-    expiresAt: cachedSession?.expiresAt ?? null,
-    checkedAt: Date.now(),
-  });
-};
-
-/** Clear the in-memory cache + legacy keys (logout / 401 / switch). */
-export const clearAdminSessionCache = (): void => {
-  wipeLegacyAdminStorage();
-  setCachedSession({ ...UNAUTHENTICATED, checkedAt: Date.now() });
-};
-
-/**
- * Compat shim for existing callers: `false` clears cache + legacy
- * keys; `true` only records the server-confirmed state (it grants
- * nothing by itself — every admin API call still needs the cookie).
- */
-export const setDeviceAdminAuthenticated = (auth: boolean): void => {
-  if (auth) {
-    markAdminSessionAuthenticated();
-    return;
-  }
-  clearAdminSessionCache();
-};
-
-/**
- * An admin API call answered 401: the cookie is gone/expired/
- * revoked. Drop the cache and tell the shell/panel to return to
- * the gate. No localStorage lockout counters are kept anywhere —
- * rate limiting/lockout is server-side only.
- */
-export const notifyAdminUnauthorized = (messageAr?: string): void => {
-  clearAdminSessionCache();
-  if (typeof window === 'undefined') return;
-  try {
-    window.dispatchEvent(
-      new CustomEvent(ADMIN_UNAUTHORIZED_EVENT, {
-        detail: messageAr ? { messageAr } : undefined,
-      }),
-    );
-  } catch {}
-};
+// Lite device-check background probe (registered on chunk load).
+registerAdminSessionFetcher(() => fetchAdminSession());
 
 /**
  * @deprecated The admin token is HttpOnly-cookie-only; JS has no
