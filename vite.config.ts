@@ -108,6 +108,11 @@ export default defineConfig(({ mode }) => {
     siteUrlHtmlTransform(siteUrl)
   ],
   build: {
+    // STEP 4: manifest maps source modules -> emitted chunks so
+    // scripts/measure-store-step4.mjs can prove /store/:slug initial
+    // transferred JS from the real chunk graph (not filename guesses).
+    // The manifest itself is never loaded by the app.
+    manifest: true,
     rolldownOptions: {
       output: {
         codeSplitting: {

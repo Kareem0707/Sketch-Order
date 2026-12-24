@@ -84,7 +84,27 @@
     <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;700;800;900&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
   </head>
   <body class="bg-[#FFFFFF] text-[#0F0F0F] selection:bg-[#0F0F0F] selection:text-white min-h-screen">
-    <div id="root"></div>
+        <div id="root">
+      <!-- STEP 3 inline store skeleton: paints before any JS bundle
+           on /store/<slug> (entry HTML, zero chunk wait); the tiny
+           script below removes it on every non-store route before
+           first paint, and React replaces #root children on mount.
+           TenantLiveStore's own skeleton carries the same
+           data-store-skeleton marker for the chunk-load gap. -->
+      <div id="store-skeleton" data-store-skeleton role="status" aria-busy="true" aria-label="جاري تحميل المتجر" style="min-height:100dvh;background:#0D0F12;color:#fff;padding:24px 16px;box-sizing:border-box;font-family:system-ui,-apple-system,'Segoe UI',Tahoma,Arial,sans-serif">
+        <style>@keyframes sk-pulse{0%,100%{opacity:.55}50%{opacity:1}}#store-skeleton .sk{background:rgba(255,255,255,.1);border-radius:16px;animation:sk-pulse 1.4s ease-in-out infinite}@media (prefers-reduced-motion:reduce){#store-skeleton .sk{animation:none}}</style>
+        <div style="max-width:64rem;margin:0 auto;display:grid;gap:16px">
+          <div style="display:flex;height:64px;align-items:center;justify-content:space-between"><div class="sk" style="height:32px;width:128px;border-radius:999px"></div><div class="sk" style="height:44px;width:44px;border-radius:999px"></div></div>
+          <div class="sk" style="min-height:320px;border-radius:24px"></div>
+          <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px">
+            <div class="sk" style="aspect-ratio:4/5"></div><div class="sk" style="aspect-ratio:4/5"></div>
+            <div class="sk" style="aspect-ratio:4/5"></div><div class="sk" style="aspect-ratio:4/5"></div>
+          </div>
+          <p style="text-align:center;font-weight:900;opacity:.7;margin:8px 0 0">جاري تحميل المتجر…</p>
+        </div>
+      </div>
+      <script>(function(){var p=location.pathname;var store=/^\/store\//.test(p)||/^#\/store\//.test(location.hash)||new URLSearchParams(location.search).has('store');if(!store){var el=document.getElementById('store-skeleton');if(el)el.remove();}})();</script>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
