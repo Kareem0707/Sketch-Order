@@ -32,7 +32,7 @@ import { useSyncExternalStore } from 'react';
 // order, pagination and RLS (restClient forwards the stored
 // session token for admin writes, anon key otherwise).
 import { isSupabaseConfigured } from './supabaseConfig';
-import { restRpc, restSelect } from './restClient';
+import { restRpc } from './restClient';
 // Stage 1 G: admin publish/CRUD + admin loads (incl. inactive
 // plans / all promos) go through POST /api/admin/data; public
 // reads above (active plans, promo validation) stay on the
@@ -538,35 +538,21 @@ export async function refreshPricingFromCloud(): Promise<boolean> {
     state = { ...state, status: 'loading' };
     emit();
   }
-  if (!isSupabaseConfigured) {
-    state = { ...state, status: 'failed' };
-    emit();
-    return false;
-  }
   try {
-    // Veto lockdown: anonymous pricing reads go through the
-    // neutral public_pricing_plans view (active, display columns
-    // only); admin_pricing_plans itself is anon-revoked. Admin
-    // publish/load below keep the base table (authenticated RLS).
-    const read = await fetchAllPaginated<Record<string, unknown>>((from, to, signal) =>
-      restSelect(
-        'public_pricing_plans',
-        'id,name_ar,name_en,subtitle_ar,badge_ar,current_price_egp,' +
-          'compare_at_price_egp,discount_pct,show_discount_badge,' +
-          'is_custom_price,custom_price_label_ar,shimmer_enabled,' +
-          'cta_text_ar,features_json,highlight_pills_json,note_ar,' +
-          'sort_order,is_active',
-      )
-        .eq('is_active', 'true')
-        .order('sort_order', { ascending: true })
-        .order('id', { ascending: true })
-        .range(from, to)
-        .abortSignal(signal)
-        .then((r) => ({
-          data: (r.data ?? null) as Record<string, unknown>[] | null,
-          error: r.error,
-        })),
-    );
+    // Authoritative public endpoint (service-role server read,
+    // sanitized display columns). The anon PostgREST view proved
+    // unreliable live (grant/RLS mismatch: prices loaded only for
+    // the admin session, guests were blocked at checkout), so
+    // pricing no longer depends on anon table/view privileges.
+    const res = await fetch('/api/platform/pricing', {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(8000),
+    });
+    const body = res.ok ? (await res.json().catch(() => null)) as { plans?: unknown } | null : null;
+    const read = {
+      complete: Boolean(body && Array.isArray(body.plans)),
+      rows: (body && Array.isArray(body.plans) ? body.plans : []) as Record<string, unknown>[],
+    };
     if (!read.complete || read.rows.length === 0) {
       state = { ...state, status: 'failed' };
       emit();

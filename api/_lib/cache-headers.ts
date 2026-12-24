@@ -99,6 +99,7 @@ export const CACHE_POLICIES = {
   seo: { sMaxAge: 3600, staleWhileRevalidate: 86400 },
   seoDegraded: { sMaxAge: 60, staleWhileRevalidate: 300 },
   paymentSettings: { maxAge: 60, sMaxAge: 300, staleWhileRevalidate: 60 },
+  pricing: { maxAge: 0, sMaxAge: 60, staleWhileRevalidate: 60 },
   storeOg: { sMaxAge: 600, staleWhileRevalidate: 3600 },
   storeOgNotFound: { sMaxAge: 60, staleWhileRevalidate: 300 },
 } as const satisfies Record<string, PublicCachePolicy>;

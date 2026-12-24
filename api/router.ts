@@ -36,6 +36,7 @@ import ordersUploadReceipt from './_lib/handlers/orders-upload-receipt.ts';
 import planUpgradeSubmit from './_lib/handlers/plan-upgrade-submit.ts';
 import portalStores from './_lib/handlers/portal-stores.ts';
 import platformPaymentSettings from './_lib/handlers/platform-payment-settings.ts';
+import platformPricing from './_lib/handlers/platform-pricing.ts';
 import referral from './_lib/handlers/referral.ts';
 import sanitizeLookup from './_lib/handlers/sanitize-lookup.ts';
 import storeCheckout from './_lib/handlers/store-checkout.ts';
@@ -100,6 +101,7 @@ export const ROUTES: Record<string, Handler> = {
   'plan-upgrade/submit': planUpgradeSubmit,
   'portal/stores': portalStores,
   'platform/payment-settings': platformPaymentSettings,
+  'platform/pricing': platformPricing,
   referral,
   'sanitize-lookup': sanitizeLookup,
   'store/checkout': storeCheckout,
