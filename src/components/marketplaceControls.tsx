@@ -26,10 +26,11 @@ export const SlidingPillRow: React.FC<{
       mode switcher, 0 for the flush category pills. */
   pillInsetY?: number;
   className?: string;
+  dataAttr?: Record<string, string>;
   children: React.ReactNode;
-}> = ({ activeIndex, pillClassName, pillInsetY = 0, className, children }) => {
+}> = ({ activeIndex, pillClassName, pillInsetY = 0, className, dataAttr, children }) => {
   const ref = useRef<HTMLDivElement>(null);
-  const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
+  const [pill, setPill] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
 
   useLayoutEffect(() => {
     const measure = () => {
@@ -39,8 +40,10 @@ export const SlidingPillRow: React.FC<{
         return;
       }
       const x = el.offsetLeft;
+      const y = el.offsetTop;
       const w = el.offsetWidth;
-      setPill((prev) => (prev && prev.x === x && prev.w === w ? prev : { x, w }));
+      const h = el.offsetHeight;
+      setPill((prev) => (prev && prev.x === x && prev.y === y && prev.w === w && prev.h === h ? prev : { x, y, w, h }));
     };
     measure();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
@@ -61,12 +64,12 @@ export const SlidingPillRow: React.FC<{
   }, [activeIndex]);
 
   return (
-    <div ref={ref} className={`relative ${className ?? ''}`}>
+    <div ref={ref} {...dataAttr} className={`relative ${className ?? ''}`}>
       {pill && (
         <span
           aria-hidden="true"
           className={`mk-sliding-pill ${pillClassName ?? ''}`}
-          style={{ width: pill.w, transform: `translateX(${pill.x}px)`, top: pillInsetY, bottom: pillInsetY }}
+          style={{ width: pill.w, height: Math.max(0, pill.h - pillInsetY * 2), transform: `translate(${pill.x}px, ${pill.y + pillInsetY}px)`, top: 0, left: 0 }}
         />
       )}
       {children}

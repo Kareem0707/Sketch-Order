@@ -180,7 +180,7 @@ import { InlinePreviewEditor, INLINE_HELP_EVENT } from './studio/InlinePreviewEd
 import { SmartTooltip } from './common/SmartTooltip';
 import { ToastContainer } from './common/ToastContainer';
 import { StorefrontCarousel } from './storefront/StorefrontCarousel';
-import { resolveStoreLanguage, storeCurrencyLabel, storeLangAttrs, StoreLanguagePill, StoreLanguageProvider, StoreLanguageToggle, useStoreLanguage, type StoreLanguage } from './storefront/storeLanguage';
+import { localizeCurrencyText, resolveStoreLanguage, storeCurrencyLabel, storeLangAttrs, StoreLanguagePill, StoreLanguageProvider, StoreLanguageToggle, useStoreLanguage, type StoreLanguage } from './storefront/storeLanguage';
 import { ComparisonBlock } from './storefront/ComparisonBlock';
 // Paradigm storefronts (Batch 14): each template owns its whole
 // viewport. BUN-01: lazy registry — Studio downloads only the
@@ -410,7 +410,7 @@ import { isSupabaseConfigured } from '../lib/supabase';
 import { loadTenantStore, saveTenantStore } from '../lib/storePersistence';
 import { queueSaveStudioDraft, STUDIO_DRAFT_CONFLICT_EVENT } from '../lib/userSync';
 import { useLanguage, type TFunction } from '../i18n';
-import { colorSchemeName, colorSchemeHint } from '../i18n/templateText';
+import { colorSchemeName, colorSchemeHint, tplTagline } from '../i18n/templateText';
 import { SketchSelect } from './ui/SketchSelect';
 import { DragDropImageZone } from './ui/DragDropImageZone';
 import { SketchBadge } from './ui/SketchBadge';
@@ -1528,8 +1528,8 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  {showMarquee && rawAxes.header !== 'announcement-ticker-glass' && isSectionOn(config, 'announcementBar') && (eo.marqueeText ?? features?.marqueeText) && (
  <div className="overflow-hidden py-1.5 text-[11px] font-black" style={{ backgroundColor: eo.marqueeBg ?? 'var(--acc, #D9722B)', color: eo.marqueeFg ?? 'var(--on-acc, #FFFFFF)' }}>
  <div className="eo-marquee-track">
- <span className="whitespace-nowrap px-2">{`${eo.marqueeText ?? features?.marqueeText} `.repeat(3)}</span>
- <span className="whitespace-nowrap px-2" aria-hidden="true">{`${eo.marqueeText ?? features?.marqueeText} `.repeat(3)}</span>
+ <span className="whitespace-nowrap px-2">{`${localizeCurrencyText(eo.marqueeText ?? features?.marqueeText ?? '', previewLang)} `.repeat(3)}</span>
+ <span className="whitespace-nowrap px-2" aria-hidden="true">{`${localizeCurrencyText(eo.marqueeText ?? features?.marqueeText ?? '', previewLang)} `.repeat(3)}</span>
  </div>
  </div>
  )}
@@ -3307,11 +3307,20 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     // Old drafts / old tenant rows predate the newer section keys and
     // the reorder field — fill them so the panel and the preview never
     // read an undefined toggle or order.
-    const base = normalizeStoreSections(
+    const freshBase = normalizeStoreSections(
       draftMatchesRequest
         ? initialDraft!.storeConfig
         : buildInitialStoreConfig(initialId, initialConfig),
     );
+    // Scoped final: a FRESH Studio opened in English starts as an
+    // English store (LTR preview, EGP — never an Arabic/EGP mix).
+    // Restored drafts and explicit configs keep the merchant's own
+    // language/currency untouched.
+    const freshMeta = STUDIO_TEMPLATES.find((tmpl) => tmpl.id === initialId);
+    const base =
+      !draftMatchesRequest && !initialConfig && lang === 'en' && freshMeta
+        ? { ...freshBase, storeLanguage: 'en' as const, currency: 'EGP', tagline: tplTagline(freshMeta, t) }
+        : freshBase;
     // Old drafts saved the scheme id only at the draft top level — stamp
     // it into the config itself so it travels with the order.
     const draftSchemeId = draftMatchesRequest ? readSchemeIdFromDraft(initialDraft) : null;
@@ -4953,7 +4962,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   // the 56px top bar keeps its rhythm; white fill kept in both
   // studio themes (studio dark is independent of site dark).
   const topBtn =
-    'sketch-btn-sm shrink-0 flex min-h-8 items-center gap-1.5 px-2.5 py-1 bg-white text-[#0F0F0F] text-xs font-black hover:text-[#C2410C] whitespace-nowrap';
+    'sketch-btn-sm shrink-0 flex min-h-11 items-center gap-1.5 px-2.5 py-1 bg-white text-[#0F0F0F] text-xs font-black hover:text-[#C2410C] whitespace-nowrap';
 
   return (
     <div
@@ -4999,7 +5008,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   playClick();
                   onBackToHome();
                 }}
-                className="flex h-11 w-8 shrink-0 items-center justify-center"
+                className="flex h-11 w-11 shrink-0 items-center justify-center"
                 title={t('studio.080')}
                 aria-label={t('hero.003')}
               >
@@ -5140,7 +5149,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   playClick();
                   setViewportMode(d.id);
                 }}
-                className={`px-2.5 py-1.5 text-xs font-black flex items-center gap-1 ${
+                className={`min-h-11 min-w-11 px-2.5 py-1.5 text-xs font-black flex items-center justify-center gap-1 ${
                   viewportMode === d.id ? 'bg-[#C2410C] text-white' : 'text-[#0F0F0F] hover:bg-zinc-100'
                 }`}
                 title={d.label}
@@ -5178,7 +5187,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             onClick={() => saveStudioDraft(true)}
             className={
               saveFlash
-                ? 'sketch-btn-sm shrink-0 flex min-h-8 items-center gap-1.5 px-2.5 py-1 border-emerald-500 bg-emerald-500 text-white text-xs font-black whitespace-nowrap'
+                ? 'sketch-btn-sm shrink-0 flex min-h-11 items-center gap-1.5 px-2.5 py-1 border-emerald-500 bg-emerald-500 text-white text-xs font-black whitespace-nowrap'
                 : topBtn
             }
             title={t('studio.089')}
@@ -5229,7 +5238,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               playClick();
               handleBuy();
             }}
-            className="sketch-btn-sm sketch-btn--accent shrink-0 flex min-h-8 items-center gap-1.5 px-2.5 py-1 text-xs font-black whitespace-nowrap"
+            className="sketch-btn-sm sketch-btn--accent shrink-0 flex min-h-11 items-center gap-1.5 px-2.5 py-1 text-xs font-black whitespace-nowrap"
             title={t('studio.093')}
           >
             <Rocket className="w-4 h-4" />
@@ -5511,8 +5520,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               onClick={() => saveStudioDraft(true)}
               className={
                 saveFlash
-                  ? 'sketch-btn-sm flex h-9 shrink-0 items-center justify-center gap-1.5 border-emerald-500 bg-emerald-500 px-3 text-xs font-black whitespace-nowrap text-white'
-                  : `${topBtn} h-9 justify-center`
+                  ? 'sketch-btn-sm flex h-11 min-h-11 shrink-0 items-center justify-center gap-1.5 border-emerald-500 bg-emerald-500 px-3 text-xs font-black whitespace-nowrap text-white'
+                  : `${topBtn} h-11 justify-center`
               }
               title={t('studio.089')}
             >
@@ -5541,14 +5550,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               type="button"
               data-studio-mobile-help
               onClick={() => { playClick(); window.dispatchEvent(new Event(INLINE_HELP_EVENT)); }}
-              className={`${topBtn} h-9 justify-center`}
+              className={`${topBtn} h-11 justify-center`}
               title={lang === 'en' ? 'How to edit' : 'طريقة التعديل'}
               aria-label={lang === 'en' ? 'How to edit' : 'طريقة التعديل'}
             >
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-black text-[13px] font-black text-white">؟</span>
               <span className="whitespace-nowrap">{lang === 'en' ? 'How to edit' : 'طريقة التعديل'}</span>
             </button>
-            <button type="button" data-studio-all-templates onClick={() => { playClick(); setStudioNicheFilter('all'); setPickerOpen(true); }} className={`${topBtn} h-9 shrink-0 justify-center whitespace-nowrap`}>{t('categories.all', { count: visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides) })}</button>
+            <button type="button" data-studio-all-templates onClick={() => { playClick(); setStudioNicheFilter('all'); setPickerOpen(true); }} className={`${topBtn} h-11 shrink-0 justify-center whitespace-nowrap`}>{t('categories.all', { count: visibleTemplateCount(STUDIO_TEMPLATES, templateOverrides) })}</button>
             <div
               data-studio-device-toggle
               className="sketch-seg-frame ms-auto flex shrink-0 items-center overflow-hidden bg-white"
@@ -5571,7 +5580,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                     playClick();
                     setViewportMode(d.id);
                   }}
-                  className={`flex h-9 items-center px-3 text-xs font-black ${
+                  className={`flex h-11 min-h-11 min-w-11 items-center justify-center px-3 text-xs font-black ${
                     viewportMode === d.id ? 'bg-[#C2410C] text-white' : 'text-[#0F0F0F] hover:bg-zinc-100'
                   }`}
                   title={d.label}
@@ -6039,6 +6048,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border-2 border-black/15 px-3 py-2">
               <span className="text-xs font-black">{lang === 'en' ? 'Store language (what customers see)' : 'لغة المتجر (اللي العميل هيشوفها)'}</span>
               <StoreLanguageToggle
+                uiLang={lang}
                 value={resolveStoreLanguage(storeConfig)}
                 onChange={(next) => {
                   playClick();

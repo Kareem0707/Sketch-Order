@@ -72,7 +72,7 @@ export const TemplateLikeButton: React.FC<TemplateLikeButtonProps> = ({
         toggle();
       }}
       onKeyDown={(e) => e.stopPropagation()}
-      className={`relative flex h-[26px] shrink-0 items-center after:absolute after:-inset-x-1 after:-inset-y-[9px] after:content-[''] gap-1.5 rounded-full px-2.5 text-[11.5px] font-bold whitespace-nowrap tabular-nums transition-transform hover:scale-105 active:scale-95 ${surface} ${className}`}
+      className={`relative flex h-11 min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-[11.5px] font-bold whitespace-nowrap tabular-nums transition-transform hover:scale-105 active:scale-95 ${surface} ${className}`}
     >
       <Heart
         key={isFavorite ? 'liked' : 'unliked'}

@@ -13,7 +13,8 @@ export const EmptySearchState: React.FC<{
   dark?: boolean;
 }> = ({ query, title, hint, clearLabel, onClear, dark = false }) => (
   <div
-    data-empty-search-state
+    data-empty-search="true"
+    data-empty-search-state="true"
     className={`rounded-[20px] border p-8 text-center sm:p-12 ${
       dark ? 'border-[#2A2A2A] bg-[#1C1C1C] text-white' : 'border-black/10 bg-white text-[#141517]'
     }`}

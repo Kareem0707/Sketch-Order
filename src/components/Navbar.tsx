@@ -400,12 +400,12 @@ export const Navbar: React.FC<NavbarProps> = ({
   // measured at 393px: controls span 283px + logo 30px + padding
   // ~= 343px of 393px, no overflow — 38 fits cleanly on mobile),
   // icons 15px strokeWidth 1.9.
-  const navCtrl = `sketch-nav-ctrl h-[38px] whitespace-nowrap flex items-center justify-center gap-1.5 shrink-0 cursor-pointer ${
+  const navCtrl = `sketch-nav-ctrl h-11 min-h-11 min-w-11 whitespace-nowrap flex items-center justify-center gap-1.5 shrink-0 cursor-pointer ${
     isDarkMode
       ? 'bg-[#1C1C1C] hover:bg-[#262626] text-white'
       : 'bg-white hover:bg-[#FAF9F6] text-[#141517]'
   }`;
-  const navCtrlIcon = `${navCtrl} w-[38px] px-0`;
+  const navCtrlIcon = `${navCtrl} w-11 px-0`;
   const panel = `absolute top-full mt-2 z-50 max-w-[calc(100vw-24px)] rounded-2xl border p-2 shadow-[0_16px_40px_-12px_rgba(20,21,23,0.25)] ${
     isDarkMode
       ? 'bg-[#18181B] border-[#262626] text-white'
@@ -475,13 +475,13 @@ export const Navbar: React.FC<NavbarProps> = ({
         playClick();
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }}
-      className="relative flex items-center group shrink-0 focus:outline-hidden after:absolute after:-inset-2 after:content-['']"
+      className="relative flex min-h-11 min-w-11 items-center justify-center group shrink-0 focus:outline-hidden"
       title={t('nav.001')}
     >
       <img loading="eager" decoding="async"
         src={isDarkMode ? brushLogoWhite : brushLogoBlack}
         alt="SKETCH ORDER"
-        className="h-7 lg:h-8 w-auto object-contain transition-transform group-hover:scale-105"
+        className="h-6 min-[480px]:h-7 lg:h-8 w-auto object-contain transition-transform group-hover:scale-105"
       />
     </a>
   );
@@ -499,13 +499,13 @@ export const Navbar: React.FC<NavbarProps> = ({
           setAccountMenuOpen(false);
           setMySitesOpen((prev) => !prev);
         }}
-        className={`${navCtrl} min-h-11 px-2 lg:px-3 text-[12px] font-bold`}
+        className={`${navCtrl} min-h-11 px-2 lg:px-3 text-[11.5px] lg:text-[12px] font-bold`}
         title={t('nav.004')}
         aria-label={t('nav.005')}
         aria-expanded={mySitesOpen}
       >
         <Store className="w-[15px] h-[15px] shrink-0" strokeWidth={1.9} />
-        <span className="hidden min-[480px]:inline lg:inline">{t('nav.005')}</span>
+        <span className="inline">{t('nav.005')}</span>
         {badgeCount > 0 && <span className={countPill}>{badgeCount}</span>}
       </button>
 
@@ -594,14 +594,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           setAccountMenuOpen(false);
           setLangMenuOpen((prev) => !prev);
         }}
-        className={`${navCtrl} w-[38px] px-0 lg:w-auto lg:px-3 text-[12.5px] font-bold`}
+        className={`${navCtrl} w-11 px-0 lg:w-auto lg:px-3 text-[12.5px] font-bold`}
         title={t('nav.049')}
         aria-label={t('nav.050')}
         aria-expanded={langMenuOpen}
       >
         <Globe className="w-[15px] h-[15px] shrink-0" strokeWidth={1.9} />
         <span className="hidden lg:inline">
-          {LANGUAGES.find((l) => l.code === lang)?.nativeName}
+          {lang === 'en' ? 'English' : LANGUAGES.find((l) => l.code === lang)?.nativeName}
         </span>
         <ChevronDown
           className={`hidden lg:block w-3.5 h-3.5 transition-transform ${langMenuOpen ? 'rotate-180' : ''}`}
@@ -623,14 +623,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setLang(l.code);
                   setLangMenuOpen(false);
                 }}
-                className={`w-full text-start px-2.5 py-2 rounded-lg text-xs font-black flex items-center justify-between transition-colors ${
+                className={`w-full min-h-11 text-start px-2.5 py-2 rounded-lg text-xs font-black flex items-center justify-between transition-colors ${
                   l.code === lang
                     ? 'bg-[#D9722B]/15 text-[#9A3412] dark:text-[#E88B4D]'
                     : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'
                 }`}
               >
                 <span className="flex items-center gap-2">
-                  <span>{l.nativeName}</span>
+                  <span>{lang === 'en' ? (l.code === 'ar' ? 'Arabic' : 'English') : l.nativeName}</span>
                   <span className="rounded-full border border-current px-1.5 py-px text-[11px] font-black uppercase opacity-60" dir="ltr">{l.code}</span>
                 </span>
                 {l.code === lang && <Check className="w-4 h-4" />}
@@ -780,7 +780,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         playClick();
         onOpenOrderModal();
       }}
-      className="sketch-nav-ctrl h-[38px] min-w-0 px-2.5 text-[11.5px] lg:px-3.5 lg:text-[12.5px] font-bold bg-[#141517] hover:bg-[#26282B] text-white whitespace-nowrap flex items-center justify-center shrink cursor-pointer"
+      className="sketch-nav-ctrl h-11 min-h-11 min-w-11 max-[479px]:basis-full max-[479px]:order-last px-2 text-[11px] min-[480px]:px-2.5 min-[480px]:text-[11.5px] lg:px-3.5 lg:text-[12.5px] font-bold bg-[#141517] hover:bg-[#26282B] text-white whitespace-nowrap flex items-center justify-center shrink cursor-pointer"
     >
       <span className="truncate">{t('nav.032')}</span>
     </button>
@@ -816,9 +816,9 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       ) : (
         /* Mobile (<lg): logo + h-[38px] controls, gap-1.5. */
-        <div data-nav-mobile-row className="max-w-7xl mx-auto px-3 h-[54px] flex flex-nowrap items-center justify-between gap-1.5 overflow-hidden">
+        <div data-nav-mobile-row className="max-w-7xl mx-auto px-2 min-[480px]:px-3 h-auto min-[480px]:h-[56px] py-1.5 min-[480px]:py-0 flex flex-nowrap items-center justify-between gap-1 min-[480px]:gap-1.5 overflow-hidden">
           {logoEl}
-          <div className="flex flex-nowrap items-center gap-1.5 min-w-0">
+          <div className="flex flex-1 flex-wrap min-[480px]:flex-nowrap items-center justify-end gap-1 min-[480px]:gap-1.5 min-w-0">
             {mySitesEl}
             {langEl}
             {themeEl}

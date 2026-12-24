@@ -204,7 +204,7 @@ export const StoreLanguagePill: React.FC<{
   if (!onChange) {
     return (
       <span aria-hidden="true" data-store-language-pill={value} className={cls} style={style}>
-        {next === 'en' ? 'EN' : 'ع'}
+        {next === 'en' ? 'EN' : 'AR'}
       </span>
     );
   }
@@ -225,7 +225,7 @@ export const StoreLanguagePill: React.FC<{
       className={cls}
       style={style}
     >
-      {next === 'en' ? 'EN' : 'ع'}
+      {next === 'en' ? 'EN' : 'AR'}
     </button>
   );
 };
@@ -239,10 +239,13 @@ export const StoreLanguageToggle: React.FC<{
   value: StoreLanguage;
   onChange: (lang: StoreLanguage) => void;
   dark?: boolean;
-}> = ({ value, onChange, dark }) => (
+  /** Platform UI language for the option labels: an English Studio
+   *  shows Arabic/English (zero Arabic), an Arabic Studio عربي/English. */
+  uiLang?: StoreLanguage;
+}> = ({ value, onChange, dark, uiLang = 'ar' }) => (
   <div
     role="group"
-    aria-label="Store language / لغة المتجر"
+    aria-label={uiLang === 'en' ? 'Store language' : 'لغة المتجر'}
     data-store-language-toggle
     className={`inline-flex shrink-0 items-center rounded-full border-2 p-0.5 ${
       dark ? 'border-white/25 bg-white/10' : 'border-black/15 bg-black/5'
@@ -250,7 +253,7 @@ export const StoreLanguageToggle: React.FC<{
   >
     {(
       [
-        ['ar', 'عربي'],
+        ['ar', uiLang === 'en' ? 'Arabic' : 'عربي'],
         ['en', 'English'],
       ] as [StoreLanguage, string][]
     ).map(([code, label]) => (
@@ -266,7 +269,7 @@ export const StoreLanguageToggle: React.FC<{
             onChange(code);
           }
         }}
-        className={`rounded-full px-3 py-1 text-[11px] leading-none font-black whitespace-nowrap transition-colors ${
+        className={`min-h-11 rounded-full px-3 py-1 text-[11px] leading-none font-black whitespace-nowrap transition-colors ${
           value === code
             ? 'bg-[#D9722B] text-white'
             : dark

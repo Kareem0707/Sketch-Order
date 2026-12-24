@@ -77,7 +77,7 @@ export const SplitSimulator: React.FC = () => {
  
  {/* Header & Explanation */}
  <div className="text-center max-w-3xl mx-auto mb-10">
- <SketchBadge variant="subtle" className="-rotate-2 mb-3">{t('simulator.003')}</SketchBadge>
+ <SketchBadge variant="subtle" className="mb-3 max-w-full !h-auto min-h-[30px] text-center leading-snug" style={{ whiteSpace: 'normal', fontFamily: "'Cairo', sans-serif" }}>{t('simulator.003')}</SketchBadge>
 
  <h2 className="text-3xl sm:text-5xl font-black font-heading tracking-tight mb-4 text-[#0F0F0F] dark:text-white">{t('simulator.004')}{' '}<ScrollInkHighlight variant="scrub" className="font-curly">{t('simulator.005')}{' '}{t('simulator.006')}</ScrollInkHighlight></h2>
 

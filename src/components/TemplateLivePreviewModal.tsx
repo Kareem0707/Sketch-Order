@@ -312,7 +312,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
             isDarkMode ? 'border-[#2A2A2A]' : 'border-[var(--mk-hairline)]'
           }`}
         >
-          <p className="min-w-0 max-w-[92px] truncate text-[14px] font-extrabold sm:max-w-none sm:text-base sm:font-black" dir="auto">
+          <p data-modal-title className="min-w-0 max-w-[92px] truncate text-[14px] font-extrabold sm:max-w-none sm:text-base sm:font-black" dir="auto">
             {formatTemplateDisplayTitle(theme.template.name, theme.template.nameEn)}
           </p>
           {/* Wrapper keeps the 3-column top-bar grid intact when the
@@ -336,7 +336,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
             onToggleFavorite={toggleFavorite}
             isDarkMode={isDarkMode}
             variant="bar"
-            className="!h-[30px] !px-2"
+            className="!px-2"
           />
           <button
             type="button"
@@ -344,7 +344,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
               playClick();
               onUseTemplate(template.id);
             }}
-            className="fx-btn hidden h-8 shrink-0 items-center gap-1.5 rounded-full bg-[#C2410C] px-3.5 text-xs leading-none font-black whitespace-nowrap text-white hover:bg-[#9A3412] active:scale-95 sm:flex"
+            className="fx-btn hidden h-11 min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-[#C2410C] px-3.5 text-xs leading-none font-black whitespace-nowrap text-white hover:bg-[#9A3412] active:scale-95 sm:flex"
           >
             <span>{t('gallery.modalUseNow')}</span>
             <ArrowLeft className="h-4 w-4" />
@@ -358,7 +358,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
             }}
             title={t('showcase.019')}
             aria-label={t('showcase.019')}
-            className={`fx-btn flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full border transition-colors sm:h-auto sm:w-auto sm:p-2 ${
+            className={`fx-btn flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-full border transition-colors ${
               isDarkMode
                 ? 'border-[#2A2A2A] text-slate-300 hover:border-[#F97316] hover:text-[#C2410C]'
                 : 'border-[var(--mk-hairline)] text-slate-600 hover:border-[#F97316] hover:text-[#C2410C]'
@@ -375,7 +375,7 @@ export const TemplateLivePreviewModal: React.FC<TemplateLivePreviewModalProps> =
             }}
             title={t('gallery.modalClose')}
             aria-label={t('gallery.modalClose')}
-            className={`fx-btn flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full border transition-colors sm:h-auto sm:w-auto sm:p-2 ${
+            className={`fx-btn flex h-11 min-h-11 w-11 min-w-11 shrink-0 items-center justify-center rounded-full border transition-colors ${
               isDarkMode
                 ? 'border-[#2A2A2A] text-slate-300 hover:border-[#F97316] hover:text-[#C2410C]'
                 : 'border-[var(--mk-hairline)] text-slate-600 hover:border-[#F97316] hover:text-[#C2410C]'

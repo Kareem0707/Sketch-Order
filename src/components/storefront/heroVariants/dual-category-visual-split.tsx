@@ -29,14 +29,14 @@ const Dual: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
       : cats.length === 2
         ? cats
         : ctx.props.nicheAdapted
-          ? ['تسوق التشكيلة', 'الأكثر مبيعاً']
+          ? (ctx.lang === 'en' ? ['Shop the collection', 'Best sellers'] : ['تسوق التشكيلة', 'الأكثر مبيعاً'])
           : slugIs(ctx.props, 'pet')
-            ? ['تسوق للقطط', 'تسوق للكلاب']
+            ? (ctx.lang === 'en' ? ['Shop for cats', 'Shop for dogs'] : ['تسوق للقطط', 'تسوق للكلاب'])
             : slugIs(ctx.props, 'toy')
-              ? ['0–2 سنة', '3–5 سنوات']
+              ? (ctx.lang === 'en' ? ['0–2 years', '3–5 years'] : ['0–2 سنة', '3–5 سنوات'])
               : slugIs(ctx.props, 'pedal')
-                ? ['دراجات جبلية', 'دراجات طريق']
-                : ['تسوق الفئة الأولى', 'تسوق الفئة الثانية'];
+                ? (ctx.lang === 'en' ? ['Mountain bikes', 'Road bikes'] : ['دراجات جبلية', 'دراجات طريق'])
+                : (ctx.lang === 'en' ? ['Shop category one', 'Shop category two'] : ['تسوق الفئة الأولى', 'تسوق الفئة الثانية']);
   const cards = (
     <div className={`flex w-full min-w-0 gap-3 ${m ? 'flex-row' : 'flex-row'}`}>
       {labels.map((label, i) => (

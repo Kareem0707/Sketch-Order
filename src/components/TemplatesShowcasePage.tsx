@@ -113,7 +113,6 @@ import { useFavorites } from '../lib/favorites';
 import { useDockOverlaySignal } from '../lib/dockOverlay';
 import { useLanguage } from '../i18n';
 import { tplBadge, tplDescription, tplName } from '../i18n/templateText';
-import { HorizontalCategoryScroller } from './HorizontalCategoryScroller';
 import { BrandPreviewTriggerBar } from './templates/BrandPreviewTriggerBar';
 import { SketchButton } from './ui/SketchButton';
 import { SketchBadge } from './ui/SketchBadge';
@@ -277,6 +276,7 @@ interface VirtualTemplateCardProps {
   coverIndex?: number;
   override?: TemplateOverride;
   showLikes?: boolean;
+  platformLang?: string;
   onPreview: (template: StudioTemplateMeta) => void;
   onUseTemplate: (templateId: TemplateId) => void;
   onToggleFavorite: (id: string) => void;
@@ -293,6 +293,7 @@ interface VirtualTemplateCardProps {
 // reorder. Everything that changes what the card SHOWS is compared.
 const VirtualTemplateCard: React.FC<VirtualTemplateCardProps> = React.memo(
   function VirtualTemplateCard({ eager, entry, ...cardProps }) {
+    const { t, lang } = useLanguage();
     const slotRef = useRef<HTMLDivElement | null>(null);
     const everMountedRef = useRef(eager);
     const [mounted, setMounted] = useState(eager);
@@ -438,7 +439,7 @@ const VirtualTemplateCard: React.FC<VirtualTemplateCardProps> = React.memo(
               data-template-findable={templateId}
             >
               <span className="text-sm font-black" dir="auto">{entry.nameEn}</span>
-              <span className="text-[11px] font-bold">{entry.categoryBadge} • {entry.tag}</span>
+              <span className="text-[11px] font-bold">{lang === 'en' ? tplBadge(entry, t) : `${entry.categoryBadge} • ${entry.tag}`}</span>
             </span>
           </div>
         )}
@@ -454,6 +455,7 @@ const VirtualTemplateCard: React.FC<VirtualTemplateCardProps> = React.memo(
     prev.isDarkMode === next.isDarkMode &&
     prev.override === next.override &&
     prev.showLikes === next.showLikes &&
+    prev.platformLang === next.platformLang &&
     prev.onPreview === next.onPreview &&
     prev.onUseTemplate === next.onUseTemplate &&
     prev.onToggleFavorite === next.onToggleFavorite,
@@ -964,13 +966,15 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
               overflowX=3px @393). px-[6px] insets the whole rail —
               arrows now sit 8px from each edge, shadow included,
               and the pill scroller shrinks by the same 12px. */}
-          <HorizontalCategoryScroller
-            isDarkMode={isDarkMode}
-            prevLabel={t('gallery.categoriesPrev')}
-            nextLabel={t('gallery.categoriesNext')}
-            className="-mx-4 px-[6px] sm:mx-0 sm:px-0"
+          {/* Chips WRAP (scoped final): every category chip is visible
+              in flowing rows at 360/390/768/1366 — no horizontal
+              scroller, no clipped/off-screen chips. */}
+          <SlidingPillRow
+            activeIndex={pillActiveIndex}
+            pillClassName="rounded-full bg-[#C2410C] shadow-[0_6px_16px_-6px_rgba(194,65,12,0.55)]"
+            dataAttr={{ 'data-category-chips': '' }}
+            className="flex w-full flex-wrap items-center gap-1.5"
           >
-            <div className="flex w-max items-center gap-2 px-1.5 sm:px-0">
             {/* Item 8 — favorites filter chip (the heart is the section's
                 logo). Same on/off treatment as the category pills; the
                 count is the live number of liked templates. */}
@@ -994,11 +998,6 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
               <Heart className={`h-4 w-4 shrink-0 ${favoritesOnly ? 'fill-white text-white' : 'text-[#C2410C]'}`} />
               {t('favorites.001')} ({visibleFavoritesCount})
             </button>
-            <SlidingPillRow
-              activeIndex={pillActiveIndex}
-              pillClassName="rounded-full bg-[#C2410C] shadow-[0_6px_16px_-6px_rgba(194,65,12,0.55)]"
-              className="flex shrink-0 items-center gap-1"
-            >
               {pillItems.map((pill, idx) => {
                 const isSelected = selectedCategoryFilter === pill.id;
                 return (
@@ -1019,9 +1018,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                   </button>
                 );
               })}
-            </SlidingPillRow>
-            </div>
-          </HorizontalCategoryScroller>
+          </SlidingPillRow>
         </section>
 
         {/* ======================================================== */}
@@ -1107,6 +1104,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                       isFavorite={isFavorite(tmpl.id)}
                       isNew={NEW_TEMPLATE_IDS.has(tmpl.id)}
                       isDarkMode={isDarkMode}
+                      platformLang={lang}
                       animationDelayMs={idx * 60}
                       coverIndex={idx}
                       onPreview={openPreview}
@@ -1208,6 +1206,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                   isFavorite={isFavorite(tmpl.id)}
                   isNew={NEW_TEMPLATE_IDS.has(tmpl.id)}
                   isDarkMode={isDarkMode}
+                  platformLang={lang}
                   animationDelayMs={Math.min(idx, 12) * 60}
                   coverIndex={idx}
                   onPreview={openPreview}

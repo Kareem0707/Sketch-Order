@@ -190,7 +190,7 @@ const STR = {
     methodCash: 'Cash',
     waMessage: (code: string, pct: number, link: string) =>
       `Build your online store with Sketch Order and use code ${code} for ${pct}% off: ${link}`,
-    langToggle: 'العربية',
+    langToggle: 'Arabic',
   },
 } as const;
 
@@ -597,7 +597,7 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
   const btnAccent =
     'inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#C2410C] hover:bg-[#9A3412] text-white text-sm font-black border-[1.5px] border-[#141517] shadow-[2px_2px_0_#141517] transition-transform active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-50 disabled:pointer-events-none';
   const btnGhost =
-    'inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#1C1C1C] hover:bg-[#FAF9F6] dark:hover:bg-[#222222] text-[#141517] dark:text-white text-xs font-black border border-[#E6E3DC] dark:border-[#333333] transition-colors disabled:opacity-50 disabled:pointer-events-none';
+    'inline-flex min-h-11 items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#1C1C1C] hover:bg-[#FAF9F6] dark:hover:bg-[#222222] text-[#141517] dark:text-white text-xs font-black border border-[#E6E3DC] dark:border-[#333333] transition-colors disabled:opacity-50 disabled:pointer-events-none';
 
   return (
     <div dir={dir} className="min-h-screen bg-[#FAF9F6] dark:bg-[#0D0F12] text-[#141517] dark:text-white font-sans overflow-x-clip">
@@ -651,7 +651,7 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
                 type="button"
                 role="tab"
                 aria-selected={tab === 'google'}
-                className={`px-3 py-2.5 rounded-xl text-xs font-black border transition-colors ${
+                className={`min-h-11 px-3 py-2.5 rounded-xl text-xs font-black border transition-colors ${
                   tab === 'google'
                     ? 'bg-[#141517] text-white border-[#141517]'
                     : 'bg-white dark:bg-[#1C1C1C] text-[#141517] dark:text-white border-[#E6E3DC] dark:border-[#333333]'
@@ -664,7 +664,7 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
                 type="button"
                 role="tab"
                 aria-selected={tab === 'pin'}
-                className={`px-3 py-2.5 rounded-xl text-xs font-black border transition-colors inline-flex items-center justify-center gap-1.5 ${
+                className={`min-h-11 px-3 py-2.5 rounded-xl text-xs font-black border transition-colors inline-flex items-center justify-center gap-1.5 ${
                   tab === 'pin'
                     ? 'bg-[#141517] text-white border-[#141517]'
                     : 'bg-white dark:bg-[#1C1C1C] text-[#141517] dark:text-white border-[#E6E3DC] dark:border-[#333333]'

@@ -33,9 +33,9 @@ const Focal: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
         <div className="mt-5 flex w-full min-w-0 flex-col items-center gap-3">
           <Cta ctx={ctx} className="w-full text-white" style={{ backgroundColor: dark ? ctx.props.accent : '#1E4630' }} />
           <div className="flex w-full items-center justify-between gap-2 text-[11px] font-black" style={{ color: sub }}>
-            <span>إضاءة طبيعية</span><span aria-hidden="true">•</span>
-            <span>توصيل آمن</span><span aria-hidden="true">•</span>
-            <span>دليل عناية</span>
+            <span>{ctx.lang === 'en' ? 'Natural light' : 'إضاءة طبيعية'}</span><span aria-hidden="true">•</span>
+            <span>{ctx.lang === 'en' ? 'Safe delivery' : 'توصيل آمن'}</span><span aria-hidden="true">•</span>
+            <span>{ctx.lang === 'en' ? 'Care guide' : 'دليل عناية'}</span>
           </div>
         </div>
       </div>
@@ -54,7 +54,7 @@ const Focal: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
       <Subtitle ctx={ctx} className="mt-3 max-w-[560px]" style={{ color: sub }} />
       <Cta ctx={ctx} className="mt-6 text-white" style={{ backgroundColor: dark ? ctx.props.accent : '#1E4630' }} />
       <div className="mt-6 flex items-center gap-3 text-xs font-black" style={{ color: sub }}>
-        <span>إضاءة طبيعية</span><span aria-hidden="true">•</span><span>توصيل آمن</span><span aria-hidden="true">•</span><span>دليل عناية</span>
+        <span>{ctx.lang === 'en' ? 'Natural light' : 'إضاءة طبيعية'}</span><span aria-hidden="true">•</span><span>{ctx.lang === 'en' ? 'Safe delivery' : 'توصيل آمن'}</span><span aria-hidden="true">•</span><span>{ctx.lang === 'en' ? 'Care guide' : 'دليل عناية'}</span>
       </div>
       </div>
     </div>

@@ -19,8 +19,8 @@ const Checklist: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
   const items = ctx.products.slice(0, 3);
   const list = (
     <div className="flex min-w-0 flex-col gap-2">
-      <p className="text-xs font-black tracking-[0.14em] opacity-60">قطع الإطلالة ({items.length || 3} قطع)</p>
-      {(items.length ? items : [0, 1, 2].map((n) => ({ name: `قطعة ${n + 1}`, price: 0, imageUrl: ctx.props.heroImage }))).map((p, i) => (
+      <p className="text-xs font-black tracking-[0.14em] opacity-60">{ctx.lang === 'en' ? `Look pieces (${items.length || 3})` : `قطع الإطلالة (${items.length || 3} قطع)`}</p>
+      {(items.length ? items : [0, 1, 2].map((n) => ({ name: ctx.lang === 'en' ? `Piece ${n + 1}` : `قطعة ${n + 1}`, price: 0, imageUrl: ctx.props.heroImage }))).map((p, i) => (
         <div key={i} className="flex min-w-0 items-center gap-3 rounded-2xl px-3 py-2.5" style={{ backgroundColor: ctx.polarity === 'rich' ? 'rgba(255,247,234,0.1)' : ctx.surf.card }}>
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black text-white" style={{ backgroundColor: ctx.props.accent }}>
             {`0${i + 1}`}
@@ -29,7 +29,7 @@ const Checklist: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
           {p.price > 0 && <span className="shrink-0 text-sm font-black">{formatPrice(p.price, ctx.lang)}</span>}
         </div>
       ))}
-      <Cta ctx={ctx} label="أضف الطقم كامل" className="mt-2 w-full text-white" style={{ backgroundColor: ctx.props.accent }} />
+      <Cta ctx={ctx} label={ctx.lang === 'en' ? 'Add the full look' : 'أضف الطقم كامل'} className="mt-2 w-full text-white" style={{ backgroundColor: ctx.props.accent }} />
     </div>
   );
   if (m) {

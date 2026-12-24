@@ -1106,11 +1106,11 @@ html.dark .marketplace-liquid-glass {
 .mk-sliding-pill {
   position: absolute;
   top: 0;
-  bottom: 0;
   left: 0;
   transition:
     transform 0.38s var(--fx-spring),
     width 0.38s var(--fx-spring),
+    height 0.38s var(--fx-spring),
     opacity 0.2s ease;
   will-change: transform, width;
   pointer-events: none;

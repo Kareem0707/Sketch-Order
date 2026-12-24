@@ -22,7 +22,7 @@ const Bento: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
         <div className="relative w-full overflow-hidden rounded-2xl border border-white/[0.08]">
           <Img ctx={ctx} src={imgs[0]} className="aspect-[16/10] w-full object-cover object-center" />
           <span className="absolute top-3 start-3 rounded-full bg-black/55 px-3 py-1 text-[11px] font-black text-emerald-300">
-            {ctx.copy.eyebrow ?? 'تقنية'}
+            {ctx.copy.eyebrow ?? (ctx.lang === 'en' ? 'Tech' : 'تقنية')}
           </span>
         </div>
         <div className="w-full min-w-0 rounded-2xl border border-white/[0.08] bg-[#121A24] p-4">
@@ -34,7 +34,7 @@ const Bento: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
           <div className="flex w-full min-w-0 items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#121A24] px-4 py-3">
             <span className="min-w-0 truncate text-sm font-black">{ctx.featured.name}</span>
             <span className="shrink-0 text-sm font-black text-emerald-300">{formatPrice(ctx.featured.price, ctx.lang)}</span>
-            <span className="shrink-0 rounded-full px-3 py-1 text-xs font-black text-white" style={{ backgroundColor: ctx.props.accent }}>+ أضف</span>
+            <span className="shrink-0 rounded-full px-3 py-1 text-xs font-black text-white" style={{ backgroundColor: ctx.props.accent }}>{ctx.lang === 'en' ? '+ Add' : '+ أضف'}</span>
           </div>
         )}
       </div>
@@ -61,7 +61,7 @@ const Bento: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
               <span className="block truncate text-sm font-black">{ctx.featured.name}</span>
               <span className="block text-sm font-black text-emerald-300">{formatPrice(ctx.featured.price, ctx.lang)}</span>
             </span>
-            <span className="shrink-0 rounded-full px-4 py-2 text-xs font-black text-white" style={{ backgroundColor: ctx.props.accent }}>+ أضف</span>
+            <span className="shrink-0 rounded-full px-4 py-2 text-xs font-black text-white" style={{ backgroundColor: ctx.props.accent }}>{ctx.lang === 'en' ? '+ Add' : '+ أضف'}</span>
           </div>
         )}
       </div>

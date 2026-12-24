@@ -31,7 +31,7 @@ const Cinema: React.FC<{ ctx: Ctx }> = ({ ctx }) => {
         <Cta ctx={ctx} className="mt-6 text-white" style={{ backgroundColor: ctx.props.accent }} />
         {m && (
           <div className="mt-6 flex max-w-full gap-2 overflow-x-auto pb-1">
-            {(ctx.props.categories?.slice(0, 3) ?? ['الكل', 'المميز', 'الكلاسيك']).map((c) => (
+            {(ctx.props.categories?.slice(0, 3) ?? (ctx.lang === 'en' ? ['All', 'Featured', 'Classic'] : ['الكل', 'المميز', 'الكلاسيك'])).map((c) => (
               <Chip key={c} ctx={ctx} label={c} className="border-white/35 bg-black/35 text-white" />
             ))}
           </div>

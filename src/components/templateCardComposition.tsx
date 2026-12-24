@@ -100,6 +100,7 @@ import { storeNicheForTemplate } from './storeCategories';
 import type { PreviewMode } from './marketplaceControls';
 import type { CustomProduct, LayoutAxes } from '../types';
 import { useLanguage, type TFunction } from '../i18n';
+import { tplBadge, tplDescription, tplTagline } from '../i18n/templateText';
 import { headerPresetForAxis, StorefrontHeader } from './storefront/StorefrontHeader';
 import { BrandLogoMark, StoreBrandProvider } from './storefront/BrandLogoMark';
 import {
@@ -2493,6 +2494,7 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive, onStoreL
  * survives the scaled canvas's pan window. */
 const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive, onStoreLangChange }) => {
   const { axes } = theme;
+  const { t } = useLanguage();
   const { lang: storeLang, st } = useStoreLanguage();
   const demo = useDemoStore();
   // HD media (2026-12-12): `interactive` is the ONLY full-scale context
@@ -2509,7 +2511,7 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive, onS
   // bought store. axes.hero 'none' keeps no hero; static/mini renders
   // below are untouched (covers no longer use MiniHero at all).
   if (full && axes.hero !== 'none') {
-    const heroProps = coverHeroProps(theme);
+    const heroProps = coverHeroProps(theme, undefined, storeLang, t);
     return (
       <StorefrontFirstFold
         externalHeader
@@ -2548,7 +2550,7 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive, onS
   // products-first character. Interactive only: covers/static
   // mini renders keep hero 'none' byte-identical.
   if (full && axes.hero === 'none') {
-    const intro = coverHeroProps(theme);
+    const intro = coverHeroProps(theme, undefined, storeLang, t);
     return (
       <section
         data-hero-intro-band
@@ -2556,7 +2558,7 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive, onS
         style={{ backgroundColor: theme.bgPage, boxShadow: `inset 0 -3px 0 ${theme.accent}` }}
       >
         <div className="mx-auto w-full max-w-[1380px] px-4 pt-6 pb-5 @[64rem]:px-8 @[64rem]:pt-10 @[64rem]:pb-8">
-          <AccentChip theme={theme}>{theme.template.tag}</AccentChip>
+          <AccentChip theme={theme}>{storeLang === 'en' && !theme.brandAdapted ? tplBadge(theme.template, t) : theme.template.tag}</AccentChip>
           <h1
             data-hero-headline
             className="mt-3 max-w-[820px] font-heading text-[30px] leading-[1.2] font-black text-balance break-words @[64rem]:text-[52px] @[64rem]:leading-[1.12]"
@@ -2640,7 +2642,7 @@ const MiniHero: React.FC<MiniProps> = ({ theme, compact, stage, interactive, onS
         </span>
       </div>
     ) : null;
-  const tag = <AccentChip theme={theme}>{theme.template.tag}</AccentChip>;
+  const tag = <AccentChip theme={theme}>{storeLang === 'en' && !theme.brandAdapted ? tplBadge(theme.template, t) : theme.template.tag}</AccentChip>;
   // (heroName/desc overlay stack removed Module 3: covers use the
   // flex coverHero text band; full uses SmartHeroBanner.)
   // Phase 5 Module 5A desktop hero (container >=64rem — the 1352px
@@ -4935,15 +4937,50 @@ export const ScaledDesktopPreview: React.FC<{ template: StudioTemplateMeta; over
  * is the first real demo product. Variant comes from the ordered
  * catalog map in lib/heroArchetypes (adjacency-safe), never a hash.
  */
-function coverHeroProps(theme: TemplateCardTheme, override?: TemplateOverride) {
+const COVER_ARABIC_RE = /[\u0600-\u06FF]/;
+/** EN cover text: dictionary translation when one exists, else the
+ *  English fallback — an Arabic template-content string never leaks
+ *  into an English-platform cover (scoped final: ?lang=en zero
+ *  Arabic). Brand-adapted (merchant's own copy) covers are exempt:
+ *  that text is the merchant's, in their language. */
+export function coverTextEn(text: string | undefined, fallback: string): string {
+  if (!text) return fallback;
+  if (!COVER_ARABIC_RE.test(text)) return text;
+  const translated = storeT('en')(text);
+  return translated !== text && !COVER_ARABIC_RE.test(translated) ? translated : fallback;
+}
+export function localizedCoverProducts(theme: TemplateCardTheme, lang: StoreLanguage): CustomProduct[] {
+  if (lang !== 'en' || theme.brandAdapted) return theme.products;
+  return theme.products.map((p, i) => ({
+    ...p,
+    name: coverTextEn(p.name, `Featured item ${i + 1}`),
+    category: coverTextEn(p.category, 'Featured'),
+    description: p.description ? coverTextEn(p.description, '') : p.description,
+    tag: p.tag ? coverTextEn(p.tag, '') || undefined : p.tag,
+    badge: p.badge ? coverTextEn(p.badge, '') || undefined : p.badge,
+    sizes: p.sizes?.filter((s) => !COVER_ARABIC_RE.test(s)),
+    colors: p.colors?.map((c, ci) => ({ ...c, name: coverTextEn(c.name, `Colour ${ci + 1}`) })),
+    features: p.features?.filter((x) => !COVER_ARABIC_RE.test(x)),
+  }));
+}
+export function localizedCoverCategories(theme: TemplateCardTheme, lang: StoreLanguage): string[] {
+  if (lang !== 'en' || theme.brandAdapted) return theme.categories;
+  return theme.categories.map((c, i) => coverTextEn(c, i === 0 ? 'Featured' : `Collection ${i + 1}`));
+}
+
+function coverHeroProps(theme: TemplateCardTheme, override?: TemplateOverride, lang: StoreLanguage = 'ar', t?: TFunction) {
+  const en = lang === 'en' && !theme.brandAdapted;
   const taglineAr = (override ?? getTemplateOverride(theme.template.id))?.layoutConfig?.taglineAr;
   const headline = theme.brandAdapted
     ? theme.brandHeadline ?? theme.tagline ?? coverHeadline(theme.template.description, 48)
-    : taglineAr ??
-      theme.template.eo?.heroLine ??
-      theme.tagline ??
-      coverHeadline(theme.template.description, 48);
-  const featured = theme.products[0];
+    : en && t
+      ? coverHeadline(tplTagline(theme.template, t), 48)
+      : taglineAr ??
+        theme.template.eo?.heroLine ??
+        theme.tagline ??
+        coverHeadline(theme.template.description, 48);
+  const coverProducts = localizedCoverProducts(theme, lang);
+  const featured = coverProducts[0];
   return {
     name: theme.storeName,
     slug: theme.template.id,
@@ -4955,20 +4992,24 @@ function coverHeroProps(theme: TemplateCardTheme, override?: TemplateOverride) {
     heroLine2: theme.brandAdapted ? theme.brandHeroLine2 : undefined,
     tagline: theme.brandAdapted
       ? theme.brandEyebrow ?? theme.template.categoryBadge
-      : theme.template.categoryBadge,
+      : en && t
+        ? tplBadge(theme.template, t)
+        : theme.template.categoryBadge,
     subtitle: theme.brandAdapted
       ? theme.brandSubtitle ?? theme.template.description
-      : theme.template.description,
+      : en && t
+        ? tplDescription(theme.template, t)
+        : theme.template.description,
     featuredName: featured?.name,
     featuredPrice: featured?.price,
-    products: theme.products.slice(0, 4).map((p) => ({
+    products: coverProducts.slice(0, 4).map((p) => ({
       name: p.name,
       price: p.price,
       imageUrl: p.imageUrl,
       originalPrice: p.originalPrice,
       category: p.category,
     })),
-    categories: theme.categories,
+    categories: localizedCoverCategories(theme, lang),
     variant: heroArchetypeForTemplate(theme.template.id, theme.niche),
     polarity: heroPolarityForTemplate(theme.template.id, theme.niche),
     displayFont: displayFontForTemplate(
@@ -4976,7 +5017,7 @@ function coverHeroProps(theme: TemplateCardTheme, override?: TemplateOverride) {
       theme.niche,
       theme.template.category,
     ),
-    ctaLabel: theme.brandAdapted ? theme.brandCta ?? heroCtaLabel(theme) : heroCtaLabel(theme),
+    ctaLabel: theme.brandAdapted ? theme.brandCta ?? heroCtaLabel(theme) : heroCtaLabel(theme, lang),
     logoUrl: theme.logoUrl,
     showStoreName: theme.showStoreNameWithLogo,
     nicheAdapted: theme.brandAdapted,
@@ -4990,7 +5031,9 @@ function coverHeroProps(theme: TemplateCardTheme, override?: TemplateOverride) {
     announcement:
       theme.brandAnnouncement ||
       (theme.axes.header === 'announcement' || theme.axes.header === 'announcement-ticker-glass'
-        ? theme.template.tag
+        ? en && t
+          ? tplBadge(theme.template, t)
+          : theme.template.tag
         : null),
   };
 }
@@ -5006,6 +5049,9 @@ const InfernoCoverFirstFold: React.FC<{
   theme: TemplateCardTheme;
   layout: 'desktop' | 'mobile';
 }> = ({ theme, layout }) => {
+  const { t, lang: platformLang } = useLanguage();
+  const coverLang: StoreLanguage = theme.brandAdapted ? 'ar' : platformLang;
+  const currency = coverLang === 'en' || (theme.template.id === 'inferno' && !theme.brandAdapted) ? 'EGP' : 'ج.م';
   const SpecialCover =
     theme.template.id === 'monolith' ? LazyMonolithDrop
     : theme.template.id === 'atelier' ? LazyAtelierCouture
@@ -5018,6 +5064,7 @@ const InfernoCoverFirstFold: React.FC<{
     : theme.template.id === 'noise-street' ? LazyNoiseStreet
     : LazyInfernoPizza;
   return (
+  <StoreLanguageProvider lang={coverLang}>
   <StoreBrandProvider brand={{ logoUrl: theme.logoUrl, showStoreNameWithLogo: theme.showStoreNameWithLogo }}>
   <Suspense
     fallback={
@@ -5027,11 +5074,11 @@ const InfernoCoverFirstFold: React.FC<{
   <SpecialCover
     firstFoldOnly
     isCover
-    products={theme.products}
-    currency={theme.template.id === 'inferno' && !theme.brandAdapted ? 'EGP' : 'ج.م'}
+    products={localizedCoverProducts(theme, coverLang)}
+    currency={currency}
     accent={theme.accent}
     onAccText={theme.onAccent}
-    formatPrice={(n) => `${n.toLocaleString('en-US')} ${theme.template.id === 'inferno' && !theme.brandAdapted ? 'EGP' : 'ج.م'}`}
+    formatPrice={(n) => `${n.toLocaleString('en-US')} ${currency}`}
     layout={layout}
     cart={[]}
     onAddToCart={() => {}}
@@ -5044,7 +5091,7 @@ const InfernoCoverFirstFold: React.FC<{
     freeShipThreshold={theme.template.eo?.freeShippingThreshold}
     onCodSubmit={async () => ({ ok: false, error: 'cover' })}
     storeName={theme.storeName}
-    tagline={theme.tagline}
+    tagline={coverLang === 'en' ? tplTagline(theme.template, t) : theme.tagline}
     brandAdapted={theme.brandAdapted}
     brandHeadline={theme.brandHeadline}
     brandHeroLine1={theme.brandHeroLine1}
@@ -5053,10 +5100,11 @@ const InfernoCoverFirstFold: React.FC<{
     brandHeroImage={theme.brandAdapted ? theme.previewImage : undefined}
     logoUrl={theme.logoUrl}
     showStoreNameWithLogo={theme.showStoreNameWithLogo}
-    initialLang={theme.brandAdapted ? 'ar' : theme.template.id === 'inferno' && !/[\u0600-\u06FF]/.test(theme.tagline ?? '') ? 'en' : 'ar'}
+    initialLang={theme.brandAdapted ? 'ar' : platformLang === 'en' ? 'en' : theme.template.id === 'inferno' && !/[\u0600-\u06FF]/.test(theme.tagline ?? '') ? 'en' : 'ar'}
   />
   </Suspense>
   </StoreBrandProvider>
+  </StoreLanguageProvider>
   );
 };
 
@@ -5087,13 +5135,18 @@ const ParadigmCoverFirstFold: React.FC<{
   theme: TemplateCardTheme;
   layout: 'desktop' | 'mobile';
   component: ParadigmComponent;
-}> = ({ theme, layout, component: Component }) => (
+}> = ({ theme, layout, component: Component }) => {
+  const { lang: platformLang } = useLanguage();
+  const coverLang: StoreLanguage = theme.brandAdapted ? 'ar' : platformLang;
+  const currency = coverLang === 'en' ? 'EGP' : 'ج.م';
+  return (
   <div
-    dir="rtl"
+    dir={coverLang === 'en' ? 'ltr' : 'rtl'}
     data-paradigm-cover={theme.template.id}
     className={`pointer-events-none h-full w-full overflow-hidden select-none dw-${theme.designWorld} ${resolveStoreBackground(null).className}`}
     style={{ backgroundColor: theme.bgPage, fontFamily: theme.template.fontFamily, '--acc': theme.accent, '--bg-ink': theme.textColor, ...resolveStoreBackground(null).vars } as React.CSSProperties}
   >
+    <StoreLanguageProvider lang={coverLang}>
     <StoreBrandProvider brand={{ logoUrl: theme.logoUrl, showStoreNameWithLogo: theme.showStoreNameWithLogo }}>
     <Suspense
       fallback={
@@ -5101,11 +5154,11 @@ const ParadigmCoverFirstFold: React.FC<{
       }
     >
     <Component
-      products={theme.products}
-      currency="ج.م"
+      products={localizedCoverProducts(theme, coverLang)}
+      currency={currency}
       accent={theme.accent}
       onAccText={theme.onAccent}
-      formatPrice={(n) => `${n.toLocaleString('en-US')} ج.م`}
+      formatPrice={(n) => `${n.toLocaleString('en-US')} ${currency}`}
       layout={layout}
       cart={[]}
       onAddToCart={() => {}}
@@ -5123,8 +5176,10 @@ const ParadigmCoverFirstFold: React.FC<{
     />
     </Suspense>
     </StoreBrandProvider>
+    </StoreLanguageProvider>
   </div>
-);
+  );
+};
 
 /** Boundary wrap so adapted covers replace native hardcoded
  *  copy/photos (Special/paradigm/generic alike). No overrides =
@@ -5143,6 +5198,8 @@ const CoverFirstFold: React.FC<{
   override?: TemplateOverride;
   layout: 'desktop' | 'mobile';
 }> = ({ theme, override, layout }) => {
+  const { t, lang: platformLang } = useLanguage();
+  const coverLang: StoreLanguage = theme.brandAdapted ? 'ar' : platformLang;
   if (isSpecialTemplate(theme.template.id)) {
     return (
       <AdaptedSurface theme={theme}>
@@ -5160,12 +5217,14 @@ const CoverFirstFold: React.FC<{
   }
   return (
     <AdaptedSurface theme={theme}>
-      <StorefrontFirstFold
-        {...coverHeroProps(theme, override)}
-        layout={layout}
-        isCover
-        lang="ar"
-      />
+      <StoreLanguageProvider lang={coverLang}>
+        <StorefrontFirstFold
+          {...coverHeroProps(theme, override, coverLang, t)}
+          layout={layout}
+          isCover
+          lang={coverLang}
+        />
+      </StoreLanguageProvider>
     </AdaptedSurface>
   );
 };
@@ -5177,7 +5236,11 @@ const CoverFirstFold: React.FC<{
  * Inert spans only — no cart side effects from a cover.
  */
 const CoverProductsFold: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) => {
-  const inferno = theme.template.id === 'inferno' && !theme.brandAdapted;
+  const { lang: platformLang } = useLanguage();
+  const coverLang: StoreLanguage = theme.brandAdapted ? 'ar' : platformLang;
+  const inferno = (theme.template.id === 'inferno' && !theme.brandAdapted) || coverLang === 'en';
+  const coverCategories = localizedCoverCategories(theme, coverLang);
+  const coverProducts = localizedCoverProducts(theme, coverLang);
   return (
     <AdaptedSurface theme={theme}>
     <div
@@ -5211,9 +5274,9 @@ const CoverProductsFold: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) =>
         </span>
       </div>
       <div className="shrink-0 px-4 pt-4">
-        <p className="text-2xl font-black">{inferno ? 'The Menu' : 'المنتجات'}</p>
+        <p className="text-2xl font-black">{coverLang === 'en' ? 'Products' : inferno ? 'The Menu' : 'المنتجات'}</p>
         <div className="mt-3 flex gap-2 overflow-hidden">
-          {theme.categories.slice(0, 4).map((c, i) => (
+          {coverCategories.slice(0, 4).map((c, i) => (
             <span
               key={c}
               className="shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-black whitespace-nowrap"
@@ -5229,7 +5292,7 @@ const CoverProductsFold: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) =>
         </div>
       </div>
       <div className="grid min-h-0 flex-1 grid-cols-2 content-start gap-3 overflow-hidden px-4 py-4">
-        {theme.products.slice(0, 6).map((prod) => (
+        {coverProducts.slice(0, 6).map((prod) => (
           <div
             key={prod.id}
             className="flex flex-col gap-1.5 rounded-2xl border p-2.5"
@@ -6057,7 +6120,7 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
             <button
               type="button"
               onClick={() => onPreview(template)}
-              className="sketch-btn-sm sketch-btn--secondary fx-btn flex !min-h-11 items-center gap-1.5 !px-3.5 !py-1 text-[11px] font-black whitespace-nowrap"
+              className="sketch-btn-sm sketch-btn--secondary fx-btn flex !min-h-12 items-center gap-1.5 !px-3.5 !py-1 text-[11px] font-black whitespace-nowrap"
             >
               <ArrowUpLeft className="h-3.5 w-3.5" />
               <span>
@@ -6067,7 +6130,7 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
             <button
               type="button"
               onClick={() => onUseTemplate(template)}
-              className="sketch-btn-sm fx-btn flex !min-h-11 items-center gap-1.5 !px-3.5 !py-1 text-[11px] font-black whitespace-nowrap bg-[#9A3412] text-white hover:bg-[#7C2D12]"
+              className="sketch-btn-sm fx-btn flex !min-h-12 items-center gap-1.5 !px-3.5 !py-1 text-[11px] font-black whitespace-nowrap bg-[#9A3412] text-white hover:bg-[#7C2D12]"
             >
               <span>{t('gallery.useTemplate')}</span>
               <ArrowLeft className="h-3.5 w-3.5 ltr:rotate-180" />
@@ -6089,6 +6152,7 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
             truncate-safe and >=7:1 on the card surface. */}
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <h3
+            data-card-title
             className="min-w-0 truncate text-[18px] leading-tight font-black line-clamp-1"
             style={{ color: isDarkMode ? '#FFFFFF' : '#111111' }}
             dir="auto"
@@ -6130,7 +6194,7 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
           <button
             type="button"
             onClick={() => onPreview(template)}
-            className="sketch-btn-sm sketch-btn--secondary fx-btn flex !min-h-11 items-center justify-center gap-1.5 !px-3.5 !py-1 text-[11px] font-black"
+            className="sketch-btn-sm sketch-btn--secondary fx-btn flex !min-h-12 items-center justify-center gap-1.5 !px-3.5 !py-1 text-[11px] font-black"
           >
             <ArrowUpLeft className="h-4 w-4 text-[#9A3412] dark:text-[#FDBA74]" />
             <span>
@@ -6140,7 +6204,7 @@ export const TemplateMarketplaceCard: React.FC<TemplateMarketplaceCardProps> = R
           <button
             type="button"
             onClick={() => onUseTemplate(template)}
-            className="sketch-btn-sm fx-btn flex !min-h-11 items-center justify-center gap-1.5 !px-3.5 !py-1 text-[11px] font-black bg-[#9A3412] text-white"
+            className="sketch-btn-sm fx-btn flex !min-h-12 items-center justify-center gap-1.5 !px-3.5 !py-1 text-[11px] font-black bg-[#9A3412] text-white"
           >
             <span>{t('gallery.useTemplate')}</span>
             <ArrowLeft className="h-4 w-4 ltr:rotate-180" />
