@@ -43,6 +43,7 @@ import { SupportComposer, type ComposerFile } from '../support/SupportComposer';
 import { cardSoft, fmtNum, inputCls } from './adminUi';
 import { SketchSelect } from '../ui/SketchSelect';
 import { formatDateArLatin } from '../../utils/format-numbers';
+import { safeImageUrl, safeUrl } from '../../utils/safe-url';
 import { cairoDateKey, parseOrderTimestamp } from '../../lib/cairoTime';
 
 const STATUS_LABEL: Record<SupportStatus, string> = {
@@ -72,8 +73,8 @@ const fullWhen = (iso: string): string =>
 const CustomerAvatar: React.FC<{ url: string | null; name: string; size?: number }> = ({ url, name, size = 36 }) => {
   const [broken, setBroken] = useState(false);
   useEffect(() => { setBroken(false); }, [url]);
-  if (url && !broken) {
-    return <img loading="lazy" decoding="async" src={url} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="object-cover shrink-0 bg-white border-[1.5px] border-[#141517] shadow-[3px_3px_0_#141517]" style={{ width: size, height: size, borderRadius: Math.round(size * 0.32) }} />;
+  if (url && safeImageUrl(url) && !broken) {
+    return <img loading="lazy" decoding="async" src={safeImageUrl(url)} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} className="object-cover shrink-0 bg-white border-[1.5px] border-[#141517] shadow-[3px_3px_0_#141517]" style={{ width: size, height: size, borderRadius: Math.round(size * 0.32) }} />;
   }
   return (
     <span className="shrink-0 flex items-center justify-center bg-orange-100 text-[#C2410C] font-black border-[1.5px] border-[#141517] shadow-[3px_3px_0_#141517]" style={{ width: size, height: size, fontSize: Math.round(size * 0.42), borderRadius: Math.round(size * 0.32) }}>
@@ -631,7 +632,7 @@ export const SupportInboxModule: React.FC<{
                 <div key={t.slug} className="rounded-2xl border border-[#E6E3DC] p-3 mb-2 text-xs font-bold leading-relaxed">
                   <p className="font-black text-[13px]">{t.brandName}</p>
                   <p className="text-[#5A5E68]">الباقة: {t.plan} • الحالة: {t.status} • طلبات المتجر: {fmtNum(t.ordersCount)}</p>
-                  <a href={t.url} target="_blank" rel="noreferrer" className="text-[#F97316] font-black break-all" dir="ltr">{t.url}</a>
+                  <a href={safeUrl(t.url) || undefined} target="_blank" rel="noreferrer" className="text-[#F97316] font-black break-all" dir="ltr">{t.url}</a>
                 </div>
               ))}
             </section>

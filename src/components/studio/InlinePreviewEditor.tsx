@@ -13,6 +13,7 @@ import {
 import { isDynamicCopyField } from '../storefront/CopyOverrideBoundary';
 import { blobToDataUrl, processImageForSlot } from '../../utils/high-res-uploader';
 import { AccessibleModal } from '../common/AccessibleModal';
+import { useLanguage } from '../../i18n';
 
 // Inline editing inside the Studio preview (Kareem 2026-12-18):
 // tap any text -> edit the WHOLE sentence/field in place (never a
@@ -295,6 +296,8 @@ export const InlinePreviewEditor: React.FC<{
   const rootRef = useRef<HTMLDivElement>(null);
   const [textEdit, setTextEdit] = useState<TextEditState | null>(null);
   const [imgEdit, setImgEdit] = useState<{ original: string } | null>(null);
+  const { lang: uiLang } = useLanguage();
+  const en = uiLang === 'en';
   const [hint, setHint] = useState(() => { try { return localStorage.getItem('sketch-inline-hint') !== 'seen'; } catch { return true; } });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -883,14 +886,14 @@ export const InlinePreviewEditor: React.FC<{
     } else {
       if (v.length > COPY_OVERRIDE_MAX_VALUE_LENGTH) {
         setError(
-          `النص طويل زيادة — الحد الأقصى ${COPY_OVERRIDE_MAX_VALUE_LENGTH} حرف.`,
+          en ? `Text is too long — maximum ${COPY_OVERRIDE_MAX_VALUE_LENGTH} characters.` : `النص طويل زيادة — الحد الأقصى ${COPY_OVERRIDE_MAX_VALUE_LENGTH} حرف.`,
         );
         return;
       }
       const isNew = !(textEdit.original in next);
       if (isNew && Object.keys(next).length >= COPY_OVERRIDE_MAX_ENTRIES) {
         setError(
-          `وصلت لحد ${COPY_OVERRIDE_MAX_ENTRIES} نص معدّل في المتجر ده — امسح تعديل قديم الأول عشان تقدر تضيف ده.`,
+          en ? `You reached ${COPY_OVERRIDE_MAX_ENTRIES} edited texts in this store — remove an old edit first to add this one.` : `وصلت لحد ${COPY_OVERRIDE_MAX_ENTRIES} نص معدّل في المتجر ده — امسح تعديل قديم الأول عشان تقدر تضيف ده.`,
         );
         return;
       }
@@ -908,7 +911,7 @@ export const InlinePreviewEditor: React.FC<{
       Object.keys(imageOverrides ?? {}).length >= IMAGE_OVERRIDE_MAX_ENTRIES
     ) {
       setError(
-        `وصلت لحد ${IMAGE_OVERRIDE_MAX_ENTRIES} صورة معدّلة في المتجر ده — رجّع صورة أصلية الأول عشان تقدر تبدّل دي.`,
+        en ? `You reached ${IMAGE_OVERRIDE_MAX_ENTRIES} edited images in this store — restore an original first to replace this one.` : `وصلت لحد ${IMAGE_OVERRIDE_MAX_ENTRIES} صورة معدّلة في المتجر ده — رجّع صورة أصلية الأول عشان تقدر تبدّل دي.`,
       );
       return;
     }
@@ -918,13 +921,13 @@ export const InlinePreviewEditor: React.FC<{
       const processed = await processImageForSlot(file, 'hero');
       const dataUrl = await blobToDataUrl(processed.blob);
       if (dataUrl.length > IMAGE_OVERRIDE_MAX_VALUE_LENGTH) {
-        setError('الصورة دي كبيرة زيادة بعد المعالجة — جرّب صورة أصغر.');
+        setError(en ? 'That image is too large after processing — try a smaller one.' : 'الصورة دي كبيرة زيادة بعد المعالجة — جرّب صورة أصغر.');
         return;
       }
       onImageChange({ ...(imageOverrides ?? {}), [key]: dataUrl });
       setImgEdit(null);
     } catch {
-      setError('معرفناش نجهّز الصورة دي — جرّب صورة تانية.');
+      setError(en ? 'We could not prepare that image — try another one.' : 'معرفناش نجهّز الصورة دي — جرّب صورة تانية.');
     } finally {
       setBusy(false);
     }
@@ -966,14 +969,14 @@ export const InlinePreviewEditor: React.FC<{
       <AccessibleModal
         open={hint}
         onClose={dismissHint}
-        title="طريقة التعديل"
-        closeLabel="إغلاق طريقة التعديل"
-        dir="rtl"
+        title={en ? 'How to edit' : 'طريقة التعديل'}
+        closeLabel={en ? 'Close how to edit' : 'إغلاق طريقة التعديل'}
+        dir={en ? 'ltr' : 'rtl'}
       >
         <div data-inline-ui data-inline-help-note className="space-y-2 text-sm font-bold leading-relaxed">
-          <p>✏️ دوسة واحدة على أي نص في المعاينة عشان تعدّل الجملة كلها مكانها على طول (أزرار التنقل: دوسة مطولة).</p>
-          <p>🖼️ دوسة مطولة على الصورة نفسها — حتى صورة الهيرو الكبيرة — عشان تبدّلها بصورة من عندك.</p>
-          <button type="button" onClick={dismissHint} className="mt-2 min-h-11 w-full rounded-xl bg-black px-4 font-black text-white">فهمت</button>
+          <p>{en ? '✏️ Tap any text in the preview to edit the whole sentence in place (navigation buttons: long-press).' : '✏️ دوسة واحدة على أي نص في المعاينة عشان تعدّل الجملة كلها مكانها على طول (أزرار التنقل: دوسة مطولة).'}</p>
+          <p>{en ? '🖼️ Long-press the image itself — even the big hero image — to replace it with your own.' : '🖼️ دوسة مطولة على الصورة نفسها — حتى صورة الهيرو الكبيرة — عشان تبدّلها بصورة من عندك.'}</p>
+          <button type="button" onClick={dismissHint} className="mt-2 min-h-11 w-full rounded-xl bg-black px-4 font-black text-white">{en ? 'Got it' : 'فهمت'}</button>
         </div>
       </AccessibleModal>
       {textEdit && typeof document !== 'undefined' && createPortal(
@@ -981,7 +984,7 @@ export const InlinePreviewEditor: React.FC<{
           data-inline-ui
           data-inline-text-editor
           role="dialog"
-          aria-label="تعديل النص"
+          aria-label={en ? 'Edit text' : 'تعديل النص'}
           dir={textEdit.dir}
           lang={textEdit.lang}
           className="fixed z-[90] w-[300px] max-w-[calc(100vw-16px)] rounded-2xl border-2 border-black bg-white p-3 shadow-2xl"
@@ -1005,18 +1008,18 @@ export const InlinePreviewEditor: React.FC<{
             className="w-full rounded-xl border-2 border-black/30 p-2 text-base font-bold text-black"
           />
           {error && (
-            <p role="alert" dir="rtl" className="mt-2 rounded-xl bg-red-50 p-2 text-sm font-bold text-red-700">
+            <p role="alert" dir={en ? 'ltr' : 'rtl'} className="mt-2 rounded-xl bg-red-50 p-2 text-sm font-bold text-red-700">
               {error}
             </p>
           )}
           <div className="mt-2 flex gap-2">
-            <button type="button" onClick={saveText} className="min-h-11 flex-1 rounded-xl bg-black font-black text-white">حفظ</button>
-            <button type="button" onClick={closeText} className="min-h-11 flex-1 rounded-xl border-2 border-black/30 font-black text-black">إلغاء</button>
+            <button type="button" onClick={saveText} className="min-h-11 flex-1 rounded-xl bg-black font-black text-white">{en ? 'Save' : 'حفظ'}</button>
+            <button type="button" onClick={closeText} className="min-h-11 flex-1 rounded-xl border-2 border-black/30 font-black text-black">{en ? 'Cancel' : 'إلغاء'}</button>
           </div>
         </div>, document.body)}
       {imgEdit && typeof document !== 'undefined' && createPortal(
-        <div data-inline-ui data-inline-image-editor role="dialog" aria-label="تبديل الصورة" dir="rtl" className="fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom,12px))] z-[90] mx-auto max-w-md rounded-2xl border-2 border-black bg-white p-3 shadow-2xl">
-          <p className="text-sm font-black text-black">تبديل الصورة دي</p>
+        <div data-inline-ui data-inline-image-editor role="dialog" aria-label={en ? 'Replace image' : 'تبديل الصورة'} dir={en ? 'ltr' : 'rtl'} className="fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom,12px))] z-[90] mx-auto max-w-md rounded-2xl border-2 border-black bg-white p-3 shadow-2xl">
+          <p className="text-sm font-black text-black">{en ? 'Replace this image' : 'تبديل الصورة دي'}</p>
           <input
             ref={fileRef}
             type="file"
@@ -1033,9 +1036,9 @@ export const InlinePreviewEditor: React.FC<{
             </p>
           )}
           <div className="mt-2 flex gap-2">
-            <button type="button" disabled={busy} onClick={() => fileRef.current?.click()} className="min-h-11 flex-1 rounded-xl bg-black font-black text-white disabled:opacity-50">{busy ? 'جاري الرفع…' : 'ارفع صورة بديلة'}</button>
-            <button type="button" onClick={removeImage} className="min-h-11 rounded-xl border-2 border-red-300 px-3 font-black text-red-600">الأصلية</button>
-            <button type="button" onClick={() => { setImgEdit(null); setError(null); }} className="min-h-11 rounded-xl border-2 border-black/30 px-3 font-black text-black">إلغاء</button>
+            <button type="button" disabled={busy} onClick={() => fileRef.current?.click()} className="min-h-11 flex-1 rounded-xl bg-black font-black text-white disabled:opacity-50">{busy ? (en ? 'Uploading…' : 'جاري الرفع…') : (en ? 'Upload a replacement' : 'ارفع صورة بديلة')}</button>
+            <button type="button" onClick={removeImage} className="min-h-11 rounded-xl border-2 border-red-300 px-3 font-black text-red-600">{en ? 'Original' : 'الأصلية'}</button>
+            <button type="button" onClick={() => { setImgEdit(null); setError(null); }} className="min-h-11 rounded-xl border-2 border-black/30 px-3 font-black text-black">{en ? 'Cancel' : 'إلغاء'}</button>
           </div>
         </div>, document.body)}
     </div>

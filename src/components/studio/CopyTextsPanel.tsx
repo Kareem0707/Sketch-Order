@@ -10,6 +10,7 @@
 // the current name/tagline are hidden here to avoid duplicates.
 import React, { useEffect, useMemo, useState } from 'react';
 import { RotateCcw, Search } from 'lucide-react';
+import { useLanguage } from '../../i18n';
 import {
   COPY_OVERRIDE_MAX_ENTRIES,
   COPY_OVERRIDE_MAX_VALUE_LENGTH,
@@ -30,6 +31,8 @@ export const CopyTextsPanel: React.FC<{
   excludeKeys: readonly string[];
   dark: boolean;
 }> = ({ templateId, overrides, onChange, excludeKeys, dark }) => {
+  const { lang: uiLang } = useLanguage();
+  const en = uiLang === 'en';
   const [registry, setRegistry] = useState<Registry | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [query, setQuery] = useState('');
@@ -74,27 +77,31 @@ export const CopyTextsPanel: React.FC<{
       .slice(0, 8);
     const essentialSet = new Set(essential);
     return [
-      { id: 'essential', title: 'النصوص الأساسية', fields: essential },
+      { id: 'essential', title: en ? 'Essential texts' : 'النصوص الأساسية', fields: essential },
       {
         id: 'own',
         title:
-          kind === 'special'
-            ? 'نصوص القالب الخاص'
-            : kind === 'paradigm'
-              ? 'نصوص القالب'
-              : 'نصوص القالب والأقسام',
+          en
+            ? 'Template texts'
+            : kind === 'special'
+              ? 'نصوص القالب الخاص'
+              : kind === 'paradigm'
+                ? 'نصوص القالب'
+                : 'نصوص القالب والأقسام',
         fields: own.filter((f) => !essentialSet.has(f)),
       },
       {
         id: 'common',
         title:
-          kind === 'special'
-            ? 'نصوص السلة والطلب'
-            : 'نصوص المتجر العامة (سلة، طلب، فوتر…)',
+          en
+            ? 'Cart, order and store texts'
+            : kind === 'special'
+              ? 'نصوص السلة والطلب'
+              : 'نصوص المتجر العامة (سلة، طلب، فوتر…)',
         fields: common,
       },
     ].filter((g) => g.fields.length > 0);
-  }, [registry, templateId, excludeKeys]);
+  }, [registry, templateId, excludeKeys, en]);
 
   const editedCount = overrides ? Object.keys(overrides).length : 0;
   const totalCount = groups.reduce((n, g) => n + g.fields.length, 0);
@@ -133,7 +140,7 @@ export const CopyTextsPanel: React.FC<{
       : 'border-black/60 bg-white text-[#0F0F0F] placeholder:text-zinc-400'
   }`;
   const chipCls = (active: boolean) =>
-    `shrink-0 rounded-full border-2 px-3 py-1 text-[11px] font-black transition-colors ${
+    `inline-flex min-h-11 shrink-0 items-center rounded-full border-2 px-3 py-1 text-[11px] font-black transition-colors ${
       active
         ? 'border-[#D9722B] bg-[#C2410C] text-white'
         : dark
@@ -144,14 +151,14 @@ export const CopyTextsPanel: React.FC<{
   if (loadError) {
     return (
       <p className="text-xs font-bold leading-relaxed text-red-500">
-        تعذّر تحميل قائمة النصوص — حدّث الصفحة وحاول تاني.
+        {en ? 'Could not load the text list — refresh and try again.' : 'تعذّر تحميل قائمة النصوص — حدّث الصفحة وحاول تاني.'}
       </p>
     );
   }
   if (!registry) {
     return (
       <p className="py-3 text-center text-xs font-black opacity-60">
-        جاري تحميل النصوص…
+        {en ? 'Loading texts…' : 'جاري تحميل النصوص…'}
       </p>
     );
   }
@@ -162,14 +169,13 @@ export const CopyTextsPanel: React.FC<{
   return (
     <div className="min-w-0 space-y-3">
       <p className="text-[11px] font-bold leading-relaxed opacity-70">
-        كل نص ظاهر في متجرك تقدر تعدّله من هنا — عربي وإنجليزي،
-        بما فيه عناوين الأقسام والمواصفات وأزرار السلة والطلب.
-        سيب الخانة فاضية عشان يرجع النص الأصلي. اسم المتجر والوصف
-        والمنتجات بيتعدلوا من أقسامهم الأساسية.
+        {en
+          ? 'Edit every visible store text here — Arabic and English, including section titles, specs and cart/order buttons. Leave a field empty to restore the original. Store name, tagline and products are edited in their own sections. The labels below are your demo/merchant content.'
+          : 'كل نص ظاهر في متجرك تقدر تعدّله من هنا — عربي وإنجليزي، بما فيه عناوين الأقسام والمواصفات وأزرار السلة والطلب. سيب الخانة فاضية عشان يرجع النص الأصلي. اسم المتجر والوصف والمنتجات بيتعدلوا من أقسامهم الأساسية.'}
       </p>
       <div className="flex items-center gap-2">
         <span className="shrink-0 rounded-full bg-[#D9722B]/15 px-2.5 py-1 text-[11px] font-black text-[#C2410C]">
-          معدّلة {editedCount} من {totalCount}
+          {en ? 'Edited' : 'معدّلة'} {editedCount} {en ? 'of' : 'من'} {totalCount}
         </span>
         {editedCount > 0 && (
           <button
@@ -178,7 +184,7 @@ export const CopyTextsPanel: React.FC<{
             className="flex shrink-0 items-center gap-1 rounded-full border-2 border-black/30 px-2.5 py-1 text-[11px] font-black text-red-500"
           >
             <RotateCcw className="h-3 w-3" />
-            إعادة الكل للأصلي
+            {en ? 'Reset all' : 'إعادة الكل للأصلي'}
           </button>
         )}
       </div>
@@ -187,31 +193,31 @@ export const CopyTextsPanel: React.FC<{
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="ابحث عن أي كلمة ظاهرة في المعاينة…"
+          placeholder={en ? 'Search any word visible in the preview…' : 'ابحث عن أي كلمة ظاهرة في المعاينة…'}
           className={`${inputCls} ps-9`}
         />
       </label>
       <div className="flex gap-1.5 overflow-x-auto pb-0.5">
         <button type="button" className={chipCls(lang === 'all')} onClick={() => setLang('all')}>
-          الكل
+          {en ? 'All' : 'الكل'}
         </button>
         <button type="button" className={chipCls(lang === 'ar')} onClick={() => setLang('ar')}>
-          عربي
+          {en ? 'Arabic' : 'عربي'}
         </button>
         <button type="button" className={chipCls(lang === 'en')} onClick={() => setLang('en')}>
           English
         </button>
         <button type="button" className={chipCls(lang === 'edited')} onClick={() => setLang('edited')}>
-          المعدّلة بس ({editedCount})
+          {en ? 'Edited only' : 'المعدّلة بس'} ({editedCount})
         </button>
       </div>
 
       <p className="rounded-xl bg-[#D9722B]/10 px-3 py-2 text-[11px] font-black leading-relaxed text-[#C2410C]">
-        وضع تعديل النصوص المباشر شغال: اضغط على أي نص في المعاينة لتعديله فوراً.
+        {en ? 'Inline text editing is on: tap any text in the preview to edit it instantly.' : 'وضع تعديل النصوص المباشر شغال: اضغط على أي نص في المعاينة لتعديله فوراً.'}
       </p>
       {!advanced && !query.trim() && lang === 'all' && (
         <button type="button" onClick={() => setAdvanced(true)} className="w-full rounded-xl border-2 border-black/40 py-2.5 text-xs font-black">
-          تعديل باقي نصوص القالب (متقدم) — {Math.max(0, totalCount - 8)} نص
+          {en ? 'Edit the remaining template texts (advanced)' : 'تعديل باقي نصوص القالب (متقدم)'} — {Math.max(0, totalCount - 8)} {en ? 'texts' : 'نص'}
         </button>
       )}
       {groups.map((group) => {
@@ -253,8 +259,8 @@ export const CopyTextsPanel: React.FC<{
                     {edited && (
                       <button
                         type="button"
-                        aria-label="إعادة النص الأصلي"
-                        title="إعادة النص الأصلي"
+                        aria-label={en ? 'Restore original text' : 'إعادة النص الأصلي'}
+                        title={en ? 'Restore original text' : 'إعادة النص الأصلي'}
                         onClick={() => setField(field, '')}
                         className="shrink-0 rounded-full border border-black/20 p-1 text-red-500"
                       >
@@ -292,7 +298,7 @@ export const CopyTextsPanel: React.FC<{
       {totalCount > 0 &&
         groups.every((g) => g.fields.every((f) => !matches(f))) && (
           <p className="py-3 text-center text-xs font-black opacity-60">
-            مفيش نصوص مطابقة لبحثك.
+            {en ? 'No texts match your search.' : 'مفيش نصوص مطابقة لبحثك.'}
           </p>
         )}
       {hiddenMatches > 0 && (
@@ -301,7 +307,7 @@ export const CopyTextsPanel: React.FC<{
           onClick={() => setShown((n) => n + PAGE)}
           className="w-full rounded-xl border-2 border-black/40 py-2 text-xs font-black"
         >
-          اعرض المزيد ({hiddenMatches} نص كمان)
+          {en ? 'Show more' : 'اعرض المزيد'} ({hiddenMatches} {en ? 'more texts' : 'نص كمان'})
         </button>
       )}
     </div>

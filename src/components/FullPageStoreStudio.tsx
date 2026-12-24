@@ -26,6 +26,7 @@ import '../storefront.css';
 import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 const StudioAiSurface = React.lazy(() => import('./ai/AiSurfaces').then((m) => ({ default: m.StudioAiSurface })));
 import { formatNum, formatTimeArLatin } from '../utils/format-numbers';
+import { safeImageUrl } from '../utils/safe-url';
 import { usePlatformTheme } from '../lib/platformTheme';
 import { startVisibilityPoll } from '../lib/visibilityPoll';
 import {
@@ -658,7 +659,7 @@ const ImageUpload: React.FC<{
   onClear: () => void;
   onError: (msg: string) => void;
 }> = ({ label, slot, showQualityBadge, value, onChange, onClear, onError }) => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [busy, setBusy] = useState(false);
   // Generation guard: clearing (or picking again) while a previous
   // file is still processing must not let the stale async result
@@ -711,7 +712,7 @@ const ImageUpload: React.FC<{
       if (processed.blob.size > OUTPUT_LIMITS[slot]) {
         if (gen === uploadGenRef.current) {
           onError(
-            `الصورة بعد الضغط لسه أكبر من الحد المسموح (${Math.round(OUTPUT_LIMITS[slot] / 1024)}KB) — اختار صورة أصغر أو أبسط وحاول تاني.`,
+            lang === 'en' ? `The compressed image is still over the limit (${Math.round(OUTPUT_LIMITS[slot] / 1024)}KB) — pick a smaller or simpler image and try again.` : `الصورة بعد الضغط لسه أكبر من الحد المسموح (${Math.round(OUTPUT_LIMITS[slot] / 1024)}KB) — اختار صورة أصغر أو أبسط وحاول تاني.`,
           );
         }
         return;
@@ -960,7 +961,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
   const onAddToCart = useCallback(
     (prod: CustomProduct, size?: string, color?: string) => {
       onAddToCartProp(prod, size, color);
-      showPreviewToast('تمت الإضافة');
+      showPreviewToast(st('تمت الإضافة'));
     },
     [onAddToCartProp, showPreviewToast],
   );
@@ -1897,7 +1898,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                     className="flex items-center gap-2 rounded-xl border-2 border-black/15 p-2"
                     style={{ backgroundColor: meta.cardBg }}
                   >
-                    <img loading="lazy" decoding="async" src={item.imageUrl} alt={item.name} className="w-12 h-12 rounded-lg object-cover shrink-0" />
+                    <img loading="lazy" decoding="async" src={safeImageUrl(item.imageUrl) || undefined} alt={item.name} className="w-12 h-12 rounded-lg object-cover shrink-0" />
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-black truncate" dir="auto">{item.name}</p>
                       <p className="text-xs font-bold opacity-70">{fmt(item.price)}{item.selectedSize ? ` • ${item.selectedSize}` : ''}{item.selectedColor ? ` • ${item.selectedColor}` : ''}</p>
@@ -1947,7 +1948,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 />
               )}
               {bundleResult.discount > 0 && (
-                <p className="text-[11px] font-black text-green-600">{bundleResult.label ?? `وفّرت ${Math.round(bundleResult.discount)} ${config.currency} مع عرض الباقة`}</p>
+                <p className="text-[11px] font-black text-green-600">{bundleResult.label ?? `${st('وفّرت')} ${Math.round(bundleResult.discount)} ${st(config.currency)} ${st('مع عرض الباقة')}`}</p>
               )}
               <div
                 className="flex items-center justify-between rounded-xl border-2 border-black px-3 py-2"
@@ -1985,7 +1986,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 </div>
                 {previewPayMethod !== 'cod' && cartTotal > 0 && (
                   <p className="text-[11px] font-black text-green-600">
-                    خصم الدفع المسبق −5%: وفّرت {fmt(cartTotal - prepaidPrice(cartTotal, 5))}
+                    {st('خصم الدفع المسبق −5%: وفّرت')} {fmt(cartTotal - prepaidPrice(cartTotal, 5))}
                   </p>
                 )}
               </div>
@@ -1997,12 +1998,12 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                   onClearCart();
                   setPreviewPayMethod('cod');
                   onScreenChange('home');
-                  showPreviewToast('محاكاة طلب تجريبي ناجحة');
+                  showPreviewToast(st('محاكاة طلب تجريبي ناجحة'));
                 }}
                 className="block w-full text-center py-2.5 rounded-xl text-[var(--on-acc,#FFFFFF)] text-sm font-black"
                 style={{ backgroundColor: 'var(--acc, #D9722B)' }}
               >
-                تأكيد الطلب التجريبي — {fmt(previewPayMethod === 'cod' ? cartTotal : prepaidPrice(cartTotal, 5))}
+                {st('تأكيد الطلب التجريبي —')} {fmt(previewPayMethod === 'cod' ? cartTotal : prepaidPrice(cartTotal, 5))}
               </button>
  {freeShipThreshold && freeShipThreshold > 0 && (
  <div className="rounded-xl border-2 border-black/15 p-3 space-y-1.5" style={{ backgroundColor: meta.cardBg }}>
@@ -2103,7 +2104,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                   key={c}
                   type="button"
                   onClick={() => { playClick(); onSelectCategory(c); scrollToProducts(); }}
-                  className={`shrink-0 pb-1 text-sm font-black border-b-2 ${effectiveCategory === c ? '' : 'border-transparent opacity-60'}`}
+                  className={`inline-flex min-h-11 shrink-0 items-center pb-1 text-sm font-black border-b-2 ${effectiveCategory === c ? '' : 'border-transparent opacity-60'}`}
                   style={effectiveCategory === c ? { borderColor: 'var(--acc, #D9722B)', color: 'var(--acc, #D9722B)' } : undefined}
                 >
                   <bdi>{st(c)}</bdi>
@@ -2126,7 +2127,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                       onClick={() => { playClick(); onSelectCategory(c); onScreenChange('products'); scrollToProducts(); }}
                       className={`relative rounded-2xl overflow-hidden text-right ${widePreview ? 'aspect-[16/10]' : 'aspect-[4/3]'}`}
                     >
-                      {img ? <img src={img} alt={c} className="w-full h-full object-cover" /> : null}
+                      {img ? <img src={safeImageUrl(img) || undefined} alt={c} className="w-full h-full object-cover" /> : null}
                       <span className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent flex items-end p-3">
                         <span className={`text-white font-black ${widePreview ? 'text-base' : 'text-sm'}`}><bdi>{st(c)}</bdi></span>
                       </span>
@@ -2151,7 +2152,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                     key={c}
                     type="button"
                     onClick={() => { playClick(); onSelectCategory(c); scrollToProducts(); }}
-                    className={`shrink-0 pb-0.5 text-sm font-black border-b-2 ${effectiveCategory === c ? '' : 'border-transparent opacity-60'}`}
+                    className={`inline-flex min-h-11 shrink-0 items-center pb-0.5 text-sm font-black border-b-2 ${effectiveCategory === c ? '' : 'border-transparent opacity-60'}`}
                     style={effectiveCategory === c ? { borderColor: 'var(--acc, #D9722B)', color: 'var(--acc, #D9722B)' } : undefined}
                   >
                     <bdi>{st(c)}</bdi>
@@ -2160,7 +2161,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               </div>
             ) : axes.categories === 'select' ? (
               <div
-                className={`store-categories no-scrollbar flex items-center gap-1.5 overflow-x-auto px-3 py-2.5 ${widePreview ? 'gap-2 px-8 py-3' : ''}`}
+                className={`store-categories no-scrollbar flex items-center gap-1.5 overflow-x-auto px-3 py-2.5 ${widePreview ? 'flex-wrap gap-2 overflow-x-visible px-8 py-3' : ''}`}
                 style={{ order: previewOrderOf('categoriesBar') }}
                 role="group"
                 aria-label={t('studio.048')}
@@ -2173,7 +2174,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                     onClick={() => { playClick(); onSelectCategory(c); scrollToProducts(); }}
                     aria-pressed={effectiveCategory === c}
                     className={`inline-flex shrink-0 items-center rounded-full font-black whitespace-nowrap transition-colors ${
-                      widePreview ? 'h-10 px-5 text-sm' : 'h-[28px] px-3 text-[11px]'
+                      widePreview ? 'min-h-11 px-5 text-sm' : 'min-h-11 px-3 text-[11px]'
                     } ${
                       effectiveCategory === c
                         ? 'text-[var(--on-acc,#FFFFFF)] border border-transparent'
@@ -2227,7 +2228,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                     onSelectCategory(c);
                     scrollToProducts();
                   }}
-                  className={`inline-flex h-[28px] shrink-0 items-center px-3 rounded-full border-2 text-[11px] font-black whitespace-nowrap transition-colors ${
+                  className={`inline-flex min-h-11 shrink-0 items-center px-3 rounded-full border-2 text-[11px] font-black whitespace-nowrap transition-colors ${
                     effectiveCategory === c
                       ? 'text-[var(--on-acc,#FFFFFF)] border-transparent'
                       : 'border-black/30 hover:border-black'
@@ -2263,7 +2264,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  className="shrink-0 flex flex-col items-center gap-1"
  >
  <span className="w-16 h-16 rounded-full overflow-hidden border-2 border-black/10 bg-slate-100 block">
- {img ? <img src={img} alt={c} className="w-full h-full object-cover" /> : null}
+ {img ? <img src={safeImageUrl(img) || undefined} alt={c} className="w-full h-full object-cover" /> : null}
  </span>
  <span className="text-[11px] font-black"><bdi>{st(c)}</bdi></span>
  </button>
@@ -2274,7 +2275,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  onClick={() => { playClick(); onSelectCategory(c); onScreenChange('products'); scrollToProducts(); }}
  className={`relative rounded-2xl overflow-hidden ${widePreview ? 'aspect-[16/10]' : 'aspect-[4/3]'}`}
  >
- {img ? <img src={img} alt={c} className="w-full h-full object-cover" /> : null}
+ {img ? <img src={safeImageUrl(img) || undefined} alt={c} className="w-full h-full object-cover" /> : null}
  <span className="absolute inset-0 bg-black/40 flex items-end p-2">
  <span className={`text-white font-black ${widePreview ? 'text-base' : 'text-xs'}`}><bdi>{st(c)}</bdi></span>
  </span>
@@ -2428,7 +2429,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  style={viewMode === 'model' ? { backgroundColor: 'var(--acc, #D9722B)' } : undefined}
  aria-pressed={viewMode === 'model'}
  >
- على الموديل
+ {st('على الموديل')}
  </button>
  <button
  type="button"
@@ -2437,7 +2438,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
  style={viewMode === 'garment' ? { backgroundColor: 'var(--acc, #D9722B)' } : undefined}
  aria-pressed={viewMode === 'garment'}
  >
- القطعة فقط
+ {st('القطعة فقط')}
  </button>
  </div>
  </div>
@@ -2485,7 +2486,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                       {eoSortedGrid.map((p) => (
                         <article key={p.id} className="effect-tilt flex-1 min-w-0 max-w-sm rounded-2xl border-2 border-black/15 overflow-hidden" style={{ backgroundColor: meta.cardBg }}>
                           <button type="button" onClick={() => onExpand(p.id)} className="block w-full text-right">
-                            <img src={previewCardSrc(p)} alt={p.name} className="w-full aspect-square object-cover" />
+                            <img src={safeImageUrl(previewCardSrc(p)) || undefined} alt={p.name} className="w-full aspect-square object-cover" />
                             <div className="p-2">
                               <p className="text-xs font-black leading-snug line-clamp-2 min-h-8" dir="auto">{p.name}</p>
                               <p className="text-sm font-black mt-1">
@@ -2519,7 +2520,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                           {rowProducts.map((p) => (
                             <article key={p.id} className={rowProducts.length <= 2 ? "effect-tilt flex-1 min-w-0 max-w-sm rounded-2xl border-2 border-black/15 overflow-hidden" : "effect-tilt w-40 shrink-0 rounded-2xl border-2 border-black/15 overflow-hidden"} style={{ backgroundColor: meta.cardBg }}>
                               <button type="button" onClick={() => onExpand(p.id)} className="block w-full text-right">
-                                <img src={previewCardSrc(p)} alt={p.name} className="w-full aspect-square object-cover" />
+                                <img src={safeImageUrl(previewCardSrc(p)) || undefined} alt={p.name} className="w-full aspect-square object-cover" />
                                 <div className="p-2">
                                   <p className="text-xs font-black leading-snug line-clamp-2 min-h-8" dir="auto">{p.name}</p>
                                   <p className="text-sm font-black mt-1">
@@ -2557,7 +2558,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                       <div key={p.id} className="rounded-2xl border-2 border-black/15 overflow-hidden" style={{ backgroundColor: meta.cardBg }}>
                         <div className="flex items-center gap-3 p-2">
                           <button type="button" onClick={() => onExpand(p.id)} className="shrink-0">
-                            <img loading="lazy" decoding="async" src={p.imageUrl} alt={p.name} className="w-20 h-20 rounded-xl object-cover" />
+                            <img loading="lazy" decoding="async" src={safeImageUrl(p.imageUrl) || undefined} alt={p.name} className="w-20 h-20 rounded-xl object-cover" />
                           </button>
                           <button type="button" onClick={() => onExpand(p.id)} className="flex-1 min-w-0 text-right">
                             <p className="text-sm font-black leading-snug" dir="auto">{p.name}</p>
@@ -2601,7 +2602,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                       <div key={p.id} className="rounded-3xl overflow-hidden border-2 border-black/10" style={{ backgroundColor: meta.cardBg }}>
                         <div className="relative">
                           <button type="button" onClick={() => onExpand(p.id)} className="block w-full text-right relative">
-                            <img src={p.imageUrl} alt={p.name} className="w-full aspect-[4/3] object-cover" />
+                            <img src={safeImageUrl(p.imageUrl) || undefined} alt={p.name} className="w-full aspect-[4/3] object-cover" />
                             <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
                             {discount > 0 && isSectionOn(config, 'badges') && (
                               <span className={`absolute top-3 right-3 px-2 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-black${config.offerEndsAt ? ' discount-pulse' : ''}`}>
@@ -2792,7 +2793,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
               style={{ backgroundColor: meta.cardBg, order: previewOrderOf('flashSale') }}
             >
               {config.images?.banner && (
-                <img loading="lazy" decoding="async" src={config.images.banner} alt={t('studio.073')} className="w-full h-20 object-cover" />
+                <img loading="lazy" decoding="async" src={safeImageUrl(config.images.banner) || undefined} alt={t('studio.073')} className="w-full h-20 object-cover" />
               )}
               <div className="p-3">
                 <p className="font-black text-sm"><Flame className="w-4 h-4 inline text-[#C2410C]" />{t('studio.138')}</p>
@@ -2800,7 +2801,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                   <div className="space-y-1.5 mt-2">
                     {discounted.map((p) => (
                       <div key={p.id} className="flex items-center gap-2 text-xs font-bold">
-                        <img loading="lazy" decoding="async" src={p.imageUrl} alt={p.name} className="w-8 h-8 rounded-lg object-cover shrink-0" />
+                        <img loading="lazy" decoding="async" src={safeImageUrl(p.imageUrl) || undefined} alt={p.name} className="w-8 h-8 rounded-lg object-cover shrink-0" />
                         <span className="flex-1 min-w-0 truncate" dir="auto">{p.name}</span>
                         <span className="line-through opacity-50">{fmt(p.originalPrice || p.price)}</span>
                         <span className="font-black">{fmt(p.price)}</span>
@@ -2833,7 +2834,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                     className="rounded-2xl overflow-hidden text-right border-2 border-black/10"
                     style={{ backgroundColor: meta.cardBg }}
                   >
-                    <img src={p.imageUrl} alt={p.name} className="w-full aspect-square object-cover" />
+                    <img src={safeImageUrl(p.imageUrl) || undefined} alt={p.name} className="w-full aspect-square object-cover" />
                     <span className="block px-2 py-1.5 text-[11px] font-black truncate">{p.name}</span>
                     <span className="block px-2 pb-2 text-xs font-black" style={{ color: 'var(--acc, #D9722B)' }}>{fmt(p.price)}</span>
                   </button>
@@ -2860,9 +2861,9 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
             <div className="px-3 pt-3" style={{ order: 65 }}>
               <h3 className="font-black text-sm mb-2">{t('studio.140')}</h3>
               <div className="relative rounded-2xl overflow-hidden aspect-[4/3] select-none">
-                <img src={visibleProducts[0].imageUrl} alt={visibleProducts[0].name} className="absolute inset-0 w-full h-full object-cover" />
+                <img src={safeImageUrl(visibleProducts[0].imageUrl) || undefined} alt={visibleProducts[0].name} className="absolute inset-0 w-full h-full object-cover" />
                 <div className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: `${eoBeforeAfter}%` }}>
-                  <img src={visibleProducts[0].imageUrl} alt="" className="absolute inset-y-0 left-0 h-full object-cover grayscale" style={{ width: '100vw', maxWidth: 'none' }} />
+                  <img src={safeImageUrl(visibleProducts[0].imageUrl) || undefined} alt="" className="absolute inset-y-0 left-0 h-full object-cover grayscale" style={{ width: '100vw', maxWidth: 'none' }} />
                 </div>
                 <div className="absolute inset-y-0 bg-white w-1 shadow" style={{ left: `${eoBeforeAfter}%` }} />
                 <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-black/70 text-white text-[10px] font-black">{t('studio.141')}</span>
@@ -3339,7 +3340,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         });
         if (stillMissing) {
           setBrandPreviewNotice(
-            'في صور من بيانات متجرك ما اتحملتش — ارفعها تاني من «جرّب بيانات متجرك» أو من الاستوديو.',
+            lang === 'en' ? 'Some images from your store data did not load — re-upload them from “Try your store data” or in the Studio.' : 'في صور من بيانات متجرك ما اتحملتش — ارفعها تاني من «جرّب بيانات متجرك» أو من الاستوديو.',
           );
         }
       })();
@@ -3397,8 +3398,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         });
         setBrandPreviewNotice(
           missingImages > 0
-            ? 'تم استيراد بيانات متجرك، بس في صور ما اتحملتش — ارفعها تاني قبل الحجز.'
-            : 'تم استيراد بيانات متجرك تلقائياً — تقدر تكمل تعديل أو تحجز المتجر فوراً',
+            ? (lang === 'en' ? 'Your store data was imported, but some images did not load — re-upload them before reserving.' : 'تم استيراد بيانات متجرك، بس في صور ما اتحملتش — ارفعها تاني قبل الحجز.')
+            : (lang === 'en' ? 'Your store data was imported automatically — keep editing or reserve your store now.' : 'تم استيراد بيانات متجرك تلقائياً — تقدر تكمل تعديل أو تحجز المتجر فوراً'),
         );
         return true;
       } finally {
@@ -3666,7 +3667,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   };
   const handleBuy = () => {
     if (storeConfig.canvasCleared && (!storeConfig.storeName.trim() || (storeConfig.products ?? []).length === 0)) {
-      setUploadError('متجرك لسه فاضي — اكتب اسم المتجر وضيف منتج واحد على الأقل قبل الحجز، أو استرجع المحتوى الأصلي.');
+      setUploadError(lang === 'en' ? 'Your store is still empty — add a store name and at least one product before reserving, or restore the original content.' : 'متجرك لسه فاضي — اكتب اسم المتجر وضيف منتج واحد على الأقل قبل الحجز، أو استرجع المحتوى الأصلي.');
       setOpenSection((storeConfig.products ?? []).length === 0 ? 'products' : 'identity');
       return;
     }
@@ -3871,11 +3872,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       } else if (showFlash) {
         // Quota (large data-URL images) must not look like a
         // successful manual save: no flash, and say so.
-        setUploadError('المسودة كبيرة على حفظ المتصفح — قلّل حجم الصور وحاول تاني.');
+        setUploadError(lang === 'en' ? 'The draft is too large for browser storage — reduce image sizes and try again.' : 'المسودة كبيرة على حفظ المتصفح — قلّل حجم الصور وحاول تاني.');
       }
     } catch {
       if (showFlash) {
-        setUploadError('المسودة كبيرة على حفظ المتصفح — قلّل حجم الصور وحاول تاني.');
+        setUploadError(lang === 'en' ? 'The draft is too large for browser storage — reduce image sizes and try again.' : 'المسودة كبيرة على حفظ المتصفح — قلّل حجم الصور وحاول تاني.');
       }
     }
     // This tab now edits from the revision it just wrote, whether
@@ -3906,7 +3907,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               ).then((ok) => {
                 if (!ok) {
                   setUploadError(
-                    'حفظ تعديلات المتجر المباشر فشل — حدّث الصفحة وحاول تاني.',
+                    lang === 'en' ? 'Saving your live-store edits failed — refresh and try again.' : 'حفظ تعديلات المتجر المباشر فشل — حدّث الصفحة وحاول تاني.',
                   );
                 }
               });
@@ -3958,7 +3959,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         normalizeStoreSections(buildInitialStoreConfig(selectedTemplateId)),
       );
       setBrandPreviewNotice(
-        'اتبدّل الحساب، فمسحنا مسودة الحساب اللي فات من الاستوديو — ابدأ من جديد أو اقفل الاستوديو وافتحه لاستيراد بيانات الحساب الحالي.',
+        lang === 'en' ? 'The account changed, so the previous account draft was cleared from the Studio — start fresh or reopen the Studio to import the current account data.' : 'اتبدّل الحساب، فمسحنا مسودة الحساب اللي فات من الاستوديو — ابدأ من جديد أو اقفل الاستوديو وافتحه لاستيراد بيانات الحساب الحالي.',
       );
     };
     const onAccountSwitched = () => resetForAccountChange();
@@ -4482,7 +4483,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     storeConfig.layoutPreset && layoutPresetById(storeConfig.layoutPreset)
       ? storeConfig.layoutPreset
       : storeLayoutFor(selectedTemplateId);
-  const activePreset = layoutPresetById(activePresetId);
+  // STEP 4: picker names live in the full preset tables (already
+  // imported for the chooser); layoutPresetById is axes-only lite.
+  const activePreset =
+    LAYOUT_PRESETS.find((p) => p.id === activePresetId) ??
+    PARADIGM_PRESETS.find((p) => p.id === activePresetId);
   // Hero archetype shown in the preview: merchant pick, else template default.
   const activeHeroArchetype = normalizeHeroArchetype(storeConfig.heroArchetype) ?? heroArchetypeForTemplate(selectedTemplateId);
   // Paradigm templates own their whole viewport (see StorefrontPreview):
@@ -5403,12 +5408,12 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 onError={setUploadError}
               />
               <div className="mt-2" data-logo-frame-selector>
-                <span className="block text-xs font-black mb-1">شكل إطار اللوجو</span>
-                <div className="flex flex-wrap gap-1.5" role="group" aria-label="شكل إطار اللوجو">
+                <span className="block text-xs font-black mb-1">{lang === 'en' ? 'Logo frame shape' : 'شكل إطار اللوجو'}</span>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label={lang === 'en' ? 'Logo frame shape' : 'شكل إطار اللوجو'}>
                   {([
-                    ['auto', 'بدون إطار (تلقائي شيك)'],
-                    ['soft', 'إطار ناعم'],
-                    ['circle', 'دائري'],
+                    ['auto', lang === 'en' ? 'No frame (smart auto)' : 'بدون إطار (تلقائي شيك)'],
+                    ['soft', lang === 'en' ? 'Soft frame' : 'إطار ناعم'],
+                    ['circle', lang === 'en' ? 'Circle' : 'دائري'],
                   ] as const).map(([id, label]) => (
                     <button
                       key={id}
@@ -5453,10 +5458,10 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               content; locked layout/geometry/motion untouched.
               Registry lazy-loads when the panel opens. */}
           <Panel
-            title={`النصوص${
+            title={`${lang === 'en' ? 'Texts' : 'النصوص'}${
               storeConfig.copyOverrides &&
               Object.keys(storeConfig.copyOverrides).length > 0
-                ? ` · ${Object.keys(storeConfig.copyOverrides).length} معدّلة`
+                ? ` · ${Object.keys(storeConfig.copyOverrides).length} ${lang === 'en' ? 'edited' : 'معدّلة'}`
                 : ''
             }`}
             icon={<Type className="w-4 h-4" />}
@@ -5549,12 +5554,12 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 contrast-safe palette from it. Default = the
                 template's (or scheme's) native tone. */}
             <div>
-              <span className="block text-xs font-black mb-1">وضع الألوان</span>
-              <div className="grid grid-cols-2 gap-2" role="group" aria-label="وضع الألوان">
+              <span className="block text-xs font-black mb-1">{lang === 'en' ? 'Colour mode' : 'وضع الألوان'}</span>
+              <div className="grid grid-cols-2 gap-2" role="group" aria-label={lang === 'en' ? 'Colour mode' : 'وضع الألوان'}>
                 {(
                   [
-                    { mode: 'light' as ColorMode, label: 'فاتح', Icon: Sun },
-                    { mode: 'dark' as ColorMode, label: 'داكن', Icon: Moon },
+                    { mode: 'light' as ColorMode, label: lang === 'en' ? 'Light' : 'فاتح', Icon: Sun },
+                    { mode: 'dark' as ColorMode, label: lang === 'en' ? 'Dark' : 'داكن', Icon: Moon },
                   ]
                 ).map(({ mode, label, Icon }) => (
                   <button
@@ -5575,7 +5580,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 ))}
               </div>
               <p className="text-[11px] font-bold opacity-60 mt-1.5 leading-relaxed">
-                بيقلب خلفية المتجر فاتح/داكن بنفس لون الهوية، وبيوصل لمتجرك بعد الشراء زي المعاينة بالظبط.
+                {lang === 'en' ? 'Flips the store background light/dark in your brand colour, and reaches your store after purchase exactly as previewed.' : 'بيقلب خلفية المتجر فاتح/داكن بنفس لون الهوية، وبيوصل لمتجرك بعد الشراء زي المعاينة بالظبط.'}
               </p>
             </div>
             {/* Background depth (Phase 1.5): style + intensity write
@@ -5585,8 +5590,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 at the picked intensity, over the preview bgPage. */}
             {!isSpecial && (
             <div>
-              <span className="block text-xs font-black mb-1">عمق الخلفية</span>
-              <div className="grid grid-cols-4 gap-2" role="group" aria-label="عمق الخلفية">
+              <span className="block text-xs font-black mb-1">{lang === 'en' ? 'Background depth' : 'عمق الخلفية'}</span>
+              <div className="grid grid-cols-4 gap-2" role="group" aria-label={lang === 'en' ? 'Background depth' : 'عمق الخلفية'}>
                 {BACKGROUND_STYLES.map((s) => {
                   const active = resolveStoreBackground(storeConfig).style === s.id;
                   const swatch = resolveStoreBackground({ ...storeConfig, backgroundStyle: s.id });
@@ -5595,7 +5600,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                       key={s.id}
                       type="button"
                       aria-pressed={active}
-                      title={s.descAr}
+                      title={lang === 'en' ? s.descEn : s.descAr}
                       onClick={() => {
                         playClick();
                         if (isSpecial) return;
@@ -5613,14 +5618,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                         style={{ ...swatch.vars, '--acc': storeConfig.accentColor ?? meta.accentColor, backgroundColor: previewMeta.bgPage, color: previewMeta.textColor } as React.CSSProperties}
                       />
                       <span className="flex items-center justify-center gap-1 px-1 py-1.5">
-                        {s.labelAr}
+                        {lang === 'en' ? s.labelEn : s.labelAr}
                         {active && <Check className="w-3 h-3 shrink-0" />}
                       </span>
                     </button>
                   );
                 })}
               </div>
-              <div className="grid grid-cols-3 gap-2 mt-2" role="group" aria-label="قوة عمق الخلفية">
+              <div className="grid grid-cols-3 gap-2 mt-2" role="group" aria-label={lang === 'en' ? 'Background depth intensity' : 'قوة عمق الخلفية'}>
                 {BACKGROUND_INTENSITIES.map((i) => {
                   const active = resolveStoreBackground(storeConfig).intensity === i.id;
                   const disabled = resolveStoreBackground(storeConfig).style === 'plain';
@@ -5641,14 +5646,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                           : 'border-black/40 hover:border-black'
                       }`}
                     >
-                      {i.labelAr}
+                      {lang === 'en' ? i.labelEn : i.labelAr}
                     </button>
                   );
                 })}
               </div>
               <p className="text-[11px] font-bold opacity-60 mt-1.5 leading-relaxed">
-                {BACKGROUND_STYLES.find((s) => s.id === resolveStoreBackground(storeConfig).style)?.descAr}
-                {' — وبيوصل لمتجرك بعد الشراء زي المعاينة بالظبط.'}
+                {BACKGROUND_STYLES.find((s) => s.id === resolveStoreBackground(storeConfig).style)?.[lang === 'en' ? 'descEn' : 'descAr']}
+                {lang === 'en' ? ' — and it reaches your store after purchase exactly as previewed.' : ' — وبيوصل لمتجرك بعد الشراء زي المعاينة بالظبط.'}
               </p>
             </div>
             )}
@@ -5719,7 +5724,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 catalog. */}
             {!isSpecial && sketchTokens && (
               <div>
-                <span className="block text-xs font-black mb-1">نمط سكتش أوردر</span>
+                <span className="block text-xs font-black mb-1">{lang === 'en' ? 'Sketch Order style' : 'نمط سكتش أوردر'}</span>
                 <button
                   type="button"
                   onClick={applySketchOrderStyle}
@@ -5735,12 +5740,12 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                       style={{ backgroundColor: sketchTokens.accentColor }}
                     />
                     <span className="text-xs font-black text-[#0F0F0F]" style={{ fontFamily: sketchTokens.fontFamily }}>
-                      نمط سكتش أوردر
+                      {lang === 'en' ? 'Sketch Order style' : 'نمط سكتش أوردر'}
                     </span>
                     {sketchStyleActive && <Check className="w-3.5 h-3.5 shrink-0 text-[#C2410C]" />}
                   </span>
                   <span className="block px-3 pb-2 text-[10px] font-bold opacity-60">
-                    ألوان وخط وهيكل الموقع الأصلي — بضغطة واحدة على أي قالب
+                    {lang === 'en' ? 'The original site colours, font and layout — one tap on any template' : 'ألوان وخط وهيكل الموقع الأصلي — بضغطة واحدة على أي قالب'}
                   </span>
                 </button>
               </div>
@@ -5959,9 +5964,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 live store like layoutPreset); preview switches instantly.
                 Same referral lock + paradigm notice as the rest of الهيكل. */}
             <div className="pt-1">
-              <p className="text-xs font-black mb-1">شاشة البداية (الهيرو)</p>
-              <p className="text-[11px] font-bold opacity-70 mb-2">اختار شكل أول شاشة العميل يشوفها — المعاينة بتتغيّر على طول.</p>
-              <div className="grid grid-cols-2 gap-2" role="group" aria-label="شاشة البداية (الهيرو)">
+              <p className="text-xs font-black mb-1">{lang === 'en' ? 'Opening screen (hero)' : 'شاشة البداية (الهيرو)'}</p>
+              <p className="text-[11px] font-bold opacity-70 mb-2">{lang === 'en' ? 'Pick the first screen customers see — the preview updates instantly.' : 'اختار شكل أول شاشة العميل يشوفها — المعاينة بتتغيّر على طول.'}</p>
+              <div className="grid grid-cols-2 gap-2" role="group" aria-label={lang === 'en' ? 'Opening screen (hero)' : 'شاشة البداية (الهيرو)'}>
                 {HERO_ARCHETYPES.map((a) => {
                   const active = a.id === activeHeroArchetype;
                   return (
@@ -5988,7 +5993,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                       <HeroArchetypeWireframe id={a.id} accent={storeConfig.accentColor} />
                       <span className="mt-1.5 flex items-center gap-1.5 text-xs font-black">
                         {active && <Check className="w-3.5 h-3.5 shrink-0 text-[#C2410C]" />}
-                        <span className="truncate">{a.labelAr}</span>
+                        <span className="truncate">{lang === 'en' ? a.labelEn : a.labelAr}</span>
                       </span>
                     </button>
                   );
@@ -6025,7 +6030,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                         </span>
                         <LayoutWireframe axes={p.axes} accent={storeConfig.accentColor} className="mt-1.5 h-24" />
                         {fam.id === 'paradigm' && (
-                          <span className="mt-1 block text-[10px] font-bold leading-snug opacity-60">{p.desc}</span>
+                          <span className="mt-1 block text-[10px] font-bold leading-snug opacity-60">{lang === 'en' ? (p.descEn ?? p.nameEn) : p.desc}</span>
                         )}
                       </button>
                     );
@@ -6242,7 +6247,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   className="flex items-center gap-2 rounded-xl border-2 border-black/15 bg-white p-2"
                 >
                   <img loading="lazy" decoding="async"
-                    src={p.imageUrl}
+                    src={safeImageUrl(p.imageUrl) || undefined}
                     alt={p.name}
                     className="w-10 h-10 rounded-lg object-cover shrink-0"
                   />
@@ -6308,14 +6313,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
           the override and falls back to the template/default guide. */}
           {!isSpecial && isClothingNiche(storeConfig.niche) && (
             <Panel
-              title="دليل المقاسات"
+              title={lang === 'en' ? 'Size guide' : 'دليل المقاسات'}
               icon={<Ruler className="w-4 h-4" />}
               open={openSection === 'sizeGuide'}
               dark={dark}
               onToggle={() => toggleStudioSection('sizeGuide')}
             >
               <p className="text-[11px] font-bold opacity-60 leading-relaxed">
-                جدول المقاسات اللي بيشوفه العميل في صفحة المنتج — عدّل أي خلية، وهيتحفظ مع المتجر.
+                {lang === 'en' ? 'The size table customers see on the product page — edit any cell and it saves with your store.' : 'جدول المقاسات اللي بيشوفه العميل في صفحة المنتج — عدّل أي خلية، وهيتحفظ مع المتجر.'}
               </p>
               <SizeGuideEditor
                 guide={storeConfig.sizeGuide ?? effectiveSizeGuide(undefined, meta.eo?.sizeGuide, storeConfig.niche) ?? DEFAULT_SIZE_GUIDE}
@@ -6326,7 +6331,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 onClick={() => setStoreConfig((prev) => ({ ...prev, sizeGuide: undefined }))}
                 className="mt-2 w-full px-3 py-2 rounded-xl border-2 border-black/40 text-xs font-black hover:border-black"
               >
-                إعادة للافتراضي
+                {lang === 'en' ? 'Reset to default' : 'إعادة للافتراضي'}
               </button>
             </Panel>
           )}
@@ -6427,16 +6432,16 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
               <span aria-hidden="true" className="sketch-tape absolute -top-2 right-6 z-10" />
               <div className={`rounded-2xl border-2 overflow-hidden shadow-[3px_3px_0_#000] ${dark ? 'border-zinc-600 bg-zinc-900' : 'border-black bg-white'}`}>
                 {meta.previewImage && (
-                  <img loading="lazy" decoding="async" src={meta.previewImage} alt={pickerTemplateName(meta.nameEn)} className="w-full h-28 object-cover border-b-2 border-black/10" />
+                  <img loading="lazy" decoding="async" src={safeImageUrl(meta.previewImage) || undefined} alt={pickerTemplateName(meta.nameEn)} className="w-full h-28 object-cover border-b-2 border-black/10" />
                 )}
                 <div className="p-3 space-y-1">
-                  <p className={`text-[11px] font-black ${railHeadCls}`}>القالب الحالي</p>
+                  <p className={`text-[11px] font-black ${railHeadCls}`}>{lang === 'en' ? 'Current template' : 'القالب الحالي'}</p>
                   <p className={`font-black text-sm ${railHeadCls}`}>{pickerTemplateName(meta.nameEn)}</p>
                   <p className={`text-[11px] font-bold ${railDescCls}`}>
-                    {meta.category} • {storeConfig.products.length} منتج
+                    {t(`categories.${storeNicheForTemplate(TEMPLATE_NICHES_MAP[meta.id], meta.category, meta.id)}`)} • {storeConfig.products.length} {lang === 'en' ? 'products' : 'منتج'}
                   </p>
                   <p className={`text-[11px] font-bold leading-relaxed ${railDescCls}`}>
-                    بدّل القالب من الشريط العلوي — الألوان والخط والهيكل اللي اخترتها بتفضل.
+                    {lang === 'en' ? 'Switch templates from the top bar — your colours, font and layout stay.' : 'بدّل القالب من الشريط العلوي — الألوان والخط والهيكل اللي اخترتها بتفضل.'}
                   </p>
                 </div>
               </div>
@@ -6444,7 +6449,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
 
             {activePreset && (
               <div className={`rounded-2xl border-2 p-3 shadow-[3px_3px_0_#000] space-y-2 ${dark ? 'border-zinc-600 bg-zinc-900' : 'border-black bg-white'}`}>
-                <p className={`text-[11px] font-black ${railHeadCls}`}>الهيكل النشط</p>
+                <p className={`text-[11px] font-black ${railHeadCls}`}>{lang === 'en' ? 'Active layout' : 'الهيكل النشط'}</p>
                 <p className={`font-black text-sm ${railHeadCls}`}>{presetNameFor(activePreset)}</p>
                 {customLayout && (
                   <p className="text-[11px] font-black px-2 py-1 rounded-lg bg-[#D9722B]/10 border border-[#D9722B]/40 text-[#C2410C]">
@@ -6465,12 +6470,12 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             )}
 
             <div className={`rounded-2xl border-2 p-3 shadow-[3px_3px_0_#000] space-y-1.5 ${dark ? 'border-zinc-600 bg-zinc-900' : 'border-black bg-white'}`}>
-              <p className={`text-[11px] font-black ${railHeadCls}`}>ملخص المتجر</p>
+              <p className={`text-[11px] font-black ${railHeadCls}`}>{lang === 'en' ? 'Store summary' : 'ملخص المتجر'}</p>
               {[
-                ['المنتجات', String(storeConfig.products.length)],
-                ['التصنيفات', String(storeConfig.categories.length)],
-                ['الأقسام المفعّلة', `${activeSectionsCount} من ${sectionDefs.length}`],
-                ['في السلة', previewCartCount > 0 ? `${previewCartCount} • ${fmt(previewCartTotal)}` : 'فارغة'],
+                [lang === 'en' ? 'Products' : 'المنتجات', String(storeConfig.products.length)],
+                [lang === 'en' ? 'Categories' : 'التصنيفات', String(storeConfig.categories.length)],
+                [lang === 'en' ? 'Active sections' : 'الأقسام المفعّلة', `${activeSectionsCount} ${lang === 'en' ? 'of' : 'من'} ${sectionDefs.length}`],
+                [lang === 'en' ? 'In cart' : 'في السلة', previewCartCount > 0 ? `${previewCartCount} • ${fmt(previewCartTotal)}` : (lang === 'en' ? 'Empty' : 'فارغة')],
               ].map(([label, value]) => (
                 <div key={label} className="flex items-center justify-between gap-2 text-xs">
                   <span className={`font-bold ${railDescCls}`}>{label}</span>
@@ -6491,7 +6496,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             so it no longer reads as a faint ghost card. */}
             <div className={`rounded-2xl border-2 p-3 shadow-[3px_3px_0_#000] ${dark ? 'border-zinc-600 bg-zinc-900' : 'border-black bg-white'}`}>
               <p className={`text-[11px] font-bold leading-relaxed ${railDescCls}`}>
-                تلميح: جرّب قسم «الهيكل» — بدّل شكل المتجر كاملًا بضغطة واحدة، أو خصّص كل جزء لوحده من «تخصيص الهيكل».
+                {lang === 'en' ? 'Tip: try the Layout section — reshape the whole store in one tap, or customize each part under Layout customization.' : 'تلميح: جرّب قسم «الهيكل» — بدّل شكل المتجر كاملًا بضغطة واحدة، أو خصّص كل جزء لوحده من «تخصيص الهيكل».'}
               </p>
             </div>
           </aside>
@@ -6505,7 +6510,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         <div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label={t('studio.081')} data-studio-picker-sheet>
           <button
             type="button"
-            aria-label="إغلاق"
+            aria-label={lang === 'en' ? 'Close' : 'إغلاق'}
             onClick={() => setPickerOpen(false)}
             className="absolute inset-0 h-full w-full cursor-default bg-black/50 backdrop-blur-[2px]"
           />
@@ -6517,10 +6522,10 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             <div className="shrink-0 px-4 pt-3">
               <span aria-hidden="true" className="mx-auto mb-3 block h-1.5 w-12 rounded-full bg-current opacity-20" />
               <div className="flex items-center justify-between gap-2">
-                <p className="text-base font-black">اختر القالب</p>
+                <p className="text-base font-black">{lang === 'en' ? 'Choose a template' : 'اختر القالب'}</p>
                 <button
                   type="button"
-                  aria-label="إغلاق"
+                  aria-label={lang === 'en' ? 'Close' : 'إغلاق'}
                   onClick={() => setPickerOpen(false)}
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black/5 dark:bg-white/10"
                 >
@@ -6537,15 +6542,15 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   type="search"
                   value={pickerQuery}
                   onChange={(e) => setPickerQuery(e.target.value)}
-                  placeholder="ابحث عن قالب..."
-                  aria-label="ابحث عن قالب"
+                  placeholder={lang === 'en' ? 'Search templates...' : 'ابحث عن قالب...'}
+                  aria-label={lang === 'en' ? 'Search templates' : 'ابحث عن قالب'}
                   data-studio-picker-search
                   className="min-w-0 flex-1 bg-transparent text-sm font-bold outline-none placeholder:opacity-40"
                 />
                 {pickerQuery && (
                   <button
                     type="button"
-                    aria-label="مسح البحث"
+                    aria-label={lang === 'en' ? 'Clear search' : 'مسح البحث'}
                     onClick={() => setPickerQuery('')}
                     className="shrink-0 rounded-full p-0.5"
                   >
@@ -6598,7 +6603,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                       tmpl.category.toLowerCase().includes(q)),
                 );
                 if (list.length === 0) {
-                  return <p className="py-10 text-center text-sm font-black opacity-60">لا توجد قوالب مطابقة</p>;
+                  return <p className="py-10 text-center text-sm font-black opacity-60">{lang === 'en' ? 'No matching templates' : 'لا توجد قوالب مطابقة'}</p>;
                 }
                 return (
                   <div className="grid grid-cols-2 gap-2.5">
@@ -6627,7 +6632,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                         >
                           <span className="relative block">
                             {tmpl.previewImage ? (
-                              <img decoding="async" src={tmpl.previewImage} alt={name} loading="lazy" className="h-24 w-full object-cover" />
+                              <img decoding="async" src={safeImageUrl(tmpl.previewImage) || undefined} alt={name} loading="lazy" className="h-24 w-full object-cover" />
                             ) : (
                               <span className="block h-24 w-full" style={{ backgroundColor: tmpl.bgPage }} />
                             )}

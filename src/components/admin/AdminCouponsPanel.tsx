@@ -34,6 +34,7 @@ import {
   X,
 } from 'lucide-react';
 import { SITE_URL } from '../../config/siteUrl';
+import { buildCsv } from '../../utils/csv';
 import {
   EmptyState,
   Pill,
@@ -411,17 +412,12 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-/** CSV cell with formula-injection guard (=,+,-,@,tab,CR prefixes). */
-function csvCell(value: string | number): string {
-  let s = String(value ?? '');
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-  return `"${s.replace(/"/g, '""')}"`;
-}
-
 function downloadOrdersCsv(coupon: CouponRow): void {
-  const header = ['المرجع', 'الباقة', 'قبل الخصم', 'الخصم', 'المدفوع', 'العمولة', 'صافي المنصة', 'الحالة', 'التاريخ (القاهرة)'];
-  const lines = coupon.orders.map((o) =>
-    [
+  // ATOM07: central builder — BOM, RFC 4180, CRLF, and the
+  // whitespace/tab/CR-prefixed formula guard the local cell lacked.
+  const csv = buildCsv(
+    ['المرجع', 'الباقة', 'قبل الخصم', 'الخصم', 'المدفوع', 'العمولة', 'صافي المنصة', 'الحالة', 'التاريخ (القاهرة)'],
+    coupon.orders.map((o) => [
       o.ref,
       PLAN_LABELS[o.plan.toLowerCase()] ?? o.plan,
       Math.round(o.amountBefore),
@@ -431,9 +427,8 @@ function downloadOrdersCsv(coupon: CouponRow): void {
       Math.round(o.platformNet),
       STATUS_LABELS[o.status]?.label ?? o.status,
       o.createdAt ? fmtOrderDate(o.createdAt) : '',
-    ].map(csvCell).join(','),
+    ]),
   );
-  const csv = `﻿${[header.map(csvCell).join(','), ...lines].join('\r\n')}`;
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

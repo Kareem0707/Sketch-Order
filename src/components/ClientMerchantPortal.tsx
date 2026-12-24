@@ -47,6 +47,7 @@ import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { useOverlayHistory } from '../hooks/useOverlayHistory';
 import { PageSkeleton, useSlowLoading } from './common/PageSkeleton';
 import { formatDateArLatin, formatNum } from '../utils/format-numbers';
+import { safeImageUrl } from '../utils/safe-url';
 import { Ltr } from './ui/Bidi';
 import { ClientGoogleSignIn, CLIENT_GOOGLE_CHANGE_EVENT, switchGoogleAccount } from './ClientGoogleSignIn';
 import { SketchSelect } from './ui/SketchSelect';
@@ -3726,7 +3727,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  <div className="space-y-2">
  {drawerOrder.items.map((item, idx) => (
  <div key={idx} className="flex items-center gap-2 text-xs font-bold border-b border-inherit/10 pb-2">
- <img src={item.imageUrl} alt={item.name} className="w-10 h-10 rounded-lg object-cover border" />
+ <img src={safeImageUrl(item.imageUrl) || undefined} alt={item.name} className="w-10 h-10 rounded-lg object-cover border" />
  <div className="flex-1 min-w-0">
  <div className="line-clamp-1">{item.name}</div>
  <div className="opacity-60">×{item.quantity}{item.selectedSize ? ` — ${item.selectedSize}` : ''}{item.selectedColor ? ` — ${item.selectedColor}` : ''}</div>
@@ -4148,7 +4149,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  >
  <span className="font-black text-[#C2410C] dark:text-[#E88B4D]">{i + 1}</span>
  {p.imageUrl ? (
- <img src={p.imageUrl} alt={p.name} className="w-10 h-10 rounded-lg object-cover border" />
+ <img src={safeImageUrl(p.imageUrl) || undefined} alt={p.name} className="w-10 h-10 rounded-lg object-cover border" />
  ) : null}
  <div className="flex-1 min-w-0">
  <div className="font-bold text-xs line-clamp-1">{p.name}</div>
@@ -4387,7 +4388,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
  {receiptLightbox.loading ? (
  <p className="py-10 text-center text-xs font-black opacity-70">بنجيب صورة الإيصال…</p>
  ) : receiptLightbox.url ? (
- <img src={receiptLightbox.url} alt="إيصال تحويل الزبون" className="w-full rounded-2xl border border-black/10 dark:border-white/10 object-contain" />
+ <img src={safeImageUrl(receiptLightbox.url) || undefined} alt="إيصال تحويل الزبون" className="w-full rounded-2xl border border-black/10 dark:border-white/10 object-contain" />
  ) : (
  <p className="py-10 text-center text-xs font-black opacity-70">مش قادرين نعرض الإيصال دلوقتي — جرّب تاني بعد شوية.</p>
  )}
@@ -4492,7 +4493,7 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
 
  <div>
  <label className="block font-bold mb-1">{t('portal.132')}</label>
- {formImageUrl ? (<img src={formImageUrl} alt={t('portal.049')} className="w-20 h-20 object-cover rounded-xl border mb-2" />) : null}
+ {formImageUrl ? (<img src={safeImageUrl(formImageUrl) || undefined} alt={t('portal.049')} className="w-20 h-20 object-cover rounded-xl border mb-2" />) : null}
  <label className={`w-full p-2.5 rounded-xl border border-dashed border-inherit/40 bg-inherit font-bold text-center block mb-2 ${formImageBusy ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}>{formImageBusy ? t('portal.172') : t('portal.133')}<input type="file" accept="image/*" className="hidden" disabled={formImageBusy} onChange={(e) => {
  void handleProductImageFile(e.target.files?.[0]);
  // Reset so picking the same file again still fires onChange.

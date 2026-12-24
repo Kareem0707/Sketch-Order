@@ -10,6 +10,7 @@ import {
   formatFileSize,
   type SupportAttachmentView,
 } from '../../lib/supportChat';
+import { safeImageUrl, safeUrl } from '../../utils/safe-url';
 
 const fileIcon = (name: string) => {
   const ext = name.split('.').pop()?.toLowerCase() ?? '';
@@ -45,7 +46,7 @@ export const SupportAttachments: React.FC<{
       {images.length ? (
         <div className={`grid gap-1.5 ${images.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {images.map((a) =>
-            a.url ? (
+            safeImageUrl(a.url) ? (
               <button
                 key={a.path}
                 type="button"
@@ -54,7 +55,7 @@ export const SupportAttachments: React.FC<{
                 aria-label={`تكبير الصورة ${a.name}`}
               >
                 <img decoding="async"
-                  src={a.url}
+                  src={safeImageUrl(a.url)}
                   alt={a.name}
                   loading="lazy"
                   className="w-full max-h-44 object-cover"
@@ -90,9 +91,9 @@ export const SupportAttachments: React.FC<{
               {formatFileSize(a.size)}
             </span>
           </span>
-          {a.url ? (
+          {safeUrl(a.url) ? (
             <a
-              href={a.url}
+              href={safeUrl(a.url)}
               download={a.name}
               target="_blank"
               rel="noreferrer"
@@ -112,7 +113,7 @@ export const SupportAttachments: React.FC<{
         </div>
       ))}
 
-      {lightbox?.url ? (
+      {lightbox && safeImageUrl(lightbox.url) ? (
         <div
           className="fixed inset-0 z-[120] flex items-center justify-center bg-black/85 p-4"
           role="dialog"
@@ -129,13 +130,13 @@ export const SupportAttachments: React.FC<{
             <X className="w-5 h-5" strokeWidth={2} />
           </button>
           <img loading="lazy" decoding="async"
-            src={lightbox.url}
+            src={safeImageUrl(lightbox.url)}
             alt={lightbox.name}
             className="max-w-full max-h-[85dvh] rounded-2xl object-contain"
             onClick={(e) => e.stopPropagation()}
           />
           <a
-            href={lightbox.url}
+            href={safeUrl(lightbox.url)}
             download={lightbox.name}
             target="_blank"
             rel="noreferrer"

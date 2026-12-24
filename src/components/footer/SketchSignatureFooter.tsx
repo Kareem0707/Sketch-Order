@@ -453,7 +453,7 @@ export function SketchSignatureFooter({
         {ft(link.label)}
       </button>
     ) : (
-      <a key={ft(link.label)} href={link.href ?? '#/privacy'} className={linkCls}>
+      <a key={ft(link.label)} href={safeUrl(link.href) || '#/privacy'} className={linkCls}>
         {ft(link.label)}
       </a>
     );
@@ -525,7 +525,7 @@ export function SketchSignatureFooter({
       <div className="min-w-0 space-y-2.5">
         <p className="text-sm font-extrabold">{ft('خدمة العملاء')}</p>
         {resolvedPolicyLinks.map((link) => (
-          <a key={ft(link.label)} href={link.href} className={linkCls}>
+          <a key={ft(link.label)} href={safeUrl(link.href) || '#/privacy'} className={linkCls}>
             {ft(link.label)}
           </a>
         ))}
@@ -614,7 +614,7 @@ export function SketchSignatureFooter({
         ) : (
           <a
             key={ft(link.label)}
-            href={link.href ?? '#/privacy'}
+            href={safeUrl(link.href) || '#/privacy'}
             className={`text-[13px] font-bold ${MUTED} transition-colors hover:text-[var(--ft-text,#111111)] ${FOCUS}`}
           >
             {ft(link.label)}

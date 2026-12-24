@@ -41,6 +41,7 @@ import {
   waLink,
 } from './adminUi';
 import { CustomQuotesModule } from './CustomQuotesModule';
+import { safeImageUrl, safeMailtoHref } from '../../utils/safe-url';
 import { PlanUpgradesModule } from './PlanUpgradesModule';
 
 export interface OrdersModuleProps {
@@ -427,7 +428,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
                     ) : null}
                     {order.customerEmail ? (
                       <a
-                        href={`mailto:${order.customerEmail}`}
+                        href={safeMailtoHref(order.customerEmail) || undefined}
                         className="flex items-center gap-1.5 mt-1 text-xs font-bold text-[#5A5E68] hover:text-[#141517] hover:underline min-w-0"
                       >
                         <Mail className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
@@ -491,7 +492,7 @@ export const OrdersModule: React.FC<OrdersModuleProps> = ({
                         className="flex items-center gap-2.5 p-1.5 rounded-xl border border-[#E6E3DC] hover:border-[#141517] bg-white transition-colors text-right"
                         aria-label={`عرض إيصال طلب ${order.orderCode}`}
                       >
-                        <img loading="lazy" decoding="async" src={thumb} alt="" className="w-11 h-11 rounded-lg object-cover border border-[#E6E3DC]" />
+                        <img loading="lazy" decoding="async" src={safeImageUrl(thumb) || undefined} alt="" className="w-11 h-11 rounded-lg object-cover border border-[#E6E3DC]" />
                         <span>
                           <span className="block text-xs font-black text-[#141517]">عرض الإيصال</span>
                           <span className="block text-[11px] font-bold text-[#5A5E68]">اضغط للتكبير والتحقق</span>

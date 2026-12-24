@@ -90,7 +90,7 @@ const PhotoStrip: React.FC<{
   busy: boolean;
   addLabel: string;
 }> = ({ images, max, showMainBadge, onChange, onAddFiles, busy, addLabel }) => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const fileRef = useRef<HTMLInputElement>(null);
   const [url, setUrl] = useState('');
   const [dragIdx, setDragIdx] = useState<number | null>(null);
@@ -143,7 +143,7 @@ const PhotoStrip: React.FC<{
     >
       {fileDragging && (
         <p className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-xl border-2 border-dashed border-[#F97316] bg-[#F97316]/10 px-3 text-center text-sm font-black text-[#C2410C]">
-          افلت الصورة هنا للرفع الفوري
+          {lang === 'en' ? 'Drop the image here to upload instantly' : 'افلت الصورة هنا للرفع الفوري'}
         </p>
       )}
       <div className="flex flex-wrap gap-2" data-photo-strip>
@@ -278,7 +278,7 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
   onCancel,
   onDuplicate,
 }) => {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const assignable = useMemo(
     () => categories.filter((c) => c && c !== 'الكل'),
     [categories],
@@ -692,13 +692,13 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
                 </div>
                 {/* M5: per-colour stock (variant stock). Empty = untracked. */}
                 <label className="mb-2 flex items-center gap-2 text-[11px] font-black">
-                  <span>مخزون اللون ده:</span>
+                  <span>{lang === 'en' ? 'Stock for this colour:' : 'مخزون اللون ده:'}</span>
                   <input
                     type="number"
                     min="0"
                     data-variant-color-stock={v.id}
                     value={v.stock ?? ''}
-                    placeholder="غير متتبّع"
+                    placeholder={lang === 'en' ? 'Untracked' : 'غير متتبّع'}
                     onChange={(e) => {
                       const raw = e.target.value;
                       const stock = raw.trim() === '' ? undefined : Math.max(0, Math.floor(Number(raw)) || 0);

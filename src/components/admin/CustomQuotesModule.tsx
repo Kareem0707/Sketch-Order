@@ -13,6 +13,7 @@ import { CUSTOM_QUOTE_LOCAL_KEY } from '../CustomQuoteModal';
 import { EmptyState, Pill, btnGhost, cardPrimary, fmtOrderDate, waLink, type PillTone } from './adminUi';
 import { SketchSelect } from '../ui/SketchSelect';
 import { safeLocalSet, safeJsonParse } from '../../lib/safe';
+import { safeMailtoHref } from '../../utils/safe-url';
 import { fetchAllPaginated } from '../../lib/paginated';
 
 export type CustomQuoteStatus =
@@ -237,7 +238,7 @@ export const CustomQuotesModule: React.FC = () => {
                     </a>
                   )}
                   <a
-                    href={`mailto:${q.email}?subject=${encodeURIComponent(`عرض سعر الباقة المخصصة ${q.quote_code}`)}`}
+                    href={safeMailtoHref(q.email, { subject: `عرض سعر الباقة المخصصة ${q.quote_code}` }) || undefined}
                     className={btnGhost}
                   >
                     <Mail className="h-3.5 w-3.5" />

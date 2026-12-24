@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { adminApiJson } from '../../lib/adminSession';
+import { safeMailtoHref } from '../../utils/safe-url';
 import { logAdminAction } from '../../lib/admin/auditLog';
 import {
   EmptyState,
@@ -265,7 +266,7 @@ export const PlanUpgradesModule: React.FC = () => {
                     ) : null}
                     {request.ownerEmail ? (
                       <a
-                        href={`mailto:${request.ownerEmail}`}
+                        href={safeMailtoHref(request.ownerEmail) || undefined}
                         className="mt-1 flex items-center gap-1.5 text-xs font-bold text-[#5A5E68] hover:underline"
                       >
                         <Mail className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />

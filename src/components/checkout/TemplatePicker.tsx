@@ -177,7 +177,7 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
             <button
               type="button"
               onClick={() => setNicheFilter('all')}
-              className={`shrink-0 whitespace-nowrap text-[11px] font-black px-2.5 py-1 rounded-full border-2 transition-colors ${
+              className={`shrink-0 whitespace-nowrap text-[11px] font-black px-2.5 py-1 rounded-full border-2 transition active:scale-95 ${
                 nicheFilter === 'all'
                   ? 'bg-[#C2410C] text-white border-[#D9722B]'
                   : 'bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-slate-200 border-[#0F0F0F]/25 dark:border-[#333333]'
@@ -190,7 +190,7 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
                 key={cat.id}
                 type="button"
                 onClick={() => setNicheFilter(cat.id)}
-                className={`shrink-0 whitespace-nowrap text-[11px] font-black px-2.5 py-1 rounded-full border-2 transition-colors ${
+                className={`shrink-0 whitespace-nowrap text-[11px] font-black px-2.5 py-1 rounded-full border-2 transition active:scale-95 ${
                   nicheFilter === cat.id
                     ? 'bg-[#C2410C] text-white border-[#D9722B]'
                     : 'bg-white dark:bg-[#262626] text-[#0F0F0F] dark:text-slate-200 border-[#0F0F0F]/25 dark:border-[#333333]'
@@ -204,6 +204,7 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
           <div
             className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[300px] overflow-y-auto overscroll-contain p-0.5"
             data-template-picker-grid
+            data-first-page="12"
             onScroll={(e) => {
               const el = e.currentTarget;
               if (
@@ -230,7 +231,7 @@ export const TemplatePicker: React.FC<TemplatePickerProps> = ({
                     onClick={() => handlePick(meta)}
                     aria-pressed={isSelected}
                     aria-label={templateDisplayName(meta.nameEn)}
-                    className="block w-full text-right"
+                    className="block w-full text-right transition-transform active:scale-[0.97]"
                   >
                     <TemplateMiniCover meta={meta} />
                     <span className="block p-1.5 ps-2">

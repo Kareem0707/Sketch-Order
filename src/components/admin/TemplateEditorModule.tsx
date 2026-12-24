@@ -69,6 +69,7 @@ import {
 } from '../../lib/templateOverrides';
 import { logAdminAction } from '../../lib/admin/auditLog';
 import { blobToDataUrl, processImageForSlot } from '../../utils/high-res-uploader';
+import { safeImageUrl } from '../../utils/safe-url';
 import { Pill, btnAccent, btnGhost, cardPrimary, cardSoft, fmtNum, inputCls } from './adminUi';
 
 interface TemplateEditorModuleProps {
@@ -1142,7 +1143,7 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
                   hint="قاعدة الصور: ممنوع صور نساء، وممنوع تكرار نفس الصورة في قالبين، وتجنّب شعارات البراندات."
                 >
                   <span className="flex items-center gap-2">
-                    <img src={draft.previewImage} alt="" className="w-16 h-12 rounded-lg object-cover border border-[#E6E3DC] shrink-0" />
+                    <img src={safeImageUrl(draft.previewImage) || undefined} alt="" className="w-16 h-12 rounded-lg object-cover border border-[#E6E3DC] shrink-0" />
                     <input
                       value={draft.previewImage.startsWith('data:') ? '' : draft.previewImage}
                       placeholder={draft.previewImage.startsWith('data:') ? 'صورة مرفوعة من الجهاز' : 'رابط الصورة'}
@@ -1232,7 +1233,7 @@ export const TemplateEditorModule: React.FC<TemplateEditorModuleProps> = ({
                 <ul className="space-y-1.5 max-h-80 overflow-y-auto pl-1">
                   {draft.products.map((product) => (
                     <li key={product.id} className="flex items-center gap-2 rounded-xl border border-[#E6E3DC] bg-white px-2.5 py-1.5">
-                      <img src={product.imageUrl} alt="" className="w-10 h-10 rounded-lg object-cover border border-[#E6E3DC] shrink-0" loading="lazy" />
+                      <img src={safeImageUrl(product.imageUrl) || undefined} alt="" className="w-10 h-10 rounded-lg object-cover border border-[#E6E3DC] shrink-0" loading="lazy" />
                       <span className="flex-1 min-w-0">
                         <span className="block text-xs font-black truncate">{product.name}</span>
                         <span className="block text-[11px] font-bold text-[#5A5E68]">
