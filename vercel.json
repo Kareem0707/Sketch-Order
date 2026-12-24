@@ -69,6 +69,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/studio/:template",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/studio/:template/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/track",
       "destination": "/index.html"
     },

@@ -21,7 +21,8 @@
     "verify:task-a": "rolldown scripts/verify-task-a.ts --no-codeSplitting -o /tmp/verify-task-a.mjs && node /tmp/verify-task-a.mjs",
     "verify:custom-niche-media": "rolldown scripts/custom-niche-media-fixtures.ts --no-codeSplitting -o /tmp/custom-niche-media-fixtures.mjs && node /tmp/custom-niche-media-fixtures.mjs",
     "verify:plan-integration": "rolldown scripts/verify-brand-preview-plan.ts --no-codeSplitting -o /tmp/verify-brand-preview-plan.mjs && node /tmp/verify-brand-preview-plan.mjs",
-    "verify:support-inbox": "rolldown scripts/support-inbox-list-fixtures.ts --no-codeSplitting -o /tmp/support-inbox-list-fixtures.mjs && node /tmp/support-inbox-list-fixtures.mjs"
+    "verify:support-inbox": "rolldown scripts/support-inbox-list-fixtures.ts --no-codeSplitting -o /tmp/support-inbox-list-fixtures.mjs && node /tmp/support-inbox-list-fixtures.mjs",
+    "verify:customize-buy": "node scripts/verify-customize-buy-roundtrip.mjs"
   },
   "dependencies": {
     "@emailjs/browser": "^5.0.3",
