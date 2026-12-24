@@ -880,7 +880,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
    appliedPromo && typeof currentPlan.price === 'number'
      ? applyPromo(currentPlan.price, appliedPromo.discountPct)
      : null;
- const totalPriceDisplay = promoTotals
+ const totalPriceDisplay = pricingState.status !== 'ready' ? '—' : promoTotals
    ? formatCurrency(promoTotals.totalEgp, lang === 'en' ? 'en' : 'ar')
    : currentPlan.priceDisplay;
  const handleApplyPromo = async (codeOverride?: string) => {
@@ -1163,6 +1163,7 @@ export const OrderModal: React.FC<OrderModalProps> = ({
 
  const handleGoToStep2 = () => {
    playClick();
+   if (pricingState.status !== 'ready') { if (pricingState.status === 'failed') void retryPricingFromCloud(); return; }
    if (validateStep1()) {
      setCurrentStep(2);
      setStepErrors({});
@@ -1766,7 +1767,7 @@ ${t('order.155')}`;
  >
  <div className="text-xs font-black">{plan.name}</div>
  <div className="text-base font-black mt-1 font-heading">
- {plan.priceDisplay}
+ {pricingState.status === 'ready' ? plan.priceDisplay : '—'}
  </div>
  <div className={`text-[10px] mt-1.5 line-clamp-2 leading-tight ${isSelected ? 'text-white/70 dark:text-[#0F0F0F] font-bold' : 'text-[#0F0F0F]/65 dark:text-white/60'}`}>
  {plan.badge}
@@ -1779,10 +1780,10 @@ ${t('order.155')}`;
    <div data-pricing-status={pricingState.status} role="status" className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-dashed border-[#D9722B]/70 bg-[#D9722B]/10 px-3 py-2 text-[11px] font-black leading-relaxed">
      <span>{pricingState.status === 'loading'
        ? (lang === 'ar' ? 'بنأكد السعر النهائي من السيرفر… الأسعار المعروضة مؤقتة لحد ما التأكيد يخلص.' : 'Confirming the final price from the server… prices shown are provisional until that finishes.')
-       : (lang === 'ar' ? 'ما قدرناش نأكد السعر النهائي من السيرفر — الأسعار المعروضة مؤقتة، ومش هنطلب تحويل قبل ما السعر يتأكد.' : 'We could not confirm the final price from the server — prices shown are provisional, and we will not ask for a transfer before the price is confirmed.')}</span>
+       : (lang === 'ar' ? 'تعذر تحميل أسعار الباقات الرسمية حالياً — جرّب تاني' : 'We could not confirm the final price from the server — prices shown are provisional, and we will not ask for a transfer before the price is confirmed.')}</span>
      {pricingState.status === 'failed' && (
        <button type="button" data-pricing-retry onClick={() => { playClick(); void retryPricingFromCloud(); }} className="min-h-11 shrink-0 rounded-lg bg-[#C2410C] px-3 font-black text-white">
-         {lang === 'ar' ? 'إعادة تأكيد السعر' : 'Retry price check'}
+         {lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}
        </button>
      )}
    </div>
@@ -1851,12 +1852,11 @@ ${t('order.155')}`;
  data-order-field="subdomain"
  aria-required="true"
  value={desiredSubdomain}
- maxLength={MAX_SLUG_LENGTH}
  onChange={(e) => {
  const rawSlug = e.target.value.toLowerCase().replace(/[\s_]+/g, '-');
  const cleanedSlug = rawSlug.replace(/[^a-z0-9-]/g, '');
  const next = cleanedSlug.slice(0, MAX_SLUG_LENGTH);
- setSlugInputNote(cleanedSlug.length > MAX_SLUG_LENGTH ? (lang === 'ar' ? `اللينك آخره ${MAX_SLUG_LENGTH} حرف — قصّرناه للحد ده.` : `Store links are at most ${MAX_SLUG_LENGTH} characters — we trimmed it to that limit.`) : rawSlug !== next && next ? (lang === 'ar' ? 'شيلنا الحروف غير المسموحة من اللينك — المسموح حروف إنجليزية وأرقام وشرطات بس.' : 'We removed unsupported characters from the link — only English letters, numbers and dashes are allowed.') : '');
+ setSlugInputNote(cleanedSlug.length > MAX_SLUG_LENGTH ? (lang === 'ar' ? `الحد الأقصى لرابط المتجر ${MAX_SLUG_LENGTH} حرفاً — تم تقصير الرابط تلقائياً` : `Store links are at most ${MAX_SLUG_LENGTH} characters — we trimmed it to that limit.`) : rawSlug !== next && next ? (lang === 'ar' ? 'شيلنا الحروف غير المسموحة من اللينك — المسموح حروف إنجليزية وأرقام وشرطات بس.' : 'We removed unsupported characters from the link — only English letters, numbers and dashes are allowed.') : '');
  if (!next) {
  // Clearing the field resets auto-generation from the name.
  setSlugManual(false);
@@ -1878,6 +1878,7 @@ ${t('order.155')}`;
  <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {stepErrors.subdomain}
  </p>
  )}
+ <p className="mt-1 text-[11px] font-bold tabular-nums" dir="ltr">{desiredSubdomain.length}/{MAX_SLUG_LENGTH}</p>
  {slugInputNote && !stepErrors.subdomain && (
  <p role="status" className="text-[11px] font-bold mt-1 text-[#9A3412] dark:text-[#E88B4D]">{slugInputNote}</p>
  )}
@@ -2084,7 +2085,7 @@ ${t('order.155')}`;
            setStepErrors((prev) => ({ ...prev, customerEmail: '' }));
          }
        }}
-       className={`w-full ps-9 pe-3 py-2.5 text-sm font-bold tabular-nums border-2 ${
+       className={`w-full ps-9 pe-3 py-2.5 text-base font-bold tabular-nums border-2 ${
          stepErrors.customerEmail ? 'border-red-500' : 'border-[#0F0F0F] dark:border-[#333333]'
        } sketch-border-1 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white text-right focus:outline-hidden`}
      />
@@ -2140,11 +2141,14 @@ ${t('order.155')}`;
  maxLength={18}
  value={formData.whatsapp}
  onChange={(e) => {
- setFormData({ ...formData, whatsapp: e.target.value });
- if (stepErrors.whatsapp) {
- setStepErrors((prev) => ({ ...prev, whatsapp: '' }));
- }
+ let v = e.target.value.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[\s\-()]/g, '');
+ if (v.startsWith('+20')) v = '0' + v.slice(3); else if (v.startsWith('0020')) v = '0' + v.slice(4); else if (/^201[0125]/.test(v)) v = '0' + v.slice(2);
+ if (/^01/.test(v)) v = v.slice(0, 11);
+ setPhoneTouched(true);
+ setFormData({ ...formData, whatsapp: v });
+ if (stepErrors.whatsapp) setStepErrors((prev) => ({ ...prev, whatsapp: '' }));
  }}
+ onPaste={(e) => { e.preventDefault(); let v = e.clipboardData.getData('text').replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[\s\-()]/g, ''); if (v.startsWith('+20')) v='0'+v.slice(3); else if (v.startsWith('0020')) v='0'+v.slice(4); else if (/^201[0125]/.test(v)) v='0'+v.slice(2); if (/^01/.test(v)) v=v.slice(0,11); setPhoneTouched(true); setFormData((prev)=>({...prev,whatsapp:v})); }}
  onBlur={() => {
  setPhoneTouched(true);
  // +20 / spaces / dashes collapse to the local 01xxxxxxxxx form.
@@ -2153,7 +2157,7 @@ ${t('order.155')}`;
    setFormData((prev) => ({ ...prev, whatsapp: normalized }));
  }
  }}
- className={`w-full ps-9 pe-3 py-2.5 text-sm font-bold tabular-nums border-2 ${
+ className={`w-full ps-9 pe-3 py-2.5 text-base font-bold tabular-nums border-2 ${
  stepErrors.whatsapp ? 'border-red-500' : 'border-[#0F0F0F] dark:border-[#333333]'
  } sketch-border-1 bg-white dark:bg-[#1C1C1C] text-[#0F0F0F] dark:text-white placeholder:text-[#0F0F0F]/60 dark:placeholder:text-white/70 text-left focus:outline-hidden`}
  />
@@ -2308,7 +2312,7 @@ ${t('order.155')}`;
        : (lang === 'ar' ? 'السعر النهائي لسه مش مؤكد من السيرفر — ما تحوّلش دلوقتي. دوس إعادة التأكيد واستنى، ومش هنطلب تحويل قبل ما السعر يتأكد.' : 'The final price is not confirmed by the server yet — do not transfer now. Tap retry and wait; we will not ask for a transfer before the price is confirmed.')}</span>
      {pricingState.status === 'failed' && (
        <button type="button" data-pricing-retry onClick={() => { playClick(); void retryPricingFromCloud(); }} className="min-h-11 shrink-0 rounded-lg bg-[#C2410C] px-3 font-black text-white">
-         {lang === 'ar' ? 'إعادة تأكيد السعر' : 'Retry price check'}
+         {lang === 'ar' ? 'إعادة المحاولة' : 'Retry'}
        </button>
      )}
    </div>

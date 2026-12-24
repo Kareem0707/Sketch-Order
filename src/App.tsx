@@ -166,10 +166,11 @@ const BuyModalShell: React.FC<{ label: string; pressedAt: number | null }> = ({
       aria-busy="true"
       data-modal-shell
       data-buy-modal-shell
+      data-sketch-overlay="checkout"
       data-pressed="true"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center overflow-hidden bg-black/60 p-3 backdrop-blur-sm sm:items-center sm:p-4"
     >
-      <div className="flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border-2 border-[#141517] bg-[#FAF9F6] shadow-2xl dark:border-[#333333] dark:bg-[#1C1C1C]">
+      <div className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border-2 border-[#141517] bg-[#FAF9F6] shadow-2xl dark:border-[#333333] dark:bg-[#1C1C1C]">
         <div className="space-y-3 overflow-hidden p-5 pb-3">
           <div className="mx-auto h-6 w-2/5 animate-pulse rounded-full bg-black/15 dark:bg-white/15" />
           <div className="mx-auto h-4 w-3/5 animate-pulse rounded-full bg-black/10 dark:bg-white/10" />
