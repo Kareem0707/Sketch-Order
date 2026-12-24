@@ -1777,3 +1777,16 @@ html.dark body [data-surface="store"] h4,
 html.dark body [data-surface="store"] h5,
 html.dark body [data-surface="store"] h6,
 html.dark body [data-surface="store"] p { color: inherit; }
+
+/* Scoped dark-contrast repair (2026-12-24): template-card chrome and
+   BuyStoreModal only; merchant store surfaces keep their own scheme. */
+html.dark .tpl-cover-card { background-color: #1C1C1C !important; color: #FAFAFA !important; }
+html.dark .tpl-cover-card [data-card-footer] h3 { color: #FAFAFA !important; }
+html.dark .tpl-cover-card [data-card-footer] p { color: #E4E4E7 !important; }
+html.dark .tpl-cover-card .mk-thumb-actions .sketch-btn--secondary { background-color: #262626 !important; color: #FAFAFA !important; }
+html.dark [data-sketch-overlay="checkout"] h2,
+html.dark [data-sketch-overlay="checkout"] h3,
+html.dark [data-sketch-overlay="checkout"] label { color: #FAFAFA !important; }
+html.dark [data-sketch-overlay="checkout"] p { color: #E4E4E7 !important; }
+html.dark [data-sketch-overlay="checkout"] .btn-sketch-primary { background-color: #C2410C !important; color: #FFFFFF !important; }
+html.dark [data-sketch-overlay="checkout"] [data-order-sticky-footer] { color: #FAFAFA !important; }

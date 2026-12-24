@@ -1536,8 +1536,8 @@ ${t('order.155')}`;
  };
 
  return (
- <div ref={overlayRef} data-sketch-overlay="checkout" onMouseDown={(e) => { if (e.target === e.currentTarget && !isSubmitting) onClose(); }} className="fixed inset-0 z-50 flex justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-sm overflow-y-auto overscroll-contain">
- <div className="relative max-w-xl w-full m-auto bg-[#FAF9F6] dark:bg-[#111111] [font-family:Cairo,sans-serif] border-3 md:border-4 border-[#0F0F0F] dark:border-[#333333] text-[#0F0F0F] dark:text-white p-5 sm:p-7 sketch-shadow-xl">
+ <div ref={overlayRef} data-sketch-overlay="checkout" onMouseDown={(e) => { if (e.target === e.currentTarget && !isSubmitting) onClose(); }} className="fixed inset-0 z-50 flex items-end sm:items-center justify-center overflow-hidden p-3 sm:p-4 bg-black/85 backdrop-blur-sm">
+ <div className="relative flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden bg-[#FAF9F6] dark:bg-[#111111] [font-family:Cairo,sans-serif] border-3 md:border-4 border-[#0F0F0F] dark:border-[#333333] text-[#0F0F0F] dark:text-[#FAFAFA] sketch-shadow-xl">
  
  {/* Close Button */}
  <button
@@ -1554,7 +1554,7 @@ ${t('order.155')}`;
  </button>
 
  {/* Modal Header */}
- <div className="text-center border-b-2 border-[#0F0F0F] dark:border-[#333333] pb-4 mb-4">
+ <div className="shrink-0 text-center border-b-2 border-[#0F0F0F] dark:border-[#333333] px-5 pt-5 pb-4 sm:px-7 sm:pt-7">
  <div className="flex items-center justify-center gap-3 mb-2">
  <img src={mascotImg} alt={t('hero.007')} className="w-10 h-10 object-contain rounded-full border border-[#0F0F0F] dark:border-[#3A3A3A] bg-white dark:bg-[#262626]" />
  <img src={logoImg} alt="SKETCH ORDER" className="h-7 object-contain dark:invert" />
@@ -1597,7 +1597,7 @@ ${t('order.155')}`;
  {/* MULTI-STEP WIZARD PROGRESS BAR (3 STEPS) */}
  {/* ======================================================== */}
  {!isSubmitted && (
- <div className="mb-5 pb-3 border-b border-dashed border-black/20 dark:border-[#262626]">
+ <div className="shrink-0 px-5 pt-4 pb-3 border-b border-dashed border-black/20 dark:border-[#262626] sm:px-7">
  <div className="flex items-center justify-between relative px-2 sm:px-6">
  
  {/* Connector line */}
@@ -1699,7 +1699,8 @@ ${t('order.155')}`;
  {/* VIEW 1: MULTI-STEP FORM */}
  {/* ======================================================== */}
  {!isSubmitted ? (
- <form onSubmit={handleSubmit} dir={lang === 'en' ? 'ltr' : 'rtl'} className="text-start">
+ <form onSubmit={handleSubmit} dir={lang === 'en' ? 'ltr' : 'rtl'} className="flex min-h-0 flex-1 flex-col text-start">
+ <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-7">
  
  {/* ---------------------------------------------------- */}
  {/* STEP 1: PLAN & SUBDOMAIN */}
@@ -2774,8 +2775,9 @@ ${t('order.155')}`;
  </div>
  )}
 
+ </div>
  {/* UX24 sticky footer: plan + total + CTA always reachable */}
- <div data-order-sticky-footer className="sticky bottom-0 z-20 -mx-1 mt-4 flex items-center gap-2 border-t-2 border-[#141517] bg-[#FAF9F6]/95 px-2 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] backdrop-blur dark:border-[#333333] dark:bg-[#1C1C1C]/95">
+ <div data-order-sticky-footer className="z-20 flex shrink-0 items-center gap-2 border-t-2 border-[#141517] bg-[#FAF9F6]/95 px-5 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] backdrop-blur dark:border-[#333333] dark:bg-[#1C1C1C]/95 sm:px-7">
    <div className="min-w-0 flex-1">
      <div className="truncate text-[11px] font-black text-[#0F0F0F]/70 dark:text-white/70">{currentPlan.name}{pricingState.status !== 'ready' ? (lang === 'ar' ? ' • سعر مؤقت' : ' • provisional price') : ''}</div>
      <div className="whitespace-nowrap text-base font-black tabular-nums text-[#C2410C] dark:text-[#E88B4D]">{totalPriceDisplay}</div>
@@ -2803,7 +2805,7 @@ ${t('order.155')}`;
  /* ======================================================== */
  /* VIEW 2: SUCCESS WITH APPROVED RUBBER STAMP (5% REDUCED) */
  /* ======================================================== */
- <div className="text-center py-3 space-y-4 animate-in zoom-in-95 duration-300">
+ <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 text-center space-y-4 animate-in zoom-in-95 duration-300 sm:px-7">
  <h3 className="text-xl sm:text-2xl font-black font-heading text-[#0F0F0F] dark:text-white leading-relaxed">
  {lang === 'ar' ? 'تم إرسال طلبك بنجاح — قيد المراجعة' : 'Your order was sent — under review'}{' '}
  <span className="tabular-nums text-[#C2410C] dark:text-[#E88B4D]" dir="ltr">
