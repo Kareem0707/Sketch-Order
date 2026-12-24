@@ -22,16 +22,21 @@
 //
 // Touch: tap navigates directly (10ms haptic tick); the tooltip only
 // shows under @media (hover:hover) and (pointer:fine) / focus-visible.
-// All interaction CSS lives in the delimited Worker-D block at the end
-// of src/index.css (.so-seal*), including prefers-reduced-motion.
+// All interaction CSS lives in ./seal.css (.so-seal*), imported below
+// so it ships with this chunk on every surface — the live tenant
+// store never loads platform.css, where the block used to live, so
+// its seal tooltip had no hidden rest state there.
 //
-// ASSET: /brand/sketch-order-mascot-seal.webp (122×128 transparent PNG,
-// optimized from Kareem's Code_Generated_Image.png). BINARY — it must
-// be uploaded via the GitHub web UI BEFORE the text push that
-// references it; the text push cannot carry it.
+// ASSET: /brand/sketch-order-mascot-seal.png (122×128 transparent,
+// in the repo). Do NOT point this at the .webp twin: binary files do
+// not survive the UTF-8-only GitHub push, so the twin 404s live and
+// the pop-out renders as a broken white tall box (same reason
+// SupportLauncher keeps support-mascot.png). Plain <img>, never
+// SmartStoreImage: a copy-locked brand mark must never be swapped
+// for a niche-bank product photo by the image error fallback.
+import './seal.css';
 import { SITE_URL } from '../../config/siteUrl';
 import { useEffect, useRef, useState } from 'react';
-import { SmartStoreImage } from '../storefront/SmartStoreImage';
 import { useStoreLanguage } from '../storefront/storeLanguage';
 import { useLanguage } from '../../i18n';
 import type { Transition } from 'motion/react';
@@ -58,7 +63,7 @@ export interface SketchOrderSealProps {
   className?: string;
 }
 
-const MASCOT_SRC = '/brand/sketch-order-mascot-seal.webp';
+const MASCOT_SRC = '/brand/sketch-order-mascot-seal.png';
 
 function sealHref(storeSlug?: string): string {
   const base = SITE_URL;
@@ -114,7 +119,7 @@ export function SketchOrderSeal({ storeSlug, mode, signatureMode, themeMode, cla
       {/* Mascot breakout: transparent PNG popping OUTSIDE the pill rim,
           no circle/box wrapper. Asset is 122x128 tight-cropped, so at
           50px display it carries ~2.4x density (crisp on Retina). */}
-      <SmartStoreImage slot="thumbnail"
+      <img
         src={MASCOT_SRC}
         alt=""
         aria-hidden="true"
@@ -163,7 +168,7 @@ export function SketchOrderSeal({ storeSlug, mode, signatureMode, themeMode, cla
       )}
 
       {/* Inverted-contrast tooltip — hover-capable fine pointers and
-          keyboard focus only (CSS-gated in index.css); mobile tap
+          keyboard focus only (CSS-gated in seal.css); mobile tap
           navigates straight through. */}
       {full && (
         <span

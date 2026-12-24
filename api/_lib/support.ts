@@ -391,7 +391,26 @@ export function newAttachmentPath(prefix: string, name: string): string {
 // ---------------------------------------------------------------------------
 // Row -> API shapes (signed URLs attached for attachments)
 // ---------------------------------------------------------------------------
-export function conversationView(row: Row): Record<string, unknown> {
+export interface ConversationView {
+  id: string;
+  visitorId: string;
+  customerName: string | null;
+  customerEmail: string | null;
+  customerPhone: string | null;
+  customerAvatarUrl: string | null;
+  identitySource: string;
+  status: SupportStatus;
+  unreadForAdmin: number;
+  unreadForCustomer: number;
+  lastMessageAt: string | null;
+  lastMessagePreview: string | null;
+  lastSenderType: string | null;
+  pageUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export function conversationView(row: Row): ConversationView {
   return {
     id: str(row.id, 60),
     visitorId: str(row.visitor_id, 80),

@@ -265,7 +265,7 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
   const productCard = (p: CustomProduct, tall = false) => (
     <article key={p.id} className="mono-card" data-mono-product={p.id}>
       <ClipFrame variant="chamfer-sm" surface={CARD}>
-        <div className="mono-shutter" style={{ aspectRatio: tall ? '3/4' : '4/5', background: CARD }}>
+        <div className="mono-shutter" data-decorative-pseudo style={{ aspectRatio: tall ? '3/4' : '4/5', background: CARD }}>
           <SmartStoreImage src={p.imageUrl} alt={p.name} loading="lazy" className="h-full w-full object-cover" />
           {p.badge ? (
             <span className="absolute top-3 start-3 z-[3] px-2.5 py-1 text-[11px] font-black tracking-wider"
@@ -336,17 +336,17 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
   );
 
   const hero = desktop ? (
-    <section data-mono-section="drop" className="relative overflow-hidden" style={{ minHeight: firstFoldOnly ? 800 : '100dvh', background: BG }}>
+    <section data-mono-section="drop" data-image-decor-scope className="relative overflow-hidden" style={{ minHeight: firstFoldOnly ? 800 : '100dvh', background: BG }}>
       <div className="absolute inset-y-0 end-0" style={{ width: 'min(58%, 980px)', clipPath: 'polygon(18% 0,100% 0,100% 100%,0 100%)' }}>
         {heroImg ? <SmartStoreImage slot="hero-desktop" src={heroImg} alt="" className="h-full w-full object-cover" fetchPriority="high" /> : null}
-        <div className="absolute inset-0" style={{ background: `linear-gradient(to ${dir === 'rtl' ? 'left' : 'right'}, ${BG} 4%, transparent 46%)` }} />
+        <div data-decorative-over-image aria-hidden="true" className="absolute inset-0" style={{ background: `linear-gradient(to ${dir === 'rtl' ? 'left' : 'right'}, ${BG} 4%, transparent 46%)` }} />
       </div>
       <div aria-hidden="true" className="absolute inset-y-0 end-[52%] w-px rotate-[9deg]" style={{ background: tokens.hairlineStrong }} />
       {header}
       <div className="relative z-10 flex min-h-[inherit] items-center px-[max(56px,calc((100%_-_1380px)/2_+_56px))]" style={{ minHeight: firstFoldOnly ? 800 : '100dvh' }}>
         <div className="w-[46%] max-w-[620px]">{heroCopy}</div>
       </div>
-      <p aria-hidden="true" className="absolute bottom-6 z-10 text-[13px] font-black tracking-[0.24em]"
+      <p aria-hidden="true" data-decorative-in-scope className="absolute bottom-6 z-10 text-[13px] font-black tracking-[0.24em]"
         style={{ color: tokens.mutedText, insetInlineStart: 'max(56px, calc((100% - 1380px) / 2 + 56px))' }}>
         01 / DROP — {visible.length} {t.pieces}{visible.length ? ` — ${t.from} ${formatPrice(Math.min(...visible.map((p) => p.price)))}` : ''}
       </p>
@@ -354,7 +354,7 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
   ) : (
     <section data-mono-section="drop" className="relative overflow-hidden" style={{ minHeight: firstFoldOnly ? 844 : '100svh', background: BG }}>
       {heroImg ? <SmartStoreImage slot="hero-desktop" src={heroImg} alt="" className="absolute inset-0 h-full w-full object-cover" fetchPriority="high" style={{ aspectRatio: '9/16' }} /> : null}
-      <div className="absolute inset-0" style={{ background: `linear-gradient(to top, ${BG} 26%, transparent 62%)` }} />
+      <div data-decorative-over-image aria-hidden="true" className="absolute inset-0" style={{ background: `linear-gradient(to top, ${BG} 26%, transparent 62%)` }} />
       <div aria-hidden="true" className="absolute inset-x-0 top-[54%] h-px -rotate-6" style={{ background: tokens.hairlineStrong }} />
       {header}
       <div className="relative z-10 flex flex-col justify-end px-5" style={{ minHeight: firstFoldOnly ? 844 : '100svh', paddingBottom: 'max(96px, calc(env(safe-area-inset-bottom) + 88px))' }}>
@@ -365,7 +365,7 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
 
   if (firstFoldOnly) {
     return (
-      <div ref={rootRef} dir={dir} data-monolith-cover className="relative overflow-hidden"
+      <div ref={rootRef} dir={dir} data-monolith-cover data-special-template="monolith" className="relative overflow-hidden"
         style={{ background: BG, color: INK, ...specialAccentVars(tokens) } as React.CSSProperties}>
         <style>{MONO_CSS}</style>
         {hero}
@@ -444,7 +444,7 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
   );
 
   return (
-    <div ref={rootRef} dir={dir} data-monolith className="relative overflow-x-clip"
+    <div ref={rootRef} dir={dir} data-monolith data-special-template="monolith" className="relative overflow-x-clip"
       style={{ background: BG, color: INK, ...specialAccentVars(tokens) } as React.CSSProperties}>
       <style>{MONO_CSS}</style>
       {hero}

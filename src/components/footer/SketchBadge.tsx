@@ -24,7 +24,6 @@
 // New surfaces must import SketchBadge, never SketchOrderSeal
 // directly, so the badge can never drift into per-template variants.
 import { SketchOrderSeal } from './SketchOrderSeal';
-import { SmartStoreImage } from '../storefront/SmartStoreImage';
 import { useLanguage } from '../../i18n';
 import { useStoreLanguage } from '../storefront/storeLanguage';
 import type { SketchOrderSealMode, SketchOrderSealThemeMode } from './SketchOrderSeal';
@@ -65,8 +64,12 @@ export function SketchBadge({ storeSlug, mode, signatureMode, themeMode, classNa
             : 'border-[#141517]/[0.12] bg-white/90 text-[#141517] shadow-[0_6px_16px_-10px_rgba(20,21,23,0.45)]'
         } ${className ?? ''}`}
       >
-        <SmartStoreImage slot="thumbnail"
-          src="/brand/sketch-order-mascot-seal.webp"
+        {/* In-repo transparent PNG, plain <img>: the .webp twin does
+            not survive the UTF-8-only push (404 live = broken box),
+            and a brand mark must never niche-fallback to a product
+            photo. Same pop-out geometry as the link seal, miniature. */}
+        <img
+          src="/brand/sketch-order-mascot-seal.png"
           alt=""
           width={24}
           height={25}

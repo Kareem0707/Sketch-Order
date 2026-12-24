@@ -20,7 +20,8 @@
     "verify:brand-preview": "rolldown scripts/brand-preview-153.ts --no-codeSplitting -o /tmp/brand-preview-153.mjs && node /tmp/brand-preview-153.mjs",
     "verify:task-a": "rolldown scripts/verify-task-a.ts --no-codeSplitting -o /tmp/verify-task-a.mjs && node /tmp/verify-task-a.mjs",
     "verify:custom-niche-media": "rolldown scripts/custom-niche-media-fixtures.ts --no-codeSplitting -o /tmp/custom-niche-media-fixtures.mjs && node /tmp/custom-niche-media-fixtures.mjs",
-    "verify:plan-integration": "rolldown scripts/verify-brand-preview-plan.ts --no-codeSplitting -o /tmp/verify-brand-preview-plan.mjs && node /tmp/verify-brand-preview-plan.mjs"
+    "verify:plan-integration": "rolldown scripts/verify-brand-preview-plan.ts --no-codeSplitting -o /tmp/verify-brand-preview-plan.mjs && node /tmp/verify-brand-preview-plan.mjs",
+    "verify:support-inbox": "rolldown scripts/support-inbox-list-fixtures.ts --no-codeSplitting -o /tmp/support-inbox-list-fixtures.mjs && node /tmp/support-inbox-list-fixtures.mjs"
   },
   "dependencies": {
     "@emailjs/browser": "^5.0.3",

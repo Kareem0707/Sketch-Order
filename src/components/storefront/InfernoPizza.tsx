@@ -771,6 +771,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
       lang={lang}
       data-inferno-root
       data-special-tier="special"
+      data-special-template="inferno"
       data-inferno-accent={palette.primary}
       data-inferno-secondary={palette.secondary}
       data-inferno-accent-changed={palette.merchantChanged || undefined}
@@ -1136,7 +1137,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
               className="absolute bottom-0 end-0 h-[64%] w-[66%] rounded-3xl border border-white/10 object-cover shadow-[0_30px_60px_-20px_rgba(0,0,0,0.9)]"
               loading="lazy"
             />
-            <span
+            <span data-decorative-over-image aria-hidden="true"
               className="absolute bottom-6 start-2 flex items-center gap-1.5 rounded-full border border-white/10 bg-black/70 px-3 py-1.5 text-[11px] font-extrabold tracking-wide text-white backdrop-blur"
             >
               <Flame className="h-3.5 w-3.5" style={{ color: specialTokens.accentText }} />

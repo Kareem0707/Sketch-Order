@@ -196,7 +196,7 @@ export const VoidRaw: React.FC<VoidRawProps> = (props) => {
           <div className="relative overflow-hidden"
             style={{ aspectRatio: desktop ? '4 / 4.4' : '4 / 3.4', border: `2px solid ${tokens.hairlineStrong}`, boxShadow: `14px 14px 0 ${tokens.hairline}` }}>
             <SmartStoreImage src={HERO_IMG} alt={storeName} className="h-full w-full object-cover" />
-            <span className="absolute start-3 top-3 px-3 py-1 text-[11px] font-black tracking-widest"
+            <span data-decorative-over-image aria-hidden="true" className="absolute start-3 top-3 px-3 py-1 text-[11px] font-black tracking-widest"
               style={{ background: BG, color: tokens.accentText, border: `1px solid ${tokens.hairlineStrong}` }}>
               VOID-01
             </span>

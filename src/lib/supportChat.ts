@@ -201,7 +201,12 @@ async function apiJson<T>(url: string, init: RequestInit = {}): Promise<T> {
   const isAdminCall = url.startsWith('/api/admin/');
   const res = await fetch(url, {
     ...init,
-    ...(isAdminCall ? { credentials: 'include' as const } : {}),
+    // Admin inbox answers are never HTTP-cached client-side either
+    // (router + vercel.json already send no-store; a stale cached
+    // list is how conversations appear to vanish).
+    ...(isAdminCall
+      ? { credentials: 'include' as const, cache: 'no-store' as const }
+      : {}),
     headers: {
       'Content-Type': 'application/json',
       ...(isAdminCall ? {} : await authHeaders()),
@@ -453,6 +458,10 @@ export function fetchAdminConversations(
   q: string,
 ): Promise<AdminConversationsResult> {
   const params = new URLSearchParams();
+  // Ask for the server cap explicitly: counts are derived from the
+  // returned array, so the page size is the inbox ceiling — never
+  // let the default page silently truncate the list under its count.
+  params.set('limit', '500');
   if (status !== 'all') params.set('status', status);
   if (q.trim()) params.set('q', q.trim());
   const qs = params.toString();

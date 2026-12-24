@@ -73,7 +73,7 @@ export const CornerCrosshairs: React.FC<{ inset?: number }> = ({ inset = 14 }) =
     borderWidth: 0,
   };
   return (
-    <div data-special-crosshairs className="sp-root" aria-hidden="true">
+    <div data-special-crosshairs data-decorative-over-image className="sp-root" aria-hidden="true">
       <span style={{ ...base, top: inset, insetInlineStart: inset, borderTopWidth: 1, borderInlineStartWidth: 1 }} />
       <span style={{ ...base, top: inset, insetInlineEnd: inset, borderTopWidth: 1, borderInlineEndWidth: 1 }} />
       <span style={{ ...base, bottom: inset, insetInlineStart: inset, borderBottomWidth: 1, borderInlineStartWidth: 1 }} />

@@ -149,7 +149,7 @@ export const NexusBlueprint: React.FC<NexusBlueprintProps> = (props) => {
   const card = (p: CustomProduct) => (
     <article key={p.id} className="nx-card" data-nx-product={p.id}>
       <ClipFrame variant="octagon" surface={CARD} glow>
-        <div className="nx-sweep relative" style={{ aspectRatio: '4/3.4' }}>
+        <div className="nx-sweep relative" data-decorative-pseudo style={{ aspectRatio: '4/3.4' }}>
           <SmartStoreImage src={p.imageUrl} alt={p.name} loading="lazy"
             className="nx-img h-full w-full object-cover" />
           <CornerCrosshairs inset={10} />
@@ -246,7 +246,7 @@ export const NexusBlueprint: React.FC<NexusBlueprintProps> = (props) => {
           </div>
           <div className="relative col-span-6">
             <ClipFrame variant="octagon" surface={CARD} glow>
-              <div className="nx-sweep relative" style={{ aspectRatio: '4/3.6' }}>
+              <div className="nx-sweep relative" data-decorative-pseudo style={{ aspectRatio: '4/3.6' }}>
                 <SmartStoreImage src={HERO_IMG} alt={storeName} className="h-full w-full object-cover" />
                 {[[24, 30], [62, 52], [40, 74]].map(([x, y], i) => (
                   <button key={i} type="button" onClick={() => setHot(i)}

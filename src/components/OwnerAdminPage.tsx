@@ -79,6 +79,7 @@ import { PricingModule } from './admin/PricingModule';
 import { SupportInboxModule } from './admin/SupportInboxModule';
 import { SecurityModule } from './admin/SecurityModule';
 import { fetchAdminConversations } from '../lib/supportChat';
+import { deriveSupportInbox } from '../../config/support-inbox-list';
 import type { AdminSectionId } from './admin/adminUi';
 import { loadAdminOrders, loadCustomersDerived, mapLocalOrder } from '../lib/admin/adminData';
 import type { AdminOrder } from '../lib/admin/adminTypes';
@@ -932,10 +933,16 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
  useEffect(() => {
    if (!adminAuthed) return;
    let cancelled = false;
+   let seq = 0;
    const load = () => {
+     const mine = ++seq;
      fetchAdminConversations('all', '')
        .then((r) => {
-         if (!cancelled) setSupportUnreadCount(r.unreadTotal);
+         // Stale-overwrite guard + unread derived from the returned
+         // array itself, same derivation as the inbox list.
+         if (!cancelled && mine === seq) {
+           setSupportUnreadCount(deriveSupportInbox(r.conversations).unreadTotal);
+         }
        })
        .catch(() => undefined);
    };

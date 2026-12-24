@@ -230,7 +230,7 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
           <div className="relative overflow-hidden" style={{ borderInlineStart: `1px solid ${HAIR}` }}>
             <SmartStoreImage src={MACRO_IMG} alt={raw.macro}
               className="absolute inset-0 h-full w-full object-cover" />
-            <p className="absolute inset-x-0 bottom-0 p-4 text-[11px] font-black tracking-[0.24em]"
+            <p data-decorative-over-image aria-hidden="true" className="absolute inset-x-0 bottom-0 p-4 text-[11px] font-black tracking-[0.24em]"
               style={{ background: 'rgba(28,27,25,0.72)', color: SAND }}>
               {raw.macro}
             </p>
@@ -245,7 +245,7 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
       <div className="relative" style={{ height: '62svh', minHeight: 440 }}>
         <SmartStoreImage src={MOBILE_IMG} alt={storeName}
           className="absolute inset-0 h-full w-full object-cover" />
-        <div aria-hidden="true" className="absolute inset-0"
+        <div data-decorative-over-image aria-hidden="true" className="absolute inset-0"
           style={{ background: 'linear-gradient(180deg, rgba(28,27,25,0.42), transparent 34%, transparent 62%, rgba(28,27,25,0.55))' }} />
         {header}
         <div className="kt-slab absolute inset-x-0 bottom-0" style={{ paddingInline: 20, paddingBottom: 18, color: SAND }}>
@@ -379,7 +379,7 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
           <div className="relative overflow-hidden"
             style={{ aspectRatio: desktop ? '4 / 4.4' : '4 / 4.6', border: `1px solid ${HAIR}`, background: BASALT }}>
             {DRAPE_IMGS.map((src, i) => (
-              <SmartStoreImage key={src} src={src} alt={drapeLabel} loading="lazy"
+              <SmartStoreImage key={src} src={src} alt={drapeLabel} loading="lazy" data-image-stack="" 
                 className="kt-drape-img absolute inset-0 h-full w-full object-cover"
                 style={{
                   opacity: i === gsmIdx ? 1 : 0,

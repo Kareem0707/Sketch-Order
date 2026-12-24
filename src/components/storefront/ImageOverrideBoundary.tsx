@@ -46,6 +46,41 @@ interface TrackedImage {
 
 const BG_URL = /url\(["']?([^"')]+)["']?\)/;
 
+/** STEP3 (2026-12-24): a replaced (uploaded / brand-adapted) slot
+ *  in a Special template must render CLEAN — opacity 1, normal
+ *  blend, no fade mask, opaque backing — and decorative layers
+ *  sitting over that slot (ghost numerals, Nº plaques, gradient
+ *  washes, shutter/sweep pseudos, crosshairs) must not ghost over
+ *  the merchant's own photo. The boundary is the only layer that
+ *  knows a slot was replaced, so it tags the slot
+ *  data-image-overridden and ships the scoped CSS below; Special
+ *  templates opt their decorative overlays in with
+ *  data-decorative-over-image (direct sibling of the slot),
+ *  data-decorative-pseudo (overlay is the slot container's
+ *  ::before/::after) or data-decorative-in-scope (ghost type in a
+ *  data-image-decor-scope hero). Functional overlays (badges,
+ *  price chips, hotspots, headlines) are never marked and stay.
+ *  Stacked crossfade slots (Kutla drape) opt out of the opacity
+ *  rule only, via data-image-stack — forcing opacity 1 there
+ *  would pin every layer of the stack visible at once. */
+const OVERRIDDEN_IMAGE_CSS = `
+:is([data-special-template],[data-special-tier="special"]) [data-image-overridden]{mix-blend-mode:normal!important;-webkit-mask-image:none!important;mask-image:none!important;background-color:var(--special-surface-tint,#fff)!important}
+:is([data-special-template],[data-special-tier="special"]) [data-image-overridden]:not([data-image-stack]){opacity:1!important}
+:has(>[data-image-overridden])>[data-decorative-over-image]{display:none!important}
+[data-decorative-pseudo]:has(>[data-image-overridden])::before,[data-decorative-pseudo]:has(>[data-image-overridden])::after{content:none!important}
+[data-image-decor-scope]:has([data-image-overridden]) [data-decorative-in-scope]{display:none!important}
+`;
+
+function markOverridden(el: Element, on: boolean) {
+  const dataset = (el as HTMLElement | SVGElement).dataset;
+  if (!dataset) return;
+  if (on) {
+    if (dataset.imageOverridden !== 'true') dataset.imageOverridden = 'true';
+  } else if (dataset.imageOverridden) {
+    delete dataset.imageOverridden;
+  }
+}
+
 function tagOriginal(el: Element, original: string | null | undefined) {
   const dataset = (el as HTMLElement | SVGElement).dataset;
   if (!dataset) return;
@@ -176,8 +211,10 @@ export const ImageOverrideBoundary: React.FC<{
           // back to the failed override value.
           t.appliedSrc = rep;
           t.appliedSrcset = null;
+          markOverridden(img, Boolean(rep));
           return;
         }
+        markOverridden(img, Boolean(rep));
         if (rep) {
           const opt = optimizedReplacement(rep, img.getAttribute('sizes'));
           if (cur !== opt.src) img.setAttribute('src', opt.src);
@@ -221,6 +258,7 @@ export const ImageOverrideBoundary: React.FC<{
             ?.querySelector('img');
           if (pictureImg && identity) tagOriginal(pictureImg, identity);
           const rep = replacementFor(identity);
+          if (pictureImg) markOverridden(pictureImg, Boolean(rep));
           if (rep) {
             const opt = optimizedReplacement(rep, source.getAttribute('sizes'));
             const value = opt.srcset ?? opt.src;
@@ -257,6 +295,7 @@ export const ImageOverrideBoundary: React.FC<{
         const identity = t.href || t.xlinkHref;
         tagOriginal(node, identity);
         const rep = replacementFor(identity);
+        markOverridden(node, Boolean(rep));
         if (rep) {
           // ATOM07: same allowlist as <img> (optimizedReplacement
           // blanks javascript:/data:text/html/http: overrides).
@@ -282,6 +321,7 @@ export const ImageOverrideBoundary: React.FC<{
         }
         tagOriginal(video, t.poster);
         const rep = replacementFor(t.poster);
+        markOverridden(video, Boolean(rep));
         if (rep) {
           const safeRep = optimizedReplacement(rep).src;
           if (cur !== safeRep) video.setAttribute('poster', safeRep);
@@ -349,6 +389,7 @@ export const ImageOverrideBoundary: React.FC<{
                 t.appliedBg = undefined;
                 t.appliedBgInline = undefined;
                 bgSeen.current.delete(el);
+                markOverridden(el, false);
                 tagOriginal(el, null);
                 finish();
                 return;
@@ -380,7 +421,8 @@ export const ImageOverrideBoundary: React.FC<{
               t.bg = undefined;
               t.bgInline = undefined;
               bgSeen.current.delete(el);
-              tagOriginal(el, null);
+              markOverridden(el, false);
+                tagOriginal(el, null);
               finish();
               return;
             }
@@ -393,6 +435,7 @@ export const ImageOverrideBoundary: React.FC<{
         }
         tagOriginal(el, m[1]);
         const rep = replacementFor(m[1]);
+        markOverridden(el, Boolean(rep));
         if (rep) {
           // Substitute ONLY the url layer — gradient overlays in
           // the same background stack must survive the swap.
@@ -467,6 +510,7 @@ export const ImageOverrideBoundary: React.FC<{
   }, [overrides, heroImage, heroDefault]);
   return (
     <div ref={rootRef} style={{ display: 'contents' }}>
+      <style>{OVERRIDDEN_IMAGE_CSS}</style>
       {children}
     </div>
   );

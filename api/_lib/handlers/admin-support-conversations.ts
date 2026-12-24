@@ -34,6 +34,7 @@ import {
   type Row,
 } from '../support.ts';
 import { getStoreUrl } from '../siteUrl.ts';
+import { deriveSupportInbox } from '../../../config/support-inbox-list.ts';
 
 const LIST_SELECT =
   'id,visitor_id,customer_name,customer_email,customer_phone,customer_avatar_url,google_sub,identity_source,status,unread_for_admin,unread_for_customer,last_message_at,last_message_preview,last_sender_type,page_url,created_at,updated_at';
@@ -98,7 +99,9 @@ async function fillMissingAvatars(
     const pic = found.get(str(row.customer_email, 200).toLowerCase());
     if (!pic) continue;
     row.customer_avatar_url = pic;
-    void patchConversation(cfg, str(row.id, 60), { customer_avatar_url: pic }).catch(
+    const rowId = str(row.id, 60);
+    if (!rowId) continue;
+    void patchConversation(cfg, rowId, { customer_avatar_url: pic }).catch(
       () => undefined,
     );
   }
@@ -237,46 +240,57 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   // all-pages minimal select) and diverged live (1 row vs counts 4).
   // Now ONE all-pages read derives both, so conversations.length
   // always reconciles with counts.all for the same predicate.
+  // STEP1 2026-12-24: that derivation is now the shared
+  // config/support-inbox-list deriveSupportInbox (same code the UI
+  // runs on the returned array): dedupe by id (guest fallback key),
+  // search + status filter, epoch ordering, and counts computed
+  // FROM THE RETURNED ARRAY — no pre-filter/pre-limit totals.
   const statusFilter = normalizeStatus(query.status);
   const limitRaw = Number(str(query.limit, 10));
-  const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(limitRaw, 1), 200) : 100;
+  const limit = Number.isFinite(limitRaw) && limitRaw > 0
+    ? Math.min(Math.max(limitRaw, 1), 500)
+    : 100;
   const allRead = await supabaseRestAllPages(
     cfg,
     `support_conversations?select=${LIST_SELECT}`,
     { order: 'created_at.desc,id.desc' },
   );
-  if (!allRead.complete && allRead.rows.length === 0) {
-    const err = dbError('support_conversations_list', allRead.result, 'رسائل الدعم ما اتحملتش — حاول تاني.');
+  if (!allRead.complete) {
+    // A truncated read must never pose as the whole inbox (that is
+    // exactly how 1-of-4 renders as truth): fail, the client keeps
+    // its previous list and shows the error instead.
+    const err = dbError('support_conversations_list', allRead.result, 'رسائل الدعم ما اتحملتش كاملة — حاول تاني.');
     res.status(502).json(dbErrorBody(err));
     return;
   }
-  const q = str(query.q, 120).toLowerCase();
-  const matchesSearch = (row: Row): boolean =>
-    !q ||
-    [row.customer_name, row.customer_email, row.customer_phone, row.last_message_preview]
-      .map((v) => str(v, 200).toLowerCase())
-      .some((v) => v.includes(q));
-  const searched = allRead.rows.filter(matchesSearch);
-  const counts = { all: searched.length, open: 0, pending: 0, closed: 0, unread: 0 };
-  for (const row of searched) {
-    const st = normalizeStatus(row.status) ?? 'open';
-    counts[st] += 1;
-    if (typeof row.unread_for_admin === 'number') counts.unread += row.unread_for_admin;
+  const derived = deriveSupportInbox(allRead.rows.map(conversationView), {
+    query: str(query.q, 120),
+    status: statusFilter ?? 'all',
+    limit,
+  });
+  // Avatar join (google-only, F1) runs on the RETURNED rows only,
+  // matched back by id; it can decorate a row, never drop one.
+  const rowById = new Map<string, Row>();
+  for (const row of allRead.rows) {
+    const rowId = str(row.id, 60);
+    if (rowId && !rowById.has(rowId)) rowById.set(rowId, row);
   }
-  let rows = searched
-    .filter((row) => !statusFilter || (normalizeStatus(row.status) ?? 'open') === statusFilter)
-    .sort((a, b) => {
-      const ka = str(a.last_message_at, 60) || str(a.updated_at, 60) || str(a.created_at, 60);
-      const kb = str(b.last_message_at, 60) || str(b.updated_at, 60) || str(b.created_at, 60);
-      return kb.localeCompare(ka) || str(b.id, 60).localeCompare(str(a.id, 60));
-    })
-    .slice(0, limit);
-  await fillMissingAvatars(cfg, rows);
+  const returnedRows = derived.conversations
+    .map((c) => rowById.get(c.id))
+    .filter((row): row is Row => Boolean(row));
+  await fillMissingAvatars(cfg, returnedRows);
+  const avatarById = new Map(
+    returnedRows.map((row) => [str(row.id, 60), str(row.customer_avatar_url, 500) || null]),
+  );
+  const conversations = derived.conversations.map((c) => ({
+    ...c,
+    customerAvatarUrl: avatarById.get(c.id) ?? c.customerAvatarUrl,
+  }));
 
   res.status(200).json({
     ok: true,
-    conversations: rows.map(conversationView),
-    unreadTotal: counts.unread,
-    counts,
+    conversations,
+    unreadTotal: derived.unreadTotal,
+    counts: derived.counts,
   });
 }

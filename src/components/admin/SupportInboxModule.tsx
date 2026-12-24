@@ -7,7 +7,7 @@
 // server-side; a 401/403 renders the exact Arabic reason instead
 // of an empty inbox. Freshness: 15s polling (Realtime is a
 // reported partial — no direct channel outside the cookie session).
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCheck,
   Inbox,
@@ -19,6 +19,11 @@ import {
   X,
 } from 'lucide-react';
 import { startVisibilityPoll } from '../../lib/visibilityPoll';
+import {
+  deriveSupportInbox,
+  supportConversationKey,
+  supportDisplayName,
+} from '../../../config/support-inbox-list';
 import {
   MASCOT_FALLBACK_SRC,
   MASCOT_SRC,
@@ -125,18 +130,29 @@ export const SupportInboxModule: React.FC<{
   const refreshList = useCallback(
     async (allowAutoRetry = true) => {
       const seq = ++listSeqRef.current;
+      const requestedQuery = queryRef.current;
       try {
-        const result = await fetchAdminConversations('all', queryRef.current);
+        const result = await fetchAdminConversations('all', requestedQuery);
         if (seq !== listSeqRef.current) return; // stale response
-        setConversations(result.conversations);
-        setCounts(result.counts);
-        onUnreadChange?.(result.unreadTotal);
+        // The search box moved on while this fetch was in flight:
+        // applying it would repaint the old query's list/counts
+        // over the current one. The debounced fetch for the new
+        // query is already queued — drop this response.
+        if (queryRef.current !== requestedQuery) return;
+        // Counts/unread are derived HERE from the returned array
+        // (shared deriveSupportInbox: dedupe by id, epoch order) —
+        // server-sent totals are never trusted for the chips, so
+        // the DOM can never show a count its own list contradicts.
+        const derived = deriveSupportInbox(result.conversations);
+        setConversations(derived.conversations);
+        setCounts(derived.counts);
+        onUnreadChange?.(derived.unreadTotal);
         setError(null);
         // No search active but the page shows fewer conversations
         // than the total count: warn visibly and refetch ONCE
         // (allowAutoRetry=false on the retry — never a loop).
         const mismatch =
-          !queryRef.current.trim() &&
+          !requestedQuery.trim() &&
           result.conversations.length < result.counts.all;
         setListMismatch(mismatch);
         if (mismatch && allowAutoRetry) {
@@ -153,15 +169,21 @@ export const SupportInboxModule: React.FC<{
   );
   refreshListRef.current = refreshList;
 
+  // Same stale-overwrite guard for the thread: overlapping polls
+  // for one conversation must apply newest-first-wins, and a slow
+  // response for a previously selected conversation never repaints.
+  const threadSeqRef = useRef(0);
   const refreshThread = useCallback(async (id: string, markRead = false) => {
     if (!id) return;
+    const seq = ++threadSeqRef.current;
     try {
       const result = await fetchAdminThread(id, markRead);
-      if (selectedRef.current !== id) return;
+      if (seq !== threadSeqRef.current || selectedRef.current !== id) return;
       setThread(result.conversation);
       setMessages(result.messages);
       setError(null);
     } catch (err) {
+      if (seq !== threadSeqRef.current || selectedRef.current !== id) return;
       setError(err instanceof Error ? err.message : 'المحادثة ما اتحملتش — حاول تاني.');
     }
   }, []);
@@ -284,14 +306,25 @@ export const SupportInboxModule: React.FC<{
   const handleStatus = async (status: SupportStatus) => {
     if (!thread) return;
     try {
-      const result = await setAdminConversationStatus(thread.id, status);
-      setThread(result.conversation);
+      const statusThreadId = thread.id;
+      const result = await setAdminConversationStatus(statusThreadId, status);
+      if (selectedRef.current === statusThreadId) {
+        setThread(result.conversation);
+      }
       onToast(`حالة المحادثة بقت «${STATUS_LABEL[status]}»`, true);
       void refreshList();
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'الحالة ما اتحدثتش.', false);
     }
   };
+
+  const visibleConversations = useMemo(
+    () =>
+      conversations.filter(
+        (c) => statusFilter === 'all' || c.status === statusFilter,
+      ),
+    [conversations, statusFilter],
+  );
 
   return (
     <div className={`${cardSoft} overflow-hidden`}>
@@ -391,7 +424,7 @@ export const SupportInboxModule: React.FC<{
                 <Loader2 className="w-4 h-4 animate-spin" strokeWidth={2} />
                 جارٍ تحميل المحادثات…
               </p>
-            ) : conversations.filter((c) => statusFilter === 'all' || c.status === statusFilter).length === 0 ? (
+            ) : visibleConversations.length === 0 ? (
               <div className="py-12 px-4 text-center">
                 <MessageCircle className="mx-auto w-8 h-8 text-[#E6E3DC]" strokeWidth={1.5} />
                 <p className="mt-2 text-sm font-black text-[#141517]">مفيش محادثات هنا</p>
@@ -401,10 +434,10 @@ export const SupportInboxModule: React.FC<{
               </div>
             ) : (
               <ul className="divide-y divide-[#E6E3DC]/70">
-                {conversations.filter((c) => statusFilter === 'all' || c.status === statusFilter).map((c) => {
+                {visibleConversations.map((c, index) => {
                   const active = c.id === selectedId;
                   return (
-                    <li key={c.id}>
+                    <li key={supportConversationKey(c, index)}>
                       <button
                         type="button"
                         onClick={() => selectConversation(c.id)}
@@ -414,9 +447,9 @@ export const SupportInboxModule: React.FC<{
                         }`}
                       >
                         <span className="flex items-center gap-2">
-                          <CustomerAvatar url={c.customerAvatarUrl} name={c.customerName || c.customerEmail || 'زائر'} size={36} />
+                          <CustomerAvatar url={c.customerAvatarUrl} name={supportDisplayName(c)} size={36} />
                           <span className="min-w-0 flex-1 truncate text-[13px] font-black text-[#141517]">
-                            {c.customerName || c.customerEmail || c.customerPhone || 'زائر'}
+                            {supportDisplayName(c)}
                             {c.identitySource !== 'google' ? (
                               <span className="ms-1.5 rounded-full bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-black text-[#92400E]">زائر — غير موثّق</span>
                             ) : null}
@@ -468,10 +501,10 @@ export const SupportInboxModule: React.FC<{
                   >
                     ← المحادثات
                   </button>
-                  <CustomerAvatar url={thread.customerAvatarUrl} name={thread.customerName || thread.customerEmail || 'زائر'} size={44} />
+                  <CustomerAvatar url={thread.customerAvatarUrl} name={supportDisplayName(thread)} size={44} />
                   <div className="min-w-0 flex-1">
                     <button type="button" onClick={() => void openProfile(thread.id)} className="truncate font-black text-sm text-[#141517] hover:text-[#F97316] text-start" title="بروفايل العميل">
-                      {thread.customerName || 'زائر'}
+                      {supportDisplayName(thread)}
                     </button>
                     <p className="truncate text-[11px] font-bold text-[#5A5E68]" dir="auto">
                       {[thread.customerEmail, thread.customerPhone]

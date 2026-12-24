@@ -101,10 +101,9 @@ const CSS = `
 .at-rail-track{animation:at-rail 26s linear infinite}
 .at-outline{color:transparent;-webkit-text-stroke:1.5px var(--at-stroke,rgba(243,234,216,.4))}
 .at-grid{background-image:linear-gradient(rgba(243,234,216,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(243,234,216,.055) 1px,transparent 1px);background-size:76px 76px}
-.at-card .at-alt{opacity:0;transition:opacity .55s ease}
 .at-card .at-main{transition:transform .8s cubic-bezier(.22,1,.36,1)}
-@media(hover:hover){.at-card:hover .at-alt{opacity:1}.at-card:hover .at-main{transform:scale(1.05)}}
-@media(prefers-reduced-motion:reduce){.at-rise,.at-portal,.at-rail-track{animation:none}.at-card .at-main,.at-card .at-alt{transition:none}}
+@media(hover:hover){.at-card:hover .at-main{transform:scale(1.05)}}
+@media(prefers-reduced-motion:reduce){.at-rise,.at-portal,.at-rail-track{animation:none}.at-card .at-main{transition:none}}
 `;
 
 /* Giant brand-as-architecture wordmark sizing lives in AutoFitText
@@ -196,18 +195,22 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
             backgroundImage: `url(${webpImageUrl(img, 'hero-desktop')})`,
             backgroundSize: 'cover',
             backgroundPosition: `${sliceX}% 16%`,
+            backgroundColor: CARD,
           }} />
         ) : (
           <SmartStoreImage src={img} alt="" loading={index === 0 ? 'eager' : 'lazy'} decoding="async"
-            className="absolute inset-0 h-full w-full object-cover" />
+            className="absolute inset-0 h-full w-full object-cover"
+            style={{ backgroundColor: CARD }} />
         )}
-        <SmartStoreImage src={SILK_IMG} alt="" loading="lazy" decoding="async"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25 mix-blend-overlay" />
+        {/* STEP3: no silk blend overlay over the arch photo — it
+            ghosted over merchant-uploaded images. Decorative
+            layers below hide when this slot is replaced
+            (ImageOverrideBoundary). */}
         {/* vault shading: crown light, floor melt */}
-        <div className="pointer-events-none absolute inset-0" style={{
+        <div data-decorative-over-image aria-hidden="true" className="pointer-events-none absolute inset-0" style={{
           background: `linear-gradient(180deg, rgba(11,9,6,.34) 0%, transparent 26%, transparent 62%, ${BG} 100%)`,
         }} />
-        <div className="absolute inset-x-0 top-4 flex justify-center">
+        <div data-decorative-over-image aria-hidden="true" className="absolute inset-x-0 top-4 flex justify-center">
           <span className="px-2.5 py-1 text-[10px] font-black tracking-[0.24em] tabular-nums"
             style={{
               background: 'rgba(11,9,6,.78)', color: INK,
@@ -220,7 +223,7 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
         {/* Decorative plaque label inside an aria-hidden portal:
             a span, never a <p> (it is not body copy and must not
             read as the hero subtitle). */}
-        <span className="absolute inset-x-1 bottom-[13%] block truncate text-center text-[10px] font-black tracking-[0.2em]"
+        <span data-decorative-over-image aria-hidden="true" className="absolute inset-x-1 bottom-[13%] block truncate text-center text-[10px] font-black tracking-[0.2em]"
           style={{ color: INK, textShadow: '0 1px 10px rgba(0,0,0,.9)' }}>
           {label}
         </span>
@@ -237,7 +240,7 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
         className="font-black uppercase"
         style={{ letterSpacing: '-0.01em', color: INK }}>
         <span className="relative block">
-          <span className="at-outline absolute inset-x-0 top-0 whitespace-nowrap"
+          <span data-decorative-in-scope aria-hidden="true" className="at-outline absolute inset-x-0 top-0 whitespace-nowrap"
             style={{
               transform: `translate(${desktop ? 7 : 4}px, ${desktop ? 7 : 4}px)`,
               ['--at-stroke' as string]: tokens.hairlineStrong,
@@ -296,7 +299,7 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
   );
 
   const hero = (
-    <section data-at-section="collection" className="relative overflow-hidden"
+    <section data-at-section="collection" data-image-decor-scope className="relative overflow-hidden"
       style={{ height: heroH, background: BG }}>
       {vaultBackdrop}
       {header}
@@ -304,7 +307,7 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
       {desktop ? (
         <>
           {/* ghost index numeral, hall-scale */}
-          <span aria-hidden="true"
+          <span aria-hidden="true" data-decorative-in-scope
             className="at-outline pointer-events-none absolute select-none font-black tabular-nums"
             style={{
               top: 54, insetInlineStart: 18, fontSize: 240, lineHeight: 1,
@@ -393,7 +396,7 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
             paddingTop: 'max(72px, calc(env(safe-area-inset-top) + 60px))',
             paddingBottom: 'max(104px, calc(env(safe-area-inset-bottom) + 92px))',
           }}>
-          <span aria-hidden="true"
+          <span aria-hidden="true" data-decorative-in-scope
             className="at-outline pointer-events-none absolute select-none font-black tabular-nums"
             style={{
               top: 44, insetInlineEnd: 6, fontSize: 132, lineHeight: 1,
@@ -487,12 +490,13 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
           border: `1px solid ${tokens.hairlineStrong}`, background: CARD,
         }}>
         <SmartStoreImage src={p.imageUrl} alt={p.name} loading="lazy" decoding="async"
-          className="at-main absolute inset-0 h-full w-full object-cover" />
-        <SmartStoreImage src={SILK_IMG} alt="" aria-hidden="true" loading="lazy" decoding="async"
-          className="at-alt pointer-events-none absolute inset-0 h-full w-full object-cover mix-blend-overlay" />
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0"
+          className="at-main absolute inset-0 h-full w-full object-cover"
+          style={{ backgroundColor: CARD }} />
+        {/* STEP3: silk hover blend removed — it ghosted over
+            merchant-uploaded product photos. */}
+        <div data-decorative-over-image aria-hidden="true" className="pointer-events-none absolute inset-0"
           style={{ background: `linear-gradient(180deg, rgba(11,9,6,.3), transparent 30%, transparent 74%, rgba(11,9,6,.72))` }} />
-        <span aria-hidden="true"
+        <span data-decorative-over-image aria-hidden="true"
           className="absolute start-3 top-8 px-2 py-0.5 text-[10px] font-black tracking-[0.22em] tabular-nums"
           style={{ background: 'rgba(11,9,6,.78)', color: INK, border: `1px solid ${tokens.hairline}` }}>
           Nº {String(i + 1).padStart(2, '0')}

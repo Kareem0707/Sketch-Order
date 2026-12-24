@@ -60,16 +60,30 @@ export const MaskedMedia: React.FC<MaskedMediaProps> = ({
           </clipPath>
         </defs>
       </svg>
+      {/* STEP3 opaque backing inside the mask shape: a
+          transparent merchant upload must not let the page grid /
+          ghost type show through the arch/blob/keyhole. */}
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: 'var(--sp-tint, #fff)',
+          clipPath: `url(#sp-mask-${id})`,
+        }}
+      />
       <SmartStoreImage
         src={src}
         alt={alt}
         loading={eager ? 'eager' : 'lazy'}
         decoding="async"
         style={{
+          position: 'relative',
           width: '100%',
           height: '100%',
           objectFit: 'cover',
           display: 'block',
+          backgroundColor: 'var(--sp-tint, #fff)',
           clipPath: `url(#sp-mask-${id})`,
         }}
       />

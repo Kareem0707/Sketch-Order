@@ -541,11 +541,14 @@
   transform: scale(0.95);
 }
 
-/* --- 8 skeleton-shimmer-load (blur-up + shimmer while loading) --- */
-[data-fx-root][data-fx~='skeleton-shimmer-load'] img {
+/* --- 8 skeleton-shimmer-load (blur-up + shimmer while loading) ---
+   Brand mark excluded: the transparent mascot pop-out
+   (.so-seal-mascot, footer/seal.css) must never sit on a shimmer
+   square or blur while it loads. */
+[data-fx-root][data-fx~='skeleton-shimmer-load'] img:not(.so-seal-mascot) {
   transition: filter 0.6s ease, opacity 0.6s ease;
 }
-[data-fx-root][data-fx~='skeleton-shimmer-load'] img.fx-img-loading {
+[data-fx-root][data-fx~='skeleton-shimmer-load'] img.fx-img-loading:not(.so-seal-mascot) {
   filter: blur(8px) saturate(0.7);
   opacity: 0.55;
   background: linear-gradient(
