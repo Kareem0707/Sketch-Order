@@ -17,8 +17,7 @@
 //   catalogue behind the sheet updates live.
 // - Every field is optional: an empty field means "keep each
 //   template's own value".
-import React, { Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
-const BrandAiSurface = React.lazy(() => import('../ai/AiSurfaces').then((m) => ({ default: m.BrandAiSurface })));
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   AtSign,
   Check,
@@ -84,7 +83,7 @@ export interface GlobalBrandPreviewModalProps {
 const MAX_CATEGORIES = 4;
 const MAX_PRODUCTS = 12;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-// Aligned analyze caps — same set the endpoint prompt/handler use.
+// Aligned analyze caps — same set the endpoint handler uses.
 const ANALYZE_CAPS = {
   heroTitle: 60,
   description: 200,
@@ -94,9 +93,8 @@ const ANALYZE_CAPS = {
   productDescription: 200,
 } as const;
 const ANALYZE_TIMEOUT_MS = 15000;
-const BRAND_PREVIEW_AI_ACTION: TurnstileWidgetProps['action'] =
-  'brand_preview_ai';
-const BRAND_PREVIEW_AI_LOCAL_ACTION = BRAND_PREVIEW_AI_ACTION;
+const BRAND_PREVIEW_ANALYZE_ACTION: TurnstileWidgetProps['action'] =
+  'brand_preview_analyze';
 
 const ACCENT_SWATCHES = [
   '#F97316',
@@ -230,8 +228,8 @@ interface NicheAnalysis {
   heroTitle?: string;
   description?: string;
   products?: PreviewProductItem[];
-  source: 'ai' | 'local';
-  /** Gemini planner plan (10 specials, 24+ variants, 16-20
+  source: 'local';
+  /** Deterministic planner plan (10 specials, 24+ variants, 16-20
    *  products, variant/media/custom-niche decisions). Null only on
    *  the endpoint-down inline fallback. */
   plan?: BrandPreviewPlan | null;
@@ -404,7 +402,7 @@ function accentContrastOnWhite(hex: string): number {
  */
 function mapEngineAnalysis(
   analysis: NonNullable<EngineAnalysis>,
-  source: 'ai' | 'local',
+  source: 'local',
 ): NicheAnalysis {
   const categories = analysis.categories
     .map((c) => cleanAnalyzeText(c, ANALYZE_CAPS.category))
@@ -456,7 +454,7 @@ function mapEngineAnalysis(
 function parseNicheAnalysis(
   engine: NicheEngineModule,
   raw: unknown,
-  source: 'ai' | 'local',
+  source: 'local',
 ): NicheAnalysis | null {
   if (!raw || typeof raw !== 'object') return null;
   const root = raw as Record<string, unknown>;
@@ -747,7 +745,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
   const turnstileResetRef = useRef<(() => void) | null>(null);
   const [turnstileReady, setTurnstileReady] = useState(false);
   // Pending-analysis race guard: a clear / pause / account switch /
-  // unmount while Gemini is in flight must win over the late
+  // unmount while the analysis is in flight must win over the late
   // response. cancelPendingAnalysis bumps the sequence and aborts
   // the fetch; analyzeNiche re-checks sequence + generation +
   // paused before applying anything (including the local fallback
@@ -1166,9 +1164,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       : '';
     const displayLabel = custom?.isCustom ? custom.labelAr : `${bt(nicheLabel(result.niche))}${sub}`;
     setNicheStatus(
-      result.source === 'ai'
-        ? bt('تم تحليل نشاطك: {label}.{note} راجع البيانات واضغط تطبيق.', { label: displayLabel, note: customNote })
-        : bt('التحليل الذكي مش متاح دلوقتي، فطبّقنا وصفك محليًا: {label}.{note} تقدر تغيّر المجال يدويًا.', { label: displayLabel, note: customNote }),
+      bt('تم تحليل نشاطك: {label}.{note} راجع البيانات واضغط تطبيق.', { label: displayLabel, note: customNote }),
     );
   };
 
@@ -1211,8 +1207,8 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
     setAnalyzing(true);
     setNicheStatus(null);
     try {
-      // Empty input short-circuits locally: no request, no Gemini
-      // quota, no Turnstile token burned on a content-free call.
+      // Empty input short-circuits locally: no request and no
+      // Turnstile token burned on a content-free call.
       if (!storeName && !brief) {
         const local = await localAnalysis();
         if (isCurrent()) applyNicheAnalysis(local);
@@ -1221,7 +1217,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
       // Fail-closed: a missing token blocks the analyze call.
       if (
         turnstileLocalBlock(
-          BRAND_PREVIEW_AI_LOCAL_ACTION,
+          BRAND_PREVIEW_ANALYZE_ACTION,
           turnstileTokenRef.current,
         )
       ) {
@@ -1291,16 +1287,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
           throw err;
         }
         const engine = await import('../../utils/nicheMediaEngine');
-        const parsed = parseNicheAnalysis(
-          engine,
-          payload,
-          // 'gemini' (current), 'ai_gemini'/'ai'/'cache' spellings
-          // all mean the AI planner answered; anything else local.
-          ['gemini', 'ai_gemini', 'ai', 'cache'].includes(payload?.source) ||
-            payload?.sourceKind === 'ai_gemini'
-            ? 'ai'
-            : 'local',
-        );
+        const parsed = parseNicheAnalysis(engine, payload, 'local');
         if (!parsed) throw new Error('analyze-niche: unusable payload');
         // Late response after clear/pause/switch: discard, the
         // cleared draft must stay cleared.
@@ -1778,10 +1765,6 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
 
       {/* Body */}
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-1 sm:px-6">
-        <div className="pb-5"><Suspense fallback={null}><BrandAiSurface storeName={draft.storeName} niche={draft.niche} brief={draft.nicheBrief} categories={draft.categories}
-          onApplyLogoDna={(dna) => setDraft((prev) => ({ ...prev, accentColor: dna.accentColor ?? prev.accentColor, fontFamily: dna.fontFamily ?? prev.fontFamily, heroTitle: dna.taglineAr ?? prev.heroTitle }))}
-          onFillProduct={(draftProduct) => setDraft((prev) => ({ ...prev, categories: prev.categories.includes(draftProduct.category) ? prev.categories : [...prev.categories, draftProduct.category].slice(0, 4), products: [{ id: `ai-${Date.now()}`, title: draftProduct.name, price: draftProduct.price ?? 0, category: draftProduct.category, description: draftProduct.description }, ...prev.products].slice(0, 12) }))}
-          onPickTemplate={() => onClose()} /></Suspense></div>
         {tab === 'identity' && (
           <div role="tabpanel" className="space-y-5">
             {/* Module 3 — niche */}
@@ -1882,7 +1865,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                 </p>
               </div>
               <TurnstileWidget
-                action={BRAND_PREVIEW_AI_ACTION}
+                action={BRAND_PREVIEW_ANALYZE_ACTION}
                 onToken={(token) => {
                   turnstileTokenRef.current = token;
                   setTurnstileReady(Boolean(token));
@@ -1903,7 +1886,7 @@ export const GlobalBrandPreviewModal: React.FC<GlobalBrandPreviewModalProps> = (
                 ) : (
                   <Sparkles size={19} aria-hidden />
                 )}
-                {analyzing ? bt('جارٍ تحليل نشاطك…') : bt('تحليل نشاطي بالذكاء الاصطناعي وتكملة القوالب')}
+                {analyzing ? bt('جارٍ تحليل نشاطك…') : bt('تحليل نشاطي وتكملة القوالب')}
               </button>
               {analyzing && (
                 <div

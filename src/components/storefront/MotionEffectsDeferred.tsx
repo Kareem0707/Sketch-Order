@@ -4,8 +4,9 @@
 // The store's first paint carries only the light surface
 // (motionEffectsLight: root attrs + overlay geometry). The engine
 // runtime (discovery / IntersectionObserver / pointer effects,
-// ~11.5 KB gz) loads on the first of: browser idle, scroll,
-// pointerdown, touchstart or keydown — i.e. never in the initial
+// ~11.5 KB gz) loads on the first of: scroll, pointerdown,
+// touchstart or keydown (FIX3: no idle trigger — idle still counts
+// as transferred JS on a cold visit) — i.e. never in the initial
 // transferred JS, and always before the visitor can meaningfully
 // interact with an effect. prefers-reduced-motion and an empty
 // effect list never download it at all. Studio/demo/modal keep the
@@ -25,7 +26,7 @@ const MotionEffectsAttach = React.lazy(() =>
   })),
 );
 
-/** True once idle or first interaction asks for the engine. */
+/** True once first interaction/scroll asks for the engine. */
 function useEngineWanted(enabled: boolean): boolean {
   const [wanted, setWanted] = useState(false);
   useEffect(() => {
@@ -39,24 +40,8 @@ function useEngineWanted(enabled: boolean): boolean {
       setWanted(true);
     };
     const events = ['pointerdown', 'touchstart', 'keydown', 'scroll'] as const;
-    const ric = (
-      window as unknown as {
-        requestIdleCallback?: (
-          cb: () => void,
-          opts?: { timeout: number },
-        ) => number;
-      }
-    ).requestIdleCallback;
-    const idleId = ric ? ric(fire, { timeout: 2500 }) : undefined;
-    const timer = ric ? undefined : window.setTimeout(fire, 1500);
     const cleanup = () => {
       events.forEach((e) => window.removeEventListener(e, fire));
-      if (idleId !== undefined) {
-        (
-          window as unknown as { cancelIdleCallback?: (id: number) => void }
-        ).cancelIdleCallback?.(idleId);
-      }
-      if (timer !== undefined) window.clearTimeout(timer);
     };
     events.forEach((e) =>
       window.addEventListener(e, fire, { passive: true, once: true }),

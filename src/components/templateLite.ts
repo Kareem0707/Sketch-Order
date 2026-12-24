@@ -9,7 +9,7 @@
 // for the other 143. Catalog stays the source of truth; regenerate
 // after catalog changes (see the generator header).
 
-import type { DesignWorldId } from '../config/design-worlds';
+import type { DesignWorldId } from '../config/design-world-ids';
 import type { DisplayFont } from '../config/industry-architectures';
 import type { CardStyle, EasyOrdersOptions } from './studioData';
 

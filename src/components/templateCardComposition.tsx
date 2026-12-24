@@ -109,7 +109,7 @@ import {
 } from './storefront/BottomBarSystem';
 import { FloatingStoreCart } from './storefront/FloatingStoreCart';
 import { StorefrontCarousel } from './storefront/StorefrontCarousel';
-import { StoreLanguagePill, StoreLanguageProvider, storeT, useStoreLanguage, type StoreLanguage } from './storefront/storeLanguage';
+import { StoreLanguagePill, StoreLanguageProvider, storeCurrencyLabel, storeT, useStoreLanguage, type StoreLanguage } from './storefront/storeLanguage';
 import { CopyOverrideBoundary } from './storefront/CopyOverrideBoundary';
 import { motion, useAnimationControls, useReducedMotion, type Variants } from 'motion/react';
 import { demoCategoryMatches, scrollDemoTo, useDemoStore } from './storefront/DemoStoreContext';
@@ -814,6 +814,14 @@ const StorePrice: React.FC<{ product: CustomProduct }> = ({ product }) => {
   return <>{product.price} {st('ج.م')}</>;
 };
 
+/** FIX4+5: bare currency token in store language (ج.م / EGP) — the
+ *  hardcoded ج.م after compare prices / cart totals leaked into
+ *  English store surfaces (demo/modal EN pill). */
+const StoreCurrency: React.FC = () => {
+  const { st } = useStoreLanguage();
+  return <>{st('ج.م')}</>;
+};
+
 /**
  * Product thumb aspect (unified renderer, C1): locked to the product's
  * field, never a stretched fixed height. 4/5 for fashion / editorial /
@@ -1071,7 +1079,7 @@ const ProductMiniCard: React.FC<{
           <StorePrice product={product} />
           {product.originalPrice && product.originalPrice > product.price && (
             <span className="compare-price ms-1.5 hidden text-[11px] font-bold @[22rem]:inline" style={{ color: theme.muted, opacity: 1 }}>
-              {product.originalPrice} ج.م
+              {product.originalPrice} <StoreCurrency />
             </span>
           )}
         </div>
@@ -1459,14 +1467,19 @@ const QuickAddButton: React.FC<{ theme: TemplateCardTheme; product: CustomProduc
   const [added, markAdded] = useAddedFlag();
   if (!demo) return null;
   const soldOut = isSoldOut(product);
+  // FIX4+5 sized CTA: never silently add sizes[0] — open the
+  // quick-view sheet so the shopper picks a size, then adds.
+  const sized = (product.sizes?.length ?? 0) > 1;
   return (
     <button
       type="button"
       disabled={soldOut}
-      aria-label={soldOut ? `${st('نفذت الكمية')} — ${product.name}` : `${st('أضف للسلة')}: ${product.name}`}
+      data-sized-cta={sized || undefined}
+      aria-label={soldOut ? `${st('نفذت الكمية')} — ${product.name}` : `${st(sized ? 'اختر المقاس وأضف' : 'أضف للسلة')}: ${product.name}`}
       onClick={(e) => {
         e.stopPropagation();
         if (soldOut) return;
+        if (sized) { demo.setQuickView(product); return; }
         demo.addItem(product, { size: sanitizeCartSize(product, product.sizes?.[0], { niche: theme.brandNiche ?? theme.niche ?? theme.template.category }) });
         markAdded();
       }}
@@ -1476,7 +1489,7 @@ const QuickAddButton: React.FC<{ theme: TemplateCardTheme; product: CustomProduc
       style={{ backgroundColor: added ? '#14532D' : theme.accentStrong, color: added ? '#FFFFFF' : theme.onAccent }}
       data-demo-quick-add={product.id}
       data-added={added || undefined}
-      title={added ? st('✓ تمت الإضافة') : undefined}
+      title={added ? st('✓ تمت الإضافة') : sized ? st('اختر المقاس وأضف') : undefined}
     >
       {added ? <Check className="h-4 w-4" strokeWidth={3} /> : '+'}
     </button>
@@ -1547,14 +1560,15 @@ const InteractiveProductCard: React.FC<{
           onClick={(e) => {
             e.stopPropagation();
             if (soldOut) return;
+            if ((product.sizes?.length ?? 0) > 1) { demo?.setQuickView(product); return; }
             demo?.addItem(product, { size: sanitizeCartSize(product, product.sizes?.[0], { niche: theme.brandNiche ?? theme.niche ?? theme.template.category }), color: variantSel.selected?.nameAr ?? null });
             markAdded();
           }}
           className="absolute inset-x-3 bottom-3 hidden h-10 items-center justify-center rounded-full text-[13px] font-black opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100 @[64rem]:flex disabled:cursor-not-allowed"
           style={{ backgroundColor: added ? '#14532D' : theme.accentStrong, color: added ? '#FFFFFF' : theme.onAccent }}
-          aria-label={soldOut ? `${st('نفذت الكمية')} — ${product.name}` : `${st('أضف للسلة')}: ${product.name}`}
+          aria-label={soldOut ? `${st('نفذت الكمية')} — ${product.name}` : `${st((product.sizes?.length ?? 0) > 1 ? 'اختر المقاس وأضف' : 'أضف للسلة')}: ${product.name}`}
         >
-          {soldOut ? st('نفذت الكمية') : added ? st('✓ تمت الإضافة') : st('أضف للسلة')}
+          {soldOut ? st('نفذت الكمية') : added ? st('✓ تمت الإضافة') : st((product.sizes?.length ?? 0) > 1 ? 'اختر المقاس وأضف' : 'أضف للسلة')}
         </button>
       </div>
       <div className="min-w-0 px-1.5 py-1 @[22rem]:gap-1 @[22rem]:px-2.5 @[22rem]:py-2.5 @[64rem]:px-4 @[64rem]:py-3">
@@ -1583,7 +1597,7 @@ const InteractiveProductCard: React.FC<{
             <StorePrice product={product} />
             {product.originalPrice && product.originalPrice > product.price && (
               <span className="compare-price ms-1.5 hidden text-[11px] font-bold @[22rem]:inline" style={{ color: theme.muted, opacity: 1 }}>
-                {product.originalPrice} ج.م
+                {product.originalPrice} <StoreCurrency />
               </span>
             )}
           </div>
@@ -2153,7 +2167,7 @@ const InteractiveFeatureCard: React.FC<{
           <StorePrice product={p0} />
           {p0.originalPrice && p0.originalPrice > p0.price && (
             <span className="compare-price ms-1.5 hidden text-[11px] font-bold @[22rem]:inline" style={{ color: theme.muted, opacity: 1 }}>
-              {p0.originalPrice} ج.م
+              {p0.originalPrice} <StoreCurrency />
             </span>
           )}
         </div>
@@ -2161,13 +2175,14 @@ const InteractiveFeatureCard: React.FC<{
           type="button"
           onClick={(e) => {
             e.stopPropagation();
+            if ((p0.sizes?.length ?? 0) > 1) { demo?.setQuickView(p0); return; }
             demo?.addItem(p0, { size: sanitizeCartSize(p0, p0.sizes?.[0], { niche: theme.brandNiche ?? theme.niche ?? theme.template.category }) });
             markAdded();
           }}
           className="mt-0.5 inline-flex w-fit items-center gap-1 rounded-full px-2 py-1 text-[7px] font-black whitespace-nowrap @[40rem]:text-[8px] @[64rem]:h-12 @[64rem]:px-7 @[64rem]:py-0 @[64rem]:text-[15px]"
           style={{ backgroundColor: added ? '#14532D' : theme.accentStrong, color: theme.onAccent }}
         >
-          {added ? st('✓ تمت الإضافة') : st('أضف للسلة')}
+          {added ? st('✓ تمت الإضافة') : st((p0.sizes?.length ?? 0) > 1 ? 'اختر المقاس وأضف' : 'أضف للسلة')}
           <ArrowUpRight className="h-2.5 w-2.5" />
         </button>
       </div>
@@ -2179,6 +2194,7 @@ const InteractiveFeatureCard: React.FC<{
 const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive, onStoreLangChange }) => {
   const { axes } = theme;
   const { t } = useLanguage();
+  const { lang: storeLang } = useStoreLanguage();
   const demo = useDemoStore();
   // Phase 5 Module 3 (non-compact only — modal + desktop stage): the
   // storefront header system. The old MiniHeader had NO desktop branch
@@ -2261,7 +2277,7 @@ const MiniHeader: React.FC<MiniProps> = ({ theme, compact, interactive, onStoreL
         cartTotal={
           live ? demo.subtotal : theme.products[0].price + theme.products[1 % theme.products.length].price
         }
-        currency="ج.م"
+        currency={storeCurrencyLabel('ج.م', storeLang)}
         announcement={theme.brandAnnouncement || (headerAxis === 'announcement' || headerAxis === 'announcement-ticker-glass' ? theme.template.tag : null)}
         logoUrl={theme.logoUrl}
         showStoreName={theme.showStoreNameWithLogo}
@@ -3352,7 +3368,7 @@ const MiniProducts: React.FC<MiniProps> = ({ theme, compact, t, stage, fill, int
               <StorePrice product={p0} />
               {p0.originalPrice && p0.originalPrice > p0.price && (
                 <span className="compare-price ms-1.5 hidden text-[11px] font-bold @[22rem]:inline" style={{ color: theme.muted, opacity: 1 }}>
-                  {p0.originalPrice} ج.م
+                  {p0.originalPrice} <StoreCurrency />
                 </span>
               )}
             </div>
@@ -3486,6 +3502,7 @@ const MiniProducts: React.FC<MiniProps> = ({ theme, compact, t, stage, fill, int
 const MiniCart: React.FC<MiniProps> = ({ theme, compact, interactive }) => {
   const { axes } = theme;
   const { t } = useLanguage();
+  const { lang: storeLang } = useStoreLanguage();
   const demo = useDemoStore();
   const cartTotal = theme.products[0].price + theme.products[1 % theme.products.length].price;
   // Phase 5 Modules 1+2 (non-compact only — modal + desktop stage):
@@ -3523,7 +3540,7 @@ const MiniCart: React.FC<MiniProps> = ({ theme, compact, interactive }) => {
           <FloatingStoreCart
             cartCount={liveCount}
             cartTotal={liveTotal}
-            currency="ج.م"
+            currency={storeCurrencyLabel('ج.م', storeLang)}
             accent={theme.accent}
             onAccent={theme.onAccent}
             onOpenCart={onOpenCart}
@@ -3543,7 +3560,7 @@ const MiniCart: React.FC<MiniProps> = ({ theme, compact, interactive }) => {
         onSearch={live ? () => demo.setSearchOpen(true) : undefined}
         cartCount={liveCount}
         cartTotal={liveTotal}
-        currency="ج.م"
+        currency={storeCurrencyLabel('ج.م', storeLang)}
         accent={theme.accent}
         onAccent={theme.onAccent}
         cardBg={theme.cardBg}
@@ -3576,7 +3593,7 @@ const MiniCart: React.FC<MiniProps> = ({ theme, compact, interactive }) => {
             <ShoppingBag className="h-3 w-3" />
             <span>2</span>
           </span>
-          <span className="tabular-nums text-[8px] font-black">{cartTotal} ج.م</span>
+          <span className="tabular-nums text-[8px] font-black">{cartTotal} <StoreCurrency /></span>
         </div>
       );
     // Phase 3 density: the floating cart is NEVER an unpadded absolute
@@ -3602,7 +3619,7 @@ const MiniCart: React.FC<MiniProps> = ({ theme, compact, interactive }) => {
             <span>02</span>
           </span>
           <span className="tabular-nums text-[8px] font-black tabular-nums @[22rem]:text-[11px]" style={{ color: theme.priceColor }}>
-            {cartTotal} ج.م
+            {cartTotal} <StoreCurrency />
           </span>
         </div>
       );
@@ -3978,7 +3995,7 @@ const MiniStorefront: React.FC<MiniProps> = ({ theme, compact, t, stage, safeAre
                   <span className="shrink-0 tabular-nums font-black" style={{ color: theme.priceColor }}>
                     <StorePrice product={p} />
                   </span>
-                  <span className="shrink-0 font-bold opacity-50 line-through">{p.originalPrice} ج.م</span>
+                  <span className="shrink-0 font-bold opacity-50 line-through">{p.originalPrice} <StoreCurrency /></span>
                 </span>
               ))}
           </div>
@@ -4194,7 +4211,7 @@ const MiniCheckoutSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) =>
         <div className="flex shrink-0 flex-col gap-0 border-t pt-1" style={{ borderColor: withAlpha(theme.textColor, 0.12) }}>
           <div className="flex items-center justify-between text-[7px] font-bold leading-tight opacity-70">
             <span>المجموع الفرعي</span>
-            <span className="tabular-nums">{subtotal} ج.م</span>
+            <span className="tabular-nums">{subtotal} <StoreCurrency /></span>
           </div>
           <div className="flex items-center justify-between text-[7px] font-bold leading-tight opacity-70">
             <span>التوصيل</span>
@@ -4202,7 +4219,7 @@ const MiniCheckoutSheet: React.FC<{ theme: TemplateCardTheme }> = ({ theme }) =>
           </div>
           <div className="flex items-center justify-between text-[8px] font-black leading-tight">
             <span>الإجمالي</span>
-            <span className="tabular-nums" style={{ color: theme.priceColor }}>{subtotal} ج.م</span>
+            <span className="tabular-nums" style={{ color: theme.priceColor }}>{subtotal} <StoreCurrency /></span>
           </div>
         </div>
         <OneLineCta theme={theme} phone2>تأكيد الطلب ←</OneLineCta>
@@ -5011,10 +5028,10 @@ const InfernoCoverFirstFold: React.FC<{
     firstFoldOnly
     isCover
     products={theme.products}
-    currency="ج.م"
+    currency={theme.template.id === 'inferno' && !theme.brandAdapted ? 'EGP' : 'ج.م'}
     accent={theme.accent}
     onAccText={theme.onAccent}
-    formatPrice={(n) => `${n.toLocaleString('en-US')} ج.م`}
+    formatPrice={(n) => `${n.toLocaleString('en-US')} ${theme.template.id === 'inferno' && !theme.brandAdapted ? 'EGP' : 'ج.م'}`}
     layout={layout}
     cart={[]}
     onAddToCart={() => {}}
@@ -5579,7 +5596,10 @@ export const TemplateLiveStorefront: React.FC<{
    *  this surface (demo/preview callers normally have none, so
    *  defaults render unchanged). */
   copyOverrides?: Record<string, string>;
-}> = ({ template, compact = false, fill = false, interactive = false, motionEffects, override, storeLangHint, onStoreLangChange: onStoreLangChangeProp, copyOverrides }) => {
+  /** FIX3: per-template galleryLite card data (demo/store fallback
+   *  hosts pass it so no catalog provider registration is needed). */
+  cardData?: TemplateCardData;
+}> = ({ template, compact = false, fill = false, interactive = false, motionEffects, override, storeLangHint, onStoreLangChange: onStoreLangChangeProp, copyOverrides, cardData }) => {
   const { t } = useLanguage();
   // Module 3 mobile header pill: surfaces that own the language state
   // (demo route) pass onStoreLangChange; the preview modal does not, so
@@ -5598,7 +5618,7 @@ export const TemplateLiveStorefront: React.FC<{
   const paradigmLayout: 'mobile' | 'desktop' =
     fill || compact || narrowLive ? 'mobile' : 'desktop';
   React.useSyncExternalStore(subscribeBrandPreviewLite, getBrandPreviewSnapshot, getBrandPreviewSnapshot);
-  const theme = templateCardTheme(template, override);
+  const theme = templateCardTheme(template, override, cardData);
   const demo = useDemoStore();
   const effectiveMotion =
     motionEffects ?? override?.layoutConfig?.motionEffects ??
@@ -5629,10 +5649,10 @@ export const TemplateLiveStorefront: React.FC<{
       {SpecialDemo ? (
       <SpecialDemo
         products={theme.products}
-        currency="ج.م"
+        currency={storeCurrencyLabel('ج.م', localLang)}
         accent={theme.accent}
         onAccText={theme.onAccent}
-        formatPrice={(n) => `${n} ج.م`}
+        formatPrice={(n) => `${n} ${storeCurrencyLabel('ج.م', localLang)}`}
         layout={paradigmLayout}
         cart={demo.lines.map((l): CartItem => ({ ...l.product, quantity: l.qty, selectedSize: l.size, selectedColor: l.color ?? '' }))}
         onAddToCart={(prod, size, color) => demo.addItem(prod, { size: size || 'L', color: color || null })}
@@ -5654,10 +5674,10 @@ export const TemplateLiveStorefront: React.FC<{
       ) : (
       <LazyInfernoPizza
         products={theme.products}
-        currency="ج.م"
+        currency={storeCurrencyLabel('ج.م', localLang)}
         accent={theme.accent}
         onAccText={theme.onAccent}
-        formatPrice={(n) => `${n} ج.م`}
+        formatPrice={(n) => `${n} ${storeCurrencyLabel('ج.م', localLang)}`}
         layout={paradigmLayout}
         cart={demo.lines.map(
           (l): CartItem => ({

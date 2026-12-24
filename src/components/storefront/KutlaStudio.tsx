@@ -1,5 +1,5 @@
 // KutlaStudio — KUTLA MONOLITH (كتلة خام), Special tier.
-// Radical redesign 2026-12-18 (Gemini direction, Kareem approved):
+// Radical redesign 2026-12-18 (Kareem approved):
 // architectural brutalism x sculptural couture. Basalt slab +
 // warm sand, zero radius, 1px stone hairlines, micro-grain.
 // Desktop: dark slab giant wordmark + artifact index beside a
@@ -122,6 +122,10 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
   const desktop = layout === 'desktop';
   const reduced = usePrefersReducedMotion();
   const tokens = deriveSpecialAccentTokens(accent || '#444734', { bg: BG, card: CARD });
+  // FIX4+5 dark contrast: hero sits on BASALT — accentText derived
+  // for the light BG measured 1.8:1 there. Dark-surface twin for
+  // the headline span on both hero trees.
+  const darkTokens = deriveSpecialAccentTokens(accent || '#444734', { bg: BASALT, card: BASALT });
   const ctx = useStoreLanguage();
   const [lang, setLang] = useState<StoreLanguage>(initialLang ?? ctx.lang ?? 'ar');
   // Controlled sync (2026-12-23): Studio/demo/live external language
@@ -193,7 +197,7 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
             className="mt-4 font-black leading-[1.02]"
             style={{ fontFamily: DISPLAY, letterSpacing: '-0.02em' }}>
             {raw.headlineA}<br />
-            <span style={{ color: tokens.accentText }}>{raw.headlineB}</span>
+            <span style={{ color: darkTokens.accentText }}>{raw.headlineB}</span>
           </AutoFitText>
           {tagline ? (
             <TrioTagline text={tagline} highlights={textHighlights}
@@ -249,7 +253,7 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
           <AutoFitText as="h1" maxLines={2} maxPx={48} minPx={30} hardFloor
             className="mt-2 font-black leading-[1.08]"
             style={{ fontFamily: DISPLAY }}>
-            {raw.headlineA} <span style={{ color: tokens.accentText }}>{raw.headlineB}</span>
+            {raw.headlineA} <span style={{ color: darkTokens.accentText }}>{raw.headlineB}</span>
           </AutoFitText>
         </div>
       </div>

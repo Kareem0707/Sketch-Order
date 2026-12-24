@@ -78,6 +78,10 @@ export const SmartStoreImage = memo(function SmartStoreImage({
   // the current src prop (instead of a boolean + effect) means a src change
   // automatically re-arms the optimized attempt with no stale state.
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  // FIX3 WebP coverage: a Pexels/Unsplash optimized URL that fails
+  // (transient CDN/network) retries ONCE as a plain fm=webp URL
+  // before any raw-format fallback, so loaded images stay WebP.
+  const [webpRetrySrc, setWebpRetrySrc] = useState<string | null>(null);
   // Niche-bank replacements tried for the current src prop (reset by
   // keying on src, same pattern as failedSrc).
   const [nicheFallback, setNicheFallback] = useState<{
@@ -97,9 +101,54 @@ export const SmartStoreImage = memo(function SmartStoreImage({
   // getOptimizedImageAttrs blanked must not reappear on error.
   const safeSrc = safeImageUrl(src);
   const usingFallback = failedSrc === src && attrs.src !== safeSrc;
+  const webpRetryUrl = (() => {
+    if (webpRetrySrc !== src) return null;
+    try {
+      const u = new URL(safeSrc);
+      if (
+        u.hostname !== 'images.pexels.com' &&
+        u.hostname !== 'images.unsplash.com'
+      ) {
+        return null;
+      }
+      for (const key of ['w', 'h', 'dpr', 'q', 'fit', 'auto', 'fm', 'cs', 'crop', 'fp-x', 'fp-y']) {
+        u.searchParams.delete(key);
+      }
+      u.searchParams.set('fm', 'webp');
+      u.searchParams.set('w', '800');
+      if (u.hostname === 'images.pexels.com') {
+        u.searchParams.set('auto', 'compress');
+        u.searchParams.set('cs', 'tinysrgb');
+      } else {
+        u.searchParams.set('fit', 'crop');
+        u.searchParams.set('q', '85');
+      }
+      return u.toString();
+    } catch {
+      return null;
+    }
+  })();
+  const usingWebpRetry = Boolean(webpRetryUrl) && !usingFallback;
 
   const handleError = (event: SyntheticEvent<HTMLImageElement>) => {
-    if (!activeNicheFallback && !usingFallback && attrs.src !== safeSrc) {
+    if (
+      !activeNicheFallback &&
+      !usingFallback &&
+      !usingWebpRetry &&
+      attrs.src !== safeSrc &&
+      /images\.(pexels|unsplash)\.com/.test(safeSrc)
+    ) {
+      setWebpRetrySrc(src);
+    } else if (
+      !activeNicheFallback &&
+      !usingFallback &&
+      attrs.src !== safeSrc &&
+      // FIX3: Pexels/Unsplash fm=webp is HEAD-verified; a failure
+      // there is network/CDN-transient, not a format rejection —
+      // never degrade to the raw JPEG. Fall through to the niche
+      // walk (verified WebP-delivered URLs) instead.
+      !/images\.(pexels|unsplash)\.com/.test(safeSrc)
+    ) {
       setFailedSrc(src);
     } else {
       // Original (or a niche replacement) failed too: walk to the
@@ -127,10 +176,14 @@ export const SmartStoreImage = memo(function SmartStoreImage({
           ? activeNicheFallback.current
           : usingFallback
             ? safeSrc
-            : attrs.src
+            : usingWebpRetry
+              ? (webpRetryUrl as string)
+              : attrs.src
       }
       srcSet={
-        activeNicheFallback || usingFallback ? undefined : attrs.srcSet
+        activeNicheFallback || usingFallback || usingWebpRetry
+          ? undefined
+          : attrs.srcSet
       }
       sizes={sizes ?? attrs.sizes}
       alt={alt}

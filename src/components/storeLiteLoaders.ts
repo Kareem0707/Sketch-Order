@@ -3,17 +3,18 @@
 // loads only its merchant's color scheme (none = no download) and
 // its one design world's CSS vars during the async store load, so
 // first paint already carries the exact palette/geometry.
+//
+// FIX3: the 57-entry scheme glob map moved to schemeLiteLoader.ts,
+// dynamic-imported only when a scheme pick exists; this module
+// (in the TenantLiveStore static closure) carries only the
+// 8-entry design-world map + the scheme wrapper.
 import type { StudioColorScheme } from './studioColorSchemes';
-import type { DesignWorldId } from '../config/design-worlds';
+import type { DesignWorldId } from '../config/design-world-ids';
 
-const schemeModules = import.meta.glob<{ default: StudioColorScheme }>(
-  './schemeLite/*.ts',
-);
 const worldModules = import.meta.glob<{
   default: Record<string, string>;
 }>('./designWorldLite/*.ts');
 
-const schemeCache = new Map<string, Promise<StudioColorScheme | null>>();
 const worldCache = new Map<
   string,
   Promise<Record<string, string> | null>
@@ -23,14 +24,9 @@ export function loadSchemeLite(
   id: string | null | undefined,
 ): Promise<StudioColorScheme | null> {
   if (!id) return Promise.resolve(null);
-  const cached = schemeCache.get(id);
-  if (cached) return cached;
-  const loader = schemeModules[`./schemeLite/${id}.ts`];
-  const promise = loader
-    ? loader().then((m) => m.default ?? null).catch(() => null)
-    : Promise.resolve(null);
-  schemeCache.set(id, promise);
-  return promise;
+  return import('./schemeLiteLoader')
+    .then((m) => m.loadSchemeLiteModule(id))
+    .catch(() => null);
 }
 
 export function loadDesignWorldVarsLite(

@@ -36,7 +36,7 @@ const SupportChatWidget = React.lazy(() =>
 const VISITOR_KEY = 'sketch_support_visitor_id';
 const CONVERSATION_KEY = 'sketch_support_conversation_id';
 const MASCOT_SRC = '/brand/support-mascot.png'; // .webp twin not in repo (UTF-8-only push)
-const MASCOT_FALLBACK_SRC = '/brand/sketch-order-mascot-seal.png';
+const MASCOT_FALLBACK_SRC = '/brand/sketch-order-mascot-seal.webp';
 
 const MascotAvatar: React.FC<{ size?: number }> = ({ size = 32 }) => {
   const [src, setSrc] = useState(MASCOT_SRC);

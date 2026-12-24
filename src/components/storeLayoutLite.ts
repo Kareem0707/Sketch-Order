@@ -12,7 +12,7 @@ import type { CartAxis, CustomStoreConfig, LayoutAxes, TemplateId } from '../typ
 import {
   isDesignWorldId,
   type DesignWorldId,
-} from '../config/design-worlds';
+} from '../config/design-world-ids';
 
 /** Resolve a store's world from config + the template's stamped
  *  world (lite meta): config wins, else template, else zen. */

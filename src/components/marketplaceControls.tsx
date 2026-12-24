@@ -110,7 +110,7 @@ export const ModeSwitcher: React.FC<{
       // Module 7: frame wears the unified sketch family token
       // (.sketch-seg-frame — 1.75px ink, organic radius, 2px hard
       // shadow, same as .sketch-nav-ctrl); sliding pill unchanged.
-      className={`sketch-seg-frame flex shrink-0 items-center ${compact ? 'h-[32px] p-0.5' : 'h-11 p-1'} ${
+      className={`sketch-seg-frame flex shrink-0 items-center ${compact ? 'p-0.5' : 'p-1'} ${
         isDarkMode ? 'bg-[#1C1C1C]' : 'bg-white'
       }`}
     >
@@ -124,7 +124,7 @@ export const ModeSwitcher: React.FC<{
             aria-pressed={isActive}
             onClick={() => onChange(opt.id)}
             title="M"
-            className={`relative z-[1] flex items-center justify-center gap-1.5 rounded-full text-xs font-black whitespace-nowrap transition-colors duration-200 ${compact ? 'h-[26px] px-2' : 'h-9 px-2.5 sm:px-3.5'} ${
+            className={`relative z-[1] flex items-center justify-center gap-1.5 rounded-full text-xs font-black whitespace-nowrap transition-colors duration-200 ${compact ? 'min-h-11 px-2' : 'min-h-11 px-2.5 sm:px-3.5'} ${
               isActive
                 ? 'text-white'
                 : isDarkMode
