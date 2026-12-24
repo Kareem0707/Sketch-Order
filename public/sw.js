@@ -58,9 +58,21 @@ self.addEventListener('install', (event) => {
       // PWA-02: per-URL allSettled precache. cache.addAll is atomic —
       // one 404 icon discarded the WHOLE precache (shell included)
       // and the catch swallowed it, so offline silently never worked.
-      .then((cache) =>
-        Promise.allSettled(PRECACHE_URLS.map((url) => cache.add(url))),
-      )
+      .then(async (cache) => {
+        await Promise.allSettled(PRECACHE_URLS.map((url) => cache.add(url)));
+        // FIX4+5 offline: first-visit entry JS/CSS load BEFORE this
+        // worker controls the page, so cache-first never sees them
+        // and an offline reload served shell HTML with dead script
+        // tags (blank). Parse the precached shell for its hashed
+        // /assets/* entry files and precache those too.
+        try {
+          const shell = await cache.match('/');
+          const html = shell ? await shell.text() : '';
+          const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)]
+            .map((m) => m[1]);
+          await Promise.allSettled(assets.map((url) => cache.add(url)));
+        } catch { /* shell precache already settled above */ }
+      })
       .catch(() => undefined) // precache must not block install
       .then(() => self.skipWaiting()),
   );
@@ -185,11 +197,16 @@ async function networkFirst(request, cacheName) {
 
 async function cacheFirst(request) {
   const cache = await caches.open(STATIC_CACHE);
+  // FIX4+5: ignoreVary — assets ship `Vary: Origin`; precache
+  // (cache.add, no Origin) vs module-script requests (Origin)
+  // otherwise miss and offline reload blanks.
   // PWA-01: match across ALL caches first — an old tab's hashed
   // chunk lives in the previous generation's static cache (kept on
   // activate), not the current one. Hashed names are immutable, so
   // a hit in any generation is byte-correct.
-  const cached = (await caches.match(request)) || (await cache.match(request));
+  const cached =
+    (await caches.match(request, { ignoreVary: true })) ||
+    (await cache.match(request, { ignoreVary: true }));
   if (cached) return cached;
   const response = await fetch(request);
   if (response && response.ok) {
@@ -202,7 +219,9 @@ async function staleWhileRevalidate(request, event) {
   const cache = await caches.open(STATIC_CACHE);
   // Match across generations too (previous build kept on activate),
   // then refresh into the CURRENT cache in the background.
-  const cached = (await caches.match(request)) || (await cache.match(request));
+  const cached =
+    (await caches.match(request, { ignoreVary: true })) ||
+    (await cache.match(request, { ignoreVary: true }));
   // cache:'no-cache' forces HTTP revalidation — unhashed assets sit
   // behind long max-age/immutable headers (vercel.json), and a plain
   // fetch would happily re-cache the stale HTTP copy forever.
@@ -253,4 +272,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
   event.respondWith(staleWhileRevalidate(request, event));
+});
+
+// FIX4+5 offline: the page posts the /assets/* URLs it already
+// loaded (entry + route chunks fetched before this worker took
+// control) so the visited route reloads offline. Precaching all
+// ~770 chunks at install would be ~10MB; this caches only what
+// the visitor actually used, into the versioned static cache.
+self.addEventListener('message', (event) => {
+  const data = event.data;
+  if (!data || data.type !== 'CACHE_URLS' || !Array.isArray(data.urls)) return;
+  const urls = data.urls.filter(
+    (u) => typeof u === 'string' && u.startsWith(self.location.origin + '/assets/'),
+  );
+  event.waitUntil(
+    caches
+      .open(STATIC_CACHE)
+      .then((cache) => Promise.allSettled(urls.map((url) => cache.add(url))))
+      .catch(() => undefined),
+  );
 });

@@ -41,8 +41,12 @@ import {
   formatTemplateDisplayTitle,
   templateCardTheme,
   TemplateLiveStorefront,
+  type TemplateCardData,
 } from './templateCardComposition';
-import './catalogCardData'; // Phase 1.6: register catalog card-data provider
+// FIX3: NO catalogCardData registration here — it statically pulled
+// studioData/productPools/catalogProfiles + templateFeatures into
+// every /store/:slug demo fallback. The caller passes this one
+// template's galleryLite card data (exact catalog resolution).
 import {
   StoreCartProvider,
   useDemoStore,
@@ -52,12 +56,29 @@ import {
   DeferredDemoSheets,
   DesktopPreviewFrame,
   PhonePreviewFrame,
-  PreviewBackLink,
-  PreviewTopBar,
   initialPreviewMode,
   useSmallPreviewViewport,
   type PreviewMode,
 } from './PreviewTopBar';
+// FIX3: preview chrome (top bar + merchant plan strip) renders only
+// with ?preview=1 — lazy so a public store/demo visitor never
+// downloads it (or pricingPlans/referral behind MerchantPlanUi).
+const PreviewTopBar = React.lazy(() =>
+  import('./PreviewTopBar').then((m) => ({ default: m.PreviewTopBar })),
+);
+const PreviewBackLink = React.lazy(() =>
+  import('./PreviewTopBar').then((m) => ({ default: m.PreviewBackLink })),
+);
+const PlanPreviewSwitcher = React.lazy(() =>
+  import('./merchant/MerchantPlanUi').then((m) => ({
+    default: m.PlanPreviewSwitcher,
+  })),
+);
+const LockedFeature = React.lazy(() =>
+  import('./merchant/MerchantPlanUi').then((m) => ({
+    default: m.LockedFeature,
+  })),
+);
 import { useLanguage } from '../i18n';
 import { TemplateLikeButton } from './TemplateLikeButton';
 import { useFavorites } from '../lib/favorites';
@@ -69,13 +90,17 @@ import { playClick } from '../utils/soundEffects';
 import { promoteFirstRowImages } from './storefront/zeroDelay';
 import type { TemplateId } from '../types';
 import { capabilitiesFor, merchantPlanOf, type MerchantPlanId } from '../config/merchant-plans';
-import { PlanPreviewSwitcher, LockedFeature } from './merchant/MerchantPlanUi';
 import { storeLangAttrs, StoreLanguagePill, StoreLanguageProvider, type StoreLanguage } from './storefront/storeLanguage';
 // Stage 3 L2: clean store/demo URL host (worker Q owns siteUrl.ts).
 import { getDemoUrl, getStoreUrl } from '../config/siteUrl';
 
 interface DemoStorefrontProps {
   template: StudioTemplateMeta;
+  /** FIX3: this template's galleryLite card data (products /
+   *  categories / niche / tagline / paradigm flag). Without it the
+   *  theme falls back to a registered catalog provider (hosts that
+   *  already carry the catalog) or empty products. */
+  cardData?: TemplateCardData;
   onEditInStudio: (templateId: TemplateId) => void;
   onOwnTemplate: (templateId: TemplateId) => void;
   /** M1: preview chrome (PreviewTopBar + merchant-OS plan strip)
@@ -105,7 +130,7 @@ const DemoToast: React.FC = () => {
 };
 
 export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
-  template,
+  template, cardData,
   onEditInStudio,
   onOwnTemplate, copyOverrides, showPreviewChrome = false }) => {
   const { t, lang } = useLanguage();
@@ -120,7 +145,7 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
     getBrandPreviewSnapshotLite,
     getBrandPreviewSnapshotLite,
   );
-  const theme = templateCardTheme(template);
+  const theme = templateCardTheme(template, undefined, cardData);
   const title = formatTemplateDisplayTitle(template.name, template.nameEn);
   const [chosenMode, setMode] = useState<PreviewMode>(initialPreviewMode);
   // Crash fix (2026-12-17): below 768px the demo is native mobile only
@@ -170,6 +195,17 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
   // Brand preview: boot the engine (dynamic, off the demo first
   // paint) so a direct demo link reflects «جرّب بيانات متجرك».
   useLayoutEffect(() => {
+    // FIX3: boot the brand-preview engine only when a preview is
+    // actually saved on this device; otherwise the context chunk
+    // (+ registry/niche banks behind it) is dead weight on a cold
+    // public store/demo visit.
+    let hasPreview = false;
+    try {
+      hasPreview = Boolean(
+        localStorage.getItem('sketch_brand_preview_meta_v1'),
+      );
+    } catch { /* storage unavailable: no preview to reflect */ }
+    if (!hasPreview) return;
     void import('../context/GlobalBrandPreviewContext')
       .then((m) => m.getBrandPreviewSnapshot())
       .catch(() => undefined);
@@ -235,6 +271,7 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
         className="relative flex h-dvh flex-col overflow-hidden bg-white font-body text-[#0F0F0F]"
       >
         {showPreviewChrome && (
+        <React.Suspense fallback={null}>
         <>
         <PreviewTopBar
           variant="dark"
@@ -330,6 +367,7 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
           )}
         </div>
         </>
+        </React.Suspense>
         )}
 
         <StoreLanguageProvider lang={storeLang}>
@@ -347,7 +385,7 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
              preview-chrome stages stay contained. */
           <div data-preview-stage-trap="" className="preview-stage-trap relative min-h-0 flex-1 overflow-hidden">
             <div className="@container h-full overflow-y-auto" data-public-storefront="" data-surface="store">
-              <TemplateLiveStorefront template={template} interactive motionEffects={BALANCED_MOTION_EFFECTS} storeLangHint={storeLang} onStoreLangChange={setStoreLang} copyOverrides={copyOverrides} />
+              <TemplateLiveStorefront template={template} cardData={cardData} interactive motionEffects={BALANCED_MOTION_EFFECTS} storeLangHint={storeLang} onStoreLangChange={setStoreLang} copyOverrides={copyOverrides} />
             </div>
           </div>
         ) : mode === 'desktop' ? (
@@ -361,14 +399,14 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
             contentDir={storeLang === 'ar' ? 'rtl' : 'ltr'}
             dataAttrs={{ 'data-demo-desktop': '' }}
           >
-            <TemplateLiveStorefront template={template} interactive motionEffects={BALANCED_MOTION_EFFECTS} storeLangHint={storeLang} onStoreLangChange={setStoreLang} copyOverrides={copyOverrides} />
+            <TemplateLiveStorefront template={template} cardData={cardData} interactive motionEffects={BALANCED_MOTION_EFFECTS} storeLangHint={storeLang} onStoreLangChange={setStoreLang} copyOverrides={copyOverrides} />
           </DesktopPreviewFrame>
         ) : (
           <PhonePreviewFrame
             statusBarTheme={theme.dark ? 'dark' : 'light'}
             onScreenBounds={handleBounds}
           >
-            <TemplateLiveStorefront template={template} fill interactive motionEffects={BALANCED_MOTION_EFFECTS} storeLangHint={storeLang} onStoreLangChange={setStoreLang} copyOverrides={copyOverrides} />
+            <TemplateLiveStorefront template={template} cardData={cardData} fill interactive motionEffects={BALANCED_MOTION_EFFECTS} storeLangHint={storeLang} onStoreLangChange={setStoreLang} copyOverrides={copyOverrides} />
           </PhonePreviewFrame>
         )}
 

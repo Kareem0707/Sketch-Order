@@ -1,7 +1,7 @@
 // Sketch Order — Worker F: custom-niche image search backend.
 // POST /api/brand-preview/custom-niche-media
 //   { storeName?, description?|nicheBrief?|brief?, niche?, subStyle?,
-//     queries? (Gemini planner output), categories?, products?,
+//     queries? (planner output), categories?, products?,
 //     targetCount?, orientation?, minWidth?, turnstileToken?, lang? }
 //   -> { ok, source, cached, semanticCache, queries, querySource,
 //        niche, subStyle, targetCount, backfilled, providers, images }
@@ -9,10 +9,10 @@
 // Contract:
 //   - Merchant brief is primary: it drives niche classification
 //     (when niche is absent/invalid), deterministic query expansion
-//     and relevance scoring. Gemini planner queries are accepted via
+//     and relevance scoring. Planner queries are accepted via
 //     `queries` and take precedence; deterministic expansion fills
 //     any remaining slots (and is the whole plan when no planner
-//     queries arrive). This module never calls Gemini itself.
+//     queries arrive).
 //   - Providers run in parallel: Pexels / Unsplash / Pixabay ONLY
 //     when their server env key is present (PEXELS_API_KEY,
 //     UNSPLASH_ACCESS_KEY|UNSPLASH_API_KEY, PIXABAY_API_KEY — never
@@ -21,7 +21,7 @@
 //     plus zero-key Openverse + Wikimedia Commons always.
 //   - Guards: same-origin POST, durable rate limit 12/10min/IP
 //     (last-hop identity, like analyze-niche), Turnstile action
-//     'brand_preview_ai' for guests (verified identities skip),
+//     'brand_preview_analyze' for guests (verified identities skip),
 //     input caps, per-provider 4.5s timeout, per-provider circuit
 //     breaker on 429/503, in-flight coalescing of identical
 //     searches, semantic cache (below). Cache is consulted only
@@ -99,7 +99,7 @@ export interface CustomNicheMediaInput {
   brief?: string;
   niche?: string;
   subStyle?: string;
-  /** Gemini planner queries (English stock-search phrases). */
+  /** Planner queries (English stock-search phrases). */
   queries?: readonly string[];
   categories?: readonly string[];
   /** Product titles (strings, or objects with a title). */
@@ -1477,7 +1477,7 @@ export async function customNicheMediaHandler(
     }
 
     const verified = await verifyUser(req, body).catch(() => null);
-    if (!verified && !(await enforceTurnstile(req, res, body, 'brand_preview_ai'))) {
+    if (!verified && !(await enforceTurnstile(req, res, body, 'brand_preview_analyze'))) {
       return;
     }
 

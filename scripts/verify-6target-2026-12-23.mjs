@@ -1,9 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 /** @param {string} f @returns {string} */
 const read=(f)=>readFileSync(f,'utf8');
 const checks=[
- ['copilot structured patches', read('api/_lib/ai-agent.ts').includes('responseSchema') && read('api/_lib/ai-agent.ts').includes('flatPatches')],
- ['copilot honesty gate', read('src/components/ai/StudioAiCopilotDrawer.tsx').includes('honestReply')],
+ ['ai agent removed', !existsSync('api/_lib/ai-agent.ts') && !existsSync('api/_lib/gemini-core.ts') && !existsSync('src/components/ai')],
+ ['no gemini integration in router', !/gemini|AI_AGENT/i.test(read('api/router.ts'))],
  ['image sheet portal', read('src/components/studio/InlinePreviewEditor.tsx').includes('createPortal')],
  ['texts essential', read('src/components/studio/CopyTextsPanel.tsx').includes('النصوص الأساسية')],
  ['150 templates filter', read('src/components/galleryIndexLite.ts').includes('REMOVED_TEMPLATE_FALLBACK') && read('src/components/homeFlagshipsLite.ts').includes('= 150')],

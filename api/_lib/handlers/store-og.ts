@@ -67,17 +67,90 @@ const cleanText = (value: unknown, max: number): string =>
  * http:, protocol-relative, whitespace/quote-bearing junk) is null
  * so the caller falls back to the platform og-image.
  */
+/** FIX3: explicit WebP delivery for og:image (same CDN rules as
+ *  src/utils/smart-image.ts). Pexels/Unsplash fm=webp, Supabase
+ *  render format=webp, Cloudinary f_webp, Wikimedia .webp thumb,
+ *  known local .webp twins. Unknown hosts pass through unchanged —
+ *  a merchant image that cannot be rewritten safely still previews. */
+export function ogWebpUrl(url: URL): string {
+  const host = url.hostname.toLowerCase();
+  if (host === 'images.pexels.com') {
+    for (const key of ['h', 'dpr', 'fit', 'crop', 'fp-x', 'fp-y']) {
+      url.searchParams.delete(key);
+    }
+    url.searchParams.set('auto', 'compress');
+    url.searchParams.set('fm', 'webp');
+    url.searchParams.set('cs', 'tinysrgb');
+    url.searchParams.set('w', '1200');
+    return url.toString();
+  }
+  if (host === 'images.unsplash.com') {
+    for (const key of ['dpr', 'auto', 'fm']) url.searchParams.delete(key);
+    url.searchParams.set('fm', 'webp');
+    url.searchParams.set('fit', 'crop');
+    url.searchParams.set('w', '1200');
+    url.searchParams.set('h', '630');
+    url.searchParams.set('q', '85');
+    return url.toString();
+  }
+  if (
+    host.endsWith('.supabase.co') &&
+    url.pathname.includes('/storage/v1/object/public/')
+  ) {
+    url.pathname = url.pathname.replace(
+      '/storage/v1/object/public/',
+      '/storage/v1/render/image/public/',
+    );
+    url.searchParams.set('width', '1200');
+    url.searchParams.set('quality', '85');
+    url.searchParams.set('format', 'webp');
+    return url.toString();
+  }
+  if (host === 'res.cloudinary.com' && url.pathname.includes('/upload/')) {
+    const marker = '/upload/';
+    const at = url.pathname.indexOf(marker) + marker.length;
+    const rest = url.pathname.slice(at);
+    const segments = rest.split('/');
+    const insertAt = /^s--.+--$/.test(segments[0] ?? '') ? 1 : 0;
+    const first = segments[insertAt] ?? '';
+    const transform = 'w_1200,q_85,f_webp,c_fill';
+    if (first.includes('w_') || first.includes('q_')) {
+      segments[insertAt] = transform;
+    } else {
+      segments.splice(insertAt, 0, transform);
+    }
+    url.pathname = url.pathname.slice(0, at) + segments.join('/');
+    return url.toString();
+  }
+  if (
+    host === 'upload.wikimedia.org' &&
+    url.pathname.includes('/thumb/') &&
+    !/\.webp$/i.test(url.pathname)
+  ) {
+    url.pathname = `${url.pathname}.webp`;
+    return url.toString();
+  }
+  return url.toString();
+}
+
+const LOCAL_OG_WEBP_TWINS: Record<string, string> = {
+  '/og-image.png': '/og-image.webp',
+  '/brand/sketch-order-mascot-seal.png':
+    '/brand/sketch-order-mascot-seal.webp',
+  '/brand/support-mascot.png': '/brand/support-mascot.webp',
+};
+
 export function ogImageUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const raw = value.trim();
   if (!raw || raw.length > 2048 || /[\s"'<>\\]/.test(raw)) return null;
   if (raw.startsWith('/') && !raw.startsWith('//')) {
-    return getSiteUrl(raw);
+    return getSiteUrl(LOCAL_OG_WEBP_TWINS[raw] ?? raw);
   }
   try {
     const url = new URL(raw);
     if (url.protocol !== 'https:' || url.username || url.password) return null;
-    return url.toString();
+    return ogWebpUrl(url);
   } catch {
     return null;
   }
@@ -130,7 +203,7 @@ export function buildStoreOgHtml(card: StoreOgCard): string {
 
 /** Generic noindex card: no store data, no existence signal. */
 export function buildGenericOgHtml(): string {
-  const image = escapeHtml(getSiteUrl('/og-image.png'));
+  const image = escapeHtml(getSiteUrl('/og-image.webp'));
   return [
     '<!doctype html>',
     '<html lang="ar" dir="rtl">',
@@ -175,7 +248,7 @@ export function pickStoreOgImage(
     const img = ogImageUrl(p.imageUrl);
     if (img) return img;
   }
-  return ogImageUrl(images.logo) ?? getSiteUrl('/og-image.png');
+  return ogImageUrl(images.logo) ?? getSiteUrl('/og-image.webp');
 }
 
 type StoreLookup =

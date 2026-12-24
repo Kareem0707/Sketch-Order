@@ -15,13 +15,14 @@ import { safeJsonParse } from './lib/safe';
 import { parseRoute } from './lib/routing';
 import { isPreviewChromeEnabled } from './lib/previewChrome';
 import { STUDIO_DRAFT_KEY } from './components/studioDataLite';
-import type { StudioTemplateMeta } from './components/studioData';
+import type { GalleryCardData } from './components/galleryLite';
 import {
-  adminLogoutViaApi,
-  fetchAdminSession,
   isDeviceAdminAuthenticated,
   setDeviceAdminAuthenticated,
-} from './lib/adminSession';
+} from './lib/adminSessionLite';
+// FIX3: admin API (session probe / logout) dynamic-imports on the
+// admin route/open/logout only — never in the entry/store chain.
+const loadAdminSessionApi = () => import('./lib/adminSession');
 import type { CustomStoreConfig, TemplateId } from './types';
 import { playClick, playPaperFlip } from './utils/soundEffects';
 import { useDockOverlaySignal } from './lib/dockOverlay';
@@ -318,11 +319,71 @@ type ViewMode =
   | 'demo_store'
   | 'not_found';
 
+/** FIX3: resolve the landing route synchronously for the first
+ *  render. The old 'home' default mounted LandingPage (and with it
+ *  motion + platform chrome) for one frame on every /store/:slug
+ *  landing before the routing effect ran — those chunks were
+ *  transferred even though the store replaced them immediately.
+ *  The routing effect below still canonicalizes + handles later
+ *  hash/popstate navigation exactly as before. */
+function initialRouteState(): {
+  viewMode: ViewMode;
+  storeSlug: string;
+  demoSlug: string;
+  favoritesOnly: boolean;
+} {
+  const fallback = {
+    viewMode: 'home' as ViewMode,
+    storeSlug: 'kaira',
+    demoSlug: '',
+    favoritesOnly: false,
+  };
+  try {
+    const route = parseRoute(
+      window.location.hash || '',
+      window.location.search || '',
+      window.location.pathname || '/',
+    );
+    switch (route.kind) {
+      case 'store':
+        return { ...fallback, viewMode: 'tenant_live_store', storeSlug: route.slug };
+      case 'demo':
+        return { ...fallback, viewMode: 'demo_store', demoSlug: route.slug };
+      case 'portal':
+        return { ...fallback, viewMode: 'merchant_portal', storeSlug: route.slug || 'kaira' };
+      case 'templates':
+        return { ...fallback, viewMode: 'templates', favoritesOnly: route.favoritesOnly };
+      case 'studio':
+        return { ...fallback, viewMode: 'studio' };
+      case 'track':
+        return { ...fallback, viewMode: 'track' };
+      case 'partner':
+        return { ...fallback, viewMode: 'partner' };
+      case 'privacy':
+        return { ...fallback, viewMode: 'privacy' };
+      case 'terms':
+        return { ...fallback, viewMode: 'terms' };
+      case 'shipping':
+        return { ...fallback, viewMode: 'shipping' };
+      case 'returns':
+        return { ...fallback, viewMode: 'returns' };
+      case 'not_found':
+        return { ...fallback, viewMode: 'not_found' };
+      default:
+        // home / anchor / admin (gate probe in effect) / recovery
+        return fallback;
+    }
+  } catch {
+    return fallback;
+  }
+}
+
 export const App: React.FC = () => {
   const { t, lang } = useLanguage();
 
-  // Global View Routing
-  const [viewMode, setViewMode] = useState<ViewMode>('home');
+  // Global View Routing (FIX3: synchronous landing route, above)
+  const [initialRoute] = useState(initialRouteState);
+  const [viewMode, setViewMode] = useState<ViewMode>(initialRoute.viewMode);
   const [orderModalOpen, setOrderModalOpen] = useState<boolean>(false);
   // STEP 2 pressed state: stamped synchronously in every buy-open
   // handler so the shell can prove tap->paint <250ms.
@@ -330,24 +391,24 @@ export const App: React.FC = () => {
   const [selectedPlan, setSelectedPlan] = useState<'standard' | 'pro' | 'custom'>('pro');
   const [preselectedFeatures, setPreselectedFeatures] = useState<string[]>([]);
   const [activeCustomStore, setActiveCustomStore] = useState<CustomStoreConfig | null>(null);
-  const [activeTenantSubdomain, setActiveTenantSubdomain] = useState<string>('kaira');
+  const [activeTenantSubdomain, setActiveTenantSubdomain] = useState<string>(initialRoute.storeSlug);
   // Module 5B demo route (#/demo/:templateSlug): the raw slug from the
   // URL + the template it resolves to (null = unknown slug -> not-found).
-  const [activeDemoSlug, setActiveDemoSlug] = useState<string>('');
-  const [activeDemoTemplate, setActiveDemoTemplate] = useState<StudioTemplateMeta | null>(null);
+  const [activeDemoSlug, setActiveDemoSlug] = useState<string>(initialRoute.demoSlug);
+  const [activeDemoTemplate, setActiveDemoTemplate] = useState<GalleryCardData | null>(null);
   // Task A: slug -> template resolution is async (catalog chunk), so
   // the demo branch shows the route shell, never a not-found flash.
-  const [demoResolving, setDemoResolving] = useState<boolean>(false);
+  const [demoResolving, setDemoResolving] = useState<boolean>(initialRoute.viewMode === 'demo_store');
   // Module 5B #/store smart fallback: DB first, then the template
   // catalog, then not-found. Resolved by the effect below whenever the
   // tenant_live_store view (re)opens for a subdomain.
   const [storeRouteStatus, setStoreRouteStatus] = useState<'checking' | 'live' | 'demo' | 'not-found' | 'error'>('checking');
   const [storeRouteRetry, setStoreRouteRetry] = useState(0);
-  const [storeRouteTemplate, setStoreRouteTemplate] = useState<StudioTemplateMeta | null>(null);
+  const [storeRouteTemplate, setStoreRouteTemplate] = useState<GalleryCardData | null>(null);
   // Item 8 + 10 — favorites filter on the templates page, driven by the
   // '#/templates/favorites' hash so the bottom nav's احببته tab, the
   // templates page chip and a reloaded URL all agree.
-  const [templatesFavoritesOnly, setTemplatesFavoritesOnly] = useState<boolean>(false);
+  const [templatesFavoritesOnly, setTemplatesFavoritesOnly] = useState<boolean>(initialRoute.favoritesOnly);
   // M1: preview chrome (plan switcher / upsell / demo toolbar) is
   // hidden on public store + demo URLs; only an explicit ?preview=1
   // (search or hash query) turns it on. Recomputed on every route
@@ -558,7 +619,7 @@ export const App: React.FC = () => {
             // whose Turnstile + rate-limit + generic-error flow is
             // untouched. Guarded so a fast navigation away from
             // /secret-admin is never hijacked by the late answer.
-            void fetchAdminSession(true)
+            void loadAdminSessionApi().then((m) => m.fetchAdminSession(true))
               .then((session) => {
                 if (window.location.pathname !== adminGatePath()) return;
                 if (session.authenticated) {
@@ -624,13 +685,14 @@ export const App: React.FC = () => {
     setStoreRouteStatus('checking');
     setStoreRouteTemplate(null);
     // Pass B: lite store loader (REST + hashed sanitize index, no
-    // supabase-js/catalog) resolves the slug; templateLookup (catalog)
+    // supabase-js/catalog) resolves the slug; FIX3: templateLookup
+    // is catalog-free (slug index + per-template galleryLite) and
     // loads only on a DB miss for the demo fallback.
     const resolveFallback = () => {
       void import('./lib/templateLookup')
-        .then(({ findTemplateBySlug }) => {
+        .then(({ loadTemplateBySlug }) => loadTemplateBySlug(sub))
+        .then((tmpl) => {
           if (cancelled) return;
-          const tmpl = findTemplateBySlug(sub);
           if (tmpl) {
             setStoreRouteTemplate(tmpl);
             setStoreRouteStatus('demo');
@@ -660,14 +722,16 @@ export const App: React.FC = () => {
     };
   }, [viewMode, activeTenantSubdomain, storeRouteRetry]);
 
-  // Task A: #/demo/:slug resolution (catalog chunk on demand).
+  // FIX3: #/demo/:slug resolution (slug index + one galleryLite
+  // module on demand — never the catalog).
   useEffect(() => {
     if (viewMode !== 'demo_store') return;
     let cancelled = false;
     void import('./lib/templateLookup')
-      .then(({ findTemplateBySlug }) => {
+      .then(({ loadTemplateBySlug }) => loadTemplateBySlug(activeDemoSlug))
+      .then((tmpl) => {
         if (cancelled) return;
-        setActiveDemoTemplate(findTemplateBySlug(activeDemoSlug) ?? null);
+        setActiveDemoTemplate(tmpl);
         setDemoResolving(false);
       })
       .catch(() => {
@@ -880,7 +944,7 @@ export const App: React.FC = () => {
     } else {
       // Same instant-entry probe as the /secret-admin route: a
       // live cookie (incl. SSO-bridge minted) skips the gate.
-      void fetchAdminSession(true)
+      void loadAdminSessionApi().then((m) => m.fetchAdminSession(true))
         .then((session) => {
           if (window.location.pathname !== adminGatePath()) return;
           if (session.authenticated) {
@@ -903,7 +967,7 @@ export const App: React.FC = () => {
     playClick();
     // SEC-7/29: server-side revocation (session_version bump),
     // local keys cleared by the helper either way.
-    void adminLogoutViaApi().catch(() => undefined);
+    void loadAdminSessionApi().then((m) => m.adminLogoutViaApi()).catch(() => undefined);
     setDeviceAdminAuthenticated(false);
     setIsAdminAuthenticated(false);
     pushCleanPath('/');
@@ -1238,7 +1302,8 @@ export const App: React.FC = () => {
         <>
           <Suspense fallback={<RouteShell label="جاري تحميل المتجر المستقل..." />}>
             <DemoStorefront
-              template={storeRouteTemplate}
+              template={storeRouteTemplate.meta}
+              cardData={storeRouteTemplate}
               showPreviewChrome={previewChrome}
               onEditInStudio={(tId) => openStudioWithTemplate(tId)}
               onOwnTemplate={handleBuyTemplateById}
@@ -1286,8 +1351,6 @@ export const App: React.FC = () => {
           onBackToHome={handleBackToHome}
         />
         </Suspense>
-        {/* Page scrollbar (right-edge progress thumb). */}
-        <Suspense fallback={null}><PageScrollBar /></Suspense>
       </>
     );
   }
@@ -1339,7 +1402,8 @@ export const App: React.FC = () => {
       <>
         <Suspense fallback={<RouteShell label="جاري تحميل المتجر المستقل..." />}>
         <DemoStorefront
-          template={activeDemoTemplate}
+          template={activeDemoTemplate.meta}
+          cardData={activeDemoTemplate}
           showPreviewChrome={previewChrome}
           onEditInStudio={(tId) => openStudioWithTemplate(tId)}
           onOwnTemplate={handleBuyTemplateById}

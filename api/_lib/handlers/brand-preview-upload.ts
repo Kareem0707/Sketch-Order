@@ -202,7 +202,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     }
 
     // Stage 1: ticket MINTING is Turnstile-protected (action
-    // 'brand_preview_upload', distinct from brand_preview_ai;
+    // 'brand_preview_upload', distinct from brand_preview_analyze;
     // tokens are single-use). The post-upload {action:'verify'}
     // branch above is deliberately not captcha-gated: it mints
     // nothing and the mint token is already consumed by then.

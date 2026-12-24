@@ -56,7 +56,7 @@ export type TurnstileAction =
   | 'order_track'
   | 'store_checkout'
   | 'abuse_report'
-  | 'brand_preview_ai'
+  | 'brand_preview_analyze'
   | 'receipt_upload'
   | 'support_upload'
   | 'brand_preview_upload';
@@ -71,7 +71,7 @@ export const TURNSTILE_ACTIONS: readonly TurnstileAction[] = [
   'order_track',
   'store_checkout',
   'abuse_report',
-  'brand_preview_ai',
+  'brand_preview_analyze',
   'receipt_upload',
   'support_upload',
   'brand_preview_upload',

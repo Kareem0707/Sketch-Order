@@ -50,7 +50,6 @@ import storeOg from './_lib/handlers/store-og.ts';
 import templateLike from './_lib/handlers/template-like.ts';
 import userSaveState from './_lib/handlers/user-save-state.ts';
 import userSync from './_lib/handlers/user-sync-route.ts';
-import { AI_AGENT_ROUTES } from './_lib/ai-agent.ts';
 import { transitionSiteOrigins } from './_lib/siteUrl.ts';
 
 type Handler = (req: ApiRequest, res: ApiResponse) => Promise<void>;
@@ -112,7 +111,6 @@ export const ROUTES: Record<string, Handler> = {
   'template-like': templateLike,
   'user/save-state': userSaveState,
   'user/sync': userSync,
-  ...AI_AGENT_ROUTES,
 };
 
 export function routePathOf(req: ApiRequest & { url?: string }): string {
@@ -173,7 +171,7 @@ export default async function handler(
   // this header (and the vercel.json /api/(.*) no-store default —
   // function headers win over vercel.json on Vercel, proven live;
   // see cache-headers.ts). Auth/admin/checkout/Turnstile/support/
-  // tracking/AI/personalized routes never override it.
+  // tracking/personalized routes never override it.
   res.setHeader('Cache-Control', 'no-store, max-age=0');
   const path = routePathOf(req);
   // Public SEO documents (sitemap/robots/store-og) are crawler /

@@ -77,10 +77,6 @@ const chromeFiles = [
   'src/components/studio/InlinePreviewEditor.tsx',
   'src/components/SizeGuide.tsx',
   'src/components/ProProductEditor.tsx',
-  'src/components/ai/AiSurfaces.tsx',
-  'src/components/ai/StudioAiCopilotDrawer.tsx',
-  'src/components/ai/VisionTools.tsx',
-  'src/components/ai/aiShared.tsx',
   'src/components/common/AccessibleModal.tsx',
 ];
 const AR = /[\u0600-\u06FF]/;

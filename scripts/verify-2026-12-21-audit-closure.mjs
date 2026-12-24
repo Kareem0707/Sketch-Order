@@ -11,7 +11,7 @@
 //   local (default): serves ../dist on 127.0.0.1, simulating
 //     vercel.json headers + rewrites, and mounts the REAL
 //     api/router.ts in-process (Node >=22 type-stripping) with test
-//     env only (dummy owner/secret, Supabase/Upstash/Gemini env
+//     env only (dummy owner/secret, Supabase/Upstash env
 //     REMOVED so nothing can reach production services).
 //   live:  AUDIT_BASE_URL=https://… or --base https://…
 //     Same checks as single probes against that origin. Static
@@ -159,12 +159,12 @@ const MIME = {
 let routerHandler = null;
 async function loadRouter() {
   // Test env only. Production-reaching env is removed so the harness
-  // can never call the real Supabase/Upstash/Gemini/EmailJS.
+  // can never call the real Supabase/Upstash/EmailJS.
   const scrub = [
     'SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL', 'VITE_SUPABASE_URL',
     'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SERVICE_KEY', 'SERVICE_ROLE_KEY',
     'SUPABASE_SECRET_KEY', 'SUPABASE_ANON_KEY', 'VITE_SUPABASE_ANON_KEY',
-    'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN', 'GEMINI_API_KEY',
+    'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN',
     'EMAILJS_PRIVATE_KEY', 'RESEND_API_KEY', 'CRON_SECRET', 'VERCEL_ENV',
     'ADMIN_BOOTSTRAP_PASSWORD', 'SITE_URL', 'VITE_SITE_URL',
   ];
@@ -618,8 +618,8 @@ async function main() {
     add('L4', 'support orb safe-area offsets present (static)',
       partialIf(/safe-area-inset-bottom/.test(read('src/components/support/orbPosition.ts'))),
       'orbPosition.ts; bbox intersection = stage-2 evidence');
-    add('L6', "Turnstile action brand_preview_ai wired",
-      ok(/brand_preview_ai/.test(read('api/_lib/handlers/brand-preview-analyze-niche.ts'))),
+    add('L6', "Turnstile action brand_preview_analyze wired",
+      ok(/brand_preview_analyze/.test(read('api/_lib/handlers/brand-preview-analyze-niche.ts'))),
       'handler static; unauth no-token path reaches it only after validation');
     add('L7', 'no anon PII select on tenant_stores base in src (static)',
       ok(grepCount(['src'], /from\(['"]tenant_stores['"]\)[\s\S]{0,120}owner_(email|phone)/g).hits === 0),

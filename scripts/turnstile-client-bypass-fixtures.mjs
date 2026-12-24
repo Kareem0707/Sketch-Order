@@ -8,15 +8,14 @@
 //   2. The client action list matches the server list
 //      (api/_lib/turnstile.ts) and includes the upload actions
 //      (receipt_upload, support_upload, brand_preview_upload)
-//      plus brand_preview_ai.
+//      plus brand_preview_analyze (deterministic niche analysis).
 //   3. No monitor parser / bypass path remains in the loader
 //      (no parseTurnstileClientEnforce, no VITE_TURNSTILE_ENFORCE
 //      read, no bypass-monitor log marker), and every protected
 //      form still gates through turnstileLocalBlock with its
 //      server action and forwards the real token.
-//   4. Guest AI surfaces + COD quick-order submit buttons are
-//      disabled until their token exists (aiShared gate /
-//      CodQuickOrder gate), signed-in AI callers skip the widget.
+//   4. Brand Preview analysis + COD quick-order submit buttons
+//      are disabled until their token exists.
 // Run: node scripts/turnstile-client-bypass-fixtures.mjs
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -63,8 +62,8 @@ for (const upload of ['receipt_upload', 'support_upload', 'brand_preview_upload'
       /** @type {never} */ (upload),
     ));
 }
-check('actions include brand_preview_ai',
-  TURNSTILE_CLIENT_ACTIONS.includes('brand_preview_ai'));
+check('actions include brand_preview_analyze',
+  TURNSTILE_CLIENT_ACTIONS.includes('brand_preview_analyze'));
 
 // 3) No monitor parser / bypass left ------------------------------
 const loader = read('src/utils/turnstile-loader.ts');
@@ -106,28 +105,14 @@ for (const [file, action] of gates) {
     !src.includes('turnstileClientConfigured() && !turnstileTokenRef'));
 }
 
-// 4) Guest AI + COD submit gates ----------------------------------
-const aiShared = read('src/components/ai/aiShared.tsx');
-check('aiShared guest gate mints brand_preview_ai widget',
-  aiShared.includes('useAiTurnstileGate') &&
-  aiShared.includes('action="brand_preview_ai"') &&
-  aiShared.includes("turnstileLocalBlock('brand_preview_ai'"));
-check('aiShared signed-in callers skip widget (guest = !authToken)',
-  aiShared.includes('const guest = !authToken'));
-for (const file of [
-  'VisionTools.tsx',
-  'StudioAiCopilotDrawer.tsx',
-  'PlatformAiAssistant.tsx',
-  'StoreConcierge.tsx',
-  'TemplateRecommendationsBanner.tsx',
-]) {
-  const src = read(`src/components/ai/${file}`);
-  check(`ai/${file}: uses gate, forwards token, consumes after attempt`,
-    src.includes('useAiTurnstileGate(') &&
-    src.includes('aiGate.token') &&
-    src.includes('aiGate.consume()') &&
-    src.includes('aiGate.ready'));
-}
+// 4) Brand Preview analysis + COD submit gates -------------------
+const modal = read('src/components/templates/GlobalBrandPreviewModal.tsx');
+check('Brand Preview mints brand_preview_analyze widget + gates on it',
+  modal.includes("'brand_preview_analyze'") &&
+  modal.includes('turnstileLocalBlock(') &&
+  modal.includes('BRAND_PREVIEW_ANALYZE_ACTION'));
+check('no AI surface components remain',
+  !readdirSync(join(root, 'src/components')).includes('ai'));
 const cod = read('src/components/storefront/CodQuickOrder.tsx');
 check('CodQuickOrder submit disabled until store_checkout token',
   cod.includes('useCodTurnstileGate') &&

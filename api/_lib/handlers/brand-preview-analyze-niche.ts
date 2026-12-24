@@ -1,5 +1,5 @@
-// Sketch Order — niche analysis + Gemini PLANNER for Universal
-// Brand Preview. POST /api/brand-preview/analyze-niche
+// Sketch Order — deterministic niche analysis + planner for
+// Universal Brand Preview. POST /api/brand-preview/analyze-niche
 //   { storeName? (<=60), description?|brief?|nicheBrief? (<=280),
 //     selectedNiche?|niche? (allowlist), selectedSubStyle?|subStyle?,
 //     categories? (<=4 x <=40), productTitles?|products? (<=12 x <=80),
@@ -13,43 +13,26 @@
 //     fields:[...] } (exact Stage 4 L6 copy; errorCode/fields are
 //   tolerated extras mirroring the Turnstile 403 convention). An empty
 //   POST therefore never returns the old ~82KB default plan.
-//   -> { ok, source: 'gemini'|'local', sourceKind: 'ai_gemini'|
-//        'local', cached?, latencyMs, model, data }
-//        (source stays 'gemini' for existing clients; sourceKind
-//        is the ai_gemini spelling newer clients may key on.)
+//   -> { ok, source: 'local', sourceKind: 'local', latencyMs,
+//        model: null, data }
 //   data = NicheAnalysis (products expanded to 16-20, categories 4)
 //          + BrandPreviewPlan fields FLAT, exactly once
 //            (variantDecision, mediaDirective, customNiche,
 //            imageSearchQueries, specialTemplatePlans[10],
-//            archetypeCopyVariants[24+]). The old contract also
-//            spread ...data at top level AND nested the same plan
-//            under data.plan (~95KB raw anime / ~87KB fashion);
-//            the client reconstructs the plan object from the flat
-//            fields (GlobalBrandPreviewModal extractPlan). A size
-//            guard trims copy (never counts) past 33KB raw.
+//            archetypeCopyVariants[24+]). The client reconstructs
+//            the plan object from the flat fields
+//            (GlobalBrandPreviewModal extractPlan). A size guard
+//            trims copy (never counts) past 33KB raw.
 //
 // Contract:
 //   - Brief is PRIMARY: a manually selected niche is a hint that
 //     loses whenever the brief classifies elsewhere
 //     (customNiche.briefOverrodeSelection reports it). With no brief,
 //     the selection anchors the deterministic bank instead.
-//   - ONE structured Gemini call via gemini-core (lightest model
-//     gemini-flash-lite-latest unless env names another; least
-//     thinking the model accepts — thinkingBudget:0 on 2.x lite,
-//     thinkingLevel:'minimal' on 3.x lite / the latest alias which
-//     400s on budget; compact SPECIAL-only blueprint digest;
-//     responseSchema), 7000ms ceiling, server key only (never
-//     VITE_*, never logged/returned). Identical parallel requests
-//     share one in-flight call; semantic cache 30min.
-//   - Deterministic fallback mirrors the exact plan schema
-//     (api/_lib/brand-preview-planner buildFallbackPlan): no key,
-//     timeout, provider error or invalid JSON all answer local.
-//     Gemini plan fragments are sanitize/repaired (blueprint word
-//     budgets, policy, exact counts) rather than trusted.
-//   - Semantic cache: hashed token-set signature of brief+store+
-//     categories (selected niche only when brief is empty), Gemini
-//     results only, 30min TTL. Consulted AFTER rate-limit +
-//     Turnstile so a spent token cannot replay into a cached hit.
+//   - Fully deterministic and local (classifyLocally +
+//     api/_lib/brand-preview-planner buildFallbackPlan): no external
+//     model, no API key, no network call, identical input always
+//     answers the identical plan.
 //   - Guards (Stage 4 L6): same-origin POST; durable DUAL rate
 //     limit 15/min/IP + 10/min identity (verified email, else
 //     visitorId, else the IP itself) via durable-rate-limit
@@ -60,12 +43,12 @@
 //     the memory floor still caps per-instance abuse and guests
 //     remain behind fail-closed Turnstile. X-RateLimit-Limit/
 //     -Remaining/-Reset ride EVERY response (binding bucket);
-//     429 adds Retry-After. Turnstile 'brand_preview_ai' is
+//     429 adds Retry-After. Turnstile 'brand_preview_analyze' is
 //     required for guests and skipped ONLY for a verified Google
 //     ID token (verifyUser source 'google') or the admin session
 //     cookie (auth-verify verifyAdminRequest) — a Supabase bearer
-//     alone does not skip it. Circuit breaker on Gemini 429/503,
-//     bidi/URL/contrast hardening of core copy.
+//     alone does not skip it. Bidi/URL/contrast hardening of core
+//     copy.
 import {
   header,
   isSameOrigin,
@@ -74,8 +57,6 @@ import {
   type ApiRequest,
   type ApiResponse,
 } from '../server.ts';
-import { callGemini } from '../gemini-core.ts';
-import { aiGateExternal, recordAiUsageExternal } from '../ai-agent.ts';
 import { checkDurableRateLimit, safeApiError } from '../rate-limit.ts';
 import type { RateLimitResult } from '../durable-rate-limit.ts';
 import { verifyAdminRequest } from '../auth-verify.ts';
@@ -85,10 +66,6 @@ import {
   cleanPlannerText,
   customBriefProfile,
   isSpecificCustomBrief,
-  plannerPrompt,
-  plannerResponseSchema,
-  sanitizePlan,
-  semanticCacheKey,
   type MerchantPlannerInput,
 } from '../brand-preview-planner.ts';
 import type { BrandPreviewPlan } from '../../../src/data/template-blueprints.ts';
@@ -106,7 +83,6 @@ import {
 const IP_RATE_LIMIT = 15;
 const IDENTITY_RATE_LIMIT = 10;
 const RATE_WINDOW_SEC = 60;
-const GEMINI_TIMEOUT_MS = 7000;
 /** Raw response ceiling: trim copy (never counts) past this. */
 const MAX_RESPONSE_BYTES = 33_000;
 
@@ -119,8 +95,6 @@ const CAPS = {
   productTitle: 80,
   productDescription: 200,
 } as const;
-const CACHE_TTL_MS = 30 * 60 * 1000;
-const CACHE_MAX_ENTRIES = 200;
 const URL_LIKE_RE =
   /(?:https?:\/\/|www\.)|\b[a-z0-9][a-z0-9-]*(?:\.[a-z0-9-]+)*\.(?:com|net|org|io|co|eg|me|info|shop|store|link|xyz|online|site)\b/i;
 
@@ -141,7 +115,7 @@ function contrastOnWhite(hex: string): number {
   return 1.05 / (luminance + 0.05);
 }
 
-/** Core-copy hardening shared by Gemini and local results. Product/
+/** Core-copy hardening for the local result. Product/
  *  category lists come from the plan (16-20 / exactly 4), already
  *  policy-sanitized by the planner. */
 function hardenCore(analysis: NicheAnalysis): NicheAnalysis {
@@ -207,8 +181,8 @@ const payloadBytes = (data: Record<string, unknown>): number =>
   Buffer.byteLength(JSON.stringify(data), 'utf8');
 
 /**
- * Pathological Gemini copy (every field at its cap) can still
- * exceed the raw ceiling even single-copy. Trim in order of
+ * Pathological copy (every field at its cap) can still exceed
+ * the raw ceiling even single-copy. Trim in order of
  * least adaptation loss — variant count to the 24 floor, product
  * descriptions, widget copy, subtitles — never below the counts
  * the client contract requires (10 specials / 24 variants /
@@ -267,13 +241,6 @@ function shrinkPayload(
   return out;
 }
 
-// Semantic result cache (Gemini only) + circuit breaker. Per warm
-// instance, best-effort quota saving; correctness never depends on it.
-const resultCache = new Map<string, { expiresAt: number; result: PlannerResult }>();
-/** Parallel identical analyses (double-click, two tabs) share one
- *  Gemini call instead of racing two. */
-const inFlight = new Map<string, Promise<PlannerOutcome | null>>();
-
 function rateIdentityIp(req: ApiRequest): string {
   const valid = (value: string): string => {
     const ip = value.trim().slice(0, 64);
@@ -287,32 +254,6 @@ function rateIdentityIp(req: ApiRequest): string {
   if (real) return real;
   const hops = header(req, 'x-forwarded-for').split(',');
   return valid(hops[hops.length - 1] ?? '') || 'unknown';
-}
-
-function cacheGet(key: string): PlannerResult | null {
-  const hit = resultCache.get(key);
-  if (!hit) return null;
-  if (hit.expiresAt <= Date.now()) {
-    resultCache.delete(key);
-    return null;
-  }
-  return JSON.parse(JSON.stringify(hit.result)) as PlannerResult;
-}
-
-function cacheSet(key: string, result: PlannerResult): void {
-  const now = Date.now();
-  for (const [k, v] of resultCache) {
-    if (v.expiresAt <= now) resultCache.delete(k);
-  }
-  while (resultCache.size >= CACHE_MAX_ENTRIES) {
-    const oldest = resultCache.keys().next().value;
-    if (oldest === undefined) break;
-    resultCache.delete(oldest);
-  }
-  resultCache.set(key, {
-    expiresAt: now + CACHE_TTL_MS,
-    result: JSON.parse(JSON.stringify(result)) as PlannerResult,
-  });
 }
 
 /**
@@ -391,72 +332,6 @@ function classifyLocally(input: MerchantPlannerInput): {
     briefOverrodeSelection: Boolean(
       selected && input.brief && classified.niche !== selected,
     ),
-  };
-}
-
-interface PlannerOutcome {
-  result: PlannerResult;
-  model: string;
-  latencyMs: number;
-}
-
-async function planWithGemini(
-  local: NicheAnalysis,
-  input: MerchantPlannerInput,
-  beforeNetwork?: () => Promise<boolean>,
-): Promise<PlannerOutcome | null> {
-  // ONE structured call through gemini-core: lightest model,
-  // least-thinking encoding for that model, circuit breaker,
-  // schema-rejection memory and in-flight dedupe all live there.
-  // cacheTtlMs:0 — the semantic PlannerResult cache above is the
-  // cache for this surface (raw-JSON caching would double-store).
-  const gemini = await callGemini({
-    prompt: plannerPrompt(local, input),
-    responseSchema: plannerResponseSchema(local, input),
-    temperature: 0.3,
-    maxOutputTokens: 3200,
-    timeoutMs: GEMINI_TIMEOUT_MS,
-    timeoutCeilingMs: GEMINI_TIMEOUT_MS,
-    cacheTtlMs: 0,
-    scope: 'brand-preview/analyze-niche',
-    beforeNetwork,
-  });
-  if (!gemini.ok || !gemini.json) return null;
-  const parsed: unknown = gemini.json;
-  const core = sanitizeNicheAnalysis(parsed);
-  if (!core) {
-    console.warn(`[brand-preview/analyze-niche] gemini ${gemini.model} invalid analysis`);
-    return null;
-  }
-  const profile = customBriefProfile(input.brief);
-  const analysis = profile
-    ? hardenCore({
-        ...core,
-        niche: profile.baseNiche,
-        subStyle: profile.baseSubStyle as typeof core.subStyle,
-        nicheBrief: profile.labelAr,
-        heroTitle: profile.heroTitle,
-        description: profile.description,
-        accentColor: profile.accentColor,
-        categories: profile.categories,
-        products: profile.products,
-      })
-    : hardenCore(core);
-  // Brief-primary, final word: if the brief classified (locally or
-  // via Gemini) away from the manual selection, report the override.
-  const finalInput: MerchantPlannerInput = {
-    ...input,
-    briefOverrodeSelection: Boolean(
-      input.brief &&
-        input.selectedNiche &&
-        isBrandPreviewNiche(input.selectedNiche) &&
-        analysis.niche !== input.selectedNiche,
-    ),
-  };
-  return {
-    result: { analysis, plan: sanitizePlan(parsed, analysis, finalInput) },
-    model: gemini.model,
-    latencyMs: gemini.latencyMs,
   };
 }
 
@@ -836,7 +711,7 @@ export default async function handler(
       verified?.source === 'google' || admin?.ok === true;
     if (
       !turnstileSkipped &&
-      !(await enforceTurnstile(req, res, body, 'brand_preview_ai'))
+      !(await enforceTurnstile(req, res, body, 'brand_preview_analyze'))
     ) {
       return;
     }
@@ -848,61 +723,10 @@ export default async function handler(
       plan: buildFallbackPlan(local.analysis, input),
     };
 
-    // Niche-only (no store/brief): deterministic local answer, no
-    // Gemini quota — but only AFTER validation, both rate buckets
-    // and Turnstile, so it is never a free default-plan oracle.
-    if (!input.storeName && !input.brief) {
-      res.status(200).json({
-        ok: true, source: 'local', sourceKind: 'local',
-        latencyMs: Date.now() - startedAt, model: null,
-        data: toPayload(localResult),
-      });
-      return;
-    }
-
-    // Semantic cache AFTER Turnstile (spent-token replay must fail
-    // siteverify, never be served from cache).
-    const key = semanticCacheKey(input);
-    const cached = cacheGet(key);
-    if (cached) {
-      res.status(200).json({
-        ok: true, source: 'gemini', sourceKind: 'ai_gemini', cached: true,
-        latencyMs: Date.now() - startedAt, model: null,
-        data: toPayload(cached),
-      });
-      return;
-    }
-
-    // ai_config kill switch + quotas (studio feature): disabled or
-    // over-quota answers the deterministic local plan, never Gemini.
-    const gate = await aiGateExternal('studio', identityKey).catch(() => null);
-    // Parallel identical requests share one Gemini call.
-    let pending = inFlight.get(key);
-    if (!pending) {
-      pending = (gate && !gate.disabled
-        ? planWithGemini(local.analysis, input, gate.beforeNetwork)
-        : Promise.resolve(null)
-      ).finally(() => {
-        if (inFlight.get(key) === pending) inFlight.delete(key);
-      });
-      inFlight.set(key, pending);
-    }
-    const gemini = await pending;
-    void recordAiUsageExternal(
-      'studio',
-      identityKey,
-      gemini ? 'gemini' : 'local',
-      true,
-    ).catch(() => undefined);
-    if (gemini) cacheSet(key, gemini.result);
-    const result = gemini?.result ?? localResult;
     res.status(200).json({
-      ok: true,
-      source: gemini ? 'gemini' : 'local',
-      sourceKind: gemini ? 'ai_gemini' : 'local',
-      latencyMs: Date.now() - startedAt,
-      model: gemini?.model ?? null,
-      data: toPayload(result),
+      ok: true, source: 'local', sourceKind: 'local',
+      latencyMs: Date.now() - startedAt, model: null,
+      data: toPayload(localResult),
     });
   } catch (err) {
     // Rate headers were set before any throw past the IP count;

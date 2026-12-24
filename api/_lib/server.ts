@@ -60,7 +60,7 @@ export const env = (): Record<string, string | undefined> =>
 // ONLY by the server env ADMIN_OWNER_EMAIL (api/_lib/admin-owner.ts;
 // fail closed when unset). No admin email is hardcoded anywhere.
 export { isAdminOwnerEmail };
-/** @deprecated alias kept for merchant/ai-agent imports; env-based. */
+/** @deprecated alias kept for merchant imports; env-based. */
 export const isPlatformAdminEmail = isAdminOwnerEmail;
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const ORDER_CODE_RE = /^SK-[A-Z0-9]{4,12}$/i;

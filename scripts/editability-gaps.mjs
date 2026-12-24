@@ -1,4 +1,4 @@
-// @ts-nocheck — Gemini gap audit (Kareem approved 2026-12-18 18:09):
+// @ts-nocheck — gap audit (Kareem approved 2026-12-18 18:09):
 // pseudo-element content, canvas/SVG, schema-vs-DOM, desktop 1440
 // all 153 demos. node scripts/editability-gaps.mjs (needs dist)
 import { readFileSync, readdirSync, existsSync } from 'node:fs';

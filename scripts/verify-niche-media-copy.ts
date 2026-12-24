@@ -147,7 +147,7 @@ for (const niche of BRAND_PREVIEW_NICHES) {
   }
 }
 
-// --- Off-niche purge + Gemini sanitize ------------------------------------
+// --- Off-niche purge + analysis sanitize ------------------------------------
 const dirty = sanitizeNicheAnalysis({
   niche: 'fashion',
   subStyle: 'streetwear_oversized',
@@ -179,7 +179,7 @@ else {
     fail('sanitize kept off-niche description');
   }
   if (!dirty.products.some((p) => p.title === 'هودي أوفر سايز')) {
-    fail('sanitize dropped on-niche Gemini product');
+    fail('sanitize dropped on-niche product');
   }
 }
 

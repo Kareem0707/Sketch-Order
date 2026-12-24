@@ -11,7 +11,7 @@
 //     populated category tabs; Inferno adapted shows 12-20;
 //   - Arabic adaptation: English native hero/subtitle maps to
 //     Arabic copy with lang:'ar', English with lang:'en';
-//   - Gemini sanitize keeps compareAtPrice only above price.
+//   - Analysis sanitize keeps compareAtPrice only above price.
 // Run: npm run verify:task-a
 import { readdirSync, readFileSync } from 'node:fs';
 import {
@@ -247,7 +247,7 @@ for (const niche of NICHES) {
   }
 }
 
-// --- Arabic adaptation + Gemini sanitize --------------------------------
+// --- Arabic adaptation + analysis sanitize --------------------------------
 {
   const engine = await ensureNicheEngineLoaded('fashion');
   if (engine) {
@@ -312,5 +312,5 @@ if (failures.length) {
 }
 console.log(
   '\nPASS: Task A — derived tabs/failsafe, 17x30 variants + 17x40 products, ' +
-    '153x17 lite+full floor >=16 complete rows >=4 discounts, Inferno adapted 12-20, Arabic adaptation, Gemini compareAt sanitize.',
+    '153x17 lite+full floor >=16 complete rows >=4 discounts, Inferno adapted 12-20, Arabic adaptation, compareAt sanitize.',
 );

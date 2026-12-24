@@ -29,7 +29,7 @@
 // NOT initial (deferred, listed with sizes): MotionEffectsEngine
 // (idle/interaction), SketchSignatureFooter+motion (near-viewport),
 // StoreProductPage, TurnstileWidget, sheets-decks/vaul +
-// SketchSelect (first sheet open), AiSurfaces (opt-in concierge),
+// SketchSelect (first sheet open),
 // Copy/ImageOverrideBoundary (only stores carrying overrides),
 // schemeLite/<pick> (only stores with a scheme pick; worst-case
 // size printed), storeLanguageEn (English stores only).

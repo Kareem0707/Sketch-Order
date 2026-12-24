@@ -329,6 +329,33 @@ writeFileSync(
     `export const HOME_FLAGSHIPS_LITE: HomeFlagshipLite[] = ${JSON.stringify(homeFlagships, null, 1)};\n`,
 );
 
+// FIX3 slug index (templateSlugLite.ts): id + display-name slug for
+// every template, so /store/:slug + /demo/:slug resolution never
+// downloads the catalog (studioData + catalogProfiles) just to map
+// a slug to a template id. The matched template's full data then
+// loads per-template from galleryLite/<id>.ts. Keys mirror the old
+// catalog lookup exactly: id, id minus trailing '-order', and
+// normalize(templateDisplayName(nameEn)) — the last is baked here.
+const normalizeSlugKey = (raw: string): string =>
+  raw
+    .trim()
+    .toLowerCase()
+    .replace(/[\s_]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '');
+const slugIndex = STUDIO_TEMPLATES.map(
+  (meta) => `${meta.id}|${normalizeSlugKey(templateDisplayName(meta.nameEn))}`,
+);
+writeFileSync(
+  join(root, 'src/components/templateSlugLite.ts'),
+  `${header}` +
+    `// Slug index (FIX3): "templateId|displayNameSlug" per template\n` +
+    `// (${STUDIO_TEMPLATES.length} entries, catalog order). Consumed by\n` +
+    `// lib/templateLookup.ts so slug resolution stays catalog-free;\n` +
+    `// the matched template loads alone from galleryLite/<id>.ts.\n` +
+    `export const TEMPLATE_SLUG_INDEX: readonly string[] = ${JSON.stringify(slugIndex)};\n`,
+);
+
 console.log(
-  `generated ${STUDIO_TEMPLATES.length} template lite modules + sanitize index (client + server) + gallery lite data/index + home flagships lite`,
+  `generated ${STUDIO_TEMPLATES.length} template lite modules + sanitize index (client + server) + gallery lite data/index + home flagships lite + slug index`,
 );
