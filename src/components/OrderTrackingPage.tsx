@@ -406,6 +406,10 @@ export const OrderTrackingPage: React.FC<{ onBackHome: () => void }> = ({ onBack
               setError(ar ? 'اكتب رقم الطلب الأول (SK-XXXXXX).' : 'Enter your order code first (SK-XXXXXX).');
               return;
             }
+            if (!/^SK-[A-Z0-9]{4,12}$/i.test(query.trim())) {
+              setError(ar ? 'صيغة رقم الطلب غير صحيحة (مثال: SK-123456)' : 'That order code format is not right (example: SK-123456).');
+              return;
+            }
             if (!verify.trim() && !signedIn) {
               setError(ar ? 'اكتب الإيميل أو رقم الواتساب اللي طلبت بيه — رقم الطلب لوحده مش كفاية لحماية بياناتك.' : 'Enter the email or WhatsApp you ordered with — the code alone is not enough to protect your data.');
               return;

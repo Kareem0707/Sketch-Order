@@ -42,7 +42,6 @@ import { isSupabaseConfigured } from './supabaseConfig';
 // Pass B bundle: overrides ride the minimal REST client so neither
 // the storefront nor the platform entry downloads supabase-js for
 // this registry. Same tables, CAS semantics and error codes.
-import { restSelect } from './restClient';
 // Stage 1 G: publish/reset (admin writes) via POST /api/admin/data;
 // public override fetch stays on the public REST read. Stage 1 K
 // bundle: the gateway client is dynamic-imported inside those
@@ -427,20 +426,30 @@ export async function fetchTemplateOverrides(
     // public_template_catalog view (no updated_by/updated_at);
     // admin_template_overrides itself is anon-revoked. Admin
     // publish/CAS below keep the base table (authenticated RLS).
-    const read = await fetchAllPaginated<Record<string, unknown>>((from, to, signal) =>
-      restSelect(
-        'public_template_catalog',
-        'template_slug,display_order,is_visible,is_featured,' +
-          'custom_niche_ar,layout_config',
-      )
-        .order('template_slug', { ascending: true })
-        .range(from, to)
-        .abortSignal(signal)
-        .then((r) => ({
-          data: (r.data ?? null) as Record<string, unknown>[] | null,
-          error: r.error,
-        })),
-    );
+    // Public reads go through our own endpoint (service-role,
+    // whitelisted columns): the public_template_catalog view may
+    // not exist in the live DB, and probing it 404'd twice in the
+    // homepage console. The endpoint degrades to [] (static
+    // catalog) with HTTP 200 when the table is absent.
+    const read = await fetchAllPaginated<Record<string, unknown>>(async (from, _to, signal) => {
+      if (from > 0) return { data: [], error: null };
+      try {
+        const res = await fetch('/api/platform/template-catalog', {
+          headers: { accept: 'application/json' },
+          signal,
+        });
+        if (!res.ok) return { data: null, error: { code: String(res.status), message: res.statusText } };
+        const body = (await res.json().catch(() => null)) as { templates?: unknown } | null;
+        return {
+          data: Array.isArray(body?.templates)
+            ? (body.templates as Record<string, unknown>[])
+            : [],
+          error: null,
+        };
+      } catch (err) {
+        return { data: null, error: { message: err instanceof Error ? err.message : 'network error' } };
+      }
+    });
     if (!read.complete && read.rows.length === 0) {
       return {
         source: 'local',

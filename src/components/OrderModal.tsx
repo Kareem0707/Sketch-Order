@@ -1537,8 +1537,8 @@ ${t('order.155')}`;
  };
 
  return (
- <div ref={overlayRef} data-sketch-overlay="checkout" onMouseDown={(e) => { if (e.target === e.currentTarget && !isSubmitting) onClose(); }} className="fixed inset-0 z-50 flex items-end sm:items-center justify-center overflow-hidden p-3 sm:p-4 bg-black/85 backdrop-blur-sm">
- <div className="relative flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden bg-[#FAF9F6] dark:bg-[#111111] [font-family:Cairo,sans-serif] border-3 md:border-4 border-[#0F0F0F] dark:border-[#333333] text-[#0F0F0F] dark:text-[#FAFAFA] sketch-shadow-xl">
+ <div ref={overlayRef} data-sketch-overlay="checkout" onMouseDown={(e) => { if (e.target === e.currentTarget && !isSubmitting) onClose(); }} className="fixed inset-0 z-50 flex items-end sm:items-center justify-center overflow-hidden p-2 sm:p-4 bg-black/85 backdrop-blur-sm">
+ <div data-buy-modal-card className="relative flex h-[92dvh] max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden bg-[#FAF9F6] dark:bg-[#111111] [font-family:Cairo,sans-serif] border-3 md:border-4 border-[#0F0F0F] dark:border-[#333333] text-[#0F0F0F] dark:text-[#FAFAFA] sketch-shadow-xl">
  
  {/* Close Button */}
  <button
@@ -1555,8 +1555,8 @@ ${t('order.155')}`;
  </button>
 
  {/* Modal Header */}
- <div className="shrink-0 text-center border-b-2 border-[#0F0F0F] dark:border-[#333333] px-5 pt-5 pb-4 sm:px-7 sm:pt-7">
- <div className="flex items-center justify-center gap-3 mb-2">
+ <div className="shrink-0 text-center border-b-2 border-[#0F0F0F] dark:border-[#333333] px-5 pt-5 pb-4 sm:px-7 sm:pt-7 [@media(max-height:560px)]:px-4 [@media(max-height:560px)]:pt-2 [@media(max-height:560px)]:pb-2">
+ <div className="flex items-center justify-center gap-3 mb-2 [@media(max-height:560px)]:hidden">
  <img src={mascotImg} alt={t('hero.007')} className="w-10 h-10 object-contain rounded-full border border-[#0F0F0F] dark:border-[#3A3A3A] bg-white dark:bg-[#262626]" />
  <img src={logoImg} alt="SKETCH ORDER" className="h-7 object-contain dark:invert" />
  </div>
@@ -1564,7 +1564,7 @@ ${t('order.155')}`;
  <h2 className="text-2xl sm:text-3xl font-black font-heading text-[#0F0F0F] dark:text-white">{t('order.064')}</h2>
 
  {/* 3 Guarantees */}
- <div className="flex flex-wrap items-center justify-center gap-2 mt-2 text-xs font-bold text-[#0F0F0F]/60 dark:text-white/70">
+ <div className="flex flex-wrap items-center justify-center gap-2 mt-2 text-xs font-bold [@media(max-height:560px)]:hidden text-[#0F0F0F]/60 dark:text-white/70">
  <span className="flex items-center gap-1 text-[#C2410C] dark:text-[#E88B4D]">
  <CheckCircle2 className="w-3.5 h-3.5 text-[#C2410C] dark:text-[#E88B4D]" />
  <span>{t('order.065')}</span>
@@ -1598,7 +1598,7 @@ ${t('order.155')}`;
  {/* MULTI-STEP WIZARD PROGRESS BAR (3 STEPS) */}
  {/* ======================================================== */}
  {!isSubmitted && (
- <div className="shrink-0 px-5 pt-4 pb-3 border-b border-dashed border-black/20 dark:border-[#262626] sm:px-7">
+ <div className="shrink-0 px-5 pt-4 pb-3 [@media(max-height:560px)]:pt-2 [@media(max-height:560px)]:pb-1.5 border-b border-dashed border-black/20 dark:border-[#262626] sm:px-7">
  <div className="flex items-center justify-between relative px-2 sm:px-6">
  
  {/* Connector line */}
@@ -1790,7 +1790,11 @@ ${t('order.155')}`;
  )}
  </div>
 
- {specialSelected && (
+ <p data-domain-hosting-note className="text-xs font-black leading-relaxed p-2.5 border-2 border-emerald-700/50 bg-emerald-600/10 rounded-xl">
+ {lang === 'ar' ? 'رابط متجرك واستضافتك مشمولين — ولو حبيت تربط دومين خاص .com بنربطهولك في أي وقت' : 'Your store link and hosting are included — and we can connect your own .com domain whenever you like.'}
+</p>
+
+{specialSelected && (
  <p data-special-pro-note className="text-xs font-black leading-relaxed p-2.5 border-2 border-[#D9722B]/70 bg-[#D9722B]/10 rounded-xl">
  {lang === 'ar'
    ? 'القالب ده سبيشيال — قوالب سبيشيال ضمن باقة برو فقط، فالباقة اتظبطت على برو تلقائيًا.'

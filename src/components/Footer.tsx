@@ -1,5 +1,5 @@
 import React from 'react';
-import { Hammer, ShieldCheck, CheckCircle2, Zap } from 'lucide-react';
+import { Hammer, ShieldCheck, CheckCircle2, Zap, MessageCircle } from 'lucide-react';
 import { HandDrawnDivider } from './common/HandDrawnDivider';
 import { playClick } from '../utils/soundEffects';
 import logoImg from '../assets/sketch-order-logo.png';
@@ -36,6 +36,11 @@ export const Footer: React.FC<FooterProps> = ({
             <img loading="lazy" decoding="async" src={logoImg} alt="SKETCH ORDER" className="h-8 sm:h-9 object-contain dark:invert" />
 
             <p className="text-xs sm:text-sm font-bold text-[#0F0F0F]/80 dark:text-slate-300 max-w-sm leading-relaxed">{t('footer.002')}</p>
+
+            <a href="https://wa.me/201090678070" target="_blank" rel="noreferrer" data-whatsapp-contact className="inline-flex min-h-11 items-center gap-2 rounded-full border-2 border-[#0F0F0F] bg-[#25D366] px-4 py-2 text-sm font-black text-[#0F0F0F] shadow-[3px_3px_0_#0F0F0F] transition-transform hover:-translate-y-0.5 dark:border-[#333333]">
+              <MessageCircle className="h-5 w-5" strokeWidth={2} />
+              <span>{lang === 'ar' ? 'كلمنا واتساب قبل ما تدفع' : 'Chat on WhatsApp before you pay'}</span>
+            </a>
 
             <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-[#0F0F0F] dark:text-slate-300">
               <span className="flex items-center gap-1 text-[#C2410C] dark:text-[#E88B4D]">

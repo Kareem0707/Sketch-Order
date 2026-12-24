@@ -45,7 +45,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
   language,
   resetRef,
   className,
-  appearance = 'interaction-only',
+  appearance = 'always',
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
@@ -57,12 +57,14 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
   onTokenRef.current = onToken;
   // Missing site key = failed from the start (fail-closed UI).
   const [failed, setFailed] = useState(!TURNSTILE_SITE_KEY);
+  const [errorCode, setErrorCode] = useState<string | null>(TURNSTILE_SITE_KEY ? null : 'missing_site_key');
   const [retrySeq, setRetrySeq] = useState(0);
 
   const fail = (code?: string) => {
     tokenIssuedRef.current = false;
     onTokenRef.current(null);
     console.warn(`[turnstile-client] widget-failed action=${action} code=${code ?? 'unknown'}`);
+    setErrorCode(code ?? null);
     setFailed(true);
   };
 
@@ -70,15 +72,12 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
     tokenIssuedRef.current = false;
     onTokenRef.current(null);
     setFailed(!TURNSTILE_SITE_KEY);
-    if (widgetIdRef.current && window.turnstile) {
-      try {
-        window.turnstile.reset(widgetIdRef.current);
-        return;
-      } catch {
-        // fall through to remount
-      }
-    }
-    reloadTurnstileScript();
+    setErrorCode(null);
+    // A failed/empty iframe cannot reliably recover via reset()
+    // alone (StrictMode may have removed it while api.js loaded):
+    // always do a clean remove + re-render. Reload the script only
+    // when the API itself is absent (blocked/failed load).
+    if (!window.turnstile) reloadTurnstileScript();
     setRetrySeq((n) => n + 1);
   };
 
@@ -151,7 +150,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
           theme,
           language: language || undefined,
           appearance,
-          size: 'flexible',
+          size: 'normal',
           retry: 'auto',
           // Manual: expiry clears the token and shows the exact
           // retry prompt instead of silently refreshing.
@@ -159,14 +158,15 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
           callback: (token) => {
             if (cancelled) return;
             setFailed(false);
+            setErrorCode(null);
             tokenIssuedRef.current = true;
             onTokenRef.current(token);
           },
           'expired-callback': () => {
-            if (!cancelled) fail();
+            if (!cancelled) fail('expired');
           },
           'timeout-callback': () => {
-            if (!cancelled) fail();
+            if (!cancelled) fail('timeout');
           },
           'error-callback': (code) => {
             if (!cancelled) fail(code);
@@ -174,7 +174,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
         });
       })
       .catch(() => {
-        if (!cancelled) fail();
+        if (!cancelled) fail('script_load_failed');
       });
     return () => {
       cancelled = true;
@@ -210,7 +210,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
 
   return (
     <div className={className} data-turnstile-action={action}>
-      <div ref={containerRef} />
+      <div ref={containerRef} data-turnstile-container className="flex min-h-[65px] w-full items-center justify-center" />
       {failed && (
         <p
           role="alert"
@@ -220,6 +220,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
             {language === 'en'
               ? 'The security check could not be completed. If an ad blocker is on, allow this site, then retry.'
               : 'تعذّر إتمام التحقق الأمني. لو مانع الإعلانات شغال، اسمح للموقع وبعدين جرّب تاني.'}
+            {errorCode ? <span dir="ltr" className="mt-1 block tabular-nums">({errorCode})</span> : null}
           </span>
           <button type="button" className="mt-2 block min-h-11 underline" onClick={handleRetry}>
             {language === 'en' ? 'Retry' : 'إعادة المحاولة'}

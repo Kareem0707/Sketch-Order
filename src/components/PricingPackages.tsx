@@ -315,6 +315,7 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
  })()}</h2>
 
  <p className="text-base sm:text-lg font-bold text-[#0F0F0F]/80 dark:text-slate-300">{t('pricing.007')}</p>
+ <p data-domain-hosting-note className="mt-3 text-sm font-black text-emerald-800 dark:text-emerald-300">{lang === 'ar' ? 'رابط متجرك واستضافتك مشمولين — ولو حبيت تربط دومين خاص .com بنربطهولك في أي وقت' : 'Your store link and hosting are included — and we can connect your own .com domain whenever you like.'}</p>
  </div>
 
  {/* 3 Packages Grid */}

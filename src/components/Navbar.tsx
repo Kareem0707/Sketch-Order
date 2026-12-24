@@ -469,7 +469,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const logoEl = (
     <a
-      href="#"
+      href="/"
       onClick={(e) => {
         e.preventDefault();
         playClick();
