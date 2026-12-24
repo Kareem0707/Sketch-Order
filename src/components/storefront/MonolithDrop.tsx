@@ -27,7 +27,8 @@ import { ClipFrame } from '../special/primitives/frames';
 import { VerticalIndexRail } from '../special/primitives/navigation';
 import { AutoFitText } from './AutoFitText';
 import { variantPolicyFor, sanitizeCartSize, cartSizeLabel } from '../../utils/variantPolicy';
-import { SpecialBottomSheet, SnapDeck } from '../special/primitives/sheets-decks';
+import { SpecialBottomSheet } from '../special/primitives/SpecialBottomSheetLazy';
+import { SnapDeck } from '../special/primitives/snap-deck';
 import { VelocityMarquee } from '../special/primitives/scroll-art';
 import { usePrefersReducedMotion } from '../special/primitives/hooks';
 
@@ -88,7 +89,7 @@ const COPY = {
     subtotal: 'المجموع',
     shipping: 'الشحن',
     total: 'الإجمالي عند الاستلام',
-    checkout: 'تأكيد الطلب — الدفع عند الاستلام',
+    checkout: 'تأكيد الطلب — الدفع عند الاستلام', browse: 'تصفح المنتجات',
     name: 'الاسم بالكامل',
     phone: 'رقم الموبايل',
     gov: 'المحافظة',
@@ -120,7 +121,7 @@ const COPY = {
     subtotal: 'Subtotal',
     shipping: 'Shipping',
     total: 'Total on delivery',
-    checkout: 'CONFIRM ORDER — CASH ON DELIVERY',
+    checkout: 'CONFIRM ORDER — CASH ON DELIVERY', browse: 'Browse products',
     name: 'Full name',
     phone: 'Mobile number',
     gov: 'Governorate',
@@ -524,9 +525,9 @@ export const MonolithDrop: React.FC<MonolithDropProps> = (props) => {
           style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))', background: 'color-mix(in srgb, #0A0A0B 86%, transparent)', backdropFilter: 'blur(14px)', borderTop: `1px solid ${tokens.hairline}` }}>
           <button type="button" onClick={() => scrollTo('pieces')} className="mono-tap mono-focus flex-1 px-4 text-sm font-black"
             style={{ background: tokens.accentStrong, color: tokens.accentInk, clipPath: 'polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px)' }}>
-            {t.shop}
+            {cartCount > 0 ? t.shop : t.browse}
           </button>
-          <button type="button" onClick={() => setCartOpen(true)} aria-label={t.cart}
+          <button type="button" onClick={() => (cartCount > 0 ? setCartOpen(true) : scrollTo('pieces'))} aria-label={cartCount > 0 ? t.cart : t.browse}
             className="mono-tap mono-focus relative grid w-14 place-items-center"
             style={{ border: `1px solid ${tokens.hairlineStrong}`, color: INK }}>
             <ShoppingBag className="h-5 w-5" aria-hidden="true" />

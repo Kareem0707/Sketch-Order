@@ -14,7 +14,7 @@ import { StoreLanguagePill, useStoreLanguage, type StoreLanguage } from './store
 import { SketchBadge } from '../footer/SketchBadge';
 import { deriveSpecialAccentTokens, specialAccentVars } from '../../utils/special-color-tokens';
 import { MaskedMedia } from '../special/primitives/masks';
-import { SpecialBottomSheet } from '../special/primitives/sheets-decks';
+import { SpecialBottomSheet } from '../special/primitives/SpecialBottomSheetLazy';
 import { usePrefersReducedMotion, useScrollProgress } from '../special/primitives/hooks';
 import { useSpecialCommerce, type SpecialCommerceProps } from '../special/SpecialCommerce';
 import { AutoFitText } from './AutoFitText';
@@ -42,7 +42,7 @@ const COPY = {
     quickAdd: 'إضافة سريعة', chooseVariant: 'اختار الحجم', addToCart: 'ضيف للسلة',
     added: 'اتضافت للسلة ✓', cart: 'السلة', empty: 'السلة فاضية — اختار عطرك.',
     subtotal: 'المجموع', shipping: 'الشحن', total: 'الإجمالي عند الاستلام',
-    checkout: 'تأكيد الطلب — الدفع عند الاستلام', name: 'الاسم بالكامل',
+    checkout: 'تأكيد الطلب — الدفع عند الاستلام', browse: 'تصفح المنتجات', name: 'الاسم بالكامل',
     phone: 'رقم الموبايل', gov: 'المحافظة', address: 'العنوان بالتفصيل',
     sending: 'جاري الإرسال…', done: 'تم استلام طلبك ✓ هنكلمك للتأكيد.',
     freeShip: 'مجاني', variant: 'الحجم',
@@ -61,7 +61,7 @@ const COPY = {
     quickAdd: 'QUICK ADD', chooseVariant: 'Choose size', addToCart: 'ADD TO CART',
     added: 'Added to cart ✓', cart: 'CART', empty: 'Your cart is empty — pick your scent.',
     subtotal: 'Subtotal', shipping: 'Shipping', total: 'Total on delivery',
-    checkout: 'CONFIRM ORDER — CASH ON DELIVERY', name: 'Full name',
+    checkout: 'CONFIRM ORDER — CASH ON DELIVERY', browse: 'Browse products', name: 'Full name',
     phone: 'Mobile number', gov: 'Governorate', address: 'Full address',
     sending: 'Sending…', done: 'Order received ✓ We will call to confirm.',
     freeShip: 'Free', variant: 'Size',
@@ -345,7 +345,7 @@ export const AetherGlass: React.FC<AetherGlassProps> = (props) => {
 
       {/* Floating cart orb (mobile) */}
       {!desktop ? (
-        <button type="button" onClick={commerce.openCart} aria-label={t.cart}
+        <button type="button" onClick={commerce.cartCount > 0 ? commerce.openCart : scrollToPieces} aria-label={commerce.cartCount > 0 ? t.cart : t.browse}
           className="sp-tap sp-focus fixed z-[60] grid place-items-center rounded-full shadow-2xl"
           style={{
             bottom: 'max(20px, env(safe-area-inset-bottom))', insetInlineEnd: 20,

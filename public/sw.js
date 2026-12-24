@@ -6,8 +6,15 @@
  *    (*.supabase.co), Google (accounts.google.com / *.google.com /
  *    *.googleapis.com / *.gstatic.com — GSI + fonts), every non-GET,
  *    and every other cross-origin request (product images etc.).
- *  - NETWORK-FIRST: HTML navigations / documents. The cached shell is
- *    only an offline fallback, refreshed on every successful load.
+ *  - NETWORK-FIRST: public HTML navigations / documents. The cached
+ *    shell is only an offline fallback, refreshed on every
+ *    successful load.
+ *  - NETWORK-ONLY navigations (STEP 3 veto): sensitive routes
+ *    (admin/portal/partner/track/studio + legacy admin query
+ *    params) are never cached and never answered with the cached
+ *    shell offline — the precached /offline.html answers instead,
+ *    so a shared device can never replay an authenticated surface
+ *    from cache.
  *  - CACHE-FIRST: same-origin hashed /assets/* bundles only (Vite
  *    content-hashed filenames are immutable by construction).
  *  - STALE-WHILE-REVALIDATE (PWA-02): every UNHASHED same-origin
@@ -96,6 +103,47 @@ function isNetworkOnly(url) {
   if (url.origin !== self.location.origin) return true; // supabase, google, images…
   if (url.pathname.startsWith('/api/')) return true;
   return false;
+}
+
+// Sensitive surfaces: authenticated/personal routes whose shell
+// must never be cached or replayed offline (STEP 3). Hash twins
+// never reach the SW (fragments are not sent), clean paths do.
+const SENSITIVE_PATHS = [
+  '/secret-admin',
+  '/admin',
+  '/admin-vault',
+  '/portal',
+  '/partner',
+  '/track',
+  '/studio',
+];
+
+function isSensitiveNavigation(url) {
+  const path = url.pathname.replace(/\/+$/, '') || '/';
+  if (
+    SENSITIVE_PATHS.some(
+      (base) => path === base || path.startsWith(`${base}/`),
+    )
+  ) {
+    return true;
+  }
+  // Legacy query-param entries to the same surfaces.
+  return (
+    url.searchParams.has('portal') ||
+    url.searchParams.has('admin_key') ||
+    url.searchParams.get('admin') === 'secret'
+  );
+}
+
+async function sensitiveNavigation(request) {
+  try {
+    // Network-only: never cache.put, never shell fallback.
+    return await fetch(request);
+  } catch (err) {
+    const offline = await caches.match('/offline.html');
+    if (offline) return offline;
+    throw err;
+  }
 }
 
 function isCacheFirst(url) {
@@ -189,6 +237,10 @@ self.addEventListener('fetch', (event) => {
   if (isNetworkOnly(url)) return; // /api, supabase, google, cross-origin
 
   if (isDocument(request, url)) {
+    if (request.mode === 'navigate' && isSensitiveNavigation(url)) {
+      event.respondWith(sensitiveNavigation(request));
+      return;
+    }
     event.respondWith(networkFirst(request, SHELL_CACHE));
     return;
   }

@@ -258,8 +258,11 @@ export const ImageOverrideBoundary: React.FC<{
         tagOriginal(node, identity);
         const rep = replacementFor(identity);
         if (rep) {
-          if (cur !== rep) node.setAttribute('href', rep);
-          t.appliedHref = rep;
+          // ATOM07: same allowlist as <img> (optimizedReplacement
+          // blanks javascript:/data:text/html/http: overrides).
+          const safeRep = optimizedReplacement(rep).src;
+          if (cur !== safeRep) node.setAttribute('href', safeRep);
+          t.appliedHref = safeRep;
         } else if (t.appliedHref !== undefined) {
           if (t.href) node.setAttribute('href', t.href);
           else node.removeAttribute('href');
@@ -280,8 +283,9 @@ export const ImageOverrideBoundary: React.FC<{
         tagOriginal(video, t.poster);
         const rep = replacementFor(t.poster);
         if (rep) {
-          if (cur !== rep) video.setAttribute('poster', rep);
-          t.appliedPoster = rep;
+          const safeRep = optimizedReplacement(rep).src;
+          if (cur !== safeRep) video.setAttribute('poster', safeRep);
+          t.appliedPoster = safeRep;
         } else if (t.appliedPoster !== undefined) {
           if (t.poster && cur !== t.poster) {
             video.setAttribute('poster', t.poster);
@@ -392,7 +396,8 @@ export const ImageOverrideBoundary: React.FC<{
         if (rep) {
           // Substitute ONLY the url layer — gradient overlays in
           // the same background stack must survive the swap.
-          const nextInline = (t.bg ?? '').replace(m[0], `url("${rep}")`);
+          const safeRep = optimizedReplacement(rep).src.replace(/"/g, '%22');
+          const nextInline = (t.bg ?? '').replace(m[0], `url("${safeRep}")`);
           if (el.style.backgroundImage !== nextInline) {
             el.style.backgroundImage = nextInline;
           }

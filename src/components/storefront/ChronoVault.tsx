@@ -39,7 +39,7 @@ const COPY = {
     quickAdd: 'إضافة سريعة', chooseVariant: 'اختار المقاس', addToCart: 'ضيف للسلة',
     added: 'اتضافت للسلة ✓', cart: 'السلة', empty: 'السلة فاضية — اختار قطعتك.',
     subtotal: 'المجموع', shipping: 'الشحن', total: 'الإجمالي عند الاستلام',
-    checkout: 'تأكيد الطلب — الدفع عند الاستلام', name: 'الاسم بالكامل',
+    checkout: 'تأكيد الطلب — الدفع عند الاستلام', browse: 'تصفح المنتجات', name: 'الاسم بالكامل',
     phone: 'رقم الموبايل', gov: 'المحافظة', address: 'العنوان بالتفصيل',
     sending: 'جاري الإرسال…', done: 'تم استلام طلبك ✓ هنكلمك للتأكيد.',
     freeShip: 'مجاني', variant: 'المقاس',
@@ -53,7 +53,7 @@ const COPY = {
     quickAdd: 'QUICK ADD', chooseVariant: 'Choose size', addToCart: 'ADD TO CART',
     added: 'Added to cart ✓', cart: 'CART', empty: 'Your cart is empty — pick your piece.',
     subtotal: 'Subtotal', shipping: 'Shipping', total: 'Total on delivery',
-    checkout: 'CONFIRM ORDER — CASH ON DELIVERY', name: 'Full name',
+    checkout: 'CONFIRM ORDER — CASH ON DELIVERY', browse: 'Browse products', name: 'Full name',
     phone: 'Mobile number', gov: 'Governorate', address: 'Full address',
     sending: 'Sending…', done: 'Order received ✓ We will call to confirm.',
     freeShip: 'Free', variant: 'Size',
@@ -348,14 +348,14 @@ export const ChronoVault: React.FC<ChronoVaultProps> = (props) => {
 
       {/* Bottom-sheet checkout dock (mobile) */}
       {!desktop ? (
-        <button type="button" onClick={commerce.openCart}
+        <button type="button" onClick={commerce.cartCount > 0 ? commerce.openCart : scrollToPieces}
           className="sp-tap sp-focus fixed inset-x-5 z-[60] flex items-center justify-center gap-2 rounded-full py-4 text-[15px] font-black shadow-2xl"
           style={{
             bottom: 'max(16px, env(safe-area-inset-bottom))',
             background: tokens.accentStrong, color: tokens.accentInk,
             boxShadow: `0 18px 44px ${tokens.glow}`,
           }}>
-          <ShoppingBag size={18} /> {t.checkout}
+          <ShoppingBag size={18} /> {commerce.cartCount > 0 ? t.checkout : t.browse}
           {commerce.cartCount ? ` (${commerce.cartCount})` : ''}
         </button>
       ) : null}

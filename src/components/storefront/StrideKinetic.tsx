@@ -15,7 +15,8 @@ import { SketchBadge } from '../footer/SketchBadge';
 import { deriveSpecialAccentTokens, specialAccentVars } from '../../utils/special-color-tokens';
 import { ClipFrame } from '../special/primitives/frames';
 import { TiltPedestal } from '../special/primitives/magnetic';
-import { SpecialBottomSheet, SnapDeck } from '../special/primitives/sheets-decks';
+import { SpecialBottomSheet } from '../special/primitives/SpecialBottomSheetLazy';
+import { SnapDeck } from '../special/primitives/snap-deck';
 import { VelocityMarquee } from '../special/primitives/scroll-art';
 import { usePrefersReducedMotion } from '../special/primitives/hooks';
 import { useSpecialCommerce, type SpecialCommerceProps } from '../special/SpecialCommerce';
@@ -45,7 +46,7 @@ const COPY = {
     quickAdd: 'إضافة سريعة', chooseVariant: 'اختار المقاس', addToCart: 'ضيف للسلة',
     added: 'اتضافت للسلة ✓', cart: 'السلة', empty: 'السلة فاضية — اختار جوزك.',
     subtotal: 'المجموع', shipping: 'الشحن', total: 'الإجمالي عند الاستلام',
-    checkout: 'تأكيد الطلب — الدفع عند الاستلام', name: 'الاسم بالكامل',
+    checkout: 'تأكيد الطلب — الدفع عند الاستلام', browse: 'تصفح المنتجات', name: 'الاسم بالكامل',
     phone: 'رقم الموبايل', gov: 'المحافظة', address: 'العنوان بالتفصيل',
     sending: 'جاري الإرسال…', done: 'تم استلام طلبك ✓ هنكلمك للتأكيد.',
     freeShip: 'مجاني', variant: 'المقاس',
@@ -60,7 +61,7 @@ const COPY = {
     quickAdd: 'QUICK ADD', chooseVariant: 'Choose size', addToCart: 'ADD TO CART',
     added: 'Added to cart ✓', cart: 'CART', empty: 'Your cart is empty — pick your pair.',
     subtotal: 'Subtotal', shipping: 'Shipping', total: 'Total on delivery',
-    checkout: 'CONFIRM ORDER — CASH ON DELIVERY', name: 'Full name',
+    checkout: 'CONFIRM ORDER — CASH ON DELIVERY', browse: 'Browse products', name: 'Full name',
     phone: 'Mobile number', gov: 'Governorate', address: 'Full address',
     sending: 'Sending…', done: 'Order received ✓ We will call to confirm.',
     freeShip: 'Free', variant: 'Size',
@@ -394,13 +395,13 @@ export const StrideKinetic: React.FC<StrideKineticProps> = (props) => {
 
       {/* 1-tap cart dock (mobile thumb zone) */}
       {!desktop ? (
-        <button type="button" onClick={commerce.openCart}
+        <button type="button" onClick={commerce.cartCount > 0 ? commerce.openCart : scrollToPieces}
           className="sp-tap sp-focus fixed inset-x-5 z-[60] flex items-center justify-center gap-2 rounded-full py-4 text-[15px] font-black shadow-2xl"
           style={{
             bottom: 'max(16px, env(safe-area-inset-bottom))',
             background: INK, color: BG,
           }}>
-          <ShoppingBag size={18} /> {t.cart}
+          <ShoppingBag size={18} /> {commerce.cartCount > 0 ? t.cart : t.browse}
           {commerce.cartCount ? ` (${commerce.cartCount})` : ''}
         </button>
       ) : null}

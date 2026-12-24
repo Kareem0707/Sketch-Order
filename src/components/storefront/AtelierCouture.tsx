@@ -25,7 +25,8 @@ import { SketchBadge } from '../footer/SketchBadge';
 import { deriveSpecialAccentTokens, specialAccentVars } from '../../utils/special-color-tokens';
 import { MaskedMedia } from '../special/primitives/masks';
 import { OrbitalDock } from '../special/primitives/navigation';
-import { SpecialBottomSheet, SnapDeck } from '../special/primitives/sheets-decks';
+import { SpecialBottomSheet } from '../special/primitives/SpecialBottomSheetLazy';
+import { SnapDeck } from '../special/primitives/snap-deck';
 import { usePrefersReducedMotion, useScrollProgress } from '../special/primitives/hooks';
 import { useSpecialCommerce, type SpecialCommerceProps } from '../special/SpecialCommerce';
 import { AutoFitText } from './AutoFitText';
@@ -62,7 +63,7 @@ const COPY = {
     quickAdd: 'إضافة سريعة', chooseVariant: 'اختار المقاس', addToCart: 'ضيف للسلة',
     added: 'اتضافت للسلة ✓', cart: 'السلة', empty: 'السلة فاضية — اختار قطعة من المجموعة.',
     subtotal: 'المجموع', shipping: 'الشحن', total: 'الإجمالي عند الاستلام',
-    checkout: 'تأكيد الطلب — الدفع عند الاستلام', name: 'الاسم بالكامل',
+    checkout: 'تأكيد الطلب — الدفع عند الاستلام', browse: 'تصفح المنتجات', name: 'الاسم بالكامل',
     phone: 'رقم الموبايل', gov: 'المحافظة', address: 'العنوان بالتفصيل',
     sending: 'جاري الإرسال…', done: 'تم استلام طلبك ✓ هنكلمك للتأكيد.',
     freeShip: 'مجاني', variant: 'المقاس',
@@ -84,7 +85,7 @@ const COPY = {
     quickAdd: 'QUICK ADD', chooseVariant: 'Choose size', addToCart: 'ADD TO CART',
     added: 'Added to cart ✓', cart: 'CART', empty: 'Your cart is empty — pick a piece.',
     subtotal: 'Subtotal', shipping: 'Shipping', total: 'Total on delivery',
-    checkout: 'CONFIRM ORDER — CASH ON DELIVERY', name: 'Full name',
+    checkout: 'CONFIRM ORDER — CASH ON DELIVERY', browse: 'Browse products', name: 'Full name',
     phone: 'Mobile number', gov: 'Governorate', address: 'Full address',
     sending: 'Sending…', done: 'Order received ✓ We will call to confirm.',
     freeShip: 'Free', variant: 'Size',

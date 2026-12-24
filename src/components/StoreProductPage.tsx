@@ -47,6 +47,7 @@ import {
 import type { HotspotDef, ModelRef, QtyOption, SizeTable } from './templateFeatures';
 
 import { SmartStoreImage } from './storefront/SmartStoreImage';
+import { safeImageUrl } from '../utils/safe-url';
 // A product has one photo, so the gallery thumbs are crops of that same
 // photo (top/center/bottom/left) — never other products' images.
 const GALLERY_POSITIONS = ['center', 'top', 'bottom', 'left'] as const;
@@ -404,7 +405,13 @@ export const StoreProductPage: React.FC<StoreProductPageProps> = ({
               )}
               <button
                 type="button"
-                onClick={() => window.open(product.imageUrl, '_blank')}
+                onClick={() => {
+                  // ATOM07: merchant imageUrl is never opened raw —
+                  // javascript:/data:text/html must not execute in
+                  // the store origin from the zoom button.
+                  const zoomUrl = safeImageUrl(product.imageUrl);
+                  if (zoomUrl) window.open(zoomUrl, '_blank', 'noopener,noreferrer');
+                }}
                 className="absolute top-3 end-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-slate-900 opacity-85 shadow"
                 aria-label={st('تكبير الصورة')}
               >

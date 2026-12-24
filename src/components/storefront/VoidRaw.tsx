@@ -44,7 +44,7 @@ const COPY: Record<StoreLanguage, TrioCopy & Record<string, string>> = {
     quickAdd: 'إضافة سريعة', chooseVariant: 'اختار المقاس', addToCart: 'ضيف للسلة',
     added: 'اتضافت للسلة ✓', cart: 'السلة', empty: 'السلة فاضية — ابنِ أوتفيتك الأول.',
     subtotal: 'المجموع', shipping: 'الشحن', total2: 'الإجمالي عند الاستلام',
-    checkout: 'تأكيد الطلب — الدفع عند الاستلام', name: 'الاسم بالكامل',
+    checkout: 'تأكيد الطلب — الدفع عند الاستلام', browse: 'تصفح المنتجات', name: 'الاسم بالكامل',
     phone: 'رقم الموبايل', gov: 'المحافظة', address: 'العنوان بالتفصيل',
     sending: 'جاري الإرسال…', done: 'تم استلام طلبك ✓ هنكلمك للتأكيد.',
     freeShip: 'مجاني', variant: 'المقاس',
@@ -64,7 +64,7 @@ const COPY: Record<StoreLanguage, TrioCopy & Record<string, string>> = {
     quickAdd: 'QUICK ADD', chooseVariant: 'Choose size', addToCart: 'ADD TO CART',
     added: 'Added to cart ✓', cart: 'CART', empty: 'Your cart is empty — build your outfit first.',
     subtotal: 'Subtotal', shipping: 'Shipping', total2: 'Total on delivery',
-    checkout: 'CONFIRM ORDER — CASH ON DELIVERY', name: 'Full name',
+    checkout: 'CONFIRM ORDER — CASH ON DELIVERY', browse: 'Browse products', name: 'Full name',
     phone: 'Mobile number', gov: 'Governorate', address: 'Full address',
     sending: 'Sending…', done: 'Order received ✓ We will call to confirm.',
     freeShip: 'Free', variant: 'Size',
@@ -328,8 +328,8 @@ export const VoidRaw: React.FC<VoidRawProps> = (props) => {
         t={t} categories={categories} filter={filter} onFilter={setFilter}
         shown={shown} commerce={commerce} sectionId="pieces" />
       <TrioFooter storeName={storeName} footer={t.footer} tokens={tokens} desktop={desktop} />
-      <TrioDock desktop={desktop} label={t.checkout} cartCount={commerce.cartCount}
-        tokens={tokens} radius={0} onCart={commerce.openCart} />
+      <TrioDock desktop={desktop} label={t.checkout} browseLabel={t.browse} cartCount={commerce.cartCount}
+        tokens={tokens} radius={0} onCart={commerce.openCart} onBrowse={() => go('pieces')} />
       {commerce.sheets}
     </div>
   );

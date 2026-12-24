@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useBodyScrollLock } from '../../utils/bodyScrollLock';
 import { useOverlayHistory } from '../../hooks/useOverlayHistory';
+import { useLanguage } from '../../i18n';
 
 /**
  * AccessibleModal — the one dialog shell for Studio chrome popups.
@@ -24,7 +25,10 @@ export const AccessibleModal: React.FC<{
   dir?: 'rtl' | 'ltr' | 'auto';
   dark?: boolean;
   children: React.ReactNode;
-}> = ({ open, onClose, title, closeLabel = 'إغلاق', dir = 'rtl', dark: darkProp, children }) => {
+}> = ({ open, onClose, title, closeLabel, dir, dark: darkProp, children }) => {
+  const { lang } = useLanguage();
+  const resolvedClose = closeLabel ?? (lang === 'en' ? 'Close' : 'إغلاق');
+  const resolvedDir = dir ?? (lang === 'en' ? 'ltr' : 'rtl');
   // Default: follow the platform theme class (Studio dark is the
   // platform theme); hosts with an independent theme pass `dark`.
   const dark = darkProp ?? (typeof document !== 'undefined' && document.documentElement.classList.contains('dark'));
@@ -110,7 +114,7 @@ export const AccessibleModal: React.FC<{
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        dir={dir}
+        dir={resolvedDir}
         tabIndex={-1}
         data-accessible-modal
         className={`max-h-full w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl border-2 p-4 shadow-2xl outline-none ${
@@ -123,7 +127,7 @@ export const AccessibleModal: React.FC<{
           </h2>
           <button
             type="button"
-            aria-label={closeLabel}
+            aria-label={resolvedClose}
             onClick={onClose}
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg font-black ${
               dark ? 'bg-white/10 text-white' : 'bg-black/5 text-black'

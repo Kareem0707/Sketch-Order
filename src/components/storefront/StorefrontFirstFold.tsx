@@ -20,11 +20,15 @@ import {
   type FullBleedHeroSystemProps,
   type HeroLayoutMode,
 } from './FullBleedHeroSystem';
-import {
-  StorefrontHeader,
-  type StorefrontHeaderPreset,
-} from './StorefrontHeader';
-import { ensureGoogleFontsLoaded } from '../../utils/dynamic-fonts';
+import type { StorefrontHeaderPreset } from './StorefrontHeader';
+// STEP 4: header is lazy — the live store renders its own wired
+// header (externalHeader) and never downloads this one; covers
+// stream it with a reserved-height shell.
+const StorefrontHeader = React.lazy(() =>
+  import('./StorefrontHeader').then((m) => ({
+    default: m.StorefrontHeader,
+  })),
+);
 import {
   observeCoverIntersection,
   observeCoverResize,
@@ -35,15 +39,15 @@ import {
 // TenantLiveStore, so the assignment tables leave the store static
 // closure. Covers/Studio keep passing variant/polarity/displayFont
 // explicitly and are unaffected.
+// STEP 4: only tiny normalizers ride the store; the template's
+// variant+polarity arrive baked via templateLite props.
 import {
-  heroArchetypeForTemplate,
-  heroPolarityForTemplate,
   normalizeDisplayFont,
   normalizeHeroArchetype,
+  type DisplayFont,
   type HeroArchetypeId,
   type HeroPolarity,
-} from '../../lib/heroArchetypeLite';
-import type { DisplayFont } from '../../config/industry-architectures';
+} from '../../lib/heroLite';
 
 export interface StorefrontFirstFoldProps extends Omit<
   FullBleedHeroSystemProps,
@@ -114,15 +118,8 @@ export const StorefrontFirstFold: React.FC<StorefrontFirstFoldProps> = (props) =
     : undefined;
   const heroProps = {
     ...heroRest,
-    variant:
-      variantProp ??
-      merchantPick ??
-      heroArchetypeForTemplate(heroRest.slug),
-    polarity:
-      polarityProp ??
-      (resolveHeroForTemplate && !merchantPick
-        ? heroPolarityForTemplate(heroRest.slug)
-        : undefined),
+    variant: merchantPick ?? variantProp ?? 'focal-centered-layered',
+    polarity: polarityProp,
     displayFont:
       displayFontProp ??
       (resolveHeroForTemplate
@@ -173,6 +170,7 @@ export const StorefrontFirstFold: React.FC<StorefrontFirstFoldProps> = (props) =
         : 'live';
 
   const header = externalHeader ? null : (
+    <React.Suspense fallback={<div className="h-16 shrink-0" style={{ backgroundColor: cardBg }} aria-hidden="true" />}>
     <StorefrontHeader
       preset={floating ? 'luxury-transparent' : headerPreset}
       mode="container"
@@ -216,6 +214,7 @@ export const StorefrontFirstFold: React.FC<StorefrontFirstFoldProps> = (props) =
       opaque
       className={floating ? 'absolute inset-x-0 top-0 z-20' : 'relative z-20 shrink-0'}
     />
+    </React.Suspense>
   );
 
   return (
@@ -316,7 +315,7 @@ export const ScaledFirstFoldStage: React.FC<ScaledFirstFoldStageProps> = ({
       (isIntersecting) => {
         if (!isIntersecting) return;
         // Display fonts arrive with the canvas, not at page load.
-        if (fontStacksKey) ensureGoogleFontsLoaded(...fontStacksKey.split('|'));
+        if (fontStacksKey) void import('../../utils/dynamic-fonts').then((m) => m.ensureGoogleFontsLoaded(...fontStacksKey.split('|')));
         setMounted(true);
         offIntersect?.();
       },

@@ -7,11 +7,39 @@
 // (hosts pass the store accent / on-accent), so it tracks Studio
 // recolors and light/dark mode with zero extra wiring.
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { BRAND_MARKS, brandMarkFor, type BrandMarkId } from '../../config/brand-logos';
+import type {
+  BrandMarkDef,
+  BrandMarkId,
+} from '../../config/brand-logos';
+
+// STEP 4: per-mark glyph modules (generated, see
+// scripts/generate-brand-marks.ts) — a store downloads only its own
+// mark instead of all 32 glyphs in its initial JS. The emblem box
+// geometry is reserved from first paint; the glyph fades in when
+// its tiny chunk lands (custom-logo stores never load a glyph).
+const markModules = import.meta.glob<{ default: BrandMarkDef }>(
+  './brandMarks/*.ts',
+);
+const markCache = new Map<BrandMarkId, Promise<BrandMarkDef | null>>();
+function loadBrandMark(id: BrandMarkId): Promise<BrandMarkDef | null> {
+  const cached = markCache.get(id);
+  if (cached) return cached;
+  const loader = markModules[`./brandMarks/${id}.ts`];
+  const promise = loader
+    ? loader().then((m) => m.default ?? null).catch(() => null)
+    : Promise.resolve(null);
+  markCache.set(id, promise);
+  return promise;
+}
 import { SmartStoreImage } from './SmartStoreImage';
+import { safeImageUrl } from '../../utils/safe-url';
 import type { LogoFrameStyleId } from '../../../config/logo-frame';
 
 export interface BrandLogoMarkProps {
+  /** STEP 4: baked mark id (templateLite) — skips the assignment
+   *  table entirely. Falls back to StoreBrand context, then to a
+   *  lazy brandMarkFor resolution (platform surfaces). */
+  markId?: BrandMarkId | null;
   templateSlug?: string | null;
   niche?: string | null;
   category?: string | null;
@@ -47,47 +75,6 @@ export interface BrandLogoMarkProps {
 // every header/footer/cover without changing the locked geometry.
 // ---------------------------------------------------------------------------
 
-const logoLuminanceCache = new Map<string, Promise<number | null>>();
-
-function sampleLogoLuminance(url: string): Promise<number | null> {
-  const cached = logoLuminanceCache.get(url);
-  if (cached) return cached;
-  const promise = new Promise<number | null>((resolve) => {
-    const img = new Image();
-    if (!url.startsWith('blob:') && !url.startsWith('data:')) {
-      img.crossOrigin = 'anonymous';
-    }
-    img.onload = () => {
-      try {
-        const canvas = document.createElement('canvas');
-        canvas.width = 24;
-        canvas.height = 24;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return resolve(null);
-        ctx.drawImage(img, 0, 0, 24, 24);
-        const { data } = ctx.getImageData(0, 0, 24, 24);
-        let weighted = 0;
-        let alphaTotal = 0;
-        for (let i = 0; i < data.length; i += 4) {
-          const alpha = (data[i + 3] ?? 0) / 255;
-          if (alpha < 0.08) continue;
-          const lum =
-            (0.2126 * (data[i] ?? 0) + 0.7152 * (data[i + 1] ?? 0) + 0.0722 * (data[i + 2] ?? 0)) / 255;
-          weighted += lum * alpha;
-          alphaTotal += alpha;
-        }
-        resolve(alphaTotal > 0 ? weighted / alphaTotal : null);
-      } catch {
-        resolve(null); // tainted canvas (CORS): no plate, host bg stands
-      }
-    };
-    img.onerror = () => resolve(null);
-    img.src = url;
-  });
-  logoLuminanceCache.set(url, promise);
-  return promise;
-}
-
 function hexLuminance(hex: string | undefined): number | null {
   if (!hex) return null;
   const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
@@ -114,10 +101,12 @@ function useLogoPlate(
   useEffect(() => {
     let cancelled = false;
     setPlate(undefined);
-    if (!logoUrl) return;
+    if (!logoUrl || !safeImageUrl(logoUrl)) return;
     const bgLum = hexLuminance(background) ?? hexLuminance(surfaceColor);
     if (bgLum === null) return;
-    void sampleLogoLuminance(logoUrl).then((logoLum) => {
+    void import('./logoLuminance')
+      .then((m) => m.sampleLogoLuminance(safeImageUrl(logoUrl)))
+      .then((logoLum) => {
       if (cancelled || logoLum === null) return;
       if (contrastOf(logoLum, bgLum) < 2.2) {
         setPlate(logoLum > 0.5 ? '#101014' : '#FFFFFF');
@@ -131,6 +120,7 @@ function useLogoPlate(
 }
 
 export const BrandLogoMark: React.FC<BrandLogoMarkProps> = ({
+  markId: markIdProp,
   templateSlug,
   niche,
   category,
@@ -154,7 +144,7 @@ export const BrandLogoMark: React.FC<BrandLogoMarkProps> = ({
   const [aspect, setAspect] = useState(1);
   useEffect(() => {
     setAspect(1);
-    if (!customLogoUrl) return;
+    if (!customLogoUrl || !safeImageUrl(customLogoUrl)) return;
     let cancelled = false;
     const img = new Image();
     img.onload = () => {
@@ -162,9 +152,38 @@ export const BrandLogoMark: React.FC<BrandLogoMarkProps> = ({
         setAspect(img.naturalWidth / img.naturalHeight);
       }
     };
-    img.src = customLogoUrl;
+    img.src = safeImageUrl(customLogoUrl);
     return () => { cancelled = true; };
   }, [customLogoUrl]);
+  const [resolvedMarkId, setResolvedMarkId] = useState<BrandMarkId | null>(null);
+  const markId: BrandMarkId | null =
+    markIdProp ?? brandCtx.brandMark ?? resolvedMarkId;
+  useEffect(() => {
+    if (customLogoUrl || markIdProp || brandCtx.brandMark) return;
+    let cancelled = false;
+    // Lazy: the 150-template assignment table loads only on
+    // surfaces that did not bake the mark (covers/Studio/portal).
+    void import('../../config/brand-logos')
+      .then((m) => {
+        if (!cancelled) {
+          setResolvedMarkId(
+            m.brandMarkFor({ templateSlug, niche, category, storeName }),
+          );
+        }
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [customLogoUrl, markIdProp, brandCtx.brandMark, templateSlug, niche, category, storeName]);
+  const [mark, setMark] = useState<BrandMarkDef | null>(null);
+  useEffect(() => {
+    if (customLogoUrl || !markId) return;
+    let cancelled = false;
+    setMark(null);
+    void loadBrandMark(markId).then((def) => {
+      if (!cancelled) setMark(def);
+    });
+    return () => { cancelled = true; };
+  }, [markId, customLogoUrl]);
   const wide = Boolean(customLogoUrl) && aspect > 1.6 && frameStyle !== 'circle';
   const boxW = wide ? Math.min(140, Math.round(size * aspect)) : size;
   const r =
@@ -207,8 +226,6 @@ export const BrandLogoMark: React.FC<BrandLogoMarkProps> = ({
       </span>
     );
   }
-  const markId: BrandMarkId = brandMarkFor({ templateSlug, niche, category, storeName });
-  const mark = BRAND_MARKS[markId];
   const glyph = Math.round(size * 0.68);
   return (
     <span
@@ -229,10 +246,10 @@ export const BrandLogoMark: React.FC<BrandLogoMarkProps> = ({
         strokeLinejoin="round"
         aria-hidden="true"
       >
-        {mark.paths.map((d, i) => (
+        {(mark?.paths ?? []).map((d, i) => (
           <path key={i} d={d} />
         ))}
-        {(mark.dots ?? []).map(([cx, cy, dr], i) => (
+        {(mark?.dots ?? []).map(([cx, cy, dr], i) => (
           <circle key={`d${i}`} cx={cx} cy={cy} r={dr} fill="currentColor" stroke="none" />
         ))}
       </svg>
@@ -256,6 +273,8 @@ export interface StoreBrand {
   logoUrl?: string | null;
   showStoreNameWithLogo?: boolean;
   logoFrameStyle?: LogoFrameStyleId;
+  /** STEP 4: baked brand mark for this store/template. */
+  brandMark?: BrandMarkId | null;
 }
 
 const StoreBrandContext = createContext<StoreBrand>({});
@@ -264,9 +283,16 @@ export const StoreBrandProvider: React.FC<{
   brand: StoreBrand;
   children: React.ReactNode;
 }> = ({ brand, children }) => {
-  const logoOnly = Boolean(brand.logoUrl && brand.showStoreNameWithLogo === false);
+  const parent = useContext(StoreBrandContext);
+  // Merge: nested providers (paradigm registry) must not drop the
+  // baked brandMark an outer provider (live store) published.
+  const merged: StoreBrand = { ...parent };
+  for (const [k, v] of Object.entries(brand)) {
+    if (v !== undefined) (merged as Record<string, unknown>)[k] = v;
+  }
+  const logoOnly = Boolean(merged.logoUrl && merged.showStoreNameWithLogo === false);
   return (
-    <StoreBrandContext.Provider value={brand}>
+    <StoreBrandContext.Provider value={merged}>
       {/* display:contents — no layout box; the data attribute lets
           logo-only branding hide paradigm/Special wordmark clusters
           (data-paradigm-wordmark) without touching their geometry. */}

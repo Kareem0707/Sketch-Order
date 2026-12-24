@@ -314,7 +314,7 @@ const COPY = {
     phone: 'Mobile number',
     governorate: 'Governorate',
     address: 'Detailed address',
-    confirmOrder: 'Confirm Order',
+    confirmOrder: 'Confirm Order', browse: 'Browse products',
     placing: 'Placing order…',
     orderDone: 'Order received successfully',
     orderNo: 'Order number:',
@@ -377,7 +377,7 @@ const COPY = {
     phone: 'رقم الموبايل',
     governorate: 'المحافظة',
     address: 'العنوان بالتفصيل',
-    confirmOrder: 'تأكيد الطلب',
+    confirmOrder: 'تأكيد الطلب', browse: 'تصفح المنتجات',
     placing: 'جاري إرسال الطلب…',
     orderDone: 'تم استلام طلبك بنجاح',
     orderNo: 'رقم الطلب:',
@@ -478,7 +478,15 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
     bg: '#080808',
     card: '#121214',
   });
-  const BASIL = `var(--store-accent-secondary, ${palette.secondary})`;
+  // STEP 6 contrast: white on raw basil #22A047 is 3.39:1 and white
+  // on raw crimson 4.22:1 — text/surfaces use derived tokens
+  // (accentText/accentStrong+accentInk >= 4.5:1); raw BASIL/CRIMSON
+  // stay decorative only.
+  const basilTokens = deriveSpecialAccentTokens(palette.secondary, {
+    bg: '#080808',
+    card: '#121214',
+  });
+  const BASIL_TEXT = basilTokens.accentText;
   const BASIL_SOFT = `var(--store-accent-secondary-soft, ${withAlphaHex(palette.secondary, 0.16)})`;
   const ctx = useStoreLanguage();
   const adaptedCatalog =
@@ -718,7 +726,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
         return (
           <>
             {line1 ? <span className="block text-white">{line1}</span> : null}
-            {line2 ? <span className="block" style={{ color: BASIL }}>{line2}</span> : null}
+            {line2 ? <span className="block" style={{ color: BASIL_TEXT }}>{line2}</span> : null}
           </>
         );
       }
@@ -728,7 +736,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
       return index === 0 ? (
         <>
           <span className="block text-white">عجينة مخمرة ببطء</span>
-          <span className="block" style={{ color: BASIL }}>72 ساعة</span>
+          <span className="block" style={{ color: BASIL_TEXT }}>72 ساعة</span>
           <span className="block text-white">وموزاريلا حرفية ذائبة.</span>
         </>
       ) : (
@@ -743,7 +751,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
     return index === 0 ? (
       <>
         <span className="block text-white">Slow-fermented</span>
-        <span className="block" style={{ color: BASIL }}>72-hour Dough</span>
+        <span className="block" style={{ color: BASIL_TEXT }}>72-hour Dough</span>
         <span className="block text-white">&amp; Melting Artisan Mozzarella.</span>
       </>
     ) : (
@@ -1042,8 +1050,8 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
           type="button"
           data-hero-cta
           onClick={() => scrollTo('menu')}
-          className={`group relative z-10 mt-6 inline-flex items-center gap-2 rounded-full px-8 text-sm font-extrabold tracking-[0.14em] text-white transition-transform hover:scale-[1.03] ${desktop ? 'h-[52px]' : 'h-[46px]'}`}
-          style={{ backgroundColor: CRIMSON }}
+          className={`group relative z-10 mt-6 inline-flex items-center gap-2 rounded-full px-8 text-sm font-extrabold tracking-[0.14em] transition-transform hover:scale-[1.03] ${desktop ? 'h-[52px]' : 'h-[46px]'}`}
+          style={{ backgroundColor: specialTokens.accentStrong, color: specialTokens.accentInk }}
         >
           {brandAdapted ? 'تسوّق التشكيلة' : t.explore}
           <ChevronDown className="inferno-cue h-5 w-5" />
@@ -1074,7 +1082,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
           <div>
             <p
               className="text-[12px] font-extrabold uppercase tracking-[0.3em]"
-              style={{ color: BASIL }}
+              style={{ color: BASIL_TEXT }}
             >
               {brandAdapted ? 'حكاية المتجر' : t.heritageEyebrow}
             </p>
@@ -1168,10 +1176,10 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                 onClick={() => setFilter(key)}
                 className={`rounded-full px-5 py-2 text-[12px] font-extrabold tracking-[0.14em] transition-colors ${
                   menu.active === key
-                    ? 'text-white'
+                    ? ''
                     : 'border border-white/15 text-white/65 hover:border-white/40 hover:text-white'
                 }`}
-                style={menu.active === key ? { backgroundColor: BASIL } : undefined}
+                style={menu.active === key ? { backgroundColor: basilTokens.accentStrong, color: basilTokens.accentInk } : undefined}
               >
                 {label}
               </button>
@@ -1279,14 +1287,14 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                 loading="lazy"
               />
               <span className="absolute bottom-2.5 start-2.5 flex items-center gap-1 rounded-full bg-black/65 px-3 py-1.5 text-[11px] font-extrabold text-white backdrop-blur">
-                <MapPin className="h-3.5 w-3.5" style={{ color: BASIL }} />
+                <MapPin className="h-3.5 w-3.5" style={{ color: BASIL_TEXT }} />
                 {t.maps}
               </span>
             </a>
           </div>
           <div>
             <p className="flex items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-[0.22em] text-white">
-              <Clock className="h-4 w-4" style={{ color: BASIL }} />
+              <Clock className="h-4 w-4" style={{ color: BASIL_TEXT }} />
               {t.hours}
             </p>
             <ul className="mt-4 space-y-2.5 text-[13px]">
@@ -1366,10 +1374,10 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                         onClick={() => setSize(key)}
                         className={`rounded-2xl border px-4 py-3 text-start transition-colors ${
                           size === key
-                            ? 'border-transparent text-white'
+                            ? 'border-transparent'
                             : 'border-white/15 text-white/75 hover:border-white/40'
                         }`}
-                        style={size === key ? { backgroundColor: BASIL } : undefined}
+                        style={size === key ? { backgroundColor: basilTokens.accentStrong, color: basilTokens.accentInk } : undefined}
                       >
                         <span className="block text-sm font-extrabold">
                           {label}
@@ -1447,8 +1455,8 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                 data-inferno-add
                 className="mt-5 flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-sm font-extrabold text-white transition-transform active:scale-[0.98]"
                 style={{
-                  backgroundColor: justAdded ? BASIL : specialTokens.accentStrong,
-                  color: justAdded ? '#FFFFFF' : specialTokens.accentInk,
+                  backgroundColor: justAdded ? basilTokens.accentStrong : specialTokens.accentStrong,
+                  color: justAdded ? basilTokens.accentInk : specialTokens.accentInk,
                 }}
               >
                 {justAdded ? (
@@ -1501,7 +1509,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                     className="mx-auto flex h-14 w-14 items-center justify-center rounded-full"
                     style={{ backgroundColor: BASIL_SOFT }}
                   >
-                    <Check className="h-7 w-7" style={{ color: BASIL }} />
+                    <Check className="h-7 w-7" style={{ color: BASIL_TEXT }} />
                   </span>
                   <p className="mt-4 font-extrabold text-white">{t.orderDone}</p>
                   <p className="mt-1 text-sm" style={{ color: MUTED }}>
@@ -1534,10 +1542,10 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                       setCartOpen(false);
                       scrollTo('menu');
                     }}
-                    className="mt-5 rounded-full px-6 py-3 text-sm font-extrabold text-white"
-                    style={{ backgroundColor: BASIL }}
+                    className="mt-5 min-h-11 rounded-full px-6 py-3 text-sm font-extrabold"
+                    style={{ backgroundColor: basilTokens.accentStrong, color: basilTokens.accentInk }}
                   >
-                    {t.explore}
+                    {t.browse}
                   </button>
                 </div>
               ) : (
@@ -1593,7 +1601,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                           type="button"
                           aria-label={t.remove}
                           onClick={() => onRemoveFromCart(index)}
-                          className="self-start text-white/45 transition-colors hover:text-white"
+                          className="self-start text-white/65 transition-colors hover:text-white"
                         >
                           <X className="h-4 w-4" />
                         </button>
@@ -1614,7 +1622,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                     </div>
                     <div className="flex justify-between text-base">
                       <dt className="font-extrabold text-white">{t.total}</dt>
-                      <dd className="font-extrabold" style={{ color: BASIL }}>
+                      <dd className="font-extrabold" style={{ color: BASIL_TEXT }}>
                         {money(localGrandTotal)}
                       </dd>
                     </div>
@@ -1631,7 +1639,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                       onChange={(e) => setFields({ ...fields, name: e.target.value })}
                       placeholder={t.fullName}
                       aria-label={t.fullName}
-                      className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-base text-white outline-none placeholder:text-white/40 focus:border-white/40"
+                      className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-base text-white outline-none placeholder:text-white/65 focus:border-white/40"
                     />
                     {checkoutA11y.errorEl('name')}
                     <label className="sr-only" {...checkoutA11y.labelProps('phone')}>{t.phone}</label>
@@ -1643,7 +1651,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                       onChange={(e) => setFields({ ...fields, phone: e.target.value })}
                       placeholder="01xxxxxxxxx"
                       aria-label={t.phone}
-                      className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-base text-white outline-none placeholder:text-white/40 focus:border-white/40"
+                      className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-base text-white outline-none placeholder:text-white/65 focus:border-white/40"
                     />
                     {checkoutA11y.errorEl('phone')}
                     <label className="sr-only" {...checkoutA11y.labelProps('governorate')}>{t.governorate}</label>
@@ -1672,7 +1680,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
                       onChange={(e) => setFields({ ...fields, address: e.target.value })}
                       placeholder={t.address}
                       aria-label={t.address}
-                      className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-base text-white outline-none placeholder:text-white/40 focus:border-white/40"
+                      className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-4 py-3 text-base text-white outline-none placeholder:text-white/65 focus:border-white/40"
                     />
                     {checkoutA11y.errorEl('address')}
                     {error && (

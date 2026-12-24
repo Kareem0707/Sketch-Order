@@ -24,6 +24,7 @@
 // excluding every URL already tried — never the merchant logo/upload.
 import { createContext, memo, useContext, useState, type CSSProperties, type ImgHTMLAttributes, type Ref, type SyntheticEvent } from 'react';
 import { getOptimizedImageAttrs, type ImageFocal, type ImageSlot } from '../../utils/smart-image';
+import { safeImageUrl } from '../../utils/safe-url';
 import { nextNicheImageFallbackLite } from '../../lib/brandPreviewLite';
 
 /**
@@ -91,10 +92,14 @@ export const SmartStoreImage = memo(function SmartStoreImage({
   const effectiveSlot =
     coverSlot && slot !== 'thumbnail' && slot !== 'logo' ? coverSlot : slot;
   const attrs = getOptimizedImageAttrs(src, effectiveSlot, focal);
-  const usingFallback = failedSrc === src && attrs.src !== src;
+  // ATOM07: the error fallback is the SANITIZED original, never the
+  // raw prop — an http:/data:text/html/javascript: src that
+  // getOptimizedImageAttrs blanked must not reappear on error.
+  const safeSrc = safeImageUrl(src);
+  const usingFallback = failedSrc === src && attrs.src !== safeSrc;
 
   const handleError = (event: SyntheticEvent<HTMLImageElement>) => {
-    if (!activeNicheFallback && !usingFallback && attrs.src !== src) {
+    if (!activeNicheFallback && !usingFallback && attrs.src !== safeSrc) {
       setFailedSrc(src);
     } else {
       // Original (or a niche replacement) failed too: walk to the
@@ -121,7 +126,7 @@ export const SmartStoreImage = memo(function SmartStoreImage({
         activeNicheFallback
           ? activeNicheFallback.current
           : usingFallback
-            ? src
+            ? safeSrc
             : attrs.src
       }
       srcSet={

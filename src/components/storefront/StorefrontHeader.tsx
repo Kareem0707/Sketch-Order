@@ -43,7 +43,6 @@
 // ---------------------------------------------------------------------------
 
 import React, { useEffect, useState } from 'react';
-import NumberFlow from '@number-flow/react';
 import { Menu, MessageCircle, Search, ShoppingBag } from 'lucide-react';
 import { useLanguage } from '../../i18n';
 import type { HeaderAxis } from '../../types';
@@ -356,11 +355,11 @@ export const StorefrontHeader: React.FC<StorefrontHeaderProps> = ({
             : 'flex h-5 min-w-5 items-center justify-center rounded-full bg-white/25 px-1 text-[11px] font-black'
         }
       >
-        <NumberFlow value={cartCount} />
+        <span key={cartCount} className="store-count-pop tabular-nums">{cartCount}</span>
       </span>
       {size === 'desktop' && cartTotal !== undefined && (
         <span className="whitespace-nowrap text-[12px] font-black tabular-nums" dir="ltr">
-          <NumberFlow value={cartTotal} locales="en-US" format={{ useGrouping: true }} />
+          <span key={cartTotal} className="store-count-pop">{cartTotal.toLocaleString('en-US')}</span>
           {` ${currency}`}
         </span>
       )}

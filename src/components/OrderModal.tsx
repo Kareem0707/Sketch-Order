@@ -24,6 +24,7 @@ import {
 import confetti from 'canvas-confetti';
 import type { BlueprintFormData, CustomStoreConfig } from '../types';
 import { playStampSlam, playClick, playCashSound } from '../utils/soundEffects';
+import { safeImageUrl } from '../utils/safe-url';
 import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { useOverlayHistory } from '../hooks/useOverlayHistory';
 import { formatCurrency, formatDateArLatin, formatNum } from '../utils/format-numbers';
@@ -2377,7 +2378,7 @@ ${t('order.155')}`;
  {receiptBase64 ? (
  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2 p-2.5 bg-white dark:bg-[#1C1C1C] border-2 border-[#D9722B] rounded-xl shadow-xs">
  <div className="flex min-w-0 items-center gap-2.5">
- <img src={receiptBase64} alt={t('order.057')} className="w-12 h-12 object-cover rounded-lg border border-black/20 dark:border-[#333333]" />
+ <img src={safeImageUrl(receiptBase64) || undefined} alt={t('order.057')} className="w-12 h-12 object-cover rounded-lg border border-black/20 dark:border-[#333333]" />
  <div>
  <span className="text-xs font-black text-[#C2410C] dark:text-[#E88B4D] flex items-center gap-1">
  <CheckCircle2 className="w-4 h-4 text-[#C2410C] dark:text-[#E88B4D]" />{t('order.105')}</span>

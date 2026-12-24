@@ -44,7 +44,7 @@ export const StickyBuyBar: React.FC<StickyBuyBarProps> = ({
           type="button"
           data-primary-cta
           onClick={() => onOpenProduct(product)}
-          className="px-5 py-2.5 rounded-full text-white font-black text-xs shadow-md transition-transform active:scale-95"
+          className="min-h-11 px-5 py-2.5 rounded-full text-white font-black text-xs shadow-md transition-transform active:scale-95"
           style={{ backgroundColor: accent, color: onAccText }}
         >
           {buyLabel}

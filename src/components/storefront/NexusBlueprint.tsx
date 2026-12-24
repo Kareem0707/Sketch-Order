@@ -49,7 +49,7 @@ const COPY = {
     quickAdd: 'إضافة سريعة', chooseVariant: 'اختار الإصدار', addToCart: 'ضيف للسلة',
     added: 'اتضافت للسلة ✓', cart: 'السلة', empty: 'السلة فاضية — اختار جهازك.',
     subtotal: 'المجموع', shipping: 'الشحن', total: 'الإجمالي عند الاستلام',
-    checkout: 'تأكيد الطلب — الدفع عند الاستلام', name: 'الاسم بالكامل',
+    checkout: 'تأكيد الطلب — الدفع عند الاستلام', browse: 'تصفح المنتجات', name: 'الاسم بالكامل',
     phone: 'رقم الموبايل', gov: 'المحافظة', address: 'العنوان بالتفصيل',
     sending: 'جاري الإرسال…', done: 'تم استلام طلبك ✓ هنكلمك للتأكيد.',
     freeShip: 'مجاني', variant: 'الإصدار',
@@ -74,7 +74,7 @@ const COPY = {
     quickAdd: 'QUICK ADD', chooseVariant: 'Choose edition', addToCart: 'ADD TO CART',
     added: 'Added to cart ✓', cart: 'CART', empty: 'Your cart is empty — pick a device.',
     subtotal: 'Subtotal', shipping: 'Shipping', total: 'Total on delivery',
-    checkout: 'CONFIRM ORDER — CASH ON DELIVERY', name: 'Full name',
+    checkout: 'CONFIRM ORDER — CASH ON DELIVERY', browse: 'Browse products', name: 'Full name',
     phone: 'Mobile number', gov: 'Governorate', address: 'Full address',
     sending: 'Sending…', done: 'Order received ✓ We will call to confirm.',
     freeShip: 'Free', variant: 'Edition',
@@ -423,7 +423,7 @@ export const NexusBlueprint: React.FC<NexusBlueprintProps> = (props) => {
             }}>
             {t.addToCart}
           </button>
-          <button type="button" onClick={commerce.openCart} aria-label={t.cart}
+          <button type="button" onClick={commerce.cartCount > 0 ? commerce.openCart : () => scrollTo('devices')} aria-label={commerce.cartCount > 0 ? t.cart : t.browse}
             className="sp-tap sp-focus relative grid shrink-0 place-items-center rounded-full"
             style={{ border: `1px solid ${tokens.hairlineStrong}` }}>
             <ShoppingBag size={19} />

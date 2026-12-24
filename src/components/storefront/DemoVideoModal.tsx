@@ -13,6 +13,7 @@ import { useStoreLanguage } from './storeLanguage';
 import { X, Play, Zap } from 'lucide-react';
 
 import { SmartStoreImage } from './SmartStoreImage';
+import { safeUrl } from '../../utils/safe-url';
 interface DemoVideoModalProps {
   open: boolean;
   onClose: () => void;
@@ -45,6 +46,9 @@ export const DemoVideoModal: React.FC<DemoVideoModalProps> = ({
   }, [open, onClose]);
 
   if (!open) return null;
+  // ATOM07: video src is https/relative only, never a raw
+  // javascript:/data:/http: URL from template/store config.
+  const safeVideoUrl = safeUrl(videoUrl);
 
   return (
     <div
@@ -73,9 +77,9 @@ export const DemoVideoModal: React.FC<DemoVideoModalProps> = ({
             <X className="w-5 h-5" />
           </button>
         </div>
-        {videoUrl ? (
+        {safeVideoUrl ? (
           <video
-            src={videoUrl}
+            src={safeVideoUrl}
             controls
             autoPlay
             playsInline

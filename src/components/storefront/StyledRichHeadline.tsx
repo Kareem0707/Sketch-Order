@@ -25,7 +25,6 @@
 // the shared filter so Studio preview and the live store select the
 // exact same rules for the same slot.
 import { useEffect, type CSSProperties, type ReactNode } from 'react';
-import { ensureGoogleFontLoaded } from '../../utils/dynamic-fonts';
 import type { TextHighlightRule } from '../../types';
 
 /** Rules from a config that apply to any of the given target fields. */
@@ -91,7 +90,11 @@ export function StyledRichHeadline({
     .filter(Boolean)
     .join('|');
   useEffect(() => {
-    for (const stack of ruleFonts.split('|')) ensureGoogleFontLoaded(stack);
+    if (ruleFonts) {
+      void import('../../utils/dynamic-fonts').then((m) => {
+        for (const stack of ruleFonts.split('|')) m.ensureGoogleFontLoaded(stack);
+      });
+    }
   }, [ruleFonts]);
   const active = (rules ?? []).filter(isUsableRule).slice(0, MAX_HIGHLIGHT_RULES);
   if (!text || active.length === 0) return text;
