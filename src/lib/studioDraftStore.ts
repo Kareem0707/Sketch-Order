@@ -235,14 +235,17 @@ async function idbPutDraft(draft: StudioDraft): Promise<boolean> {
   }
 }
 
-async function idbGetDraft(): Promise<StudioDraft | null> {
+async function idbGetDraft(templateId?: string): Promise<StudioDraft | null> {
   const epoch = draftEpoch;
   try {
     const row = await runTx<StoredDraft | undefined>('readonly', (store) =>
-      store.get(DRAFT_ID),
+      store.get(templateId ?? DRAFT_ID),
     );
     if (epoch !== draftEpoch) return null;
-    return row && isStudioDraft(row.draft) ? row.draft : null;
+    if (row && isStudioDraft(row.draft) && (!templateId || row.draft.templateId === templateId)) return row.draft;
+    if (!templateId) return null;
+    const legacy = await runTx<StoredDraft | undefined>('readonly', (store) => store.get(DRAFT_ID));
+    return legacy && isStudioDraft(legacy.draft) && legacy.draft.templateId === templateId ? legacy.draft : null;
   } catch {
     return null;
   }
@@ -309,9 +312,9 @@ export function writeStudioDraft(input: StudioDraft): StudioDraftSaveResult {
  * draft. This is the reload path for quota-sized drafts (local
  * holds meta only) and for a local copy an older tab left behind.
  */
-export async function loadStudioDraftAsync(): Promise<StudioDraft | null> {
-  const local = readStudioDraftSync();
-  const idb = await idbGetDraft();
+export async function loadStudioDraftAsync(templateId?: string): Promise<StudioDraft | null> {
+  const local = readStudioDraftSync(templateId);
+  const idb = await idbGetDraft(templateId);
   return newerDraft(local, idb);
 }
 
@@ -385,7 +388,7 @@ export async function clearStudioDraftStore(): Promise<void> {
     // Private mode: nothing persisted to remove.
   }
   try {
-    await runTx('readwrite', (store) => store.delete(DRAFT_ID));
+    await runTx('readwrite', (store) => store.clear());
     await runTx('readwrite', (store) => store.clear(), PRECLEAR_STORE);
   } catch {
     // IDB unavailable: local wipe above is the best we can do.

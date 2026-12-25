@@ -39,6 +39,13 @@ export interface SpecialCommerceProps {
   /** Merchant tagline + inline word styling (streetwear trio renders
    *  both with TextHighlight rules; older specials ignore them). */
   tagline?: string;
+  heroHeadline?: string;
+  heroSubheadline?: string;
+  heroCtaText?: string;
+  heroImage?: string;
+  brandHeadline?: string;
+  brandSubtitle?: string;
+  brandHeroImage?: string;
   textHighlights?: TextHighlightRule[];
   onBackToHome?: () => void;
   initialLang?: StoreLanguage;

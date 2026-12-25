@@ -52,6 +52,10 @@ const HOME_ANCHORS = new Set([
  */
 export function normalizeStudioTemplateId(raw: string | null | undefined): string {
   const id = decodeSlug(raw ?? '');
+  // Merchant-facing one-word alias: Kaira's canonical catalog id is
+  // kaira-fashion. Canonicalize here so /studio/kaira and
+  // ?template=kaira hydrate the exact same per-template draft.
+  if (id === 'kaira') return 'kaira-fashion';
   return /^[a-z0-9][a-z0-9-]{0,79}$/.test(id) ? id : '';
 }
 

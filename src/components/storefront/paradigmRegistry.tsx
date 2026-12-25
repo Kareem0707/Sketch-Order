@@ -68,6 +68,10 @@ export interface ParadigmProps {
   brandHeroLine2?: string;
   brandSubtitle?: string;
   brandHeroImage?: string;
+  heroHeadline?: string;
+  heroSubheadline?: string;
+  heroCtaText?: string;
+  heroImage?: string;
   /** M2: merchant's OWN WhatsApp/payment numbers (live store /
    *  Studio-entered). Omitted = demo: synthetic 01000000000
    *  display + WhatsApp intercept toast, never founder numbers. */

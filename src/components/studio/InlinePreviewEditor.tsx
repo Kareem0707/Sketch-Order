@@ -298,7 +298,9 @@ export const InlinePreviewEditor: React.FC<{
   const [imgEdit, setImgEdit] = useState<{ original: string } | null>(null);
   const { lang: uiLang } = useLanguage();
   const en = uiLang === 'en';
-  const [hint, setHint] = useState(() => { try { return localStorage.getItem('sketch-inline-hint') !== 'seen'; } catch { return true; } });
+  // Help is strictly opt-in (Studio top-bar ?): auto-opening it on a
+  // first visit covered the Products form and blocked merchant work.
+  const [hint, setHint] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Value no longer rendered (help is a modal now); the setter stays

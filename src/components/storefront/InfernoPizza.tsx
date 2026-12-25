@@ -107,6 +107,10 @@ export interface InfernoPizzaProps {
   brandHeroLine2?: string;
   brandSubtitle?: string;
   brandHeroImage?: string;
+  heroHeadline?: string;
+  heroSubheadline?: string;
+  heroCtaText?: string;
+  heroImage?: string;
   /** Cover render: handlers disabled, no cart/lang side effects. */
   isCover?: boolean;
 }
@@ -554,10 +558,15 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
       const pizzas = resolved.filter((p) =>
         ['SIGNATURE', 'CLASSIC'].includes(p.category.toUpperCase()),
       );
-      const tabs = ['ALL', 'SIGNATURE', 'CLASSIC'].filter(
+      // Merchant-added products (new id or SIDES/DESSERTS/DRINKS)
+      // must appear in ALL immediately — the native menu used to
+      // hide every non-pizza row, so Studio CRUD looked broken.
+      const extras = resolved.filter((p) => !pizzas.includes(p));
+      const extraTabs = [...new Set(extras.map((p) => p.category))];
+      const tabs = ['ALL', 'SIGNATURE', 'CLASSIC', ...extraTabs].filter(
         (tab) =>
           tab === 'ALL' ||
-          pizzas.some((p) => p.category.toUpperCase() === tab),
+          resolved.some((p) => p.category.toUpperCase() === tab.toUpperCase()),
       );
       const active = tabs.includes(filter) ? filter : 'ALL';
       return {
@@ -565,8 +574,8 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
         active,
         visible:
           active === 'ALL'
-            ? pizzas
-            : pizzas.filter((p) => p.category.toUpperCase() === active),
+            ? [...extras, ...pizzas]
+            : resolved.filter((p) => p.category.toUpperCase() === active.toUpperCase()),
       };
     }
     const derived = deriveActiveCategories(resolved, {
@@ -718,6 +727,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
   const money = (n: number) => `${n.toLocaleString('en-US')} ${t.egp}`;
 
   const headline = (index: number) => {
+    if (props.heroHeadline?.trim()) return <span className="block text-white">{props.heroHeadline}</span>;
     if (brandAdapted) {
       const line1 = props.brandHeroLine1?.trim();
       const line2 = props.brandHeroLine2?.trim();
@@ -961,7 +971,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
         }`}
       >
         <SmartStoreImage slot="hero-desktop"
-          src={brandAdapted ? (props.brandHeroImage || products[0]?.imageUrl || HERO_IMG) : HERO_IMG}
+          src={props.heroImage || props.brandHeroImage || (brandAdapted ? (products[0]?.imageUrl || HERO_IMG) : HERO_IMG)}
           alt={brandAdapted ? (props.brandHeadline || props.tagline || storeName || 'تشكيلة المتجر') : 'Inferno pepperoni pizza slice lifted with dripping melted cheese on a dark background'}
           data-inferno-hero-img
           data-inferno-hero-local-fallback={HERO_IMG_LOCAL_FALLBACK}
@@ -1026,7 +1036,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
           ))}
         </div>
         <p data-hero-subtitle className={`relative z-10 mt-4 max-w-[640px] font-semibold leading-relaxed text-white/85 [text-shadow:0_2px_18px_rgba(0,0,0,0.9)] ${desktop ? 'text-[17px]' : 'line-clamp-2 text-[15px]'}`}>
-          {(brandAdapted && (props.brandSubtitle || props.tagline)) || t.heroSub}
+          {props.heroSubheadline || props.brandSubtitle || props.tagline || t.heroSub}
         </p>
         {!brandAdapted ? (
         <div className="relative z-10 mt-4 flex items-center gap-2" role="tablist" aria-label="Hero slides">
@@ -1054,7 +1064,7 @@ export const InfernoPizza: React.FC<InfernoPizzaProps> = (props) => {
           className={`group relative z-10 mt-6 inline-flex items-center gap-2 rounded-full px-8 text-sm font-extrabold tracking-[0.14em] transition-transform hover:scale-[1.03] ${desktop ? 'h-[52px]' : 'h-[46px]'}`}
           style={{ backgroundColor: specialTokens.accentStrong, color: specialTokens.accentInk }}
         >
-          {brandAdapted ? 'تسوّق التشكيلة' : t.explore}
+          {props.heroCtaText || (brandAdapted ? 'تسوّق التشكيلة' : t.explore)}
           <ChevronDown className="inferno-cue h-5 w-5" />
         </button>
       </section>

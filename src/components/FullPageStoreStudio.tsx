@@ -174,6 +174,7 @@ import { StorefrontFirstFold } from './storefront/StorefrontFirstFold';
 import { HERO_ARCHETYPES, displayFontForCatalogTemplate, heroArchetypeForTemplate, heroPolarityForTemplate, normalizeHeroArchetype, type HeroArchetypeId } from '../lib/heroArchetypes';
 import { RichTextHighlightEditor } from './studio/RichTextHighlightEditor';
 import { CopyTextsPanel } from './studio/CopyTextsPanel';
+import { HERO_CTA_OVERRIDE_KEY, HERO_HEADLINE_OVERRIDE_KEY } from '../../config/copy-overrides';
 import { CopyOverrideBoundary } from './storefront/CopyOverrideBoundary';
 import { ImageOverrideBoundary } from './storefront/ImageOverrideBoundary';
 import { InlinePreviewEditor, INLINE_HELP_EVENT } from './studio/InlinePreviewEditor';
@@ -501,6 +502,10 @@ const getAccentOptions = (t: TFunction): { name: string; hex: string }[] => [
   { name: t('studio.010'), hex: '#10B981' },
   { name: t('studio.011'), hex: '#9333EA' },
   { name: t('studio.012'), hex: '#DC2626' },
+  { name: 'وردي / Pink', hex: '#DB2777' },
+  { name: 'فيروزي / Teal', hex: '#0F766E' },
+  { name: 'نيلي / Indigo', hex: '#4F46E5' },
+  { name: 'بني / Brown', hex: '#92400E' },
 ];
 
 /** Item 7 — "Sketch Order style" tokens, resolved at RUNTIME from the
@@ -746,7 +751,7 @@ const ImageUpload: React.FC<{
     : null;
 
   return (
-    <div>
+    <div data-image-upload-slot={slot}>
       <DragDropImageZone
         label={label}
         previewUrl={value || undefined}
@@ -1462,6 +1467,13 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       onCodSubmit: previewCodSubmit,
       storeName: config.storeName,
       tagline: config.tagline,
+      heroHeadline: config.copyOverrides?.[HERO_HEADLINE_OVERRIDE_KEY],
+      heroSubheadline: config.tagline,
+      heroCtaText: config.copyOverrides?.[HERO_CTA_OVERRIDE_KEY],
+      heroImage: config.images?.hero,
+      brandHeadline: config.copyOverrides?.[HERO_HEADLINE_OVERRIDE_KEY],
+      brandSubtitle: config.tagline,
+      brandHeroImage: config.images?.hero,
       logoUrl: config.images?.logo ?? null,
       showStoreNameWithLogo: config.showStoreNameWithLogo,
       logoFrameStyle: config.logoFrameStyle,
@@ -1490,7 +1502,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       />
     );
     return (
-      <div {...storeLangAttrs(previewLang)} data-store-theme className="relative h-full w-full">
+      <div {...storeLangAttrs(previewLang)} data-store-theme data-preview-product-count={visibleProducts.length} className="relative h-full w-full">
       <MotionEffectsRoot
         effects={previewMotionEffects}
         accent={previewAccent}
@@ -1521,6 +1533,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
       data-design-world={resolveDesignWorld(config, meta.id)}
       data-store-theme
       data-surface="store"
+      data-preview-product-count={visibleProducts.length}
       style={{ ...storeThemeVars({ fontFamily, accentColor: previewAccent }), '--acc': previewPalette.accentStrong, '--on-acc': previewPalette.accentInk, '--acc-text': previewPalette.accentText, '--acc-raw': previewAccent, ...safePaletteVars(previewPalette), ...designWorldVarsFor(config, meta.id), ...resolveStoreBackground(config).vars, '--fx-accent': previewAccent, backgroundColor: meta.bgPage, color: meta.textColor } as unknown as React.CSSProperties}
  className={`store-preview store-preview-swap min-h-full relative ${variantCls} ${designWorldClassFor(config, meta.id)} ${paradigmClassFor(config)} ${buttonStyleClass(config)} ${resolveStoreBackground(config).className} ${idPrefix === 'studio' ? 'studio-no-reveal' : ''} ${widePreview ? '[&_.store-hero]:max-h-[480px]' : ''}`}
  >
@@ -2079,9 +2092,9 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 niche={config.niche}
                 heroImage={previewHeroImg}
                 accent={previewAccent}
-                headline={config.tagline}
-                tagline={meta.categoryBadge}
-                subtitle={meta.description}
+                headline={config.copyOverrides?.[HERO_HEADLINE_OVERRIDE_KEY] || config.tagline}
+                tagline={config.tagline || meta.categoryBadge}
+                subtitle={config.tagline && config.tagline !== (config.copyOverrides?.[HERO_HEADLINE_OVERRIDE_KEY] || config.tagline) ? config.tagline : meta.description}
                 featuredName={visibleProducts[0]?.name}
                 featuredPrice={visibleProducts[0]?.price}
                 products={visibleProducts.slice(0, 4).map((p) => ({ name: p.name, price: p.price, imageUrl: p.imageUrl, originalPrice: p.originalPrice }))}
@@ -2091,7 +2104,7 @@ const StorefrontPreviewInner: React.FC<StorefrontPreviewProps> = ({
                 displayFont={displayFontForCatalogTemplate(meta.id)}
                 lang={previewLang}
                 highlights={config.textHighlights}
-                ctaLabel={t('studio.128')}
+                ctaLabel={config.copyOverrides?.[HERO_CTA_OVERRIDE_KEY] || t('studio.128')}
                 onCta={scrollToProducts}
                 onCategory={(c) => { onSelectCategory(c); scrollToProducts(); }}
                 onSearch={(q) => { onSearchQueryChange(q); onSearchOpenChange(true); scrollToProducts(); }}
@@ -3728,8 +3741,19 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
     setScreen('home');
   };
   const restoreCanvas = () => {
-    if (!preClearSnapshot) return;
-    setStoreConfig({ ...preClearSnapshot, canvasCleared: undefined });
+    const restored = preClearSnapshot ?? buildInitialStoreConfig(selectedTemplateId);
+    setStoreConfig({
+      ...restored,
+      // Identity/contact the merchant typed after clearing survives a
+      // defaults-restore; snapshot restore already carries its own.
+      ...(preClearSnapshot ? {} : {
+        storeName: storeConfig.storeName,
+        whatsappNumber: storeConfig.whatsappNumber,
+        customDomain: storeConfig.customDomain,
+        accentColor: storeConfig.accentColor,
+      }),
+      canvasCleared: undefined,
+    });
     setCart([]);
     setExpandedId(null);
     setPreClearSnapshot(null);
@@ -4069,7 +4093,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   useEffect(() => {
     if (initialConfig) return;
     let cancelled = false;
-    void loadStudioDraftAsync().then((draft) => {
+    void loadStudioDraftAsync(initialTemplateId || selectedTemplateId).then((draft) => {
       if (cancelled || !draft || studioEditedRef.current) return;
       if (draftBleedBlockRef.current) return;
       if (!isValidTemplate(draft.templateId)) return;
@@ -4209,7 +4233,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       },
       storeConfig.colorMode,
     );
-    return { ...base, bgPage: tone.bgPage, cardBg: tone.cardBg, textColor: tone.textColor, dark: tone.dark };
+    return { ...base, accentColor: storeConfig.accentColor ?? base.accentColor, bgPage: tone.bgPage, cardBg: tone.cardBg, textColor: tone.textColor, dark: tone.dark };
   }, [activeScheme, meta, storeConfig.accentColor, storeConfig.colorMode]);
   // Effective mode for the toggle UI: explicit pick, else the tone
   // currently showing (scheme tone wins over template native).
@@ -4498,6 +4522,14 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   const setImages = (patch: Partial<NonNullable<CustomStoreConfig['images']>>) => {
     setStoreConfig((prev) => ({ ...prev, images: { ...(prev.images || {}), ...patch } }));
   };
+  const setHeroOverride = (key: string, value: string) => {
+    setStoreConfig((prev) => {
+      const next = { ...(prev.copyOverrides ?? {}) };
+      if (value.trim()) next[key] = value;
+      else delete next[key];
+      return { ...prev, copyOverrides: next };
+    });
+  };
 
   // ---- Cart (badge starts at 0 / hidden when empty; each add is exactly +1) ----
   // A line is one product + one size + one colour (B6): the same product
@@ -4573,6 +4605,11 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         : [product, ...prev.products],
     }));
     if (!editingId) playCashSound();
+    // A saved product must be visible immediately: clear any stale
+    // category/search filter that would hide it from the preview.
+    setSelectedCategory(t('studio.026'));
+    setPreviewSearchQuery('');
+    setScreen('home');
     resetProductForm();
   };
 
@@ -4613,6 +4650,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
       deletedProductIds: [...(prev.deletedProductIds ?? []), id],
     }));
     setCart((prev) => prev.filter((i) => i.id !== id));
+    setSelectedCategory(t('studio.026'));
+    setPreviewSearchQuery('');
     if (editingId === id) resetProductForm();
   };
   const undoDeleteProduct = () => {
@@ -5597,9 +5636,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                 <p className="text-xs font-black">{lang === 'en' ? 'Canvas cleared — write your store name in the Identity section and add your products from scratch.' : 'القالب مفرّغ — اكتب اسم متجرك هنا من قسم الهوية، وضيف منتجاتك على نضيف.'}</p>
                 <button type="button" data-clear-add-hero onClick={() => { setOpenSection('images'); window.setTimeout(() => document.querySelector('[data-studio-section="images"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }} className="min-h-11 w-full rounded-xl border border-dashed border-black/30 p-3 text-center text-xs font-bold">{lang === 'en' ? '+ Add a hero image from Store images' : '+ اضغط لإضافة صورة الهيرو من قسم صور المتجر'}</button>
                 <button type="button" onClick={() => { setOpenSection('products'); window.setTimeout(() => document.querySelector('[data-pro-product-editor]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }} className="min-h-11 w-full rounded-xl bg-[#C2410C] px-3 text-xs font-black text-white">{lang === 'en' ? '+ Add your first product' : '+ أضف أول منتج في متجرك'}</button>
-                {preClearSnapshot && (
-                  <button type="button" data-restore-canvas onClick={restoreCanvas} className="min-h-11 w-full rounded-xl border-2 border-black px-3 text-xs font-black">{lang === 'en' ? 'Restore original content' : 'استرجاع المحتوى الأصلي'}</button>
-                )}
+                <button type="button" data-restore-canvas onClick={restoreCanvas} className="min-h-11 w-full rounded-xl border-2 border-black bg-emerald-600 px-3 text-sm font-black text-white">{lang === 'en' ? 'Restore original content' : 'استعادة المحتوى الأصلي'}</button>
               </div>
             ) : (
               <button type="button" data-clear-canvas-btn onClick={() => setClearModalOpen(true)} className="min-h-11 w-full rounded-xl border-2 border-black px-3 text-xs font-black">
@@ -5630,11 +5667,13 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             title={t('studio.097')}
             icon={<Store className="w-4 h-4" />}
             open={openSection === 'identity'}
+            sectionId="identity"
             dark={dark}
             onToggle={() => toggleStudioSection('identity')}
           >
             <Field label={t('studio.098')}>
               <input
+                data-store-name-input
                 value={storeConfig.storeName}
                 onChange={(e) => setStoreConfig((p) => ({ ...p, storeName: e.target.value }))}
                 className={textInputCls}
@@ -5732,9 +5771,30 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             }`}
             icon={<Type className="w-4 h-4" />}
             open={openSection === 'texts'}
+            sectionId="texts"
             dark={dark}
             onToggle={() => toggleStudioSection('texts')}
           >
+            <div data-hero-brand-controls className="space-y-3 rounded-2xl border-2 border-dashed border-[#D9722B]/60 p-3">
+              <p className="text-sm font-black">{lang === 'en' ? 'Hero & brand' : 'الهيرو والهوية'}</p>
+              <Field label={lang === 'en' ? 'Hero headline' : 'عنوان الهيرو الرئيسي (Hero Headline)'}>
+                <input data-hero-headline value={storeConfig.copyOverrides?.[HERO_HEADLINE_OVERRIDE_KEY] ?? ''} placeholder={storeConfig.tagline} onChange={(e) => setHeroOverride(HERO_HEADLINE_OVERRIDE_KEY, e.target.value)} className={textInputCls} />
+              </Field>
+              <Field label={lang === 'en' ? 'Hero subheadline / tagline' : 'النص الفرعي / الوصف (Hero Subheadline / Tagline)'}>
+                <input data-hero-subheadline value={storeConfig.tagline} onChange={(e) => setStoreConfig((p) => ({ ...p, tagline: e.target.value }))} className={textInputCls} />
+              </Field>
+              <Field label={lang === 'en' ? 'Hero CTA button' : 'نص زر الهيرو (Hero CTA Button)'}>
+                <input data-hero-cta value={storeConfig.copyOverrides?.[HERO_CTA_OVERRIDE_KEY] ?? ''} placeholder={t('studio.128')} onChange={(e) => setHeroOverride(HERO_CTA_OVERRIDE_KEY, e.target.value)} className={textInputCls} />
+              </Field>
+              <div>
+                <span className="block text-xs font-black mb-1">{lang === 'en' ? 'Hero banner image' : 'صورة الهيرو (Hero Banner Image)'}</span>
+                <ImageUpload label={lang === 'en' ? 'Hero image' : 'صورة الهيرو'} slot="hero" showQualityBadge value={storeConfig.images?.hero} onChange={(v) => setImages({ hero: v })} onClear={() => setImages({ hero: '' })} onError={setUploadError} />
+              </div>
+              <div>
+                <span className="block text-xs font-black mb-1">{lang === 'en' ? 'Store logo' : 'لوجو المتجر (Store Logo)'}</span>
+                <ImageUpload label={lang === 'en' ? 'Store logo' : 'لوجو المتجر'} slot="logo" value={storeConfig.images?.logo} onChange={(v) => setImages({ logo: v })} onClear={() => setImages({ logo: '' })} onError={setUploadError} />
+              </div>
+            </div>
             <CopyTextsPanel
               templateId={selectedTemplateId}
               overrides={storeConfig.copyOverrides}
@@ -5751,6 +5811,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             title={t('studio.102')}
             icon={<Sparkles className="w-4 h-4" />}
             open={openSection === 'schemes'}
+            sectionId="schemes"
             dark={dark}
             onToggle={() => toggleStudioSection('schemes')}
           >
@@ -5762,6 +5823,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                   <button
                     key={s.id}
                     type="button"
+                    data-color-scheme={s.id}
                     onClick={() => applyColorScheme(s.id)}
                     className={`rounded-xl border-2 overflow-hidden text-right transition-all ${
                       active
@@ -5811,6 +5873,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             title={t('studio.103')}
             icon={<Palette className="w-4 h-4" />}
             open={openSection === 'colors'}
+            sectionId="colors"
             dark={dark}
             onToggle={() => toggleStudioSection('colors')}
           >
@@ -5931,6 +5994,8 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
                     key={col.hex}
                     type="button"
                     title={col.name}
+                    data-color-swatch={col.hex}
+                    aria-label={col.name}
                     onClick={() => {
                       playClick();
                       setStoreConfig((p) => ({ ...p, accentColor: col.hex }));

@@ -1,3 +1,4 @@
+import { HERO_CTA_OVERRIDE_KEY, HERO_HEADLINE_OVERRIDE_KEY } from '../../config/copy-overrides';
 import React, { Suspense, useCallback, useMemo, useState, useEffect, useLayoutEffect, useRef } from 'react';
 import '../storefront.css';
 import {
@@ -1351,10 +1352,10 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  const displayTagline =
   foreignTemplateHeroFallback(storeConfig.tagline, store.templateId, storeConfig.storeName, templateMeta?.tagline) ??
   storeConfig.tagline;
- const heroTitle =
-  displayTagline && displayTagline !== templateMeta?.description
+ const heroTitle = storeConfig.copyOverrides?.[HERO_HEADLINE_OVERRIDE_KEY] ||
+  (displayTagline && displayTagline !== templateMeta?.description
   ? displayTagline
-  : templateMeta?.tagline || storeConfig.storeName;
+  : templateMeta?.tagline || storeConfig.storeName);
  // The merchant's uploaded logo (Studio -> order -> approval stamps it
  // into store_config.images) — shown in the header brand slot when
  // present; the store-name text is the fallback so stores without a
@@ -2493,6 +2494,13 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  onCodSubmit: handleCodSubmit,
  storeName: storeConfig.storeName,
  tagline: storeConfig.tagline,
+ heroHeadline: storeConfig.copyOverrides?.[HERO_HEADLINE_OVERRIDE_KEY],
+ heroSubheadline: storeConfig.tagline,
+ heroCtaText: storeConfig.copyOverrides?.[HERO_CTA_OVERRIDE_KEY],
+ heroImage: storeConfig.images?.hero,
+ brandHeadline: storeConfig.copyOverrides?.[HERO_HEADLINE_OVERRIDE_KEY],
+ brandSubtitle: storeConfig.tagline,
+ brandHeroImage: storeConfig.images?.hero,
  logoUrl: storeConfig.images?.logo ?? null,
  showStoreNameWithLogo: storeConfig.showStoreNameWithLogo,
  logoFrameStyle: storeConfig.logoFrameStyle,
@@ -3157,7 +3165,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  displayFontRaw={templateLite?.displayFont}
  lang={storeLang}
  highlights={storeConfig.textHighlights}
- ctaLabel={st('تسوق المجموعة الآن')}
+ ctaLabel={storeConfig.copyOverrides?.[HERO_CTA_OVERRIDE_KEY] || st('تسوق المجموعة الآن')}
  onCta={() => { const el = document.getElementById('products-section'); if (el) el.scrollIntoView({ behavior: 'smooth' }); }}
  onSearch={(q) => { setSearchQuery(q); setActivePage('products'); window.setTimeout(scrollToProducts, 60); }}
  onCategory={(c) => { setSelectedCategory(c); setActivePage('products'); window.setTimeout(scrollToProducts, 60); }}

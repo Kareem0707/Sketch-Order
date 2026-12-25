@@ -115,7 +115,7 @@ const CSS = `
  * cover stage is native 1280 / 390, vw would break it). */
 
 export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
-  const { products, accent, formatPrice, layout, storeName, initialLang,
+  const { products, accent, formatPrice, layout, storeName, tagline, heroHeadline, heroSubheadline, heroCtaText, heroImage, initialLang,
     onLangChange, firstFoldOnly = false, isCover = false } = props;
   const desktop = layout === 'desktop';
   const reduced = usePrefersReducedMotion();
@@ -170,7 +170,7 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
     key: string, index: number, heightPct: number,
     img: string, sliceX: number | null, label: string,
   ) => (
-    <div key={key} aria-hidden="true" className="relative min-w-0 flex-1"
+    <div key={key} data-hero-portal aria-hidden="true" className="relative min-w-0 flex-1"
       style={{
         height: `${heightPct}%`,
         transform: reduced || !desktop
@@ -322,9 +322,9 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
             style={{ insetInlineStart: 'max(27%, calc((100% - 1380px) / 2 + 400px))', insetInlineEnd: 'max(6.5%, calc((100% - 1380px) / 2 + 56px))' }}>
             {portal('p1', 0, 66, visible[0]?.imageUrl ?? SILK_IMG, null,
               visible[0]?.category ?? t.hall)}
-            {portal('p2', 1, 96, HERO_IMG, 8, t.hall)}
-            {portal('p3', 2, 82, HERO_IMG, 50, t.hall)}
-            {portal('p4', 3, 100, HERO_IMG, 92, t.hall)}
+            {portal('p2', 1, 96, heroImage || HERO_IMG, 8, t.hall)}
+            {portal('p3', 2, 82, heroImage || HERO_IMG, 50, t.hall)}
+            {portal('p4', 3, 100, heroImage || HERO_IMG, 92, t.hall)}
             {portal('p5', 4, 70, visible[2]?.imageUrl ?? SILK_IMG, null,
               visible[2]?.category ?? t.hall)}
           </div>
@@ -355,14 +355,13 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
               style={{ color: tokens.accentText }}>{t.kicker}</p>
             <AutoFitText as="h1" maxLines={2} minPx={40} hardFloor
               className="mt-3 text-[52px] font-black leading-[1.1]">
-              {t.headlineA}<br />
-              <span style={{ color: tokens.accentText }}>{t.headlineB}</span>
+              {heroHeadline ? heroHeadline : <>{t.headlineA}<br /><span style={{ color: tokens.accentText }}>{t.headlineB}</span></>}
             </AutoFitText>
-            <p className="mt-4 text-base leading-relaxed" style={{ color: tokens.mutedText }}>{t.sub}</p>
+            <p data-hero-subtitle className="mt-4 text-base leading-relaxed" style={{ color: tokens.mutedText }}>{heroSubheadline || tagline || t.sub}</p>
             <button type="button" onClick={() => scrollTo('pieces')}
               className="sp-tap sp-focus mt-6 flex h-[52px] w-full items-center justify-center gap-2 px-6 text-[13px] font-black tracking-[0.18em]"
               style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
-              {t.shop}
+              {heroCtaText || t.shop}
               <ArrowUpRight size={16} aria-hidden="true"
                 style={{ transform: dir === 'rtl' ? 'scaleX(-1)' : undefined }} />
             </button>
@@ -414,8 +413,7 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
             </p>
             <AutoFitText as="h1" maxLines={2} minPx={30} hardFloor
               className="mt-3 text-[42px] font-black leading-[1.12]">
-              {t.headlineA}{' '}
-              <span style={{ color: tokens.accentText }}>{t.headlineB}</span>
+              {heroHeadline ? heroHeadline : <>{t.headlineA}{' '}<span style={{ color: tokens.accentText }}>{t.headlineB}</span></>}
             </AutoFitText>
             {/* Eyebrow/kicker: span, not <p> — the subtitle <p>
                 below the colonnade is the hero's body copy. */}
@@ -425,9 +423,9 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
 
           {/* stacked colonnade: hero fragmented across three portals */}
           <div className="relative mt-5 flex min-h-[230px] flex-1 items-end gap-2.5">
-            {portal('m1', 0, 86, HERO_IMG, 6, t.hall)}
-            {portal('m2', 1, 100, HERO_IMG, 50, t.hall)}
-            {portal('m3', 2, 86, HERO_IMG, 94, t.hall)}
+            {portal('m1', 0, 86, heroImage || HERO_IMG, 6, t.hall)}
+            {portal('m2', 1, 100, heroImage || HERO_IMG, 50, t.hall)}
+            {portal('m3', 2, 86, heroImage || HERO_IMG, 94, t.hall)}
           </div>
           <div aria-hidden="true" className="h-px w-full"
             style={{ background: `linear-gradient(90deg, transparent, ${tokens.hairlineStrong}, transparent)` }} />
@@ -436,11 +434,11 @@ export const AtelierCouture: React.FC<AtelierCoutureProps> = (props) => {
             {giantWord()}
           </div>
           <p className="mt-3 line-clamp-2 text-center text-[15px] leading-relaxed"
-            style={{ color: tokens.mutedText }}>{t.sub}</p>
+            style={{ color: tokens.mutedText }}>{heroSubheadline || tagline || t.sub}</p>
           <button type="button" onClick={() => scrollTo('pieces')}
             className="sp-tap sp-focus mt-4 flex h-[46px] w-full items-center justify-center gap-2 text-sm font-black tracking-[0.16em]"
             style={{ background: tokens.accentStrong, color: tokens.accentInk }}>
-            {t.shop} <ArrowDown size={16} aria-hidden="true" />
+            {heroCtaText || t.shop} <ArrowDown size={16} aria-hidden="true" />
           </button>
         </div>
       )}
