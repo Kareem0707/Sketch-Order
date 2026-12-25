@@ -36,6 +36,8 @@ export interface TurnstileWidgetProps {
   resetRef?: React.MutableRefObject<(() => void) | null>;
   className?: string;
   appearance?: 'always' | 'interaction-only';
+  /** Optional human fallback (e.g. WhatsApp) after the one retry. */
+  fallbackHref?: string;
 }
 
 export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
@@ -46,6 +48,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
   resetRef,
   className,
   appearance = 'always',
+  fallbackHref,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
@@ -59,6 +62,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
   const [failed, setFailed] = useState(!TURNSTILE_SITE_KEY);
   const [errorCode, setErrorCode] = useState<string | null>(TURNSTILE_SITE_KEY ? null : 'missing_site_key');
   const [retrySeq, setRetrySeq] = useState(0);
+  const [retryUsed, setRetryUsed] = useState(false);
 
   const fail = (code?: string) => {
     tokenIssuedRef.current = false;
@@ -69,6 +73,8 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
   };
 
   const handleRetry = () => {
+    if (retryUsed) return;
+    setRetryUsed(true);
     tokenIssuedRef.current = false;
     onTokenRef.current(null);
     setFailed(!TURNSTILE_SITE_KEY);
@@ -151,7 +157,9 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
           language: language || undefined,
           appearance,
           size: 'normal',
-          retry: 'auto',
+          // No automatic reset/retry loop: one explicit manual
+          // retry only, then the human fallback below.
+          retry: 'never',
           // Manual: expiry clears the token and shows the exact
           // retry prompt instead of silently refreshing.
           'refresh-expired': 'manual',
@@ -217,14 +225,31 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
           className="mt-1.5 text-[11px] font-black leading-relaxed text-red-600 dark:text-red-400"
         >
           <span className="block">
-            {language === 'en'
-              ? 'The security check could not be completed. If an ad blocker is on, allow this site, then retry.'
-              : 'تعذّر إتمام التحقق الأمني. لو مانع الإعلانات شغال، اسمح للموقع وبعدين جرّب تاني.'}
+            {errorCode?.startsWith('300') || errorCode?.startsWith('600')
+              ? language === 'en'
+                ? 'Cloudflare flagged this browser session. Disable ad/privacy blockers or VPN/private relay, or retry in a normal browser window.'
+                : 'كلاودفلير علّم جلسة المتصفح دي. عطّل مانع الإعلانات/الخصوصية أو الـVPN وإخفاء الـIP، أو جرّب من نافذة متصفح عادية.'
+              : language === 'en'
+                ? 'The security check could not be completed. If an ad blocker is on, allow this site, then retry.'
+                : 'تعذّر إتمام التحقق الأمني. لو مانع الإعلانات شغال، اسمح للموقع وبعدين جرّب تاني.'}
             {errorCode ? <span dir="ltr" className="mt-1 block tabular-nums">({errorCode})</span> : null}
           </span>
-          <button type="button" className="mt-2 block min-h-11 underline" onClick={handleRetry}>
-            {language === 'en' ? 'Retry' : 'إعادة المحاولة'}
-          </button>
+          {!retryUsed ? (
+            <button type="button" className="mt-2 block min-h-11 underline" onClick={handleRetry}>
+              {language === 'en' ? 'Retry once' : 'إعادة المحاولة مرة واحدة'}
+            </button>
+          ) : (
+            <span className="mt-2 block">
+              {language === 'en'
+                ? 'Retry already used. Refresh the page in a normal browser window.'
+                : 'استخدمت إعادة المحاولة. حدّث الصفحة من نافذة متصفح عادية.'}
+              {fallbackHref ? (
+                <a href={fallbackHref} target="_blank" rel="noreferrer" className="mt-1 flex min-h-11 items-center underline">
+                  {language === 'en' ? 'Continue on WhatsApp' : 'متابعة فورية عبر الواتساب'}
+                </a>
+              ) : null}
+            </span>
+          )}
         </p>
       )}
     </div>

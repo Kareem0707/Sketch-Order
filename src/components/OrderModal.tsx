@@ -11,7 +11,6 @@ import {
  Upload,
  Copy,
  Check,
- ArrowRight,
  ArrowLeft,
  Sparkles,
  Phone,
@@ -298,6 +297,11 @@ export const OrderModal: React.FC<OrderModalProps> = ({
   const INSTAPAY_NUMBER = platformPayment.settings?.instapayNumber ?? '';
   const VODAFONE_CASH_NUMBER = platformPayment.settings?.vodafoneCashNumber ?? '';
   const ADMIN_WHATSAPP_NUMBER = platformPayment.settings?.whatsappNumber ?? '';
+ const turnstileWhatsAppHref = (() => {
+   const digits = ADMIN_WHATSAPP_NUMBER.replace(/\D/g, '');
+   const intl = digits.startsWith('20') ? digits : digits.startsWith('0') ? `20${digits.slice(1)}` : digits;
+   return intl ? `https://wa.me/${intl}` : undefined;
+ })();
 
  // Wizard Step state: 1, 2, or 3
  const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(1);
@@ -2228,30 +2232,7 @@ ${t('order.155')}`;
  </div>
  </div>
 
- {/* Step 2 Actions (Back & Next) */}
- <div className="pt-3 flex items-center gap-2">
- <button
- type="button"
- onClick={() => {
- playClick();
- setCurrentStep(1);
- }}
- className="btn-sketch w-1/3 text-xs sm:text-sm py-3 font-heading flex items-center justify-center gap-1.5"
- >
- <ArrowRight className={`w-4 h-4 ${lang === 'en' ? 'rotate-180' : ''}`} />
- <span>{t('order.090')}</span>
- </button>
-
- <button
- type="button"
- onClick={handleGoToStep3}
- className="btn-sketch btn-sketch-primary dark:bg-[#C2410C]! dark:hover:bg-[#9A3412]! dark:text-white! w-2/3 text-sm sm:text-base py-3 font-heading flex items-center justify-center gap-2 -rotate-1"
- >
- <span>{t('order.091')}</span>
- <ArrowLeft className={`w-4 h-4 ${lang === 'en' ? 'rotate-180' : ''}`} />
- </button>
- </div>
-
+ {/* Step 2 navigation lives only in the sticky footer below. */}
  </div>
  )}
 
@@ -2663,11 +2644,15 @@ ${t('order.155')}`;
      setTurnstileReady(Boolean(token));
    }}
    resetRef={turnstileResetRef}
+   fallbackHref={turnstileWhatsAppHref}
    theme="auto"
    language={lang}
    className="flex justify-center"
  />
- {brandUploadMayBeNeeded ? (
+ {brandUploadMayBeNeeded && turnstileReady ? (
+   // Mount only after order_submit succeeds: two simultaneous
+   // Managed challenges can look like automated/bot behaviour
+   // (Cloudflare 300* family) and needlessly compete.
    <TurnstileWidget
      action="brand_preview_upload"
      appearance="always"
@@ -2676,6 +2661,7 @@ ${t('order.155')}`;
        setBrandTurnstileReady(Boolean(token));
      }}
      resetRef={brandTurnstileResetRef}
+     fallbackHref={turnstileWhatsAppHref}
      theme="auto"
      language={lang}
      className="flex justify-center"
@@ -2745,12 +2731,13 @@ ${t('order.155')}`;
      <div className="whitespace-nowrap text-base font-black tabular-nums text-[#C2410C] dark:text-[#E88B4D]">{totalPriceDisplay}</div>
    </div>
    {currentStep > 1 && (
-     <button type="button" onClick={() => { playClick(); setCurrentStep((currentStep - 1) as 1 | 2 | 3); }} className="btn-sketch min-h-11 shrink-0 px-3 py-2.5 text-xs font-heading">
+     <button type="button" data-order-footer-back onClick={() => { playClick(); setCurrentStep((currentStep - 1) as 1 | 2 | 3); }} className="btn-sketch min-h-11 shrink-0 px-3 py-2.5 text-xs font-heading">
        {t('order.090')}
      </button>
    )}
    <button
      type="button"
+     data-order-footer-primary
      disabled={isSubmitting || receiptCompressing}
      onClick={() => {
        if (currentStep === 1) handleGoToStep2();
