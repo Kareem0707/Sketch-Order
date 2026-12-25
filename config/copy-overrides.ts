@@ -28,6 +28,12 @@
  *  so literally every text can be edited; the 512KB config cap
  *  still bounds total payload. */
 export const COPY_OVERRIDE_MAX_ENTRIES = 1200;
+/** Reserved copy-override slots for the labeled Hero controls. They
+ * travel inside copyOverrides (already public-DTO allowlisted), so
+ * headline/CTA edits survive Studio -> order -> live without a new
+ * config field or SQL allowlist change. */
+export const HERO_HEADLINE_OVERRIDE_KEY = '__sketch_hero_headline__';
+export const HERO_CTA_OVERRIDE_KEY = '__sketch_hero_cta__';
 /** Max length of one default-string key. */
 export const COPY_OVERRIDE_MAX_KEY_LENGTH = 800;
 /** Max length of one merchant replacement value. */
