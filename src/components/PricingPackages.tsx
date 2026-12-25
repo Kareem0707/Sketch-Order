@@ -29,8 +29,8 @@ const getBasePricingPlans = (t: TFunction): PricingPlan[] => [
  id: 'standard',
  name: t('pricing.plan.standard.name'),
  nameEn: 'Economy Store',
- price: 1250,
- priceDisplay: t('common.currency', { amount: formatNum(1250) }),
+ price: 3500,
+ priceDisplay: t('common.currency', { amount: formatNum(3500) }),
  description: t('pricing.plan.standard.description'),
  features: [
  t('pricing.plan.standard.feature.1'),
@@ -47,8 +47,8 @@ const getBasePricingPlans = (t: TFunction): PricingPlan[] => [
  id: 'pro',
  name: t('pricing.plan.pro.name'),
  nameEn: 'Growth & Analytics Pro',
- price: 2400,
- priceDisplay: t('common.currency', { amount: formatNum(2400) }),
+ price: 4800,
+ priceDisplay: t('common.currency', { amount: formatNum(4800) }),
  isPopular: true,
  badge: t('pricing.plan.pro.badge'),
  description: t('pricing.plan.pro.description'),
@@ -89,7 +89,7 @@ const getBasePricingPlans = (t: TFunction): PricingPlan[] => [
 /**
  * Production pricing plans: i18n base merged with the admin-published
  * plans (Admin OS M8). With nothing published this is exactly the
- * pre-M8 list (1250 / 2400 / custom, no discount badge).
+ * pre-M8 list (3500 / 4800 / custom, no discount badge).
  */
 export const getPricingPlans = (
   t: TFunction,
@@ -107,6 +107,7 @@ interface PricingCardProps {
   /** M4: custom card CTA opens the quote modal (never checkout).
    *  Admin pricing preview omits it — its CTA stays a no-op there. */
   onCustomQuote?: () => void;
+  pricingReady?: boolean;
 }
 
 /**
@@ -116,7 +117,7 @@ interface PricingCardProps {
  * Discount elements render only when a real compare-at price was
  * published with the badge toggle on — never by default.
  */
-export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, onCustomQuote }) => {
+export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, onCustomQuote, pricingReady = true }) => {
   const { t } = useLanguage();
   const isPro = plan.id === 'pro';
   const isCustom = plan.id === 'custom';
@@ -155,7 +156,7 @@ export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, on
 
  {/* Price in EGP */}
  <div className="mt-3 flex items-baseline gap-1.5 flex-wrap">
- {typeof plan.price === 'number' ? (
+ {typeof plan.price === 'number' && pricingReady ? (
  <>
  <span className={`text-4xl font-black tracking-tight tabular-nums ${(plan.shimmerEnabled ?? isPro) ? 'pro-price-shimmer' : 'text-[#C2410C] dark:text-[#FB923C]'}`}>
  {formatNum(plan.price)}
@@ -170,7 +171,7 @@ export const PricingCard: React.FC<PricingCardProps> = ({ plan, onSelectPlan, on
  </>
  ) : (
  <div className="space-y-0.5">
- <span className="text-2xl font-black font-heading text-[#C2410C] dark:text-[#E88B4D]">{plan.customPriceLabel ?? t('order.016')}</span>
+ <span className="text-2xl font-black font-heading text-[#C2410C] dark:text-[#E88B4D]">{pricingReady ? (plan.customPriceLabel ?? t('order.016')) : '—'}</span>
  <span className="block text-[11px] font-bold text-[#0F0F0F]/65 dark:text-[#9CA3AF]">{plan.customNote ?? t('pricing.customNote')}</span>
  </div>
  )}
@@ -328,7 +329,7 @@ export const PricingPackages: React.FC<PricingPackagesProps> = ({ onSelectPlan }
  mobileCardFocus
  className="h-full"
  >
- <PricingCard plan={plan} onSelectPlan={onSelectPlan} onCustomQuote={() => setQuoteOpen(true)} />
+ <PricingCard plan={plan} pricingReady={pricingState.status === 'ready'} onSelectPlan={onSelectPlan} onCustomQuote={() => setQuoteOpen(true)} />
  </DraftingSheetReveal>
  ))}
  </div>

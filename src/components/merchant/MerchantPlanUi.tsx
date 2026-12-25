@@ -19,11 +19,12 @@ import { formatNum } from '../../utils/format-numbers';
 
 /** Live upgrade difference (published Pro − Economy), never a
  *  hard-coded figure that drifts when prices change. */
-export function useUpgradeDiffEgp(): number {
-  usePricingState();
+export function useUpgradeDiffEgp(): number | null {
+  const pricing = usePricingState();
+  if (pricing.status !== 'ready') return null;
   const economy =
-    effectivePlan('economy').currentPriceEgp ?? MERCHANT_PLAN_PRICE_EGP.economy ?? 1250;
-  const pro = effectivePlan('pro').currentPriceEgp ?? MERCHANT_PLAN_PRICE_EGP.pro ?? 2400;
+    effectivePlan('economy').currentPriceEgp ?? MERCHANT_PLAN_PRICE_EGP.economy ?? 3500;
+  const pro = effectivePlan('pro').currentPriceEgp ?? MERCHANT_PLAN_PRICE_EGP.pro ?? 4800;
   return pro - economy;
 }
 
@@ -127,7 +128,7 @@ export const LockedFeature: React.FC<{
       <p className="max-w-sm text-[11px] font-bold opacity-70">
         {onUpgrade === null
           ? t('preview.lockedFeatureOwner')
-          : t('preview.lockedFeatureBody', { diff: formatNum(diffEgp) })}
+          : diffEgp === null ? 'جار تحميل سعر الترقية…' : t('preview.lockedFeatureBody', { diff: formatNum(diffEgp) })}
       </p>
       {onUpgrade !== null && <PlanUpgradeButton onUpgrade={onUpgrade} />}
     </div>
@@ -166,7 +167,7 @@ export const UnifiedProUpgradeCard: React.FC<{
           <p className="text-[11px] font-bold opacity-70">
             {onUpgrade === null
               ? 'الأدوات دي بتتفعّل لما صاحب المتجر يرقّي باقته للاحترافية.'
-              : `ادفع فرق الباقة بس (${formatNum(diffEgp)} ج.م) وفعّل كل ده مرة واحدة:`}
+              : diffEgp === null ? 'جار تحميل سعر الترقية…' : `ادفع فرق الباقة بس (${formatNum(diffEgp)} ج.م) وفعّل كل ده مرة واحدة:`}
           </p>
         </div>
       </div>

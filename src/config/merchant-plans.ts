@@ -10,7 +10,7 @@
 // the economy gating below (maxCategories 4, maxProducts 40, and
 // variant-stock / COGS-profit / peak-hours / payments-config / export /
 // promo-codes as Pro-only) DIFFERS from the earlier plan definitions
-// (2026-12-01: Standard 1,250 = orders + add/edit products; Pro 2,400 =
+// (2026-12-01: Standard 3,500 = orders + add/edit products; Pro 4,800 =
 // + Analytics; Custom = Pro features). The new quotas/locks were
 // specified for M5 but Kareem has not yet confirmed them against the
 // published pricing copy. Until he does, treat every number here as
@@ -63,8 +63,8 @@ export const MERCHANT_PLAN_LABEL_AR: Record<MerchantPlanId, string> = {
 };
 
 export const MERCHANT_PLAN_PRICE_EGP: Record<MerchantPlanId, number | null> = {
-  economy: 1250,
-  pro: 2400,
+  economy: 3500,
+  pro: 4800,
   custom: null,
 };
 

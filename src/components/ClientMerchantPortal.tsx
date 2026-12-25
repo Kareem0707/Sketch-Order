@@ -3248,8 +3248,8 @@ export const ClientMerchantPortal: React.FC<ClientMerchantPortalProps> = ({
        {realPlan === 'economy' && (
          <p className="text-[11px] font-bold opacity-60 tabular-nums">
            {effectiveIsAdminEntry
-             ? `الترقية بيطلبها صاحب المتجر من حسابه — فرق الباقة ${formatNum(upgradeDiffEgp)} ج.م.`
-             : `ادفع فرق الباقة بس (${formatNum(upgradeDiffEgp)} ج.م) وفعّل كل أدوات الاحترافية Pro`}
+             ? upgradeDiffEgp === null ? 'جار تحميل سعر الترقية…' : `الترقية بيطلبها صاحب المتجر من حسابه — فرق الباقة ${formatNum(upgradeDiffEgp)} ج.م.`
+             : upgradeDiffEgp === null ? 'جار تحميل سعر الترقية…' : `ادفع فرق الباقة بس (${formatNum(upgradeDiffEgp)} ج.م) وفعّل كل أدوات الاحترافية Pro`}
          </p>
        )}
      </div>

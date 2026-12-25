@@ -1,7 +1,7 @@
 // PlanUpgradeModal (2026-12-15) — the ONE upgrade path in the
 // merchant portal: «ترقية للباقة الاحترافية» -> this modal ->
 // pay the price DIFFERENCE (published Pro − published Economy,
-// 2,400 − 1,250 = 1,150 EGP with the live seed) by InstaPay /
+// 4,800 − 3,500 = 1,300 EGP with the live seed) by InstaPay /
 // Vodafone Cash -> upload the transfer receipt -> submit to the
 // admin (POST /api/plan-upgrade/submit, owner JWT verified
 // server-side, receipt in the private order-receipts bucket).
@@ -66,7 +66,7 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
   dark,
   onSubmitted,
 }) => {
-  usePricingState(); // re-render when published pricing lands
+  const pricingState = usePricingState(); // re-render when published pricing lands
   const platformPayment = usePlatformPaymentSettings(open);
   const [method, setMethod] = useState<PaymentMethod>('instapay');
   const [copied, setCopied] = useState<string | null>(null);
@@ -90,13 +90,14 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
     serverPricing?.economyEgp ??
     effectivePlan('economy').currentPriceEgp ??
     MERCHANT_PLAN_PRICE_EGP.economy ??
-    1250;
+    3500;
   const proEgp =
     serverPricing?.proEgp ??
     effectivePlan('pro').currentPriceEgp ??
     MERCHANT_PLAN_PRICE_EGP.pro ??
-    2400;
+    4800;
   const diffEgp = serverPricing?.diffEgp ?? proEgp - economyEgp;
+  const pricingReady = Boolean(serverPricing) || pricingState.status === 'ready';
 
   const authHeaders = useCallback((): Record<string, string> => {
     if (accessToken) return { Authorization: `Bearer ${accessToken}` };
@@ -347,6 +348,11 @@ export const PlanUpgradeModal: React.FC<PlanUpgradeModalProps> = ({
             >
               إغلاق
             </button>
+          </div>
+        ) : !pricingReady ? (
+          <div className="space-y-4 py-2 text-center" data-upgrade-pricing-loading>
+            <Loader2 className="mx-auto h-10 w-10 animate-spin text-[#C2410C]" />
+            <p className="text-sm font-black">جار تحميل أسعار الباقات الحالية…</p>
           </div>
         ) : diffEgp <= 0 ? (
           <div className="space-y-4 py-2 text-center" data-upgrade-no-diff>

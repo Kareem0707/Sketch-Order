@@ -44,6 +44,19 @@ export function usePlatformTheme(): {
 } {
   const [theme, setThemeState] = useState<PlatformTheme>(readPlatformTheme);
   useEffect(() => { applyPlatformTheme(theme); }, [theme]);
+  // F13: if html.dark is enabled directly (audit/devtools), sync
+  // React state so isDarkMode-driven cards/sections flip too —
+  // otherwise inline light colours sit on dark surfaces.
+  useEffect(() => {
+    const el = document.documentElement;
+    const sync = () => {
+      const next: PlatformTheme = el.classList.contains('dark') ? 'dark' : 'light';
+      setThemeState((prev) => (prev === next ? prev : next));
+    };
+    const obs = new MutationObserver(sync);
+    obs.observe(el, { attributes: true, attributeFilter: ['class'] });
+    return () => obs.disconnect();
+  }, []);
   useEffect(() => {
     const onEvent = (e: Event) => {
       const v = (e as CustomEvent).detail;

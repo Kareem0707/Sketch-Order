@@ -1,8 +1,8 @@
 // Sketch Order — Pricing plans + promo codes (Admin OS M8, 2026-12-13).
 //
 // Public-safe registry, same contract as templateOverrides (M6):
-//   - DEFAULT_PLANS mirror the LIVE pricing exactly (economy 1250,
-//     pro 2400, custom = custom price). compareAtPriceEgp / discountPct
+//   - DEFAULT_PLANS mirror the LIVE pricing exactly (economy 3500,
+//     pro 4800, custom = custom price). compareAtPriceEgp / discountPct
 //     are null and showDiscountBadge is false — NO before-price or
 //     offer is invented; a discount badge appears only after Kareem
 //     sets one in the admin panel and publishes.
@@ -31,7 +31,7 @@ import { useSyncExternalStore } from 'react';
 // ~53KB-gz supabase vendor chunk with it. Same tables, columns,
 // order, pagination and RLS (restClient forwards the stored
 // session token for admin writes, anon key otherwise).
-import { isSupabaseConfigured } from './supabaseConfig';
+import { isSupabaseConfigured, SUPABASE_ANON_KEY, SUPABASE_URL } from './supabaseConfig';
 import { restRpc } from './restClient';
 // Stage 1 G: admin publish/CRUD + admin loads (incl. inactive
 // plans / all promos) go through POST /api/admin/data; public
@@ -111,7 +111,7 @@ export const DEFAULT_PLANS: PublishedPlan[] = [
     subtitleAr:
       'مناسبة للمشاريع الناشئة والبدايات البسيطة اللي محتاجة متجر سريع ومنظم لاستقبال الأوردرات بدون تعقيد.',
     badgeAr: null,
-    currentPriceEgp: 1250,
+    currentPriceEgp: 3500,
     compareAtPriceEgp: null,
     discountPct: null,
     showDiscountBadge: false,
@@ -141,7 +141,7 @@ export const DEFAULT_PLANS: PublishedPlan[] = [
     subtitleAr:
       'الحل الشامل لبراندات الملابس، الكوتشيات، والمطاعم اللي محتاجة سيستم إدارة متكامل وتحليل أرباح احترافي.',
     badgeAr: 'الأكثر طلباً واختياراً',
-    currentPriceEgp: 2400,
+    currentPriceEgp: 4800,
     compareAtPriceEgp: null,
     discountPct: null,
     showDiscountBadge: false,
@@ -210,7 +210,7 @@ export function defaultPlan(id: PricingPlanId): PublishedPlan {
 
 /** Whole-EGP rounding — prices on the site are always whole pounds. */
 export function roundEgp(value: number): number {
-  // Epsilon guards float dust: 1250 * 0.67 = 837.4999… must round to 838.
+  // Epsilon guards float dust: 3500 * 0.67 = 837.4999… must round to 838.
   return Math.round(value + 1e-9);
 }
 
@@ -539,19 +539,21 @@ export async function refreshPricingFromCloud(): Promise<boolean> {
     emit();
   }
   try {
-    // Authoritative public endpoint (service-role server read,
-    // sanitized display columns). The anon PostgREST view proved
-    // unreliable live (grant/RLS mismatch: prices loaded only for
-    // the admin session, guests were blocked at checkout), so
-    // pricing no longer depends on anon table/view privileges.
-    const res = await fetch('/api/platform/pricing', {
-      headers: { Accept: 'application/json' },
+    // F16: guest pricing reads ONLY the public_pricing_plans view
+    // (anon, display columns, no-store). Admin read/write stays on
+    // POST /api/admin/data. Failure = failed status + retry card;
+    // bundled defaults are never shown as checkout prices.
+    if (!isSupabaseConfigured || !SUPABASE_URL || !SUPABASE_ANON_KEY) throw new Error('supabase unconfigured');
+    const cols = 'id,name_ar,name_en,subtitle_ar,badge_ar,current_price_egp,compare_at_price_egp,discount_pct,show_discount_badge,is_custom_price,custom_price_label_ar,shimmer_enabled,cta_text_ar,features_json,highlight_pills_json,note_ar,sort_order,is_active';
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/public_pricing_plans?select=${cols}&order=sort_order.asc,id.asc`, {
+      headers: { Accept: 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
+      cache: 'no-store',
       signal: AbortSignal.timeout(8000),
     });
-    const body = res.ok ? (await res.json().catch(() => null)) as { plans?: unknown } | null : null;
+    const body = res.ok ? (await res.json().catch(() => null)) as unknown : null;
     const read = {
-      complete: Boolean(body && Array.isArray(body.plans)),
-      rows: (body && Array.isArray(body.plans) ? body.plans : []) as Record<string, unknown>[],
+      complete: Array.isArray(body),
+      rows: (Array.isArray(body) ? body : []) as Record<string, unknown>[],
     };
     if (!read.complete || read.rows.length === 0) {
       state = { ...state, status: 'failed' };

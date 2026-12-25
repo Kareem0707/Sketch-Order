@@ -1178,7 +1178,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                     }`}
                   >
                     <span dir="ltr">Special Templates ({specialTemplates.length})</span>
-                    <span aria-hidden="true" className="mx-1.5 text-[#C2410C]">·</span>
+                    <span aria-hidden="true" className="mx-1.5 text-[#C2410C] dark:text-[#FB923C]">·</span>
                     {t('gallery.titleShort')} ({gridTemplates.length})
                   </span>
                   <span
