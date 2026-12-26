@@ -129,7 +129,7 @@ export const ModeSwitcher: React.FC<{
             title="M"
             className={`relative z-[1] flex min-w-11 items-center justify-center gap-1.5 rounded-full text-xs font-black whitespace-nowrap transition-colors duration-200 ${compact ? 'min-h-11 px-2' : 'min-h-11 px-2.5 sm:px-3.5'} ${
               isActive
-                ? 'text-white'
+                ? 'bg-[#141517] text-white'
                 : isDarkMode
                   ? 'text-slate-400 hover:text-slate-200'
                   : 'text-[#6F6E68] hover:text-[#141517]'

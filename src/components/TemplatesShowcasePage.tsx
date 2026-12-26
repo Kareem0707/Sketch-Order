@@ -1008,7 +1008,7 @@ export const TemplatesShowcasePage: React.FC<TemplatesShowcasePageProps> = ({
                     onClick={() => selectCategory(pill.id)}
                     className={`relative z-[1] min-h-11 rounded-full px-3.5 py-2 text-xs font-black whitespace-nowrap transition-colors duration-200 ${
                       isSelected
-                        ? 'text-white'
+                        ? 'bg-[#C2410C] text-white'
                         : isDarkMode
                           ? 'text-slate-400 hover:text-white'
                           : 'text-slate-600 hover:text-[#141517]'

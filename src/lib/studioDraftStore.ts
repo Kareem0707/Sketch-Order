@@ -227,6 +227,9 @@ async function idbPutDraft(draft: StudioDraft): Promise<boolean> {
     const clean = JSON.parse(JSON.stringify(draft)) as StudioDraft;
     if (epoch !== draftEpoch) return false;
     await runTx('readwrite', (store) =>
+      store.put({ id: clean.templateId, draft: clean } satisfies StoredDraft),
+    );
+    await runTx('readwrite', (store) =>
       store.put({ id: DRAFT_ID, draft: clean } satisfies StoredDraft),
     );
     return epoch === draftEpoch;

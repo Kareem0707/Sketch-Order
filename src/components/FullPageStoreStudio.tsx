@@ -4596,10 +4596,13 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   const saveProduct = (product: CustomProduct, newCategory?: string) => {
     setStoreConfig((prev) => ({
       ...prev,
-      categories:
-        newCategory && !prev.categories.includes(newCategory)
-          ? [...prev.categories, newCategory]
-          : prev.categories,
+      categories: [
+        ...prev.categories,
+        ...[newCategory, product.category].filter(
+          (category): category is string =>
+            Boolean(category) && !prev.categories.includes(category as string),
+        ),
+      ],
       products: prev.products.some((p) => p.id === product.id)
         ? prev.products.map((p) => (p.id === product.id ? product : p))
         : [product, ...prev.products],
