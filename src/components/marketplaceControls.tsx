@@ -131,8 +131,8 @@ export const ModeSwitcher: React.FC<{
               isActive
                 ? 'bg-[#141517] text-white'
                 : isDarkMode
-                  ? 'text-slate-400 hover:text-slate-200'
-                  : 'text-[#6F6E68] hover:text-[#141517]'
+                  ? 'text-slate-300 hover:text-white'
+                  : 'text-[#57564F] hover:text-[#141517]'
             }`}
           >
             {opt.icon}

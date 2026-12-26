@@ -127,13 +127,16 @@ export function useSpecialCommerce(
     else setError(res.error ?? (lang === 'ar' ? 'حصلت مشكلة، جرّب تاني.' : 'Something failed, try again.'));
   };
 
-  const price = (p: CustomProduct) => (
+  // Optional token override for prices rendered on a surface the
+  // hook's tokens weren't derived for (e.g. Kutla's dark BASALT
+  // hero, where light-surface accentText measured 1.80:1).
+  const price = (p: CustomProduct, priceTokens: SpecialAccentTokens = tokens) => (
     <span className="flex items-baseline gap-2">
-      <span className="text-base font-black tabular-nums" style={{ color: tokens.accentText }}>
+      <span className="text-base font-black tabular-nums" style={{ color: priceTokens.accentText }}>
         {formatPrice(p.price)}
       </span>
       {p.originalPrice && p.originalPrice > p.price ? (
-        <span className="text-xs font-bold line-through tabular-nums" style={{ color: tokens.mutedText }}>
+        <span className="text-xs font-bold line-through tabular-nums" style={{ color: priceTokens.mutedText }}>
           {formatPrice(p.originalPrice)}
         </span>
       ) : null}

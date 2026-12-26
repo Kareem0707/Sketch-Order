@@ -213,7 +213,10 @@ export const KutlaStudio: React.FC<KutlaStudioProps> = (props) => {
             {featured ? (
               <div className="mt-3 flex items-center justify-between gap-3 pb-4">
                 <p className="min-w-0 truncate text-base font-black">{featured.name}</p>
-                {commerce.price(featured)}
+                {/* Dark BASALT hero: price colours must come from
+                    darkTokens (>= 4.5:1 there), not the light-BG
+                    tokens that measured 1.80:1 / 3.05:1. */}
+                {commerce.price(featured, darkTokens)}
               </div>
             ) : null}
           </div>
