@@ -33,6 +33,7 @@ import {
   envNotConfiguredBody,
   getAdminSupabase,
   isSameOrigin,
+  supabaseStorageUploadDetailed,
   parseBody,
   str,
   supabaseRest,
@@ -56,17 +57,25 @@ import { normalizePhoneEg } from '../normalize.ts';
 import {
   aggregateCouponAnalytics,
   commissionValidationError,
+  encodePartnerPayoutDetails,
   generatePartnerPin,
   hashPartnerPin,
   loadCouponByCode,
   loadCouponData,
   normalizeCommissionType,
   round2,
+  signPayoutReferenceImages,
   sumAnalytics,
   type CouponAnalytics,
   type CouponRecord,
   type PayoutRecord,
 } from '../coupon-analytics.ts';
+import {
+  MAX_RECEIPT_BYTES,
+  decodeBase64Upload,
+  sniffReceiptType,
+  uuidObjectPath,
+} from '../upload-validation.ts';
 
 const CODE_RE = /^[A-Z0-9][A-Z0-9_-]{1,58}[A-Z0-9]$|^[A-Z0-9]{2,60}$/;
 const PAYOUT_METHODS = new Set([
@@ -125,27 +134,43 @@ async function adminContext(
   return { req, actor, cfg, body };
 }
 
-function couponAnalyticsView(
+async function couponAnalyticsView(
+  cfg: SupabaseConfig,
   coupon: CouponRecord,
   orders: Parameters<typeof aggregateCouponAnalytics>[1],
   payouts: PayoutRecord[],
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
   return {
     ...coupon,
     analytics: aggregateCouponAnalytics(coupon.code, orders, payouts),
-    payouts,
+    // Root-cause fix: admin detail previously received totals but
+    // no orders array, so M10 showed commission due with 0 orders.
+    orders: orders.map((o) => ({
+      ref: o.displayId,
+      plan: o.selectedPlan,
+      planName: o.planName,
+      amountBefore: o.gross,
+      discountAmount: o.discount,
+      paidAmount: o.net,
+      commission: o.commission,
+      platformNet: round2(o.net - o.commission),
+      status: o.status,
+      createdAt: o.createdAt,
+    })),
+    payouts: await signPayoutReferenceImages(cfg, payouts),
   };
 }
 
 async function analytics(ctx: AdminContext, res: ApiResponse): Promise<void> {
   const data = await loadCouponData(ctx.cfg);
-  const coupons = data.coupons.map((coupon) =>
+  const coupons = await Promise.all(data.coupons.map((coupon) =>
     couponAnalyticsView(
+      ctx.cfg,
       coupon,
       data.ordersByCode.get(coupon.code) ?? [],
       data.payoutsByCode.get(coupon.code) ?? [],
     ),
-  );
+  ));
   const totals = sumAnalytics(
     coupons.map((c) => c.analytics as CouponAnalytics),
   );
@@ -198,6 +223,24 @@ async function upsert(ctx: AdminContext, res: ApiResponse): Promise<void> {
     fail(res, 400, 'validation_failed', 'رقم موبايل الشريك مش سليم.');
     return;
   }
+  const partnerPayoutMethodRaw = str(body.partnerPayoutMethod ?? body.partner_payout_method, 40).toLowerCase();
+  const partnerPayoutMethod = ['instapay', 'vodafone_cash'].includes(partnerPayoutMethodRaw)
+    ? partnerPayoutMethodRaw
+    : '';
+  if (partnerPayoutMethodRaw && !partnerPayoutMethod) {
+    fail(res, 400, 'validation_failed', 'طريقة تحويل عمولة الشريك لازم تكون InstaPay أو Vodafone Cash.');
+    return;
+  }
+  const partnerPayoutNumberRaw = str(body.partnerPayoutNumber ?? body.partner_payout_number, 40);
+  const partnerPayoutNumber = partnerPayoutNumberRaw ? normalizePhoneEg(partnerPayoutNumberRaw) : '';
+  if (partnerPayoutNumberRaw && !partnerPayoutNumber) {
+    fail(res, 400, 'validation_failed', 'رقم تحويل عمولة الشريك مش سليم.');
+    return;
+  }
+  if ((partnerPayoutMethod && !partnerPayoutNumber) || (!partnerPayoutMethod && partnerPayoutNumber)) {
+    fail(res, 400, 'validation_failed', 'اكتب طريقة تحويل العمولة ورقمها مع بعض.');
+    return;
+  }
   const maxUsesRaw = numOrNull(body.maxUses ?? body.max_uses);
   const maxUses =
     maxUsesRaw === null ? null : Math.max(0, Math.floor(maxUsesRaw));
@@ -232,7 +275,13 @@ async function upsert(ctx: AdminContext, res: ApiResponse): Promise<void> {
     partner_name: str(body.partnerName ?? body.partner_name, 120) || null,
     partner_email: partnerEmail || null,
     partner_phone: partnerPhone || null,
-    partner_notes: str(body.partnerNotes ?? body.partner_notes, 1000) || null,
+    partner_payout_method: partnerPayoutMethod || null,
+    partner_payout_number: partnerPayoutNumber || null,
+    partner_notes: encodePartnerPayoutDetails(
+      partnerPayoutMethod,
+      partnerPayoutNumber,
+      str(body.partnerNotes ?? body.partner_notes, 1000),
+    ) || null,
     commission_type: commissionType,
     commission_value: commissionType === 'none' ? 0 : commissionValue,
     ...(generatedPin
@@ -272,27 +321,24 @@ async function upsert(ctx: AdminContext, res: ApiResponse): Promise<void> {
       return;
     }
   }
-  const write = existing.coupon
-    ? await supabaseRest(
+  const writeRow = async (payload: Record<string, unknown>) => existing.coupon
+    ? supabaseRest(
         cfg,
         `admin_promo_codes?code=eq.${encodeURIComponent(code)}`,
-        {
-          method: 'PATCH',
-          headers: { Prefer: 'return=minimal' },
-          body: JSON.stringify(row),
-        },
+        { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(payload) },
         8000,
       )
-    : await supabaseRest(
+    : supabaseRest(
         cfg,
         'admin_promo_codes',
-        {
-          method: 'POST',
-          headers: { Prefer: 'return=minimal' },
-          body: JSON.stringify(row),
-        },
+        { method: 'POST', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(payload) },
         8000,
       );
+  let write = await writeRow(row);
+  if (!write.ok && JSON.stringify(write.data ?? '').includes('partner_payout_')) {
+    const { partner_payout_method: _m, partner_payout_number: _n, ...fallbackRow } = row;
+    write = await writeRow(fallbackRow);
+  }
   if (!write.ok) {
     const data =
       write.data && typeof write.data === 'object'
@@ -408,6 +454,11 @@ async function payout(ctx: AdminContext, res: ApiResponse): Promise<void> {
   // transfer reference can never double-pay. (UI should send
   // idempotencyKey per payout attempt.)
   const reference = str(body.reference, 160);
+  const referenceImagePath = str(body.referenceImagePath ?? body.reference_image_path, 300);
+  if (referenceImagePath && !/^partner-payouts\/[A-Z0-9_-]+\/[a-f0-9-]{36}\.(jpg|png|webp)$/i.test(referenceImagePath)) {
+    fail(res, 400, 'validation_failed', 'صورة مرجع التحويل مش سليمة — ارفعها تاني.');
+    return;
+  }
   const idempotencyKey =
     str(body.idempotencyKey ?? body.idempotency_key, 160) ||
     (reference ? `ref:${code}:${reference}` : '');
@@ -488,6 +539,7 @@ async function payout(ctx: AdminContext, res: ApiResponse): Promise<void> {
         amount,
         method,
         reference: reference || null,
+        reference_image_path: referenceImagePath || null,
         notes: str(body.notes, 1000) || null,
         paid_at: paidAt,
         created_by: actor,
@@ -497,9 +549,9 @@ async function payout(ctx: AdminContext, res: ApiResponse): Promise<void> {
     8000,
   );
   let insertResult = insert;
-  if (!insertResult.ok && idempotencyKey && JSON.stringify(insertResult.data ?? '').includes('idempotency_key') && !JSON.stringify(insertResult.data ?? '').includes('23505')) {
-    // Pre-SQL column absent: retry without it (reference pre-check
-    // above still guards the common retry).
+  if (!insertResult.ok && (JSON.stringify(insertResult.data ?? '').includes('idempotency_key') || JSON.stringify(insertResult.data ?? '').includes('reference_image_path')) && !JSON.stringify(insertResult.data ?? '').includes('23505')) {
+    // Pre-SQL column absent: retry without optional columns. The
+    // image path is preserved in reference until the column lands.
     insertResult = await supabaseRest(
       cfg,
       'promo_coupon_payouts',
@@ -511,7 +563,7 @@ async function payout(ctx: AdminContext, res: ApiResponse): Promise<void> {
           partner_email: coupon.partnerEmail || null,
           partner_name: coupon.partnerName || null,
           amount, method,
-          reference: reference || null,
+          reference: reference || referenceImagePath || null,
           notes: str(body.notes, 1000) || null,
           paid_at: paidAt,
           created_by: actor,
@@ -592,12 +644,43 @@ async function payout(ctx: AdminContext, res: ApiResponse): Promise<void> {
       promoCode: code,
       amount,
       method,
-      reference: str(body.reference, 160),
+      reference,
+      referenceImagePath,
       paidAt,
     },
     analytics: after,
     auditLogged,
   });
+}
+
+async function uploadPayoutReference(ctx: AdminContext, res: ApiResponse): Promise<void> {
+  const code = str(ctx.body.code ?? ctx.body.couponCode, 60).toUpperCase().replace(/\s+/g, '');
+  if (!CODE_RE.test(code)) {
+    fail(res, 400, 'validation_failed', 'كود الكوبون مطلوب لرفع صورة مرجع التحويل.');
+    return;
+  }
+  const decoded = decodeBase64Upload(ctx.body.dataBase64 ?? ctx.body.dataUrl, MAX_RECEIPT_BYTES);
+  if (!decoded) {
+    fail(res, 400, 'bad_file', 'صورة مرجع التحويل كبيرة أو بصيغة مش سليمة.');
+    return;
+  }
+  const sniffed = sniffReceiptType(decoded.bytes);
+  if (!sniffed || sniffed.mime === 'application/pdf') {
+    fail(res, 400, 'bad_file_type', 'مرجع التحويل لازم يكون صورة JPG أو PNG أو WebP.');
+    return;
+  }
+  const declared = decoded.declaredMime.replace('image/jpg', 'image/jpeg');
+  if (declared && declared !== sniffed.mime) {
+    fail(res, 400, 'bad_file_type', 'نوع صورة مرجع التحويل مش مطابق لمحتواها.');
+    return;
+  }
+  const path = uuidObjectPath(`partner-payouts/${code}`, sniffed.ext);
+  const uploaded = await supabaseStorageUploadDetailed(ctx.cfg, 'order-receipts', path, decoded.bytes, sniffed.mime);
+  if (!uploaded.ok) {
+    fail(res, 502, 'upload_failed', 'رفع صورة مرجع التحويل فشل — حاول تاني.');
+    return;
+  }
+  res.status(200).json({ ok: true, referenceImagePath: path, mime: sniffed.mime, size: decoded.bytes.length });
 }
 
 export async function analyticsHandler(req: ApiRequest, res: ApiResponse): Promise<void> {
@@ -640,5 +723,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   if (action === 'analytics' || action === 'list') await analytics(ctx, res);
   else if (action === 'upsert' || action === 'save') await upsert(ctx, res);
   else if (action === 'payout') await payout(ctx, res);
+  else if (action === 'upload-payout-reference' || action === 'upload_payout_reference') await uploadPayoutReference(ctx, res);
   else fail(res, 400, 'unknown_action', 'الإجراء المطلوب مش معروف.');
 }

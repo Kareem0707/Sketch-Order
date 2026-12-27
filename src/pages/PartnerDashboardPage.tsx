@@ -112,6 +112,8 @@ const STR = {
     payoutsTitle: 'سجل الصرف',
     payoutsEmpty: 'لسه مفيش صرف مسجل — أول ما يتحولك مبلغ هيظهر هنا.',
     reference: 'مرجع',
+    payoutDetails: 'بيانات تحويل العمولة',
+    referenceImage: 'صورة مرجع التحويل',
     commissionRulePercent: 'عمولتك نسبة من قيمة الطلب بعد الخصم',
     commissionRuleFixed: 'عمولتك مبلغ ثابت على كل طلب مفعّل',
     statusApproved: 'مفعّل',
@@ -176,6 +178,8 @@ const STR = {
     payoutsTitle: 'Payout history',
     payoutsEmpty: 'No payouts recorded yet — transfers will appear here.',
     reference: 'Ref',
+    payoutDetails: 'Commission payout details',
+    referenceImage: 'Transfer reference image',
     commissionRulePercent: 'Your commission is a percentage of the order value after discount',
     commissionRuleFixed: 'Your commission is a fixed amount per approved order',
     statusApproved: 'Approved',
@@ -222,6 +226,7 @@ interface PartnerPayout {
   amount: number;
   method: string;
   reference: string;
+  referenceImageUrl: string;
   createdAt: string;
 }
 
@@ -236,6 +241,8 @@ interface PartnerDashboard {
   commissionEarned: number;
   commissionPaid: number;
   commissionRemaining: number;
+  payoutMethod: string;
+  payoutNumber: string;
   clients: PartnerClient[];
   payouts: PartnerPayout[];
 }
@@ -269,79 +276,96 @@ function str(...values: unknown[]): string {
   return '';
 }
 
-function parseDashboard(payload: unknown): PartnerDashboard {
+export function parseDashboard(payload: unknown): PartnerDashboard {
   const root = asRec(payload);
   const data = asRec(root.data ?? root);
   const partner = asRec(data.partner ?? data.coupon);
   const kpis = asRec(data.kpis ?? data.totals ?? data.summary ?? data.stats);
+  // Root-cause fix (2026-12-27): /api/partner/dashboard returns
+  // { partner:{name,email}, totals, coupons:[{code,discountPct,
+  // analytics,orders,payouts}] }. The old parser only read flat
+  // top-level fields, so a real M10 sale rendered code='' discount=0
+  // and every KPI/client/payout as zero. Aggregate every own coupon.
+  const coupons = asArr(data.coupons).map(asRec);
+  const primary = coupons[0] ?? {};
 
-  const clients: PartnerClient[] = asArr(data.clients ?? data.orders ?? data.uses).map((raw) => {
+  const rawClients = coupons.length
+    ? coupons.flatMap((coupon) => asArr(coupon.orders ?? coupon.clients ?? coupon.uses))
+    : asArr(data.clients ?? data.orders ?? data.uses);
+  const clients: PartnerClient[] = rawClients.map((raw) => {
     const o = asRec(raw);
-    // Whitelist only: ref / plan / paid / commission / status / date.
+    const statusRaw = str(o.statusAr, o.status, o.orderStatus, o.order_status).toLowerCase();
+    const status =
+      statusRaw.includes('مقبول') || ['approved','approved_building','deployed_live','active','paid','completed'].includes(statusRaw)
+        ? 'approved'
+        : statusRaw.includes('مرفوض') || statusRaw === 'rejected'
+          ? 'rejected'
+          : statusRaw.includes('ملغي') || statusRaw === 'cancelled' || statusRaw === 'canceled'
+            ? 'cancelled'
+            : 'pending';
     return {
-      ref: str(o.ref, o.orderRef, o.order_ref, o.orderCode, o.order_code, o.id),
-      plan: str(o.plan, o.planId, o.plan_id, o.package).toLowerCase(),
-      paidAmount: num(o.paidAmount, o.paid_amount, o.amount, o.total, o.orderValue, o.order_value),
+      ref: str(o.ref, o.orderRef, o.order_ref, o.orderCode, o.order_code, o.displayId, o.id),
+      plan: str(o.planNameAr, o.plan, o.planId, o.plan_id, o.package, o.selectedPlan).toLowerCase(),
+      paidAmount: num(o.paidAmount, o.paid_amount, o.paid, o.amount, o.net, o.total, o.orderValue, o.order_value),
       commission: num(o.commission, o.commissionAmount, o.commission_amount, o.commissionEgp, o.commission_egp),
-      status: str(o.status, o.orderStatus, o.order_status).toLowerCase() || 'pending',
-      createdAt: str(o.createdAt, o.created_at, o.date, o.approvedAt, o.approved_at),
+      status,
+      createdAt: str(o.createdAt, o.created_at, o.dateCairo, o.date, o.approvedAt, o.approved_at),
     };
   });
 
-  const payouts: PartnerPayout[] = asArr(data.payouts ?? data.ledger ?? data.payoutHistory).map((raw) => {
+  const rawPayouts = coupons.length
+    ? coupons.flatMap((coupon) => asArr(coupon.payouts ?? coupon.ledger ?? coupon.payoutHistory))
+    : asArr(data.payouts ?? data.ledger ?? data.payoutHistory);
+  const payouts: PartnerPayout[] = rawPayouts.map((raw) => {
     const p = asRec(raw);
+    const reference = str(p.reference, p.referenceNumber, p.reference_number, p.ref);
     return {
-      id: str(p.id, p.payoutId, p.payout_id, p.reference, p.createdAt, p.created_at),
+      id: str(p.id, p.payoutId, p.payout_id, reference, p.createdAt, p.created_at),
       amount: num(p.amount, p.amountEgp, p.amount_egp, p.paidAmount, p.paid_amount),
       method: str(p.method, p.payoutMethod, p.payout_method).toLowerCase(),
-      reference: str(p.reference, p.referenceNumber, p.reference_number, p.ref),
-      createdAt: str(p.createdAt, p.created_at, p.date, p.paidAt, p.paid_at),
+      reference: reference.startsWith('partner-payouts/') ? '' : reference,
+      referenceImageUrl: str(p.referenceImageUrl, p.reference_image_url, p.receiptUrl, p.imageUrl),
+      createdAt: str(p.createdAt, p.created_at, p.dateCairo, p.date, p.paidAt, p.paid_at),
     };
   });
 
-  const approvedFromClients = clients.filter((c) =>
-    ['approved', 'active', 'paid', 'completed'].includes(c.status),
-  ).length;
+  const sumAnalytics = (key: string) => coupons.reduce((sum, coupon) => sum + num(asRec(coupon.analytics)[key]), 0);
+  const approvedFromClients = clients.filter((c) => c.status === 'approved').length;
   const pendingFromClients = clients.filter((c) => c.status === 'pending').length;
   const earned =
-    num(
-      kpis.commissionEarned, kpis.commission_earned, kpis.commissionDue, kpis.commission_due,
-      kpis.totalCommission, kpis.total_commission, data.commissionEarned, data.commissionDue,
-    ) || clients.reduce((s, c) => s + c.commission, 0);
+    num(kpis.commissionEarned, kpis.commission_earned, kpis.commissionDue, kpis.commission_due, kpis.earned, kpis.totalCommission, kpis.total_commission, data.commissionEarned, data.commissionDue) ||
+    sumAnalytics('earned') ||
+    clients.filter((c) => c.status === 'approved').reduce((sum, c) => sum + c.commission, 0);
   const paid =
-    num(
-      kpis.commissionPaid, kpis.commission_paid, kpis.paidOut, kpis.paid_out,
-      data.commissionPaid, data.commission_paid,
-    ) || payouts.reduce((s, p) => s + p.amount, 0);
-
-  const typeRaw = str(
-    partner.commissionType, partner.commission_type, data.commissionType, data.commission_type,
-  ).toLowerCase();
+    num(kpis.commissionPaid, kpis.commission_paid, kpis.paidOut, kpis.paid_out, data.commissionPaid, data.commission_paid) ||
+    sumAnalytics('paidOut') ||
+    payouts.reduce((sum, p) => sum + p.amount, 0);
+  const typeRaw = str(primary.commissionType, primary.commission_type, partner.commissionType, partner.commission_type, data.commissionType, data.commission_type).toLowerCase();
 
   return {
     name: str(partner.name, partner.partnerName, data.partnerName, data.name),
-    code: str(partner.code, partner.couponCode, partner.coupon_code, data.code, data.couponCode, data.coupon_code).toUpperCase(),
-    discountPct: num(partner.discountPct, partner.discount_pct, data.discountPct, data.discount_pct),
+    code: str(primary.code, primary.couponCode, primary.coupon_code, partner.code, partner.couponCode, partner.coupon_code, data.code, data.couponCode, data.coupon_code).toUpperCase(),
+    discountPct: num(primary.discountPct, primary.discount_pct, partner.discountPct, partner.discount_pct, data.discountPct, data.discount_pct),
     commissionType:
       typeRaw === 'percent' || typeRaw === 'percentage' || typeRaw === 'pct'
         ? 'percent'
         : typeRaw === 'fixed' || typeRaw === 'flat' || typeRaw === 'amount'
           ? 'fixed'
           : 'none',
-    commissionValue: num(
-      partner.commissionValue, partner.commission_value, data.commissionValue, data.commission_value,
-    ),
+    commissionValue: num(primary.commissionValue, primary.commission_value, partner.commissionValue, partner.commission_value, data.commissionValue, data.commission_value),
     approvedClients:
-      num(kpis.approvedClients, kpis.approved_clients, kpis.approvedUses, kpis.approved_uses, kpis.clients, data.approvedClients) ||
-      approvedFromClients,
+      num(kpis.approvedClients, kpis.approved_clients, kpis.approvedCount, kpis.approvedUses, kpis.approved_uses, kpis.clients, data.approvedClients) ||
+      sumAnalytics('approvedCount') || approvedFromClients,
     pendingClients:
-      num(kpis.pendingClients, kpis.pending_clients, kpis.pendingUses, kpis.pending_uses, data.pendingClients) ||
-      pendingFromClients,
+      num(kpis.pendingClients, kpis.pending_clients, kpis.pendingCount, kpis.pendingUses, kpis.pending_uses, data.pendingClients) ||
+      sumAnalytics('pendingCount') || pendingFromClients,
     commissionEarned: earned,
     commissionPaid: paid,
     commissionRemaining:
       numOrNull(kpis.commissionRemaining, kpis.commission_remaining, kpis.remaining, data.commissionRemaining) ??
-      Math.max(0, earned - paid),
+      (coupons.length ? sumAnalytics('remaining') : Math.max(0, earned - paid)),
+    payoutMethod: str(primary.partnerPayoutMethod, primary.partner_payout_method, partner.payoutMethod, partner.partnerPayoutMethod, data.partnerPayoutMethod).toLowerCase(),
+    payoutNumber: str(primary.partnerPayoutNumber, primary.partner_payout_number, partner.payoutNumber, partner.partnerPayoutNumber, data.partnerPayoutNumber),
     clients,
     payouts,
   };
@@ -794,6 +818,12 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
                 <bdi dir="ltr" className="tabular-nums">{shareLink}</bdi>
               </p>
               <p className="mt-1 text-xs font-bold text-[#5A5E68] dark:text-white/60">{s.shareKitHint}</p>
+              {(dashboard.payoutMethod || dashboard.payoutNumber) && (
+                <p className="mt-2 text-xs font-black text-[#5A5E68] dark:text-white/70">
+                  {s.payoutDetails}: {methodLabel(dashboard.payoutMethod)}
+                  {dashboard.payoutNumber && <> · <bdi dir="ltr" className="tabular-nums">{dashboard.payoutNumber}</bdi></>}
+                </p>
+              )}
               {gateError && (
                 <p role="alert" className="mt-2 text-sm font-bold text-rose-700 dark:text-rose-400">{gateError}</p>
               )}
@@ -918,6 +948,12 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
                           </>
                         )}
                       </span>
+                      {p.referenceImageUrl && (
+                        <a href={p.referenceImageUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-xs font-black text-[#C2410C] dark:text-[#E88B4D]">
+                          <img src={p.referenceImageUrl} alt={s.referenceImage} className="h-12 w-12 rounded-lg border border-[#E6E3DC] object-cover" loading="lazy" />
+                          {s.referenceImage}
+                        </a>
+                      )}
                       <span className="text-xs font-bold text-[#5A5E68] dark:text-white/60 tabular-nums">
                         {cairoDate(p.createdAt)}
                       </span>

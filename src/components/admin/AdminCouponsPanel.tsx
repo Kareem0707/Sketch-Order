@@ -75,6 +75,7 @@ interface CouponPayout {
   amount: number;
   method: string;
   reference: string;
+  referenceImageUrl: string;
   note: string;
   createdAt: string;
 }
@@ -88,6 +89,8 @@ interface CouponRow {
   partnerName: string;
   partnerEmail: string;
   partnerPhone: string;
+  partnerPayoutMethod: string;
+  partnerPayoutNumber: string;
   commissionType: CommissionType;
   commissionValue: number;
   approvedUses: number;
@@ -231,7 +234,10 @@ function parsePayout(raw: unknown, fallbackCode = ''): CouponPayout {
     code: str(p.code, p.couponCode, p.coupon_code, fallbackCode).toUpperCase(),
     amount: num(p.amount, p.amountEgp, p.amount_egp, p.paidAmount, p.paid_amount),
     method: str(p.method, p.payoutMethod, p.payout_method).toLowerCase(),
-    reference: str(p.reference, p.referenceNumber, p.reference_number, p.ref),
+    reference: str(p.reference, p.referenceNumber, p.reference_number, p.ref).startsWith('partner-payouts/')
+      ? ''
+      : str(p.reference, p.referenceNumber, p.reference_number, p.ref),
+    referenceImageUrl: str(p.referenceImageUrl, p.reference_image_url, p.receiptUrl, p.imageUrl),
     note: str(p.note, p.notes),
     createdAt: str(p.createdAt, p.created_at, p.date, p.paidAt, p.paid_at),
   };
@@ -275,6 +281,8 @@ function parseCoupon(raw: unknown, globalOrders: CouponOrder[], globalPayouts: C
     partnerName: str(c.partnerName, c.partner_name, partner.name, partner.partnerName),
     partnerEmail: str(c.partnerEmail, c.partner_email, partner.email, partner.partnerEmail).toLowerCase(),
     partnerPhone: str(c.partnerPhone, c.partner_phone, partner.phone, partner.partnerPhone),
+    partnerPayoutMethod: str(c.partnerPayoutMethod, c.partner_payout_method, partner.payoutMethod, partner.partnerPayoutMethod).toLowerCase(),
+    partnerPayoutNumber: str(c.partnerPayoutNumber, c.partner_payout_number, partner.payoutNumber, partner.partnerPayoutNumber),
     commissionType: commissionTypeOf(
       c.commissionType ?? c.commission_type ?? partner.commissionType ?? partner.commission_type,
     ),
@@ -456,6 +464,8 @@ interface CouponForm {
   partnerName: string;
   partnerEmail: string;
   partnerPhone: string;
+  partnerPayoutMethod: string;
+  partnerPayoutNumber: string;
   commissionType: CommissionType;
   commissionValue: string;
   generatePin: boolean;
@@ -470,6 +480,8 @@ const EMPTY_FORM: CouponForm = {
   partnerName: '',
   partnerEmail: '',
   partnerPhone: '',
+  partnerPayoutMethod: 'instapay',
+  partnerPayoutNumber: '',
   commissionType: 'percent',
   commissionValue: '10',
   generatePin: false,
@@ -511,6 +523,7 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
   const [payoutAmount, setPayoutAmount] = useState('');
   const [payoutMethod, setPayoutMethod] = useState<PayoutMethod>('instapay');
   const [payoutReference, setPayoutReference] = useState('');
+  const [payoutReferenceImage, setPayoutReferenceImage] = useState<{ dataUrl: string; name: string } | null>(null);
   const [payoutSaving, setPayoutSaving] = useState(false);
   const [payoutError, setPayoutError] = useState('');
   // Payout idempotency: ONE key per payout intent (coupon + amount
@@ -624,6 +637,8 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
       partnerName: c.partnerName,
       partnerEmail: c.partnerEmail,
       partnerPhone: c.partnerPhone,
+      partnerPayoutMethod: c.partnerPayoutMethod || 'instapay',
+      partnerPayoutNumber: c.partnerPayoutNumber,
       commissionType: c.commissionType,
       commissionValue: String(c.commissionValue),
       generatePin: false,
@@ -652,6 +667,10 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
     }
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setFormError('إيميل الشريك شكله مش مظبوط — راجعه.');
+      return;
+    }
+    if (form.commissionType !== 'none' && !form.partnerPayoutNumber.trim()) {
+      setFormError('اكتب رقم تحويل عمولة الشريك (InstaPay أو Vodafone Cash).');
       return;
     }
     if (form.generatePin && !email) {
@@ -690,6 +709,8 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
           partnerName: form.partnerName.trim(),
           partnerEmail: email,
           partnerPhone: form.partnerPhone.trim(),
+          partnerPayoutMethod: form.partnerPayoutMethod,
+          partnerPayoutNumber: form.partnerPayoutNumber.trim(),
           commissionType: form.commissionType,
           commissionValue,
           generatePin: form.generatePin,
@@ -697,6 +718,8 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
             name: form.partnerName.trim(),
             email,
             phone: form.partnerPhone.trim(),
+            payoutMethod: form.partnerPayoutMethod,
+            payoutNumber: form.partnerPayoutNumber.trim(),
             commissionType: form.commissionType,
             commissionValue,
           },
@@ -735,9 +758,18 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
       );
       return;
     }
+    if (!payoutReferenceImage) {
+      setPayoutError('ارفع صورة مرجع التحويل الأول.');
+      return;
+    }
     setPayoutSaving(true);
     setPayoutError('');
     try {
+      const uploaded = await couponApi<{ referenceImagePath?: string }>('/api/admin/coupons/upload-payout-reference', {
+        method: 'POST',
+        body: JSON.stringify({ code: detail.code, dataUrl: payoutReferenceImage.dataUrl }),
+      });
+      if (!uploaded.referenceImagePath) throw new Error('رفع صورة مرجع التحويل فشل — حاول تاني.');
       await couponApi('/api/admin/coupons/payout', {
         method: 'POST',
         body: JSON.stringify({
@@ -747,11 +779,12 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
           amount,
           method: payoutMethod,
           reference: payoutReference.trim(),
+          referenceImagePath: uploaded.referenceImagePath,
           idempotencyKey: payoutIdempotencyKey(
             detail.code,
             amount,
             payoutMethod,
-            payoutReference.trim(),
+            `${payoutReference.trim()}|${uploaded.referenceImagePath}`,
           ),
         }),
       });
@@ -759,6 +792,7 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
       payoutKeyRef.current = null;
       setPayoutAmount('');
       setPayoutReference('');
+      setPayoutReferenceImage(null);
       await load();
     } catch (err) {
       setPayoutError(err instanceof Error ? err.message : 'تسجيل الصرف فشل — جرّب تاني.');
@@ -943,6 +977,28 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
                   dir="ltr" type="tel" inputMode="tel"
                   value={form.partnerPhone}
                   onChange={(e) => setForm({ ...form, partnerPhone: e.target.value })}
+                  placeholder="01xxxxxxxxx"
+                  autoComplete="off"
+                />
+              </label>
+              <label className="block">
+                <span className="block text-xs font-black mb-1">أسلوب تحويل العمولة</span>
+                <select
+                  className={inputCls}
+                  value={form.partnerPayoutMethod}
+                  onChange={(e) => setForm({ ...form, partnerPayoutMethod: e.target.value })}
+                >
+                  <option value="instapay">InstaPay</option>
+                  <option value="vodafone_cash">Vodafone Cash</option>
+                </select>
+              </label>
+              <label className="block">
+                <span className="block text-xs font-black mb-1">رقم تحويل العمولة</span>
+                <input
+                  className={`${inputCls} tabular-nums`}
+                  dir="ltr" type="tel" inputMode="tel"
+                  value={form.partnerPayoutNumber}
+                  onChange={(e) => setForm({ ...form, partnerPayoutNumber: e.target.value })}
                   placeholder="01xxxxxxxxx"
                   autoComplete="off"
                 />
@@ -1257,6 +1313,12 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
                 <h4 className="font-black text-[#141517] flex items-center gap-2">
                   <Wallet className="w-4 h-4" /> صرف عمولة للشريك
                 </h4>
+                {(detail.partnerPayoutMethod || detail.partnerPayoutNumber) && (
+                  <p className="text-xs font-black text-[#141517]">
+                    تحويل العمولة: {payoutMethodLabel(detail.partnerPayoutMethod)}
+                    {detail.partnerPayoutNumber && <> · <bdi dir="ltr" className="tabular-nums">{detail.partnerPayoutNumber}</bdi></>}
+                  </p>
+                )}
                 <p className="text-xs font-bold text-[#5A5E68] tabular-nums">
                   المستحق إجمالاً {fmtEgp(detail.commissionDue)} · اتدفع {fmtEgp(detail.commissionPaid)} · المتبقي{' '}
                   <span className="font-black text-[#141517]">{fmtEgp(detail.commissionRemaining)}</span>
@@ -1279,13 +1341,13 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
                       value={payoutMethod}
                       onChange={(e) => setPayoutMethod(e.target.value as PayoutMethod)}
                     >
-                      {PAYOUT_METHODS.map((m) => (
+                      {PAYOUT_METHODS.filter((m) => m.id === 'instapay' || m.id === 'vodafone_cash').map((m) => (
                         <option key={m.id} value={m.id}>{m.label}</option>
                       ))}
                     </select>
                   </label>
                   <label className="block">
-                    <span className="block text-xs font-black mb-1">مرجع التحويل</span>
+                    <span className="block text-xs font-black mb-1">رقم العملية (اختياري)</span>
                     <input
                       className={`${inputCls} tabular-nums`}
                       dir="ltr"
@@ -1294,6 +1356,33 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
                       placeholder="رقم العملية / المرجع"
                       autoComplete="off"
                     />
+                  </label>
+                  <label className="block sm:col-span-3">
+                    <span className="block text-xs font-black mb-1">صورة مرجع التحويل</span>
+                    <input
+                      className={inputCls}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) { setPayoutReferenceImage(null); return; }
+                        if (file.size > 2_500_000) {
+                          setPayoutError('صورة مرجع التحويل أكبر من 2.5 ميجا — اضغطها وحاول تاني.');
+                          e.target.value = '';
+                          return;
+                        }
+                        const reader = new FileReader();
+                        reader.onload = () => setPayoutReferenceImage({ dataUrl: String(reader.result ?? ''), name: file.name });
+                        reader.onerror = () => setPayoutError('قراءة صورة مرجع التحويل فشلت.');
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                    {payoutReferenceImage && (
+                      <span className="mt-2 flex items-center gap-2 text-xs font-black text-emerald-700">
+                        <img src={payoutReferenceImage.dataUrl} alt="صورة مرجع التحويل" className="h-14 w-14 rounded-lg border border-[#E6E3DC] object-cover" />
+                        {payoutReferenceImage.name}
+                      </span>
+                    )}
                   </label>
                 </div>
                 {payoutError && (
@@ -1333,6 +1422,12 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
                           )}
                           {p.note ? ` · ${p.note}` : ''}
                         </span>
+                        {p.referenceImageUrl && (
+                          <a href={p.referenceImageUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-xs font-black text-[#C2410C]">
+                            <img src={p.referenceImageUrl} alt="صورة مرجع التحويل" className="h-12 w-12 rounded-lg border border-[#E6E3DC] object-cover" loading="lazy" />
+                            صورة مرجع التحويل
+                          </a>
+                        )}
                         <span className="text-xs font-bold text-[#5A5E68] tabular-nums">
                           {p.createdAt ? fmtOrderDate(p.createdAt) : '—'}
                         </span>

@@ -38,6 +38,7 @@
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import {
   env,
+  fetchWithTimeout,
   header,
   str,
   supabaseRest,
@@ -239,6 +240,8 @@ export interface CouponRecord {
   partnerName: string;
   partnerEmail: string;
   partnerPhone: string;
+  partnerPayoutMethod: string;
+  partnerPayoutNumber: string;
   partnerNotes: string;
   commissionType: CommissionType;
   commissionValue: number;
@@ -247,7 +250,25 @@ export interface CouponRecord {
   updatedAt: string | null;
 }
 
+const PAYOUT_DETAILS_MARKER = '__sketch_partner_payout__:';
+export function encodePartnerPayoutDetails(method: string, number: string, notes = ''): string {
+  const cleanNotes = notes.startsWith(PAYOUT_DETAILS_MARKER)
+    ? notes.slice(notes.indexOf('\n') + 1)
+    : notes;
+  if (!method && !number) return cleanNotes;
+  return `${PAYOUT_DETAILS_MARKER}${JSON.stringify({ method, number })}${cleanNotes ? `\n${cleanNotes}` : ''}`;
+}
+function payoutDetailsFromNotes(notes: string): { method: string; number: string } {
+  if (!notes.startsWith(PAYOUT_DETAILS_MARKER)) return { method: '', number: '' };
+  try {
+    const parsed = JSON.parse(notes.slice(PAYOUT_DETAILS_MARKER.length).split('\n')[0] ?? '{}') as Record<string, unknown>;
+    return { method: str(parsed.method, 40).toLowerCase(), number: str(parsed.number, 40) };
+  } catch { return { method: '', number: '' }; }
+}
+
 export function couponFromRow(row: Record<string, unknown>): CouponRecord {
+  const notes = str(row.partner_notes, 1000);
+  const fallbackPayout = payoutDetailsFromNotes(notes);
   return {
     id: str(row.id, 60) || null,
     code: str(row.code, 60).toUpperCase(),
@@ -260,7 +281,9 @@ export function couponFromRow(row: Record<string, unknown>): CouponRecord {
     partnerEmail: canonicalizeEmail(str(row.partner_email, 200)) ||
       str(row.partner_email, 200).toLowerCase(),
     partnerPhone: str(row.partner_phone, 40),
-    partnerNotes: str(row.partner_notes, 1000),
+    partnerPayoutMethod: str(row.partner_payout_method, 40).toLowerCase() || fallbackPayout.method,
+    partnerPayoutNumber: str(row.partner_payout_number, 40) || fallbackPayout.number,
+    partnerNotes: notes,
     commissionType: normalizeCommissionType(row.commission_type) ?? 'none',
     commissionValue: money(row.commission_value),
     hasPin: Boolean(str(row.partner_access_code_hash, 300)),
@@ -328,6 +351,8 @@ export interface PayoutRecord {
   amount: number;
   method: string;
   reference: string;
+  referenceImagePath: string;
+  referenceImageUrl?: string;
   notes: string;
   paidAt: string | null;
   createdAt: string | null;
@@ -342,6 +367,9 @@ export function payoutFromRow(row: Record<string, unknown>): PayoutRecord {
     amount: money(row.amount),
     method: str(row.method, 40),
     reference: str(row.reference, 160),
+    referenceImagePath:
+      str(row.reference_image_path, 300) ||
+      (str(row.reference, 300).startsWith('partner-payouts/') ? str(row.reference, 300) : ''),
     notes: str(row.notes, 1000),
     paidAt: str(row.paid_at, 60) || null,
     createdAt: str(row.created_at, 60) || null,
@@ -444,6 +472,9 @@ export function sumAnalytics(list: CouponAnalytics[]): CouponAnalytics {
 
 const COUPON_SELECT_FULL =
   'id,code,discount_pct,max_uses,used_count,expires_at,is_active,created_at,updated_at,' +
+  'partner_name,partner_email,partner_phone,partner_payout_method,partner_payout_number,partner_notes,commission_type,commission_value,partner_access_code_hash';
+const COUPON_SELECT_PARTNER =
+  'id,code,discount_pct,max_uses,used_count,expires_at,is_active,created_at,updated_at,' +
   'partner_name,partner_email,partner_phone,partner_notes,commission_type,commission_value,partner_access_code_hash';
 const COUPON_SELECT_LEGACY =
   'id,code,discount_pct,max_uses,used_count,expires_at,is_active,created_at,updated_at';
@@ -467,12 +498,23 @@ async function loadRowsWithFallback(
   tablePath: (select: string) => string,
   fullSelect: string,
   legacySelect: string,
+  middleSelect?: string,
 ): Promise<{ rows: Record<string, unknown>[]; schemaReady: boolean; complete: boolean }> {
   const full = await supabaseRestAllPages(cfg, tablePath(fullSelect), {
     order: 'created_at.desc,id.desc',
   });
   if (full.result.ok) {
     return { rows: full.rows, schemaReady: true, complete: full.complete };
+  }
+  if (middleSelect) {
+    const middle = await supabaseRestAllPages(cfg, tablePath(middleSelect), {
+      order: 'created_at.desc,id.desc',
+    });
+    if (middle.result.ok) {
+      // Partner schema is ready; only payout-detail columns may be
+      // pending, and those fall back to partner_notes encoding.
+      return { rows: middle.rows, schemaReady: true, complete: middle.complete };
+    }
   }
   const legacy = await supabaseRestAllPages(cfg, tablePath(legacySelect), {
     order: 'created_at.desc,id.desc',
@@ -492,6 +534,7 @@ export async function loadCouponData(cfg: SupabaseConfig): Promise<CouponData> {
       (s) => `admin_promo_codes?select=${s}`,
       COUPON_SELECT_FULL,
       COUPON_SELECT_LEGACY,
+      COUPON_SELECT_PARTNER,
     ),
     loadRowsWithFallback(
       cfg,
@@ -499,11 +542,19 @@ export async function loadCouponData(cfg: SupabaseConfig): Promise<CouponData> {
       ORDER_SELECT_FULL,
       ORDER_SELECT_LEGACY,
     ),
-    supabaseRestAllPages(
-      cfg,
-      'promo_coupon_payouts?select=id,promo_code,partner_email,partner_name,amount,method,reference,notes,paid_at,created_at',
-      { order: 'paid_at.desc,id.desc' },
-    ),
+    (async () => {
+      const full = await supabaseRestAllPages(
+        cfg,
+        'promo_coupon_payouts?select=id,promo_code,partner_email,partner_name,amount,method,reference,reference_image_path,notes,paid_at,created_at',
+        { order: 'paid_at.desc,id.desc' },
+      );
+      if (full.result.ok) return full;
+      return supabaseRestAllPages(
+        cfg,
+        'promo_coupon_payouts?select=id,promo_code,partner_email,partner_name,amount,method,reference,notes,paid_at,created_at',
+        { order: 'paid_at.desc,id.desc' },
+      );
+    })(),
   ]);
   const coupons = couponLoad.rows
     .map(couponFromRow)
@@ -546,18 +597,62 @@ export async function loadCouponByCode(
   cfg: SupabaseConfig,
   code: string,
 ): Promise<{ coupon: CouponRecord | null; raw: Record<string, unknown> | null; schemaReady: boolean }> {
-  const res = await supabaseRest(
+  let res = await supabaseRest(
     cfg,
     `admin_promo_codes?code=eq.${encodeURIComponent(code)}&select=${COUPON_SELECT_FULL}&limit=1`,
     {},
     8000,
   );
+  if (!res.ok) {
+    res = await supabaseRest(
+      cfg,
+      `admin_promo_codes?code=eq.${encodeURIComponent(code)}&select=${COUPON_SELECT_PARTNER}&limit=1`,
+      {},
+      8000,
+    );
+  }
   if (!res.ok) return { coupon: null, raw: null, schemaReady: false };
   const raw =
     Array.isArray(res.data) && res.data.length
       ? (res.data[0] as Record<string, unknown>)
       : null;
   return { coupon: raw ? couponFromRow(raw) : null, raw, schemaReady: true };
+}
+
+export async function signPayoutReferenceImages(
+  cfg: SupabaseConfig,
+  payouts: PayoutRecord[],
+): Promise<PayoutRecord[]> {
+  return Promise.all(payouts.map(async (payout) => {
+    const path = payout.referenceImagePath.replace(/^\/+/, '');
+    if (!path.startsWith('partner-payouts/')) return payout;
+    try {
+      const res = await fetchWithTimeout(
+        `${cfg.url}/storage/v1/object/sign/order-receipts/${path.split('/').map(encodeURIComponent).join('/')}`,
+        {
+          method: 'POST',
+          headers: {
+            apikey: cfg.serviceKey,
+            Authorization: `Bearer ${cfg.serviceKey}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ expiresIn: 3600 }),
+        },
+        8000,
+      );
+      if (!res.ok) return payout;
+      const data = (await res.json()) as Record<string, unknown>;
+      const signed = str(data.signedURL ?? data.signedUrl, 3000);
+      if (!signed) return payout;
+      return {
+        ...payout,
+        reference: payout.reference.startsWith('partner-payouts/') ? '' : payout.reference,
+        referenceImageUrl: signed.startsWith('http') ? signed : `${cfg.url}/storage/v1${signed.startsWith('/') ? '' : '/'}${signed}`,
+      };
+    } catch {
+      return payout;
+    }
+  }));
 }
 
 // ---------------------------------------------------------------------------

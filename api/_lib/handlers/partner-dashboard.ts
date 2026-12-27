@@ -61,6 +61,7 @@ import {
   partnerSessionCookieValue,
   planNameAr,
   round2,
+  signPayoutReferenceImages,
   verifyPartnerPin,
   verifyPartnerPinDummy,
   verifyPartnerSessionToken,
@@ -122,7 +123,7 @@ async function dashboardFor(
     fail(res, 403, 'not_a_partner', 'الحساب ده مش مربوط بأي كوبون شريك.');
     return;
   }
-  const coupons = mine.map((coupon) => {
+  const coupons = await Promise.all(mine.map(async (coupon) => {
     const orders = data.ordersByCode.get(coupon.code) ?? [];
     const payouts = data.payoutsByCode.get(coupon.code) ?? [];
     const a = aggregateCouponAnalytics(coupon.code, orders, payouts);
@@ -133,6 +134,8 @@ async function dashboardFor(
       expiresAt: coupon.expiresAt,
       commissionType: coupon.commissionType,
       commissionValue: coupon.commissionValue,
+      partnerPayoutMethod: coupon.partnerPayoutMethod,
+      partnerPayoutNumber: coupon.partnerPayoutNumber,
       analytics: {
         approvedCount: a.approvedCount,
         pendingCount: a.pendingCount,
@@ -146,15 +149,16 @@ async function dashboardFor(
         // are deliberately NOT exposed to partners.
       },
       orders: orders.map(sanitizedOrder),
-      payouts: payouts.map((p) => ({
+      payouts: (await signPayoutReferenceImages(cfg, payouts)).map((p) => ({
         amount: p.amount,
         method: p.method,
-        reference: p.reference,
+        reference: p.reference.startsWith('partner-payouts/') ? '' : p.reference,
+        referenceImageUrl: p.referenceImageUrl ?? '',
         paidAt: p.paidAt,
         dateCairo: dateCairo(p.paidAt ?? p.createdAt ?? ''),
       })),
     };
-  });
+  }));
   const totals = {
     approvedCount: 0,
     pendingCount: 0,
