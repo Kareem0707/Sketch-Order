@@ -5,6 +5,8 @@ import {
   getActiveGoogleClientId,
   getStoredGoogleProfile,
   initGoogleIdentity,
+  removeGoogleIdentityHandler,
+  decodeGoogleCredentialJwt,
   renderGoogleOfficialButton,
   clearStoredGoogleProfile,
   disableGoogleAutoSelect,
@@ -31,6 +33,7 @@ import {
 import {
   ACCOUNT_SWITCHED_EVENT,
   GOOGLE_CREDENTIAL_KEY,
+  PARTNER_GOOGLE_CREDENTIAL_KEY,
 } from '../lib/userScope';
 
 export { switchGoogleAccount };
@@ -367,14 +370,30 @@ export const ClientGoogleSignIn: React.FC<{
   onAvatarClick?: () => void;
   /** Whether the account menu opened from the avatar is currently open. */
   menuOpen?: boolean;
-}> = ({ compact = false, width = 200, onAuthChange, avatarOnly = false, onAvatarClick, menuOpen = false }) => {
+  /** Partner gate: identity stays in partner-only session storage. */
+  isolatedPartner?: boolean;
+}> = ({ compact = false, width = 200, onAuthChange, avatarOnly = false, onAvatarClick, menuOpen = false, isolatedPartner = false }) => {
   const { t, lang } = useLanguage();
-  const [profile, setProfile] = useState<GoogleUserProfile | null>(() => getStoredGoogleProfile());
+  const [profile, setProfile] = useState<GoogleUserProfile | null>(() => {
+    if (!isolatedPartner) return getStoredGoogleProfile();
+    try {
+      const credential = sessionStorage.getItem(PARTNER_GOOGLE_CREDENTIAL_KEY);
+      return credential ? decodeGoogleCredentialJwt(credential) : null;
+    } catch { return null; }
+  });
   const [ready, setReady] = useState(false);
   const buttonRef = useRef<HTMLDivElement>(null);
   const initTriedRef = useRef(false);
 
   const handleSignedIn = (p: GoogleUserProfile, credential?: string) => {
+    if (isolatedPartner) {
+      try {
+        if (credential) sessionStorage.setItem(PARTNER_GOOGLE_CREDENTIAL_KEY, credential);
+      } catch {}
+      setProfile(p);
+      onAuthChange?.(p);
+      return;
+    }
     // FIX1 ordering: remember the NEW credential before dispatching
     // the identity change, so the account-switch wipe (triggered by
     // listeners/hydrate) drops the old account's state while
@@ -403,6 +422,13 @@ export const ClientGoogleSignIn: React.FC<{
 
   const handleSignOut = () => {
     playClick();
+    if (isolatedPartner) {
+      try { sessionStorage.removeItem(PARTNER_GOOGLE_CREDENTIAL_KEY); } catch {}
+      void fetch('/api/partner/logout', { method: 'POST', credentials: 'include' }).catch(() => undefined);
+      setProfile(null);
+      onAuthChange?.(null);
+      return;
+    }
     signOutClientGoogleAccount();
     setProfile(null);
     onAuthChange?.(null);
@@ -411,8 +437,8 @@ export const ClientGoogleSignIn: React.FC<{
   // Boot: exchange any surviving Google proof once (owner cookie
   // re-minted if it lapsed), then ask which dropdown rows show.
   useEffect(() => {
-    void runSsoExchange().then(() => fetchAccountRoles());
-  }, []);
+    if (!isolatedPartner) void runSsoExchange().then(() => fetchAccountRoles());
+  }, [isolatedPartner]);
 
   // Initialise GIS once and render the official Google button.
   // The GIS script loads async, so retry a few times if it is not ready yet.
@@ -436,13 +462,13 @@ export const ClientGoogleSignIn: React.FC<{
       if (!getActiveGoogleClientId() || !isGoogleSdkReady()) return;
       initTriedRef.current = true;
       window.clearInterval(timer);
-      const ok = initGoogleIdentity(handleSignedIn);
+      const ok = initGoogleIdentity(handleSignedIn, undefined, { persistIdentity: !isolatedPartner });
       if (ok && buttonRef.current) {
         renderGoogleOfficialButton(buttonRef.current, { theme: 'outline', size: 'medium', text: 'signin_with', width, locale: lang });
         setReady(true);
       }
     }, 500);
-    return () => window.clearInterval(timer);
+    return () => { window.clearInterval(timer); removeGoogleIdentityHandler(handleSignedIn); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile]);
 
@@ -460,6 +486,7 @@ export const ClientGoogleSignIn: React.FC<{
 
   // Keep in sync when sign-in/out happens elsewhere (e.g. another tab).
   useEffect(() => {
+    if (isolatedPartner) return;
     const refresh = () => setProfile(getStoredGoogleProfile());
     window.addEventListener('storage', refresh);
     window.addEventListener(CLIENT_GOOGLE_CHANGE_EVENT, refresh);
@@ -467,7 +494,7 @@ export const ClientGoogleSignIn: React.FC<{
       window.removeEventListener('storage', refresh);
       window.removeEventListener(CLIENT_GOOGLE_CHANGE_EVENT, refresh);
     };
-  }, []);
+  }, [isolatedPartner]);
 
   if (profile) {
     // Avatar-only mode (navbar): the avatar alone opens the account

@@ -131,6 +131,8 @@ export const USER_SCOPED_LOCAL_PREFIXES = [
  *  dragging userSync — and its supabase/auth graph — into the
  *  support chunk. userSync re-exports it for existing importers. */
 export const GOOGLE_CREDENTIAL_KEY = 'sketch_google_credential';
+/** Partner-only Google proof: never the platform/admin identity. */
+export const PARTNER_GOOGLE_CREDENTIAL_KEY = 'sketch_partner_google_credential';
 
 /** Session keys owned by the signed-in client. ATOM07:
  *  'sketch_partner_token' is the LEGACY partner PIN token key —

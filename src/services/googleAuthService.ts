@@ -301,9 +301,11 @@ export const loadGoogleIdentityScript = (): Promise<boolean> => {
  */
 let gsiInitialized = false;
 let gsiClientId = '';
-let gsiOnSuccess:
-  | ((profile: GoogleUserProfile, rawCredential: string) => void)
-  | null = null;
+type GsiHandler = {
+  onSuccess: (profile: GoogleUserProfile, rawCredential: string) => void;
+  persistIdentity: boolean;
+};
+const gsiHandlers: GsiHandler[] = [];
 
 /**
  * F6: drop the GSI singleton credential callback. Sign-out/switch
@@ -312,13 +314,22 @@ let gsiOnSuccess:
  * credential. initGoogleIdentity re-registers on next surface.
  */
 export const clearGoogleIdentityCallback = (): void => {
-  gsiOnSuccess = null;
+  gsiHandlers.length = 0;
 };
 
 
+export const removeGoogleIdentityHandler = (
+  onSuccess: (profile: GoogleUserProfile, rawCredential: string) => void,
+): void => {
+  for (let i = gsiHandlers.length - 1; i >= 0; i -= 1) {
+    if (gsiHandlers[i].onSuccess === onSuccess) gsiHandlers.splice(i, 1);
+  }
+};
+
 export const initGoogleIdentity = (
   onSuccess: (profile: GoogleUserProfile, rawCredential: string) => void,
-  clientIdOverride?: string
+  clientIdOverride?: string,
+  options?: { persistIdentity?: boolean },
 ): boolean => {
   const clientId = clientIdOverride || getActiveGoogleClientId();
   if (!clientId) {
@@ -330,8 +341,15 @@ export const initGoogleIdentity = (
     return false;
   }
 
-  // Latest surface wins the credential; the SDK itself is untouched.
-  gsiOnSuccess = onSuccess;
+  // Latest mounted surface wins; admin/partner surfaces opt out of
+  // persisting into the shared platform profile/credential, so a
+  // partner sign-in cannot overwrite the owner's identity (or a
+  // failed non-owner admin attempt overwrite either).
+  const handler: GsiHandler = {
+    onSuccess,
+    persistIdentity: options?.persistIdentity !== false,
+  };
+  gsiHandlers.push(handler);
   if (gsiInitialized && gsiClientId === clientId) {
     return true;
   }
@@ -343,14 +361,14 @@ export const initGoogleIdentity = (
         if (response && response.credential) {
           try {
             const profile = decodeGoogleCredentialJwt(response.credential);
-            storeGoogleProfile(profile);
-            // M4: keep the ID token for this tab session so
-            // /api/user/sync can verify it server-side (never
-            // localStorage — it must die with the tab/sign-out).
-            try {
-              safeSessionSet('sketch_google_credential', response.credential);
-            } catch {}
-            gsiOnSuccess?.(profile, response.credential);
+            const handler = gsiHandlers[gsiHandlers.length - 1];
+            if (handler?.persistIdentity) {
+              storeGoogleProfile(profile);
+              try {
+                safeSessionSet('sketch_google_credential', response.credential);
+              } catch {}
+            }
+            handler?.onSuccess(profile, response.credential);
           } catch (e) {
             console.error('Failed to decode Google JWT:', e);
           }

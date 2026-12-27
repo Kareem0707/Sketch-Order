@@ -1610,8 +1610,8 @@ export const OwnerAdminPage: React.FC<OwnerAdminPageProps> = ({
    <h1 className="font-black text-lg w-full min-w-0 leading-relaxed">{t('gate.006')}</h1>
    <p className="text-xs font-bold text-[#5A5E68] w-full min-w-0 leading-relaxed">{t('gate.011')}</p>
  </div>
- <input type="email" required value={sbAuthEmail} onChange={(e) => setSbAuthEmail(e.target.value)} placeholder={t('admin.022')} dir="ltr" autoComplete="username" className="w-full min-w-0 px-3 py-2.5 text-base font-bold border border-[#E6E3DC] rounded-xl bg-white outline-none focus:border-[#F97316]" />
- <input type="password" required value={sbAuthPassword} onChange={(e) => setSbAuthPassword(e.target.value)} placeholder={t('admin.023')} dir="ltr" autoComplete="current-password" className="w-full min-w-0 px-3 py-2.5 text-base font-bold border border-[#E6E3DC] rounded-xl bg-white outline-none focus:border-[#F97316]" />
+ <input type="email" required value={sbAuthEmail} onChange={(e) => setSbAuthEmail(e.target.value)} placeholder={t('admin.022')} dir="ltr" autoComplete="off" name="sketch-admin-supabase-email" data-lpignore="true" className="w-full min-w-0 px-3 py-2.5 text-base font-bold border border-[#E6E3DC] rounded-xl bg-white outline-none focus:border-[#F97316]" />
+ <input type="password" required value={sbAuthPassword} onChange={(e) => setSbAuthPassword(e.target.value)} placeholder={t('admin.023')} dir="ltr" autoComplete="off" name="sketch-admin-supabase-password" data-lpignore="true" className="w-full min-w-0 px-3 py-2.5 text-base font-bold border border-[#E6E3DC] rounded-xl bg-white outline-none focus:border-[#F97316]" />
  <div className="w-full flex justify-center">
    <div className="w-[300px] max-w-full min-h-[65px] overflow-hidden">
      <TurnstileWidget action="admin_login" onToken={(token) => { turnstileTokenRef.current = token; setTurnstileToken(token); }} resetRef={turnstileResetRef} theme="light" language="ar" className="flex justify-center" />

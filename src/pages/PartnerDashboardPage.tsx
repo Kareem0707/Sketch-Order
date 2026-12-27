@@ -39,8 +39,7 @@ import { useLanguage } from '../i18n';
 import { ClientGoogleSignIn } from '../components/ClientGoogleSignIn';
 import { TurnstileWidget } from '../components/security/TurnstileWidget';
 import { turnstileLocalBlock } from '../utils/turnstile-loader';
-import { GOOGLE_CREDENTIAL_KEY } from '../lib/userScope';
-import { getStoredGoogleProfile } from '../services/googleAuthService';
+import { PARTNER_GOOGLE_CREDENTIAL_KEY } from '../lib/userScope';
 import { formatCurrency, formatDateArLatin, formatNum } from '../utils/format-numbers';
 
 const PARTNER_PIN_ACTION = 'partner_pin_login' as const;
@@ -416,7 +415,7 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
     const headers: Record<string, string> = {};
     try {
       const pinToken = partnerPinTokenMemory;
-      const googleToken = sessionStorage.getItem(GOOGLE_CREDENTIAL_KEY);
+      const googleToken = sessionStorage.getItem(PARTNER_GOOGLE_CREDENTIAL_KEY);
       const token = pinToken || googleToken;
       if (token) headers.Authorization = `Bearer ${token}`;
     } catch {
@@ -461,7 +460,7 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
           // Nothing partner-shaped came back. Only call it
           // "not a partner" when an identity actually exists —
           // an anonymous first visit just sees the clean gate.
-          let hasIdentity = Boolean(getStoredGoogleProfile());
+          let hasIdentity = false; try { hasIdentity = Boolean(sessionStorage.getItem(PARTNER_GOOGLE_CREDENTIAL_KEY)); } catch {}
           try {
             hasIdentity = hasIdentity || Boolean(partnerPinTokenMemory);
           } catch {}
@@ -532,6 +531,7 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
       }
       const token = str(rec.token, rec.accessToken, rec.access_token, asRec(rec.data).token);
       if (token) partnerPinTokenMemory = token;
+      try { sessionStorage.removeItem(PARTNER_GOOGLE_CREDENTIAL_KEY); } catch {}
       setPin('');
       const ok = await loadDashboard();
       if (!ok) setGateError((prev) => prev || s.serverError);
@@ -712,15 +712,17 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
                 </p>
                 <div className="flex justify-center min-h-[44px]">
                   <ClientGoogleSignIn
+                    isolatedPartner
                     width={280}
                     onAuthChange={(profile) => {
-                      if (profile) void loadDashboard();
+                      if (profile) { partnerPinTokenMemory = ''; void loadDashboard(); }
                     }}
                   />
                 </div>
               </div>
             ) : (
               <form
+                autoComplete="off"
                 className="mt-5 space-y-3"
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -736,7 +738,7 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
                     placeholder={s.identifierPlaceholder}
-                    autoComplete="username"
+                    autoComplete="off" name="sketch-partner-email" data-lpignore="true"
                   />
                 </label>
                 <label className="block">
@@ -749,7 +751,7 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
                     value={pin}
                     onChange={(e) => setPin(e.target.value)}
                     placeholder={s.pinPlaceholder}
-                    autoComplete="current-password"
+                    autoComplete="one-time-code" name="sketch-partner-pin" data-lpignore="true"
                   />
                 </label>
                 <TurnstileWidget

@@ -6,6 +6,8 @@ import { useBodyScrollLock } from '../utils/bodyScrollLock';
 import { useOverlayHistory } from '../hooks/useOverlayHistory';
 import {
   initGoogleIdentity,
+  removeGoogleIdentityHandler,
+  storeGoogleProfile,
   renderGoogleOfficialButton,
   getActiveGoogleClientId,
   loadGoogleIdentityScript,
@@ -135,6 +137,9 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
     if (!isOpen) return;
     let mounted = true;
     setSessionCheck('checking');
+    setAdminEmail('');
+    setPassword('');
+    setShowPasswordForm(false);
     setErrorMsg('');
     setIsSuccess(false);
     void fetchAdminSession(true)
@@ -190,6 +195,8 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
           setErrorMsg(result.messageAr || t('gate.002'));
           return;
         }
+        // Only a server-verified owner becomes platform identity.
+        storeGoogleProfile(profile);
         playCashSound();
         setIsSuccess(true);
         setSuccessUser(profile.name || '');
@@ -204,7 +211,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
     };
 
     const tryInitGoogle = () => {
-      const ok = initGoogleIdentity(handleGoogleSuccess, clientId);
+      const ok = initGoogleIdentity(handleGoogleSuccess, clientId, { persistIdentity: false });
       if (ok && googleBtnContainerRef.current) {
         // Clear before re-render: the effect re-runs on language/theme
         // change, and renderButton appends a new button each call.
@@ -226,6 +233,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
     });
     return () => {
       mounted = false;
+      removeGoogleIdentityHandler(handleGoogleSuccess);
     };
   }, [isOpen, sessionCheck, isDarkMode, lang, t]);
 
@@ -435,7 +443,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
               </button>
 
               {showPasswordForm && (
-                <form onSubmit={handlePasswordSubmit} className="flex flex-col gap-4 w-full">
+                <form onSubmit={handlePasswordSubmit} autoComplete="off" className="flex flex-col gap-4 w-full">
                   <div className="w-full min-w-0">
                     <label className="block text-xs font-black mb-1.5 w-full min-w-0 text-start leading-relaxed">
                       <span>{t('admin.022')}</span>
@@ -446,7 +454,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
                       onChange={(e) => setAdminEmail(e.target.value)}
                       required
                       dir="ltr"
-                      autoComplete="username"
+                      autoComplete="off" name="sketch-admin-owner-email" data-lpignore="true" data-1p-ignore="true"
                       className={inputCls}
                     />
                   </div>
@@ -461,7 +469,7 @@ export const SecretAdminGateModal: React.FC<SecretAdminGateModalProps> = ({
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder={t('gate.004')}
                         required
-                        autoComplete="current-password"
+                        autoComplete="off" name="sketch-admin-owner-password" data-lpignore="true" data-1p-ignore="true"
                         className={`${inputCls} pl-11 tracking-wider`}
                       />
                       <button
