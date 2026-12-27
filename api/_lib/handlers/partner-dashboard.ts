@@ -2,7 +2,7 @@
 // (Module 3, 2026-12-23).
 //
 // Routes (coordinator wires in api/router.ts):
-//   POST /api/partner/pin-login  { email? | code?, pin,
+//   POST /api/partner/pin-login  { email, pin,
 //          turnstileToken } -> sets HttpOnly sketch_partner_session
 //          cookie (HMAC, 2h) + { ok, partner:{name,email}, expiresAt }
 //   POST /api/partner/dashboard  { credential? } (Google ID token,
@@ -21,11 +21,13 @@
 //      AND identity bucket, 5 per 15 min each — enforceRateLimit's
 //      identity limit is 5, IP ceiling pinned to 5 too) + scrypt
 //      against partner_access_code_hash, then the HMAC cookie.
-//      Generic 401 for every failure (unknown email/code, no PIN
+//      Generic 401 for every failure (unknown email, no PIN
 //      set, wrong PIN) so the endpoint enumerates nothing.
 //
 // PRIVACY: a partner sees ONLY their own coupons (canonical
-// partner_email match, or the single code their PIN belongs to).
+// partner_email match). A coupon code alone NEVER signs a partner
+// in: PIN login requires the agreed partner email + PIN, and a
+// session cookie without an email claim is rejected.
 // Orders are sanitized to { orderRef masked SK-***482, storeName,
 // planNameAr, statusAr, paid (net), commission, dateCairo }.
 // NEVER serialized: customer email/phone, receipt, platformNet,
@@ -76,10 +78,8 @@ const fail = (
 };
 
 interface PartnerIdentity {
-  /** Canonical partner email ('' for code-only PIN sessions). */
+  /** Canonical partner email — always present, both proofs. */
   email: string;
-  /** Single coupon code (code-only PIN sessions), else ''. */
-  code: string;
   via: 'google' | 'pin';
 }
 
@@ -87,12 +87,9 @@ function ownCoupons(
   coupons: CouponRecord[],
   identity: PartnerIdentity,
 ): CouponRecord[] {
-  if (identity.email) {
-    return coupons.filter(
-      (c) => canonicalizeEmail(c.partnerEmail) === identity.email,
-    );
-  }
-  return coupons.filter((c) => c.code === identity.code);
+  return coupons.filter(
+    (c) => canonicalizeEmail(c.partnerEmail) === identity.email,
+  );
 }
 
 function sanitizedOrder(order: CouponOrderRow): Record<string, unknown> {
@@ -185,7 +182,7 @@ async function dashboardFor(
     ok: true,
     partner: {
       name: first.partnerName,
-      email: identity.email || first.partnerEmail,
+      email: identity.email,
     },
     totals,
     coupons,
@@ -202,11 +199,13 @@ async function resolveIdentity(
   if (credential) {
     const verified = await verifyGoogleIdToken(credential).catch(() => null);
     const email = verified ? canonicalizeEmail(verified.email) : '';
-    if (email) return { email, code: '', via: 'google' };
+    if (email) return { email, via: 'google' };
     return null; // presented-but-invalid Google proof never falls through
   }
   const claims = verifyPartnerSessionToken(partnerSessionCookieValue(req));
-  if (claims) return { email: claims.email, code: claims.code, via: 'pin' };
+  // Code-only session cookies (minted before email+PIN became the
+  // only PIN path) are dead: no email claim, no dashboard.
+  if (claims && claims.email) return { email: claims.email, via: 'pin' };
   return null;
 }
 
@@ -256,8 +255,10 @@ export async function pinLoginHandler(
     fail(res, 400, 'malformed_body', 'بيانات الطلب مش سليمة.');
     return;
   }
+  // Email + PIN is the ONLY PIN path. A coupon code in the body
+  // (code/promoCode/identifier) is ignored entirely — it can never
+  // substitute for the agreed partner email.
   const email = canonicalizeEmail(str(body.email ?? body.partnerEmail, 200));
-  const code = str(body.code ?? body.promoCode, 60).toUpperCase().replace(/\s+/g, '');
   const pin = str(body.pin ?? body.accessCode, 20);
   // Dual rate limit BEFORE credential work: identity AND IP
   // buckets both 5/15min (ipLimit pinned), so rotating the
@@ -268,7 +269,7 @@ export async function pinLoginHandler(
       limit: 5,
       windowSec: 15 * 60,
       ipLimit: 5,
-      identity: email || code || 'unknown',
+      identity: email || 'unknown',
       messageAr: 'محاولات دخول كتير — استنى 15 دقيقة وحاول تاني.',
     }))
   ) {
@@ -284,7 +285,7 @@ export async function pinLoginHandler(
 
   const generic401 = (): void =>
     fail(res, 401, 'invalid_partner_credentials', 'بيانات دخول الشريك مش صحيحة.');
-  if ((!email && !code) || !/^\d{4,12}$/.test(pin)) {
+  if (!email || !/^\d{4,12}$/.test(pin)) {
     generic401();
     return;
   }
@@ -293,14 +294,12 @@ export async function pinLoginHandler(
     res.status(503).json(envNotConfiguredBody());
     return;
   }
-  // Candidate coupons: by code, or every coupon of that partner
-  // email (case-insensitive; canonical compare in code so Gmail
+  // Candidate coupons: every coupon of that partner email
+  // (case-insensitive; canonical compare in code so Gmail
   // dot/plus variants of the partner still match).
   const select =
     'code,partner_name,partner_email,partner_access_code_hash,is_active';
-  const query = code
-    ? `admin_promo_codes?code=eq.${encodeURIComponent(code)}&select=${select}&limit=5`
-    : `admin_promo_codes?partner_email=ilike.${encodeURIComponent(email.replace(/([%_\\])/g, '\\$1'))}&select=${select}&limit=50`;
+  const query = `admin_promo_codes?partner_email=ilike.${encodeURIComponent(email.replace(/([%_\\])/g, '\\$1'))}&select=${select}&limit=50`;
   const read = await supabaseRest(cfg, query, {}, 8000);
   if (!read.ok) {
     // Pre-SQL (partner columns absent) reads as a generic failure
@@ -315,7 +314,6 @@ export async function pinLoginHandler(
     // Only an explicitly active coupon's PIN may log in
     // (null/missing is_active is not active).
     if (row.is_active !== true) return false;
-    if (code) return str(row.code, 60).toUpperCase() === code;
     return canonicalizeEmail(str(row.partner_email, 200)) === email;
   });
   // Verify against every candidate hash (a partner may hold
@@ -331,10 +329,9 @@ export async function pinLoginHandler(
     return;
   }
   const partnerEmail = canonicalizeEmail(str(matched.partner_email, 200));
-  const matchedCode = str(matched.code, 60).toUpperCase();
   const minted = mintPartnerSessionToken({
     email: partnerEmail,
-    code: partnerEmail ? '' : matchedCode,
+    code: '',
   });
   if (!minted) {
     fail(res, 503, 'partner_session_unconfigured', 'تسجيل دخول الشريك مش مهيأ على السيرفر.');

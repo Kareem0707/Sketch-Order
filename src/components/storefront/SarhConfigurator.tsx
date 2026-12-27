@@ -432,7 +432,7 @@ export const SarhConfigurator: React.FC<SarhConfiguratorProps> = (props) => {
               />
               <div
                 className="absolute inset-x-0 bottom-0 px-3 pb-2.5 pt-8 text-right"
-                style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.55), transparent)' }}
+                style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.78), rgba(0,0,0,0.35) 55%, transparent)' }}
               >
                 <p className="text-sm font-black text-white">
                   {angle.labelAr} · {finish.labelAr}

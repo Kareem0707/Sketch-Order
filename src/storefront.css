@@ -169,6 +169,30 @@ img { opacity: 1 !important; mix-blend-mode: normal !important; }
    editing preview always visible; the fullscreen live preview
    (idPrefix="live") and the customer storefront keep the fade-in. */
 .studio-no-reveal .reveal { opacity: 1; transform: none; }
+/* Live store hero: visible at first paint, never scroll-gated. */
+[data-surface='store'] .store-hero,
+[data-surface='store'] [data-smart-hero],
+[data-surface='store'] [data-first-fold],
+[data-surface='store'] .store-hero .reveal,
+[data-surface='store'] [data-smart-hero] .reveal,
+[data-surface='store'] [data-first-fold] .reveal,
+[data-surface='store'] .store-hero .fx-pre,
+[data-surface='store'] [data-smart-hero] .fx-pre,
+[data-surface='store'] [data-first-fold] .fx-pre,
+[data-surface='store'] .store-hero [data-fx-headline].fx-pre,
+[data-surface='store'] [data-smart-hero] [data-fx-headline].fx-pre,
+[data-surface='store'] [data-first-fold] [data-fx-headline].fx-pre {
+  opacity: 1 !important;
+  transform: none !important;
+  translate: none !important;
+  clip-path: none !important;
+  filter: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-surface='store'] .store-hero *,
+  [data-surface='store'] [data-smart-hero] *,
+  [data-surface='store'] [data-first-fold] * { animation: none !important; transition: none !important; }
+}
 
 /* NO Ken Burns on .store-hero img (HD-media fix, 2026-12-12): the old
    permanent `kenburns 16s infinite alternate` scale(1 -> 1.08) kept

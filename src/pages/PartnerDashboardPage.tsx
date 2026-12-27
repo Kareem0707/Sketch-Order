@@ -3,7 +3,8 @@
 // Lazy route component (coordinator wires it in App.tsx + routing.ts;
 // this file owns no router edits). A partner signs in with Google
 // (primary — the email Kareem linked to their coupon) or with a PIN
-// tab (identifier + PIN + Turnstile). The dashboard shows ONLY the
+// tab (agreed partner email + PIN + Turnstile; a coupon code
+// alone never signs a partner in). The dashboard shows ONLY the
 // partner's own coupon, clients (whitelisted fields — never customer
 // PII, never platform net, even if the API sent them), commission
 // KPIs, a share kit, and payout history.
@@ -12,7 +13,7 @@
 // snake_case aliases accepted):
 //   GET  /api/partner/dashboard   (credentials: include; Bearer
 //        Google credential / PIN token when available)
-//   POST /api/partner/pin-login   { identifier, email?, code?, pin,
+//   POST /api/partner/pin-login   { email, pin,
 //        turnstileToken } (credentials: include; may set a cookie
 //        and/or return a token kept in sessionStorage only)
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -71,16 +72,16 @@ const STR = {
     googleTab: 'الدخول بـ Google',
     pinTab: 'الدخول برقم سري PIN',
     googleHint: 'سجّل بنفس إيميل Google اللي مربوط بكوبونك.',
-    pinHint: 'اكتب إيميلك أو كود الكوبون والرقم السري اللي استلمته.',
-    identifier: 'الإيميل أو كود الكوبون',
-    identifierPlaceholder: 'partner@example.com أو AHMED10',
+    pinHint: 'اكتب الإيميل المتفق عليه والرقم السري اللي استلمته.',
+    identifier: 'الإيميل المتفق عليه',
+    identifierPlaceholder: 'partner@example.com',
     pin: 'الرقم السري PIN',
     pinPlaceholder: 'الرقم السري',
     pinSubmit: 'دخول',
     pinChecking: 'جاري التحقق…',
     turnstileWait: 'استنى لحظة — التحقق الأمني لسه بيجهّز. لو ظهرت خانة تحقق كمّلها وبعدين ابعت تاني.',
     notPartner: 'الحساب ده مش مربوط بأي كوبون شريك. اتأكد إنك داخل بنفس الإيميل اللي اتسجل بيه الكوبون، أو جرّب الدخول بالرقم السري.',
-    pinWrong: 'بيانات الدخول مش مظبوطة — راجع الإيميل أو الكود والرقم السري وجرّب تاني.',
+    pinWrong: 'بيانات الدخول مش مظبوطة — راجع الإيميل المتفق عليه والرقم السري وجرّب تاني.',
     serverError: 'حصلت مشكلة في السيرفر — جرّب تاني بعد لحظات.',
     offline: 'مفيش اتصال بالسيرفر دلوقتي — اتأكد من النت وجرّب تاني.',
     notReady: 'لوحة الشركاء لسه بتتجهز على السيرفر — جرّب تاني بعد شوية أو كلّم فريق سكتش أوردر.',
@@ -135,16 +136,16 @@ const STR = {
     googleTab: 'Sign in with Google',
     pinTab: 'Sign in with PIN',
     googleHint: 'Sign in with the Google email linked to your coupon.',
-    pinHint: 'Enter your email or coupon code and the PIN you received.',
-    identifier: 'Email or coupon code',
-    identifierPlaceholder: 'partner@example.com or AHMED10',
+    pinHint: 'Enter the agreed email and the PIN you received.',
+    identifier: 'Agreed email',
+    identifierPlaceholder: 'partner@example.com',
     pin: 'PIN',
     pinPlaceholder: 'Your PIN',
     pinSubmit: 'Sign in',
     pinChecking: 'Checking…',
     turnstileWait: 'One moment — the security check is still loading. Complete it if shown, then submit again.',
     notPartner: 'This account is not linked to any partner coupon. Make sure you use the email registered with the coupon, or try PIN sign-in.',
-    pinWrong: 'Those sign-in details are not right — check the email/code and PIN, then try again.',
+    pinWrong: 'Those sign-in details are not right — check the agreed email and PIN, then try again.',
     serverError: 'Something went wrong on the server — try again in a moment.',
     offline: 'No connection to the server right now — check your internet and try again.',
     notReady: 'The partner dashboard is still being set up on the server — try again later or contact the Sketch Order team.',
@@ -475,21 +476,19 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
       return;
     }
     const id = identifier.trim();
-    if (!id || !pin.trim()) {
+    if (!id.includes('@') || !pin.trim()) {
       setGateError(s.pinWrong);
       return;
     }
     setPinSubmitting(true);
     setGateError('');
     try {
-      const isEmail = id.includes('@');
       const res = await fetch('/api/partner/pin-login', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          identifier: id,
-          ...(isEmail ? { email: id.toLowerCase() } : { code: id.toUpperCase() }),
+          email: id.toLowerCase(),
           pin: pin.trim(),
           turnstileToken,
         }),

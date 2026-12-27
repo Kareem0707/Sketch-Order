@@ -1779,6 +1779,18 @@ html.dark body [data-surface="store"] h4,
 html.dark body [data-surface="store"] h5,
 html.dark body [data-surface="store"] h6,
 html.dark body [data-surface="store"] p { color: inherit; }
+/* Batch A item 7: the inherit rule above also destroyed intentional
+   white captions on gradient/photo overlays inside covers (e.g. Sarh
+   cover: text-white + text-white/85 computed to the inherited dark
+   ink, 3.34:1 on the gradient). Restore explicit white utilities. */
+html.dark body [data-surface="store"] :is(h1,h2,h3,h4,h5,h6,p).text-white { color: #FFFFFF; }
+html.dark body [data-surface="store"] :is(h1,h2,h3,h4,h5,h6,p).text-white\/90 { color: rgba(255,255,255,0.9); }
+html.dark body [data-surface="store"] :is(h1,h2,h3,h4,h5,h6,p).text-white\/85 { color: rgba(255,255,255,0.85); }
+html.dark body [data-surface="store"] :is(h1,h2,h3,h4,h5,h6,p).text-white\/80 { color: rgba(255,255,255,0.8); }
+html.dark body [data-surface="store"] :is(h1,h2,h3,h4,h5,h6,p).text-white\/75 { color: rgba(255,255,255,0.75); }
+html.dark body [data-surface="store"] :is(h1,h2,h3,h4,h5,h6,p).text-white\/70 { color: rgba(255,255,255,0.7); }
+html.dark body [data-surface="store"] :is(h1,h2,h3,h4,h5,h6,p).text-white\/65 { color: rgba(255,255,255,0.65); }
+html.dark body [data-surface="store"] :is(h1,h2,h3,h4,h5,h6,p).text-white\/60 { color: rgba(255,255,255,0.6); }
 
 /* Scoped dark-contrast repair (2026-12-24): template-card chrome and
    BuyStoreModal only; merchant store surfaces keep their own scheme. */

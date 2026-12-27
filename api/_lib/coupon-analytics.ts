@@ -596,9 +596,9 @@ export const PARTNER_SESSION_TTL_SEC = 2 * 60 * 60;
 
 export interface PartnerSessionClaims {
   sub: 'partner';
-  /** Canonical partner email ('' for code-only PIN logins). */
+  /** Canonical partner email — required; code-only sessions are dead. */
   email: string;
-  /** Coupon code the PIN was verified against ('' for Google). */
+  /** Legacy field, always '' on new sessions; never an identity. */
   code: string;
   iat: number;
   exp: number;
@@ -625,6 +625,8 @@ export function mintPartnerSessionToken(
 ): { token: string; expiresAt: string } | null {
   const secret = partnerSigningSecret();
   if (!secret) return null;
+  // No email, no session: a coupon code alone never signs in.
+  if (!canonicalizeEmail(identity.email)) return null;
   const iat = Math.floor(now / 1000);
   const claims: PartnerSessionClaims = {
     sub: 'partner',
@@ -663,9 +665,10 @@ export function verifyPartnerSessionToken(
     if (typeof claims.iat !== 'number' || claims.iat > nowSec + 300) return null;
     if (claims.exp - claims.iat > PARTNER_SESSION_TTL_SEC) return null;
     const email = canonicalizeEmail(str(claims.email, 200));
-    const code = str(claims.code, 60).toUpperCase();
-    if (!email && !code) return null;
-    return { sub: 'partner', email, code, iat: claims.iat, exp: claims.exp };
+    // Code-only cookies minted before email+PIN became the only
+    // PIN path are rejected; the code claim is never an identity.
+    if (!email) return null;
+    return { sub: 'partner', email, code: '', iat: claims.iat, exp: claims.exp };
   } catch {
     return null;
   }

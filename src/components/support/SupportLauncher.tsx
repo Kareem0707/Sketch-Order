@@ -21,6 +21,7 @@ import { ACCOUNT_SWITCHED_EVENT } from '../../lib/userScope';
 import { useLanguage } from '../../i18n';
 import {
   SUPPORT_ORB_BOTTOM_WITH_NAV,
+  OPEN_SUPPORT_EVENT,
   SUPPORT_ORB_BOTTOM_WITHOUT_NAV,
   useHasBottomNav,
 } from './orbPosition';
@@ -63,6 +64,12 @@ export const SupportLauncher: React.FC = () => {
   // L4: orb clears the thumb dock when present, corner otherwise.
   const hasBottomNav = useHasBottomNav();
   const [unread, setUnread] = useState(0);
+  // Footer/CTA support button: mount the widget (auto-open) on demand.
+  useEffect(() => {
+    const onOpen = () => setWidgetMounted(true);
+    window.addEventListener(OPEN_SUPPORT_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_SUPPORT_EVENT, onOpen);
+  }, []);
   // Same overlay rule as the widget: never overlap a modal.
   const [overlayOpen, setOverlayOpen] = useState(false);
   useEffect(() => {

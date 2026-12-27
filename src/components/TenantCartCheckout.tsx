@@ -31,7 +31,7 @@ const SketchSelect = React.lazy(() =>
 export type TenantCartCheckoutProps = Record<string, any>;
 
 export const TenantCartCheckout: React.FC<TenantCartCheckoutProps> = (props) => {
-  const { isCartOpen, isCheckoutOpen, setIsCartOpen, setIsCheckoutOpen, st, features, cart, setCart, cartSubtotal, checkoutTotal, grandTotal, shippingFee, freeShipThreshold, eoFreeShipReached, currencyLabel, storeConfig, storeLang, isDarkTemplate, liveAccent, liveOnAcc, liveCardBg, liveTone, handleAddToCart, handleUpdateQty, handleCompleteOrder, playClick, cartTouchStartY, cartPriceNotice, cartStockBlocked, cartStockIssues, stockError, setStockError, bundleResult, customerName, setCustomerName, customerPhone, setCustomerPhone, customerGov, setCustomerGov, customerAddress, setCustomerAddress, orderNotes, setOrderNotes, paymentSettings, merchantSettings, availablePayMethods, activePayMethod, setPaymentMethod, prepaidDiscountAmount, prepaidDiscountPct, codFeeAmount, promoCodeInput, setPromoCodeInput, promoDiscount, newsletterPromo, discountPctFor, receiptFile, setReceiptFile, receiptError, setReceiptError, receiptRequired, receiptUploadNeeded, receiptTurnstileReady, copiedPayNumber, setCopiedPayNumber, checkoutBusy, turnstileReady, setTurnstileWanted, isEconomyStore, promo } = props;
+  const { isCartOpen, isCheckoutOpen, setIsCartOpen, setIsCheckoutOpen, st, features, cart, setCart, cartSubtotal, checkoutTotal, grandTotal, shippingFee, freeShipThreshold, eoFreeShipReached, currencyLabel, storeConfig, storeLang, isDarkTemplate, liveAccent, liveOnAcc, liveCardBg, liveTone, handleAddToCart, handleUpdateQty, handleCompleteOrder, playClick, cartTouchStartY, cartPriceNotice, cartStockBlocked, cartStockIssues, stockError, setStockError, bundleResult, customerName, setCustomerName, customerPhone, setCustomerPhone, customerGov, setCustomerGov, customerAddress, setCustomerAddress, orderNotes, setOrderNotes, paymentSettings, merchantSettings, availablePayMethods, activePayMethod, setPaymentMethod, prepaidDiscountAmount, prepaidDiscountPct, codFeeAmount, promoCodeInput, setPromoCodeInput, promoDiscount, newsletterPromo, discountPctFor, receiptFile, setReceiptFile, receiptError, setReceiptError, receiptRequired, receiptUploadNeeded, receiptTurnstileReady, copiedPayNumber, setCopiedPayNumber, checkoutBusy, turnstileReady, setTurnstileWanted, isEconomyStore, promo, checkoutTurnstile } = props;
   // STEP 4: a11y hook lives with the lazy form; validate runs here
   // before Tenant's order handler (server re-validates regardless).
   const checkoutA11y = useCheckoutA11y();
@@ -458,6 +458,7 @@ dataAttributes={{ 'data-checkout-governorate': '', 'data-checkout-field': 'gover
  </p>
  )}
 
+ {checkoutTurnstile}
  <button
  type="submit"
  disabled={checkoutBusy}
@@ -473,7 +474,7 @@ dataAttributes={{ 'data-checkout-governorate': '', 'data-checkout-field': 'gover
      setStockError(st(TURNSTILE_WAIT_AR));
    }
  }}
- className={`sticky bottom-0 w-full py-3.5 rounded-2xl bg-[var(--acc,#C2410C)] disabled:opacity-50 hover:bg-[#9A3412] text-[var(--on-acc,#FFFFFF)] font-black text-sm shadow-xl transition-transform active:scale-95 flex items-center justify-center gap-2 ${cartStockBlocked.length > 0 || !turnstileReady ? 'opacity-70' : ''}`}
+ className={`relative z-20 w-full py-3.5 rounded-2xl bg-[var(--acc,#C2410C)] disabled:opacity-50 hover:bg-[#9A3412] text-[var(--on-acc,#FFFFFF)] font-black text-sm shadow-xl transition-transform active:scale-95 flex items-center justify-center gap-2 ${cartStockBlocked.length > 0 || !turnstileReady ? 'opacity-70' : ''}`}
  >
  <Send className="w-4 h-4" />
  <span>{checkoutBusy ? st('بنبعت طلبك…') : activePayMethod === 'cash_on_delivery' ? st('تأكيد الطلب الآن') : activePayMethod === 'card' ? st('تأكيد الطلب والدفع بالبطاقة') : st('تأكيد وإرسال الطلب الآن')} </span>

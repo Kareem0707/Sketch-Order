@@ -370,6 +370,11 @@ export const DemoStorefront: React.FC<DemoStorefrontProps> = ({
         </React.Suspense>
         )}
 
+        {/* Inline colour: platform html.dark p rules override
+            text-amber-950 to light grey on amber (1.13:1, measured). */}
+        <p data-demo-checkout-notice role="note" style={{ color: '#451A03' }} className="shrink-0 bg-amber-400 px-3 py-1.5 text-center text-[11px] font-black leading-relaxed text-amber-950">
+          {lang === 'en' ? 'Demo preview — this is a trial storefront and no real order will be sent' : 'معاينة تجريبية — ده متجر تجريبي (Demo) ومش هيتبعت أي طلب حقيقي'}
+        </p>
         <StoreLanguageProvider lang={storeLang}>
         <div {...storeLangAttrs(storeLang)} className="flex min-h-0 flex-1 flex-col">
         {!showPreviewChrome ? (

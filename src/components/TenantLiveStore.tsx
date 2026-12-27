@@ -125,7 +125,7 @@ const SketchSignatureFooter = React.lazy(() =>
 // dynamic-imported in the load effect ONLY for featured templates
 // (meta.featured); generic stores never download it. prepaidPrice
 // moved to merchantPayments (every checkout needs it).
-import { prepaidPrice } from '../lib/merchantPayments';
+import { paymentPerksMarqueeText, prepaidPrice } from '../lib/merchantPayments';
 import {
   TURNSTILE_WAIT_AR,
   turnstileLocalBlock,
@@ -1698,6 +1698,20 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  setSelectedColor(prod.colors && prod.colors.length > 0 ? prod.colors[0].name : '');
  };
 
+ // Batch A: whole product card is clickable (onClick on card root);
+ // keyboard parity without nesting interactive elements in a <button>:
+ // card root gets role/tabIndex + Enter/Space, but only when the event
+ // target is the card itself (nested buttons/sizes keep their own keys).
+ const productCardA11y = (prod: CustomProduct) => ({
+  role: 'button' as const,
+  tabIndex: 0,
+  'aria-label': prod.name,
+  'data-product-card': prod.id,
+  onKeyDown: (e: React.KeyboardEvent) => {
+   if (e.target !== e.currentTarget) return;
+   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openProduct(prod); }
+  },
+ });
  const handleUpdateQty = (index: number, delta: number) => {
  playClick();
  setCart((prev) => {
@@ -2241,6 +2255,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
    <div
     key={prod.id}
     onClick={() => openProduct(prod)}
+    {...productCardA11y(prod)}
     className={grow
      ? "effect-tilt flex-1 min-w-0 max-w-sm bg-white text-slate-900 rounded-3xl overflow-hidden cursor-pointer border border-slate-200 hover:shadow-lg transition-shadow"
      : "effect-tilt w-44 shrink-0 bg-white text-slate-900 rounded-3xl overflow-hidden cursor-pointer border border-slate-200 hover:shadow-lg transition-shadow"}
@@ -2298,6 +2313,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
   <div
    key={prod.id}
    onClick={() => openProduct(prod)}
+    {...productCardA11y(prod)}
    className={`flex items-center gap-3 rounded-2xl border p-3 cursor-pointer hover:shadow-md transition-shadow ${
     isDarkTemplate ? 'bg-[#131A29] border-slate-800' : 'bg-white border-slate-200'
    }`}
@@ -2340,6 +2356,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
   <div
    key={prod.id}
    onClick={() => openProduct(prod)}
+    {...productCardA11y(prod)}
    className="relative rounded-3xl overflow-hidden cursor-pointer group"
   >
    <CrossfadeStoreImage src={cardViews(prod).src} alt={prod.name} className="w-full aspect-[4/3] object-cover group-hover:scale-105 transition-transform duration-300 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
@@ -2451,7 +2468,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
    (activePayMethod === 'instapay' || activePayMethod === 'vodafone_cash');
  const turnstileEl =
    turnstileWanted || isCheckoutOpen || isCartOpen || !!activeProduct ? (
-     <div className="fixed bottom-4 left-1/2 z-[130] -translate-x-1/2" data-store-turnstile>
+     <div className="relative z-0 mx-auto w-full max-w-[320px] shrink-0 py-2" data-store-turnstile>
        <Suspense fallback={null}>
          <TurnstileWidget
            action="store_checkout"
@@ -2534,7 +2551,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <ShippingSettingsProvider settings={merchantSettings} codExtraFeeEgp={safeFiniteNonNeg(paymentSettings.cod.extraFeeEgp)}>
  <CopyOverrideBoundary overrides={storeConfig.copyOverrides}><ImageOverrideBoundary overrides={storeConfig.imageOverrides} heroImage={storeConfig.images?.hero} heroDefault={templateMeta?.previewImage}>
  <div {...storeLangAttrs(storeLang)} data-store-theme>
- <DeferredMotionRoot effects={tenantMotionEffects} accent={paradigmAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)} dw-${resolveDesignWorldLite(storeConfig, templateMeta?.designWorld)} ${resolveStoreBackground(storeConfig).className}`} style={{ '--acc': paradigmAccent, '--on-acc': livePalette.accentInk, '--acc-text': livePalette.accentText, '--acc-raw': paradigmAccent, '--fx-accent': paradigmAccent, ...(loadedWorldVars ?? {}), ...resolveStoreBackground(storeConfig).vars, ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: paradigmAccent }) } as React.CSSProperties}>
+ <DeferredMotionRoot effects={tenantMotionEffects} accent={paradigmAccent} opts={{ paradigm: true, marqueeText: paymentPerksMarqueeText(paymentSettings) }} className={`relative ${buttonStyleClass(storeConfig)} dw-${resolveDesignWorldLite(storeConfig, templateMeta?.designWorld)} ${resolveStoreBackground(storeConfig).className}`} style={{ '--acc': paradigmAccent, '--on-acc': livePalette.accentInk, '--acc-text': livePalette.accentText, '--acc-raw': paradigmAccent, '--fx-accent': paradigmAccent, ...(loadedWorldVars ?? {}), ...resolveStoreBackground(storeConfig).vars, ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: paradigmAccent }) } as React.CSSProperties}>
  <CodTurnstileGateProvider value={codTurnstileGate}>{paradigmEl}</CodTurnstileGateProvider>
  {addedToastEl}{turnstileEl}
  </DeferredMotionRoot>
@@ -2554,9 +2571,9 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <StoreBrandProvider brand={{ brandMark: (templateMeta?.brandMark as BrandMarkId | undefined) ?? null }}><StoreLanguageProvider lang={storeLang}>
  <ShippingSettingsProvider settings={merchantSettings} codExtraFeeEgp={safeFiniteNonNeg(paymentSettings.cod.extraFeeEgp)}>
  <CopyOverrideBoundary overrides={storeConfig.copyOverrides}><ImageOverrideBoundary overrides={storeConfig.imageOverrides} heroImage={storeConfig.images?.hero} heroDefault={templateMeta?.previewImage}>
- <div {...storeLangAttrs(storeLang)} data-store-theme>
+ <div {...storeLangAttrs(storeLang)} data-store-theme className="min-h-screen" style={{ backgroundColor: liveTone?.bgPage ?? (isDarkTemplate ? '#090D16' : '#FAFAFA'), color: liveTone?.textColor }}>
  <DeferredMotionRoot effects={tenantMotionEffects} accent={liveAccent} opts={{ paradigm: true }} className={`relative ${buttonStyleClass(storeConfig)}`} style={{ '--acc': livePalette.accentStrong, '--on-acc': livePalette.accentInk, ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: liveAccent }) } as React.CSSProperties}>
- <CodTurnstileGateProvider value={codTurnstileGate}><Suspense fallback={<div className="min-h-screen" aria-hidden="true" />}><StoreProductPage
+ <CodTurnstileGateProvider value={codTurnstileGate}><Suspense fallback={<div data-product-fallback className="flex min-h-screen items-center justify-center px-6 text-center" style={{ backgroundColor: liveTone?.bgPage ?? (isDarkTemplate ? '#090D16' : '#FAFAFA'), color: liveTone?.textColor }}><p className="font-black">{activeProduct.name}</p></div>}><StoreProductPage
  key={activeProduct.id}
  product={activeProduct}
  products={storeConfig.products.filter((p) => p.visible !== false)}
@@ -2672,7 +2689,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  ...storeThemeVars({ fontFamily: storeConfig.fontFamily ?? templateMeta?.fontFamily, accentColor: liveAccent }),
  } as React.CSSProperties}
  >
- <DeferredMotionEffects rootRef={tenantRootRef} effects={tenantMotionEffects} opts={{ suppressMarqueeStrip: showMarquee, mountKey: subdomain }} />
+ <DeferredMotionEffects rootRef={tenantRootRef} effects={tenantMotionEffects} opts={{ suppressMarqueeStrip: showMarquee, mountKey: subdomain, marqueeText: paymentPerksMarqueeText(paymentSettings) }} />
  {/* No platform banner above a live store: the shopper sees the
      store itself from y=0. (Demo PreviewTopBar is untouched.) */}
  {/* LIFE-1: suspended/archived stores never reach this branch —
@@ -2683,7 +2700,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  {/* Announcement Strip */}
  {eoAnnouncement === 'shipping' && !showMarquee && rawAxes.header !== 'announcement-ticker-glass' && isSectionOn(storeConfig, 'announcementBar') && (
  <div className="bg-[var(--acc,#D9722B)] text-[var(--on-acc,#FFFFFF)] dark:bg-[var(--acc,#D9722B)] dark:text-[var(--on-acc,#FFFFFF)] text-[11px] font-black py-1.5 px-3 sm:px-4 text-center truncate overflow-hidden" style={{ order: -20 }}>
- {st('شحن سريع لجميع المحافظات خلال 24-48 ساعة • الدفع عند الاستلام أو إنستاباي')}
+ {st(`شحن سريع لجميع المحافظات خلال 24-48 ساعة${paymentSettings.cod.enabled ? ' • الدفع عند الاستلام' : ''}${paymentSettings.instapay.enabled ? ' أو إنستاباي' : ''}${paymentSettings.vodafoneCash.enabled ? ' أو فودافون كاش' : ''}`)}
  </div>
  )}
  {eoAnnouncement === 'returns' && rawAxes.header !== 'announcement-ticker-glass' && isSectionOn(storeConfig, 'announcementBar') && (
@@ -3144,7 +3161,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
      pick (legacy values normalized), else the template's archetype. */}
  {activePage === 'home' && !features?.bentoHero && isSectionOn(storeConfig, 'heroBanner') && collectionHeroImg && (
  <div style={{ order: liveOrderOf('heroBanner') }}>
- <Suspense fallback={<div className="min-h-[560px] lg:min-h-[88vh]" aria-hidden="true" />}><StorefrontFirstFold externalHeader
+ <Suspense fallback={<div data-hero-fallback className="flex min-h-[560px] items-center justify-center px-6 text-center lg:min-h-[88vh]" style={{ backgroundColor: liveTone?.bgPage ?? (isDarkTemplate ? '#090D16' : '#FAFAFA'), color: liveTone?.textColor }}><div><p className="text-3xl font-black">{heroTitle}</p>{displayTagline ? <p className="mt-3 text-sm font-bold opacity-80">{displayTagline}</p> : null}</div></div>}><StorefrontFirstFold externalHeader
  layout="responsive"
  name={storeConfig.storeName}
  slug={store.templateId}
@@ -3601,6 +3618,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <div
  key={prod.id}
  onClick={() => openProduct(prod)}
+    {...productCardA11y(prod)}
  className="effect-tilt bg-white text-slate-900 rounded-3xl overflow-hidden cursor-pointer hover:-translate-y-1 hover:shadow-xl transition-all duration-300 border border-slate-200"
  style={liveCardBg ? { backgroundColor: liveCardBg, color: liveTone?.textColor } : undefined}
  >
@@ -3714,6 +3732,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  <div
  key={prod.id}
  onClick={() => openProduct(prod)}
+    {...productCardA11y(prod)}
  className={`rounded-3xl border overflow-hidden flex flex-col justify-between transition-all duration-300 group cursor-pointer hover:-translate-y-1 hover:shadow-xl ${
  isDarkTemplate
  ? 'bg-[#131A29] border-slate-800'
@@ -3844,9 +3863,11 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  data-desktop-trust-bar
  >
  {[
- { Icon: Banknote, label: st('الدفع عند الاستلام') },
- { Icon: BadgePercent, label: st('خصم 5% على الدفع المسبق') },
- { Icon: ShieldCheck, label: st('إنستاباي وفودافون كاش') },
+ ...(paymentSettings.cod.enabled ? [{ Icon: Banknote, label: st('الدفع عند الاستلام') }] : []),
+ ...((paymentSettings.instapay.enabled && (paymentSettings.instapay.discountPct ?? 0) > 0) || (paymentSettings.vodafoneCash.enabled && (paymentSettings.vodafoneCash.discountPct ?? 0) > 0)
+   ? [{ Icon: BadgePercent, label: st(`خصم ${Math.max(paymentSettings.instapay.enabled ? (paymentSettings.instapay.discountPct ?? 0) : 0, paymentSettings.vodafoneCash.enabled ? (paymentSettings.vodafoneCash.discountPct ?? 0) : 0)}% على الدفع المسبق`) }] : []),
+ ...(paymentSettings.instapay.enabled || paymentSettings.vodafoneCash.enabled
+   ? [{ Icon: ShieldCheck, label: st(paymentSettings.instapay.enabled && paymentSettings.vodafoneCash.enabled ? 'إنستاباي وفودافون كاش' : paymentSettings.instapay.enabled ? 'إنستاباي' : 'فودافون كاش') }] : []),
  { Icon: Truck, label: st('توصيل سريع خلال 24-48 ساعة') },
  ].map(({ Icon, label }) => (
  <span key={label} className="flex items-center justify-center gap-2 text-center text-sm font-black">
@@ -3977,7 +3998,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
      </div>
    </div>
  )}>
- <TenantCartCheckout {...{isCartOpen, isCheckoutOpen, setIsCartOpen, setIsCheckoutOpen, st, features, cart, setCart, cartSubtotal, checkoutTotal, grandTotal, shippingFee, freeShipThreshold, eoFreeShipReached, currencyLabel, storeConfig, storeLang, isDarkTemplate, liveAccent, liveOnAcc, liveCardBg, liveTone, handleAddToCart, handleUpdateQty, handleCompleteOrder, playClick, cartTouchStartY, cartPriceNotice, cartStockBlocked, cartStockIssues, stockError, setStockError, bundleResult, customerName, setCustomerName, customerPhone, setCustomerPhone, customerGov, setCustomerGov, customerAddress, setCustomerAddress, orderNotes, setOrderNotes, paymentSettings, merchantSettings, availablePayMethods, activePayMethod, setPaymentMethod, prepaidDiscountAmount, prepaidDiscountPct, codFeeAmount, promoCodeInput, setPromoCodeInput, promoDiscount, newsletterPromo, discountPctFor, receiptFile, setReceiptFile, receiptError, setReceiptError, receiptRequired, receiptUploadNeeded, receiptTurnstileReady, copiedPayNumber, setCopiedPayNumber, checkoutBusy, turnstileReady, setTurnstileWanted, isEconomyStore, promo}} />
+ <TenantCartCheckout {...{isCartOpen, isCheckoutOpen, setIsCartOpen, setIsCheckoutOpen, st, features, cart, setCart, cartSubtotal, checkoutTotal, grandTotal, shippingFee, freeShipThreshold, eoFreeShipReached, currencyLabel, storeConfig, storeLang, isDarkTemplate, liveAccent, liveOnAcc, liveCardBg, liveTone, handleAddToCart, handleUpdateQty, handleCompleteOrder, playClick, cartTouchStartY, cartPriceNotice, cartStockBlocked, cartStockIssues, stockError, setStockError, bundleResult, customerName, setCustomerName, customerPhone, setCustomerPhone, customerGov, setCustomerGov, customerAddress, setCustomerAddress, orderNotes, setOrderNotes, paymentSettings, merchantSettings, availablePayMethods, activePayMethod, setPaymentMethod, prepaidDiscountAmount, prepaidDiscountPct, codFeeAmount, promoCodeInput, setPromoCodeInput, promoDiscount, newsletterPromo, discountPctFor, receiptFile, setReceiptFile, receiptError, setReceiptError, receiptRequired, receiptUploadNeeded, receiptTurnstileReady, copiedPayNumber, setCopiedPayNumber, checkoutBusy, turnstileReady, setTurnstileWanted, isEconomyStore, promo, checkoutTurnstile: turnstileEl}} />
  </Suspense>
  )}
  {/* Footer (pinned slot 80): ONE footer only — the Phase 4 signature
@@ -4037,7 +4058,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
    cod: paymentSettings.cod.enabled,
    instapay: paymentSettings.instapay.enabled,
    vodafoneCash: paymentSettings.vodafoneCash.enabled,
-   instapayDiscountPct: paymentSettings.instapay.discountPct || undefined,
+   instapayDiscountPct: paymentSettings.instapay.enabled ? paymentSettings.instapay.discountPct || undefined : undefined,
  }}
  signatureMode="standard"
  enableAbuseReport
@@ -4339,7 +4360,7 @@ export const TenantLiveStore: React.FC<TenantLiveStoreProps> = ({
  </div>
  </div>
  )}
- {addedToastEl}{turnstileEl}
+ {addedToastEl}
  </div>
  </ImageOverrideBoundary></CopyOverrideBoundary>
  </ShippingSettingsProvider>

@@ -45,6 +45,27 @@ export interface MerchantPaymentSettings {
   };
 }
 
+/** Payment-perks marquee copy bound to the merchant's ENABLED methods
+ *  only (Batch A): a COD-only store must never advertise InstaPay /
+ *  Vodafone Cash / a prepaid discount it does not offer. The discount
+ *  segment uses the merchant's own configured pct (max of enabled
+ *  prepaid methods), never a hardcoded 5%. */
+export function paymentPerksMarqueeText(settings: MerchantPaymentSettings): string {
+  const parts: string[] = [];
+  if (settings.cod.enabled) parts.push('الدفع عند الاستلام');
+  parts.push('شحن لجميع المحافظات');
+  const prepaid: string[] = [];
+  if (settings.instapay.enabled) prepaid.push('إنستاباي');
+  if (settings.vodafoneCash.enabled) prepaid.push('فودافون كاش');
+  if (prepaid.length > 0) parts.push(prepaid.join(' و'));
+  const pct = Math.max(
+    settings.instapay.enabled ? (settings.instapay.discountPct ?? 0) : 0,
+    settings.vodafoneCash.enabled ? (settings.vodafoneCash.discountPct ?? 0) : 0,
+  );
+  if (pct > 0) parts.push(`خصم ${pct}% على الدفع المسبق`);
+  return parts.join(' ✦ ') + ' ✦ ';
+}
+
 /** Checkout-facing method ids (tenant_orders.payment_method values). */
 export type CheckoutPaymentMethod =
   | 'cash_on_delivery'

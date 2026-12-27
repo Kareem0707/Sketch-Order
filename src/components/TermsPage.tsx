@@ -75,10 +75,10 @@ const SECTIONS: TermsSection[] = [
   {
     titleAr: 'التواصل',
     bodyAr:
-      'لأي استفسار عن الشروط دي أو عن طلبك، كلّمنا على sketchorder.eg@gmail.com أو عبر واتساب المنصة أو محادثة الدعم داخل الموقع.',
+      'لأي استفسار عن الشروط دي أو عن طلبك، كلّمنا على sketchorder.eg@gmail.com أو عبر محادثة الدعم داخل الموقع.',
     titleEn: 'Contact',
     bodyEn:
-      'For questions about these terms or your order, contact us at sketchorder.eg@gmail.com, via the platform WhatsApp, or through the in-site support chat.',
+      'For questions about these terms or your order, contact us at sketchorder.eg@gmail.com or through the in-site support chat.',
   },
 ];
 

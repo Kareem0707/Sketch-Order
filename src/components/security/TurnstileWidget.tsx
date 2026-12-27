@@ -218,7 +218,7 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
 
   return (
     <div className={className} data-turnstile-action={action}>
-      <div ref={containerRef} data-turnstile-container className="flex min-h-[65px] w-full items-center justify-center" />
+      <div ref={containerRef} data-turnstile-container className="flex min-h-[65px] w-full max-w-full items-center justify-center overflow-visible [&_iframe]:max-w-full" />
       {failed && (
         <p
           role="alert"

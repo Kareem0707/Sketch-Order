@@ -46,6 +46,12 @@ import {
   verifyAdminDefensive,
 } from '../admin-guard.ts';
 import { canonicalizeEmail } from '../../../config/referral.ts';
+import {
+  adminNotificationEmail,
+  ownerCopyEmail,
+  sendNotificationEmail,
+} from '../email.ts';
+import { getSiteUrl } from '../siteUrl.ts';
 import { normalizePhoneEg } from '../normalize.ts';
 import {
   aggregateCouponAnalytics,
@@ -208,6 +214,13 @@ async function upsert(ctx: AdminContext, res: ApiResponse): Promise<void> {
   const generatePin =
     body.generatePin === true || body.rotatePin === true;
   const clearPin = body.clearPin === true && !generatePin;
+  // Kareem 2026-12-27: a partner PIN is issued only to the agreed
+  // partner email (shown once to admin + emailed to partner and
+  // admin/owner) — never as a code-only secret with no recipient.
+  if (generatePin && !partnerEmail) {
+    fail(res, 400, 'partner_email_required', 'اكتب إيميل الشريك المتفق عليه الأول — الرقم السري بيتبعت له بالإيميل ومش بيتولد من غير إيميل.');
+    return;
+  }
   const generatedPin = generatePin ? generatePartnerPin() : null;
 
   const row: Record<string, unknown> = {
@@ -311,6 +324,51 @@ async function upsert(ctx: AdminContext, res: ApiResponse): Promise<void> {
       created: !existing.coupon,
     },
   );
+  // PIN delivery (Kareem 2026-12-27): email the plaintext PIN to
+  // the partner AND to admin/owner; report actual delivery, never
+  // assume it. Email failure does not undo the saved coupon — the
+  // admin still sees the PIN once in this response and can rotate.
+  let pinEmail: Record<string, unknown> | null = null;
+  if (generatedPin) {
+    const partnerUrl = getSiteUrl('/partner');
+    const partnerName = str(body.partnerName ?? body.partner_name, 120);
+    const esc = (v: string): string =>
+      v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const sendPin = (to: string, copyToOwner: boolean, forAdmin: boolean) =>
+      sendNotificationEmail({
+        to,
+        copyToOwner,
+        subject: forAdmin
+          ? `Sketch Order — الرقم السري لشريك كوبون ${code}`
+          : 'Sketch Order — رقم دخولك السري للوحة الشريك',
+        html: `<div dir="rtl" style="font-family:sans-serif;line-height:1.9"><h2>لوحة الشريك — Sketch Order</h2><p>${forAdmin ? `اتولد رقم سري جديد لشريك كوبون <b>${esc(code)}</b>${partnerName ? ` (${esc(partnerName)})` : ''} واتبعث له على إيميله المتفق عليه.` : `أهلاً${partnerName ? ` ${esc(partnerName)}` : ''}، ده رقم دخولك السري للوحة الشريك الخاصة بكوبون <b>${esc(code)}</b>.`}</p><p style="font-size:28px;font-weight:900;letter-spacing:4px" dir="ltr">${esc(generatedPin)}</p><p>الدخول من: <a href="${esc(partnerUrl)}">${esc(partnerUrl)}</a> — بالإيميل المتفق عليه مع الرقم السري، أو بنفس الإيميل عبر Google. اللوحة بتعرض تحليل مبيعات كوبونك وأرباحك منه بس. ما تشاركش الرقم ده مع حد.</p></div>`,
+        text: `لوحة الشريك Sketch Order — كوبون ${code}\nالرقم السري: ${generatedPin}\nالدخول: ${partnerUrl} بالإيميل المتفق عليه مع الرقم السري، أو بنفس الإيميل عبر Google. اللوحة بتعرض تحليل مبيعات كوبونك وأرباحك منه بس.`,
+        emailJsParams: {
+          owner_name: 'Sketch Order',
+          store_name: 'لوحة الشريك',
+          order_id: code,
+          customer_name: partnerName || 'شريك Sketch Order',
+          customer_email: partnerEmail,
+          message: `الرقم السري لدخول لوحة الشريك (كوبون ${code}): ${generatedPin} — الدخول من ${partnerUrl} بالإيميل المتفق عليه.`,
+          items: `الكوبون: ${code}\nالرقم السري: ${generatedPin}\nلينك لوحة الشريك: ${partnerUrl}`,
+          order_link: partnerUrl,
+          portal_link: partnerUrl,
+          reply_to: adminNotificationEmail(),
+        },
+      }).catch(() => null);
+    const partnerResult = await sendPin(partnerEmail, false, false);
+    const adminTo = adminNotificationEmail();
+    const adminResult =
+      adminTo.toLowerCase() === partnerEmail
+        ? partnerResult
+        : await sendPin(adminTo, true, true);
+    pinEmail = {
+      partnerDelivered: Boolean(partnerResult?.ok),
+      adminDelivered: Boolean(adminResult?.ok),
+      ownerCopyDelivered: Boolean(adminResult?.ownerCopyDelivered),
+      ownerCopyConfigured: Boolean(ownerCopyEmail()),
+    };
+  }
   res.status(200).json({
     ok: true,
     coupon: saved.coupon,
@@ -318,7 +376,7 @@ async function upsert(ctx: AdminContext, res: ApiResponse): Promise<void> {
     auditLogged,
     // Plaintext PIN exactly once, only when just generated. The
     // hash is never serialized anywhere in this response.
-    ...(generatedPin ? { generatedPin } : {}),
+    ...(generatedPin ? { generatedPin, pinEmail } : {}),
   });
 }
 

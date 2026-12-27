@@ -4574,6 +4574,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
   const [editingId, setEditingId] = useState<string | null>(null);
   // Bumped to remount the editor with a blank draft after each save.
   const [editorNonce, setEditorNonce] = useState(0);
+  // Batch A (item 5): visible confirmation after adding a product, so
+  // a successful add never reads as "nothing happened".
+  const [savedProductName, setSavedProductName] = useState('');
 
   const resetProductForm = () => {
     setEditingId(null);
@@ -4607,7 +4610,7 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
         ? prev.products.map((p) => (p.id === product.id ? product : p))
         : [product, ...prev.products],
     }));
-    if (!editingId) playCashSound();
+    if (!editingId) { playCashSound(); setSavedProductName(product.name); }
     // A saved product must be visible immediately: clear any stale
     // category/search filter that would hide it from the preview.
     setSelectedCategory(t('studio.026'));
@@ -6562,7 +6565,9 @@ export const FullPageStoreStudio: React.FC<FullPageStoreStudioProps> = ({
             dark={dark}
             onToggle={() => toggleStudioSection('products')}
           >
-            <button type="button" data-studio-add-product onClick={() => { playClick(); resetProductForm(); window.setTimeout(() => document.querySelector('[data-editor-name]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); }} className="min-h-11 w-full rounded-xl bg-[#C2410C] px-3 text-sm font-black text-white">{lang === 'en' ? '+ Add a new product' : '+ إضافة منتج جديد'}</button>
+            {/* Batch A item 5: this prominent button used to resetProductForm() unconditionally, silently wiping a typed name+price draft. With a dirty new draft it now submits that draft (same as حفظ المنتج); clean/editing state keeps the blank-form behaviour. */}
+            <button type="button" data-studio-add-product onClick={() => { playClick(); setSavedProductName(''); const dirtyDraft = document.querySelector('[data-pro-product-editor][data-editor-dirty="true"]'); if (dirtyDraft && !editingId) { document.querySelector<HTMLButtonElement>('[data-editor-save]')?.click(); return; } resetProductForm(); window.setTimeout(() => document.querySelector('[data-editor-name]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); }} className="min-h-11 w-full rounded-xl bg-[#C2410C] px-3 text-sm font-black text-white">{lang === 'en' ? '+ Add a new product' : '+ إضافة منتج جديد'}</button>
+            {savedProductName && (<p role="status" data-product-saved className="rounded-xl border-2 border-emerald-600/50 bg-emerald-50 px-3 py-2 text-center text-xs font-black text-emerald-800">{lang === 'en' ? `Added “${savedProductName}” ✓ — it is at the top of your products below.` : `اتضاف «${savedProductName}» ✓ — هتلاقيه أول منتج في القائمة تحت.`}</p>)}
             <ProProductEditor
               key={`${editingId ?? 'new'}-${editorNonce}`}
               initial={

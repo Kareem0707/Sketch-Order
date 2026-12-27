@@ -34,6 +34,7 @@ import {
   X,
 } from 'lucide-react';
 import { SITE_URL } from '../../config/siteUrl';
+import { usePricingState } from '../../lib/pricingPlans';
 import { buildCsv } from '../../utils/csv';
 import {
   EmptyState,
@@ -494,6 +495,16 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
   const [formError, setFormError] = useState('');
   const [detailCode, setDetailCode] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState('');
+  // Generated partner PIN: shown ONCE but persistently (not a
+  // vanishing toast) until Kareem dismisses it himself.
+  const [generatedPinInfo, setGeneratedPinInfo] = useState<{
+    code: string;
+    pin: string;
+    partnerEmail: string;
+    partnerDelivered: boolean;
+    adminDelivered: boolean;
+  } | null>(null);
+  const pricing = usePricingState();
   const copiedTimer = useRef<number | null>(null);
 
   // Payout form (inside the detail drawer, per coupon).
@@ -571,21 +582,29 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
     [coupons, detailCode],
   );
 
-  // Live preview on the Economy price (1,250): 10% off -> 1,125 paid.
-  const preview = useMemo(() => {
-    const base = 1250;
-    const pct = Math.min(100, Math.max(0, Number(form.discountPct) || 0));
-    const discount = Math.round((base * pct) / 100);
-    const paid = base - discount;
-    const value = Math.max(0, Number(form.commissionValue) || 0);
-    const commission =
-      form.commissionType === 'percent'
-        ? Math.round((paid * Math.min(100, value)) / 100)
-        : form.commissionType === 'fixed'
-          ? Math.min(paid, Math.round(value))
-          : 0;
-    return { base, discount, paid, commission, net: paid - commission };
-  }, [form.discountPct, form.commissionType, form.commissionValue]);
+  // Live preview on the CURRENT published plan prices (pricing
+  // registry — economy/pro as published, never a hardcoded stale
+  // base). Defaults in the registry mirror the live prices.
+  const previewFor = useCallback(
+    (base: number) => {
+      const pct = Math.min(100, Math.max(0, Number(form.discountPct) || 0));
+      const discount = Math.round((base * pct) / 100);
+      const paid = base - discount;
+      const value = Math.max(0, Number(form.commissionValue) || 0);
+      const commission =
+        form.commissionType === 'percent'
+          ? Math.round((paid * Math.min(100, value)) / 100)
+          : form.commissionType === 'fixed'
+            ? Math.min(paid, Math.round(value))
+            : 0;
+      return { base, discount, paid, commission, net: paid - commission };
+    },
+    [form.discountPct, form.commissionType, form.commissionValue],
+  );
+  const economyBase = pricing.plans.economy?.currentPriceEgp ?? 3500;
+  const proBase = pricing.plans.pro?.currentPriceEgp ?? 4800;
+  const preview = useMemo(() => previewFor(economyBase), [previewFor, economyBase]);
+  const previewPro = useMemo(() => previewFor(proBase), [previewFor, proBase]);
 
   const openCreate = () => {
     setEditingCode(null);
@@ -635,6 +654,10 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
       setFormError('إيميل الشريك شكله مش مظبوط — راجعه.');
       return;
     }
+    if (form.generatePin && !email) {
+      setFormError('اكتب إيميل الشريك المتفق عليه الأول — الرقم السري بيتبعت له بالإيميل ومش بيتولد من غير إيميل.');
+      return;
+    }
     if (form.commissionType !== 'none') {
       if (!form.partnerName.trim() && !email) {
         setFormError('طالما فيه عمولة، اكتب اسم الشريك أو إيميله على الأقل.');
@@ -652,7 +675,10 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
     setSaving(true);
     setFormError('');
     try {
-      const upsertRes = await couponApi<{ generatedPin?: string }>('/api/admin/coupons/upsert', {
+      const upsertRes = await couponApi<{
+        generatedPin?: string;
+        pinEmail?: { partnerDelivered?: boolean; adminDelivered?: boolean };
+      }>('/api/admin/coupons/upsert', {
         method: 'POST',
         body: JSON.stringify({
           code,
@@ -677,7 +703,15 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
         }),
       });
       toast(editingCode ? `اتحفظ تعديل كوبون ${code}.` : `اتعمل كوبون ${code}.`, true);
-      if (upsertRes?.generatedPin) toast(`الرقم السري للشريك (يظهر مرة واحدة): ${upsertRes.generatedPin}`, true);
+      if (upsertRes?.generatedPin) {
+        setGeneratedPinInfo({
+          code,
+          pin: upsertRes.generatedPin,
+          partnerEmail: email,
+          partnerDelivered: Boolean(upsertRes.pinEmail?.partnerDelivered),
+          adminDelivered: Boolean(upsertRes.pinEmail?.adminDelivered),
+        });
+      }
       setFormOpen(false);
       setEditingCode(null);
       await load();
@@ -781,6 +815,25 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
         </div>
       )}
 
+      {generatedPinInfo && (
+        <div role="alert" className="rounded-2xl border-2 border-[#141517] bg-amber-50 px-4 py-3 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-black text-[#141517]">
+              الرقم السري لشريك كوبون {generatedPinInfo.code} — بيظهر هنا مرة واحدة، اقفله بنفسك لما تخلص
+            </p>
+            <button type="button" className={iconBtn} aria-label="إخفاء الرقم السري" onClick={() => setGeneratedPinInfo(null)}>
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <p dir="ltr" className="text-3xl font-black tracking-[0.35em] tabular-nums text-[#141517]">{generatedPinInfo.pin}</p>
+          <p className="text-xs font-bold text-[#5A5E68] leading-relaxed">
+            إيميل الشريك ({generatedPinInfo.partnerEmail}): {generatedPinInfo.partnerDelivered ? 'اتبعث الرقم له ✓' : 'الإرسال ما اتأكدش — ابعته له بنفسك أو ولّد رقم جديد'} ·
+            إيميل الإدارة: {generatedPinInfo.adminDelivered ? 'اتبعثت نسخة ✓' : 'الإرسال ما اتأكدش'}
+          </p>
+          {copyBtn('generated-pin', generatedPinInfo.pin, 'الرقم السري', 'نسخ الرقم السري')}
+        </div>
+      )}
+
       {/* KPI strip — platform net is the prominent number */}
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
         <div className={`${cardPrimary} col-span-2 md:col-span-1 xl:col-span-1 bg-[#141517]! text-white p-4`}>
@@ -816,7 +869,7 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
             <span className="text-xs font-bold opacity-60">{form.commissionType === 'none' ? 'لا — كود خصم عادي' : 'نعم — كود شريك بعمولة'}</span>
           </label>
           <div className="rounded-xl bg-[#FAF9F6] border border-[#E6E3DC] px-3 py-2 text-xs font-black leading-relaxed tabular-nums">
-            محاكي الربح على باقة 1,250 ج.م: بيعة واحدة ربح الشريك {fmtEgp(preview.commission)} وصافي مكسبك {fmtEgp(preview.net)} · 5 بيعات {fmtEgp(preview.commission * 5)} / {fmtEgp(preview.net * 5)} · 10 بيعات {fmtEgp(preview.commission * 10)} / {fmtEgp(preview.net * 10)}
+            محاكي الربح بالأسعار الحالية — الاقتصادية {fmtEgp(preview.base)}: بيعة واحدة ربح الشريك {fmtEgp(preview.commission)} وصافي مكسبك {fmtEgp(preview.net)} · 5 بيعات {fmtEgp(preview.commission * 5)} / {fmtEgp(preview.net * 5)} · 10 بيعات {fmtEgp(preview.commission * 10)} / {fmtEgp(preview.net * 10)} — وباقة المحترفين {fmtEgp(previewPro.base)}: بيعة واحدة ربح الشريك {fmtEgp(previewPro.commission)} وصافي مكسبك {fmtEgp(previewPro.net)}{pricing.status !== 'ready' ? ' · جاري تحديث الأسعار من السيرفر…' : ''}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <label className="block">
@@ -938,9 +991,9 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
               </label>
             </div>
 
-            {/* Live preview on the 1,250 Economy example */}
+            {/* Live preview on the current Economy price */}
             <div className="rounded-xl bg-white border border-[#E6E3DC] px-4 py-3 text-sm font-bold leading-loose">
-              <span className="font-black">مثال مباشر (باقة بـ {fmtEgp(preview.base)}):</span>{' '}
+              <span className="font-black">مثال مباشر (الباقة الاقتصادية الحالية بـ {fmtEgp(preview.base)}):</span>{' '}
               العميل يدفع{' '}
               <span className="tabular-nums font-black">
                 {fmtNum(preview.base)} − {fmtNum(Number(form.discountPct) || 0)}٪ = {fmtEgp(preview.paid)}

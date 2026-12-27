@@ -19,7 +19,7 @@
 // and `imageUrl` from gallery[0], so every older renderer keeps working.
 // ---------------------------------------------------------------------------
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -331,6 +331,21 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
   const [discardArmed, setDiscardArmed] = useState(false);
   const isDirtyNew = !initial && Boolean(name.trim() || description.trim() || price.trim() || gallery.length > 0);
 
+  // Batch A (item 5): a validation error must never be silent or
+  // off-screen — bring it into view and focus the offending field.
+  useEffect(() => {
+    if (!error) return;
+    document.querySelector('[data-editor-error]')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const field = !name.trim()
+      ? document.querySelector<HTMLInputElement>('[data-editor-name]')
+      : !(parseAmount(price) > 0)
+        ? document.querySelector<HTMLInputElement>('[data-editor-price]')
+        : null;
+    field?.focus({ preventScroll: true });
+    // Only on a new error, not on every keystroke while it is shown.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [error]);
+
   const savings = savingsOf(parseAmount(price), parseAmount(compareAt) || undefined);
 
   /** Upload through the high-res pipeline (1400px WebP q0.90), capped. */
@@ -471,6 +486,7 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
       onSubmit={submit}
       className="space-y-3 rounded-xl border-2 border-dashed border-black/30 p-3"
       data-pro-product-editor
+      data-editor-dirty={isDirtyNew ? 'true' : undefined}
     >
       <p className="text-xs font-black">
         {initial ? t('editor.editTitle') : t('editor.addTitle')}
@@ -480,7 +496,7 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
         <span className={labelCls}>{t('editor.name')}</span>
         <input
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => { setName(e.target.value); setError(''); }}
           className={inputCls}
           placeholder={t('editor.namePh')}
           data-editor-name
@@ -504,7 +520,7 @@ export const ProProductEditor: React.FC<ProProductEditorProps> = ({
           <span className={labelCls}>{t('editor.price')}</span>
           <input
             value={price}
-            onChange={(e) => setPrice(e.target.value)}
+            onChange={(e) => { setPrice(e.target.value); setError(''); }}
             className={inputCls}
             inputMode="decimal"
             dir="ltr"

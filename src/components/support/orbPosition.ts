@@ -12,6 +12,13 @@
 // Inline-end offset is 14px in both cases (end-[14px] at call sites).
 import { useEffect, useState } from 'react';
 
+/** Footer/CTA -> support chat: the light launcher mounts the widget
+ *  on this event; the mounted widget re-opens its panel on it. */
+export const OPEN_SUPPORT_EVENT = 'sketch:open-support';
+export function openSupportChat(): void {
+  window.dispatchEvent(new Event(OPEN_SUPPORT_EVENT));
+}
+
 export const SUPPORT_ORB_BOTTOM_WITH_NAV =
   'calc(env(safe-area-inset-bottom, 0px) + 84px)';
 export const SUPPORT_ORB_BOTTOM_WITHOUT_NAV =

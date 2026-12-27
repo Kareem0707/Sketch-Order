@@ -21,6 +21,7 @@ import { useOverlayHistory } from '../../hooks/useOverlayHistory';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ShieldCheck, Sparkles, X } from 'lucide-react';
 import {
+  OPEN_SUPPORT_EVENT,
   SUPPORT_ORB_BOTTOM_WITH_NAV,
   SUPPORT_ORB_BOTTOM_WITHOUT_NAV,
   SUPPORT_PANEL_BOTTOM_WITH_NAV,
@@ -341,6 +342,15 @@ export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
     }
     void refresh();
   };
+
+  // Footer/CTA support button re-opens the panel after it was closed.
+  const openPanelRef = useRef(openPanel);
+  openPanelRef.current = openPanel;
+  useEffect(() => {
+    const onOpen = () => openPanelRef.current();
+    window.addEventListener(OPEN_SUPPORT_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_SUPPORT_EVENT, onOpen);
+  }, []);
 
   const saveIdentity = () => {
     const name = identityDraft.name.trim();

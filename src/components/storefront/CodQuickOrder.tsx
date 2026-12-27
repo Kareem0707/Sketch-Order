@@ -20,6 +20,7 @@ import { useShippingSettings } from './shippingSettingsContext';
 import { useCheckoutA11y } from './checkoutFieldA11y';
 import { localizeCurrencyText, storeCurrencyLabel, useStoreLanguage } from './storeLanguage';
 import { safeFiniteNonNeg } from '../../lib/safe';
+import { useStoreContactNumbers } from '../../lib/storeContact';
 
 export interface CodLineInput {
   product: CustomProduct;
@@ -92,6 +93,7 @@ export const CodQuickOrder: React.FC<CodQuickOrderProps> = ({
 }) => {
   const { st, lang: storeLang } = useStoreLanguage();
   const codTurnstileReady = useCodTurnstileGate();
+  const { isDemo } = useStoreContactNumbers();
   const checkoutA11y = useCheckoutA11y();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -152,9 +154,13 @@ export const CodQuickOrder: React.FC<CodQuickOrderProps> = ({
     return (
       <div className="rounded-2xl border border-black/10 p-4 text-center space-y-2">
         <CheckCircle2 className="w-10 h-10 mx-auto" style={{ color: accent }} />
-        <p className="font-black text-base">{st('تم استلام طلبك بنجاح')}</p>
+        <p className="font-black text-base">{isDemo ? st('محاكاة طلب تجريبي ناجحة ✓') : st('تم استلام طلبك بنجاح')}</p>
         <p className="text-xs font-bold opacity-70">{st('رقم الطلب:')} {doneId}</p>
-        <p className="text-xs font-bold opacity-70">{st('هنتواصل معاك للتأكيد، والدفع عند الاستلام')}</p>
+        {isDemo ? (
+          <p data-demo-checkout-notice className="text-xs font-black">{st('معاينة تجريبية — لم يتم إرسال أي طلب حقيقي')}</p>
+        ) : (
+          <p className="text-xs font-bold opacity-70">{st('هنتواصل معاك للتأكيد، والدفع عند الاستلام')}</p>
+        )}
         {onDone && (
           <button
             type="button"
@@ -192,6 +198,11 @@ export const CodQuickOrder: React.FC<CodQuickOrderProps> = ({
   return (
     <form onSubmit={submit} noValidate className="rounded-2xl border border-black/10 p-3 space-y-2.5">
       <p className="font-black text-sm">{st('اطلب فوراً — الدفع عند الاستلام')}</p>
+      {isDemo && (
+        <p data-demo-checkout-notice role="note" className="rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-[11px] font-black leading-relaxed">
+          {st('معاينة تجريبية — ده طلب تجريبي (Demo) ومش هيتبعت أي طلب حقيقي')}
+        </p>
+      )}
       {qtyOptions && qtyOptions.length > 1 && lines[0] && (
         <div className="space-y-1.5">
           {qtyOptions.map((opt, i) => {
