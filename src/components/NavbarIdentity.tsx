@@ -33,6 +33,7 @@ import {
 
 export { MyStoreCard } from './merchant/MyStoreLifecycle';
 export { UnsyncedLocalOrderNotices } from './merchant/UnsyncedLocalOrderNotice';
+export { fetchAccountRoles };
 export {
   ClientGoogleSignIn,
   signOutClientGoogleAccount,
@@ -75,7 +76,10 @@ export const AccountMenuContent: React.FC<{
 }> = ({ profile, isAdmin, onOpenAdmin, onOpenDashboard, onSignOut, onSwitchAccount, switchingAccount = false, switchAccountError = null }) => {
   const { t, lang } = useLanguage();
   const roles = useAccountRoles();
-  const showAdminRow = isAdmin || roles.isAdmin;
+  // Strict: cookie/device flag (isAdmin prop) never suffices;
+  // only server-verified owner Google identity shows the row.
+  void isAdmin;
+  const showAdminRow = roles.isAdmin;
   const showPartnerRow = roles.isPartner;
   const adminLabel = lang === 'ar' ? 'لوحة الأدمن' : 'Admin panel';
   const partnerLabel =

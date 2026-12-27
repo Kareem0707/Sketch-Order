@@ -48,12 +48,6 @@ const readBadgeHint = (profileEmail: string): number => {
 import brushLogoBlack from '../assets/sketch-brush-logo-black.png';
 import brushLogoWhite from '../assets/sketch-brush-logo-white.png';
 import { useLanguage, LANGUAGES } from '../i18n';
-import {
-  ADMIN_SESSION_CHANGE_EVENT,
-  fetchAdminSession,
-  getCachedAdminSession,
-  type AdminSessionState,
-} from '../lib/adminSession';
 
 interface NavbarProps {
   onOpenOrderModal: () => void;
@@ -137,30 +131,12 @@ export const Navbar: React.FC<NavbarProps> = ({
   // the only leak: the panel and every admin API still require
   // the cookie server-side.
   const profileEmail = clientProfile?.email?.trim().toLowerCase() ?? '';
-  const [adminSession, setAdminSession] = useState<AdminSessionState | null>(
-    () => getCachedAdminSession(),
-  );
-  useEffect(() => {
-    let mounted = true;
-    void fetchAdminSession()
-      .then((session) => {
-        if (mounted) setAdminSession(session);
-      })
-      .catch(() => undefined);
-    const onSessionChange = (e: Event) => {
-      const detail = (e as CustomEvent<AdminSessionState>).detail;
-      if (detail) setAdminSession(detail);
-    };
-    window.addEventListener(ADMIN_SESSION_CHANGE_EVENT, onSessionChange);
-    return () => {
-      mounted = false;
-      window.removeEventListener(ADMIN_SESSION_CHANGE_EVENT, onSessionChange);
-    };
-  }, []);
-  // Entry keyed on the session endpoint's isAdmin flag
-  // (adminSession.isOwner mirrors it), never an email compare.
-  const isAdminSignedIn =
-    adminSession?.isOwner === true || isAdminAuthenticated === true;
+  const [rolesIsAdmin, setRolesIsAdmin] = useState(false);
+  // Strict owner-only visibility: a stale admin cookie/device flag
+  // must never show admin UI beside another Google profile. Only
+  // /api/auth/roles with a verified owner Google identity counts.
+  void isAdminAuthenticated;
+  const isAdminSignedIn = rolesIsAdmin === true;
 
   // Admin entry tap from a menu: close the menus, then open the panel
   // through the existing gate flow (App opens the panel directly when
@@ -204,6 +180,15 @@ export const Navbar: React.FC<NavbarProps> = ({
   // from hints). Signed out: idle (2s cap, same as App's identity
   // boot) so first paint never contends with supabase-js; any
   // dropdown interaction loads instantly via loadIdentity below.
+  useEffect(() => {
+    setRolesIsAdmin(false);
+    if (!identityMod || !profileEmail) return;
+    let mounted = true;
+    void identityMod.fetchAccountRoles()
+      .then((roles) => { if (mounted) setRolesIsAdmin(roles.isAdmin === true); })
+      .catch(() => undefined);
+    return () => { mounted = false; };
+  }, [identityMod, profileEmail]);
   const hasProfileHint = Boolean(clientProfile?.email);
   useEffect(() => {
     if (hasProfileHint) {

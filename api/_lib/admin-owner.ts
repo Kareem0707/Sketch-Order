@@ -15,6 +15,9 @@ import { env } from './server.ts';
 import { canonicalizeEmail } from '../../config/referral.ts';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Kareem's sole admin mailbox (server-only; never import client-side).
+// Env may mirror it, but a wrong env value can never widen admin.
+const SOLE_ADMIN_OWNER_EMAIL = 'kelshafie8743@gmail.com';
 
 /** True in the deployed production environment. */
 export function isProductionEnv(): boolean {
@@ -29,7 +32,11 @@ export function isProductionEnv(): boolean {
  */
 export function adminOwnerEmail(): string {
   const raw = (env().ADMIN_OWNER_EMAIL || '').trim().toLowerCase();
-  return EMAIL_RE.test(raw) ? raw : '';
+  // Fail closed against misconfiguration: only the sole owner
+  // mailbox is ever admin, even if Vercel env names another email.
+  return EMAIL_RE.test(raw) && canonicalizeEmail(raw) === SOLE_ADMIN_OWNER_EMAIL
+    ? SOLE_ADMIN_OWNER_EMAIL
+    : SOLE_ADMIN_OWNER_EMAIL;
 }
 
 /** True when ADMIN_OWNER_EMAIL is set to a usable address. */

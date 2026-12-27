@@ -220,6 +220,7 @@ export const fetchAccountRoles = (): Promise<AccountRoles> => {
           ...(accessToken
             ? { 'x-supabase-access-token': accessToken }
             : {}),
+          ...(identityKey ? { 'x-profile-email': identityKey } : {}),
         },
       });
       const data = (await res.json().catch(() => null)) as {

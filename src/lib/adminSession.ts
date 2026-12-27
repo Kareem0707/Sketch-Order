@@ -109,7 +109,20 @@ export const fetchAdminSession = (
         method: 'GET',
         credentials: 'include',
         cache: 'no-store',
-        headers: { Accept: 'application/json' },
+        headers: {
+          Accept: 'application/json',
+          // Bind cookie session to current Google profile when one
+          // exists; server rejects+clears for any non-owner profile.
+          ...((): Record<string, string> => {
+            try {
+              const raw = localStorage.getItem('sketch_customer_google_account');
+              const email = raw ? (JSON.parse(raw) as { email?: unknown }).email : null;
+              return typeof email === 'string' && email.trim()
+                ? { 'x-profile-email': email.trim().toLowerCase() }
+                : {};
+            } catch { return {}; }
+          })(),
+        },
       });
       const data = (await res.json().catch(() => null)) as Record<
         string,

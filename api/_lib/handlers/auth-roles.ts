@@ -25,12 +25,12 @@ import {
   type ApiRequest,
   type ApiResponse,
 } from '../server.ts';
-import { verifyAdminRequest } from '../auth-verify.ts';
 import {
   applySsoBridge,
   resolveSsoIdentity,
 } from '../admin-sso-bridge.ts';
 import { checkDurableRateLimit } from '../durable-rate-limit.ts';
+import { adminSessionClearCookieHeaders } from '../admin-session.ts';
 import { trustedClientIp } from '../rate-limit.ts';
 
 export default async function handler(
@@ -66,9 +66,12 @@ export default async function handler(
   let isPartner = false;
   let minted = false;
   try {
-    // Proof 1: the HttpOnly admin session cookie.
-    const cookieAuth = await verifyAdminRequest(req).catch(() => null);
-    if (cookieAuth?.ok) isAdmin = true;
+    // A cookie alone NEVER makes the current Google profile admin.
+    // It may be stale from the owner on a shared browser after an
+    // account switch (the screenshot bug). Admin visibility/data
+    // identity must be re-proven by the verified owner Google token
+    // below; cookie-only callers get isAdmin:false here.
+    const profileHint = header(req, 'x-profile-email').trim().toLowerCase();
 
     // Proof 2: a cryptographically verified Google identity
     // (GIS id_token or Supabase Google access token). Token
@@ -90,9 +93,11 @@ export default async function handler(
           15 * 60,
         ).catch(() => null)
       : null;
+    let verifiedIdentity = false;
     if (rate?.allowed) {
       const identity = await resolveSsoIdentity(req, null).catch(() => null);
       if (identity) {
+        verifiedIdentity = true;
         const bridge = await applySsoBridge(req, res, identity).catch(
           () => null,
         );
@@ -103,6 +108,13 @@ export default async function handler(
         }
       }
     }
+    // Signed-in profile without a verified OWNER identity: kill any
+    // stale admin cookie so /secret-admin and admin APIs cannot be
+    // inherited by another Google account on this browser.
+    if (profileHint && !isAdmin) {
+      res.setHeader('Set-Cookie', adminSessionClearCookieHeaders(req));
+    }
+    void verifiedIdentity;
   } catch {
     // Fail closed with the anon shape, never a 500: the dropdown
     // simply shows no extra rows.

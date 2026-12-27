@@ -10,11 +10,14 @@
 // session; there is no other admin state). Cache-Control:
 // no-store; the answer is per-request live session_version state.
 import {
+  header,
   isSameOrigin,
   type ApiRequest,
   type ApiResponse,
 } from '../server.ts';
 import { verifyAdminRequest } from '../auth-verify.ts';
+import { isAdminOwnerEmail } from '../admin-owner.ts';
+import { adminSessionClearCookieHeaders } from '../admin-session.ts';
 
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
   res.setHeader('Cache-Control', 'no-store');
@@ -24,6 +27,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   }
   if (req.method !== 'GET') {
     res.status(405).json({ ok: false, authenticated: false, isAdmin: false, errorCode: 'method_not_allowed', messageAr: 'طريقة الطلب مش مدعومة.' });
+    return;
+  }
+  const profileHint = header(req, 'x-profile-email').trim().toLowerCase();
+  if (profileHint && !isAdminOwnerEmail(profileHint)) {
+    res.setHeader('Set-Cookie', adminSessionClearCookieHeaders(req));
+    res.status(401).json({ ok: false, authenticated: false, isAdmin: false, errorCode: 'admin_session_required', messageAr: 'مفيش جلسة أدمن نشطة — سجّل دخول الأدمن الأول وحاول تاني.' });
     return;
   }
   const auth = await verifyAdminRequest(req).catch(() => null);
