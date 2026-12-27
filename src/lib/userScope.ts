@@ -133,6 +133,8 @@ export const USER_SCOPED_LOCAL_PREFIXES = [
 export const GOOGLE_CREDENTIAL_KEY = 'sketch_google_credential';
 /** Partner-only Google proof: never the platform/admin identity. */
 export const PARTNER_GOOGLE_CREDENTIAL_KEY = 'sketch_partner_google_credential';
+export const PARTNER_SESSION_HINT_KEY = 'sketch_partner_session_hint';
+export const PARTNER_SESSION_CHANGE_EVENT = 'sketch-partner-session-change';
 
 /** Session keys owned by the signed-in client. ATOM07:
  *  'sketch_partner_token' is the LEGACY partner PIN token key —

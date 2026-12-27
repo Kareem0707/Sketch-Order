@@ -22,13 +22,20 @@
 import {
   header,
   isSameOrigin,
+  verifyGoogleIdToken,
   type ApiRequest,
   type ApiResponse,
 } from '../server.ts';
 import {
   applySsoBridge,
+  isActivePartnerEmail,
   resolveSsoIdentity,
 } from '../admin-sso-bridge.ts';
+import {
+  partnerSessionCookieValue,
+  verifyPartnerSessionToken,
+} from '../coupon-analytics.ts';
+import { canonicalizeEmail } from '../../../config/referral.ts';
 import { checkDurableRateLimit } from '../durable-rate-limit.ts';
 import { adminSessionClearCookieHeaders } from '../admin-session.ts';
 import { trustedClientIp } from '../rate-limit.ts';
@@ -84,7 +91,8 @@ export default async function handler(
     const hasIdentityToken = Boolean(
       header(req, 'authorization').trim() ||
         header(req, 'x-google-credential').trim() ||
-        header(req, 'x-supabase-access-token').trim(),
+        header(req, 'x-supabase-access-token').trim() ||
+        header(req, 'x-partner-google-credential').trim(),
     );
     const rate = hasIdentityToken
       ? await checkDurableRateLimit(
@@ -106,6 +114,23 @@ export default async function handler(
           isPartner = bridge.isPartner;
           minted = bridge.minted;
         }
+      }
+    }
+    // Partner identity is fully separate from platform/admin Google:
+    // a valid partner PIN cookie or partner-only Google proof grants
+    // ONLY the partner row, instantly, and never touches admin state.
+    if (!isPartner) {
+      const claims = verifyPartnerSessionToken(partnerSessionCookieValue(req));
+      let partnerEmail = claims?.email ? canonicalizeEmail(claims.email) : '';
+      if (!partnerEmail) {
+        const pc = header(req, 'x-partner-google-credential').trim();
+        if (pc && rate?.allowed) {
+          const verified = await verifyGoogleIdToken(pc).catch(() => null);
+          partnerEmail = verified ? canonicalizeEmail(verified.email) : '';
+        }
+      }
+      if (partnerEmail) {
+        isPartner = await isActivePartnerEmail(partnerEmail).catch(() => false);
       }
     }
     // Signed-in profile without a verified OWNER identity: kill any

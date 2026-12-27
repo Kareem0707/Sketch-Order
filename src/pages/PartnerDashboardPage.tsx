@@ -39,7 +39,7 @@ import { useLanguage } from '../i18n';
 import { ClientGoogleSignIn } from '../components/ClientGoogleSignIn';
 import { TurnstileWidget } from '../components/security/TurnstileWidget';
 import { turnstileLocalBlock } from '../utils/turnstile-loader';
-import { PARTNER_GOOGLE_CREDENTIAL_KEY } from '../lib/userScope';
+import { PARTNER_GOOGLE_CREDENTIAL_KEY, PARTNER_SESSION_HINT_KEY, PARTNER_SESSION_CHANGE_EVENT } from '../lib/userScope';
 import { formatCurrency, formatDateArLatin, formatNum } from '../utils/format-numbers';
 
 const PARTNER_PIN_ACTION = 'partner_pin_login' as const;
@@ -531,7 +531,8 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
       }
       const token = str(rec.token, rec.accessToken, rec.access_token, asRec(rec.data).token);
       if (token) partnerPinTokenMemory = token;
-      try { sessionStorage.removeItem(PARTNER_GOOGLE_CREDENTIAL_KEY); } catch {}
+      try { sessionStorage.removeItem(PARTNER_GOOGLE_CREDENTIAL_KEY); localStorage.setItem(PARTNER_SESSION_HINT_KEY, '1'); } catch {}
+      window.dispatchEvent(new CustomEvent(PARTNER_SESSION_CHANGE_EVENT));
       setPin('');
       const ok = await loadDashboard();
       if (!ok) setGateError((prev) => prev || s.serverError);
@@ -542,6 +543,18 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
       // Turnstile tokens are single-use — mint a fresh one.
       turnstileResetRef.current?.();
     }
+  };
+
+  const logoutPartner = async () => {
+    partnerPinTokenMemory = '';
+    try { sessionStorage.removeItem(PARTNER_GOOGLE_CREDENTIAL_KEY); localStorage.removeItem(PARTNER_SESSION_HINT_KEY); } catch {}
+    await fetch('/api/partner/logout', { method: 'POST', credentials: 'include' }).catch(() => undefined);
+    window.dispatchEvent(new CustomEvent(PARTNER_SESSION_CHANGE_EVENT));
+    setDashboard(null);
+    setIdentifier('');
+    setPin('');
+    setGateError('');
+    setPhase('gate');
   };
 
   const shareLink = dashboard?.code
@@ -814,6 +827,9 @@ export const PartnerDashboardPage: React.FC<PartnerDashboardPageProps> = ({ onBa
                   >
                     <MessageCircle className="w-4 h-4" /> {s.whatsappShare}
                   </a>
+                  <button type="button" className={btnGhost} onClick={() => void logoutPartner()}>
+                    {lang === 'ar' ? 'تسجيل خروج الشريك' : 'Partner sign out'}
+                  </button>
                 </div>
               </div>
               <p className="mt-3 text-[11px] font-bold text-[#5A5E68] dark:text-white/60 break-all">

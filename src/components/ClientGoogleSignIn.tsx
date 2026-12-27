@@ -34,6 +34,8 @@ import {
   ACCOUNT_SWITCHED_EVENT,
   GOOGLE_CREDENTIAL_KEY,
   PARTNER_GOOGLE_CREDENTIAL_KEY,
+  PARTNER_SESSION_HINT_KEY,
+  PARTNER_SESSION_CHANGE_EVENT,
 } from '../lib/userScope';
 
 export { switchGoogleAccount };
@@ -93,8 +95,13 @@ let rolesInflight: {
 let rolesEpoch = 0;
 const rolesSubscribers = new Set<() => void>();
 
+const partnerSessionPresent = (): boolean => {
+  try {
+    return Boolean(sessionStorage.getItem(PARTNER_GOOGLE_CREDENTIAL_KEY) || localStorage.getItem(PARTNER_SESSION_HINT_KEY));
+  } catch { return false; }
+};
 const rolesIdentityKey = (): string =>
-  getStoredGoogleProfile()?.email?.trim().toLowerCase() ?? '';
+  `${getStoredGoogleProfile()?.email?.trim().toLowerCase() ?? ''}|partner:${partnerSessionPresent() ? '1' : '0'}`;
 
 const notifyRolesSubscribers = (): void => {
   for (const subscriber of rolesSubscribers) {
@@ -131,7 +138,7 @@ let exchangeInflight: Promise<void> | null = null;
 
 export const runSsoExchange = (): Promise<void> => {
   const identityKey = rolesIdentityKey();
-  if (!identityKey || exchangeDoneFor === identityKey) {
+  if (!getStoredGoogleProfile()?.email || exchangeDoneFor === identityKey) {
     return Promise.resolve();
   }
   if (exchangeInflight) return exchangeInflight;
@@ -185,7 +192,7 @@ export const fetchAccountRoles = (): Promise<AccountRoles> => {
   // UX24 P0-1: anonymous visitors make zero /api/auth/roles calls.
   // A signed-in identity or an auth hint (admin cookie minted via
   // the secret gate, no Google profile) still probes.
-  if (!identityKey && !hasAuthHint()) return Promise.resolve(NO_ROLES);
+  if (!getStoredGoogleProfile()?.email && !partnerSessionPresent() && !hasAuthHint()) return Promise.resolve(NO_ROLES);
   if (rolesCache?.identityKey === identityKey) {
     return Promise.resolve(rolesCache.roles);
   }
@@ -213,18 +220,20 @@ export const fetchAccountRoles = (): Promise<AccountRoles> => {
       } catch {
         accessToken = '';
       }
+      const headers: Record<string, string> = { Accept: 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
+      if (accessToken) headers['x-supabase-access-token'] = accessToken;
+      const profileEmail = getStoredGoogleProfile()?.email;
+      if (profileEmail) headers['x-profile-email'] = profileEmail;
+      try {
+        const pc = sessionStorage.getItem(PARTNER_GOOGLE_CREDENTIAL_KEY);
+        if (pc) headers['x-partner-google-credential'] = pc;
+      } catch {}
       const res = await fetch('/api/auth/roles', {
         method: 'GET',
         credentials: 'include',
         cache: 'no-store',
-        headers: {
-          Accept: 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          ...(accessToken
-            ? { 'x-supabase-access-token': accessToken }
-            : {}),
-          ...(identityKey ? { 'x-profile-email': identityKey } : {}),
-        },
+        headers,
       });
       const data = (await res.json().catch(() => null)) as {
         isAdmin?: unknown;
@@ -275,6 +284,10 @@ let rolesListenersInstalled = false;
 const installRolesListeners = (): void => {
   if (rolesListenersInstalled || typeof window === 'undefined') return;
   rolesListenersInstalled = true;
+  window.addEventListener(PARTNER_SESSION_CHANGE_EVENT, () => {
+    wipeAccountRoles();
+    void fetchAccountRoles();
+  });
   window.addEventListener(ACCOUNT_SWITCHED_EVENT, () => {
     wipeAccountRoles();
   });
@@ -390,6 +403,8 @@ export const ClientGoogleSignIn: React.FC<{
       try {
         if (credential) sessionStorage.setItem(PARTNER_GOOGLE_CREDENTIAL_KEY, credential);
       } catch {}
+      try { localStorage.setItem(PARTNER_SESSION_HINT_KEY, '1'); } catch {}
+      window.dispatchEvent(new CustomEvent(PARTNER_SESSION_CHANGE_EVENT));
       setProfile(p);
       onAuthChange?.(p);
       return;
@@ -423,7 +438,8 @@ export const ClientGoogleSignIn: React.FC<{
   const handleSignOut = () => {
     playClick();
     if (isolatedPartner) {
-      try { sessionStorage.removeItem(PARTNER_GOOGLE_CREDENTIAL_KEY); } catch {}
+      try { sessionStorage.removeItem(PARTNER_GOOGLE_CREDENTIAL_KEY); localStorage.removeItem(PARTNER_SESSION_HINT_KEY); } catch {}
+      window.dispatchEvent(new CustomEvent(PARTNER_SESSION_CHANGE_EVENT));
       void fetch('/api/partner/logout', { method: 'POST', credentials: 'include' }).catch(() => undefined);
       setProfile(null);
       onAuthChange?.(null);
