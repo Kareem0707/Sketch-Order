@@ -52,7 +52,8 @@ export function checkStepUpFreshness(
   return { ok: true };
 }
 
-export const stepUpRequiredBody = (action: CriticalAction) => ({
+export const stepUpRequiredBody = (action: CriticalAction, payload?: unknown) => ({
+  ...(payload !== undefined ? { payload_hash: payloadHash(action, payload) } : {}),
   ok: false,
   errorCode: 'step_up_required',
   code: 'STEP_UP_REQUIRED',

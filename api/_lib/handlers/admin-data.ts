@@ -648,10 +648,13 @@ export default async function handler(
     validationFail(res, 'ترتيب الطلب مش سليم.');
     return;
   }
+  // Bulk-export guard: order/customer tables page at max 100 rows
+  // so one GET cannot dump the database (master rollout).
+  const pageCap = ['website_orders','admin_orders','tenant_orders','customers','user_profiles'].includes(table) ? 100 : MAX_LIMIT;
   const rawLimit = Number(body.limit);
   const limit = Number.isFinite(rawLimit)
-    ? Math.max(1, Math.min(MAX_LIMIT, Math.floor(rawLimit)))
-    : MAX_LIMIT;
+    ? Math.max(1, Math.min(pageCap, Math.floor(rawLimit)))
+    : pageCap;
   const rawOffset = Number(body.offset);
   const offset = Number.isFinite(rawOffset)
     ? Math.max(0, Math.min(MAX_OFFSET, Math.floor(rawOffset)))

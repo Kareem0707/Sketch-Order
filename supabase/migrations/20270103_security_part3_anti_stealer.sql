@@ -74,5 +74,32 @@ grant all on public.bound_session_devices, public.device_proof_jti,
   public.user_passkeys, public.webauthn_challenges, public.password_history
   to service_role;
 
+-- Master rollout additions: promo-code RLS + expired cleanup.
+do $$ begin
+  if to_regclass('public.admin_promo_codes') is not null then
+    execute 'alter table public.admin_promo_codes enable row level security';
+    execute 'revoke all on public.admin_promo_codes from anon, authenticated';
+    execute 'grant all on public.admin_promo_codes to service_role';
+  end if;
+end $$;
+
+create or replace function public.purge_expired_security_artifacts()
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.device_proof_jti where expires_at < now() - interval '7 days';
+  delete from public.webauthn_challenges where expires_at < now() - interval '7 days';
+  if to_regclass('public.step_up_challenges') is not null then
+    execute 'delete from public.step_up_challenges where expires_at < now() - interval ''7 days''';
+  end if;
+  if to_regclass('public.step_up_tokens') is not null then
+    execute 'delete from public.step_up_tokens where expires_at < now() - interval ''7 days''';
+  end if;
+  if to_regclass('public.emergency_action_tokens') is not null then
+    execute 'delete from public.emergency_action_tokens where expires_at < now() - interval ''7 days''';
+  end if;
+end $$;
+revoke all on function public.purge_expired_security_artifacts() from anon, authenticated;
+grant execute on function public.purge_expired_security_artifacts() to service_role;
+
 commit;
 notify pgrst, 'reload schema';

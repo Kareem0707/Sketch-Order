@@ -78,6 +78,11 @@ export async function merchantExchangeHandler(req: ApiRequest, res: ApiResponse)
   if (!merchantBffConfigured()) return fail(res, 503, 'bff_unavailable', 'جلسة التاجر الآمنة لسه مش مهيأة.');
   const token = mintMerchantToken(req, user.email, user.sub ?? '', str(body.jkt, 100));
   if (!token) return fail(res, 503, 'bff_unavailable', 'جلسة التاجر الآمنة لسه مش مهيأة.');
+  void import('../security-state.ts').then(async (m) => {
+    const v = await m.noteKnownDevice(req, 'merchant', user.email);
+    if (v === 'new') { const a = await import('../security-alert.ts');
+      await a.sendSecurityAlert(req, user.email, 'NEW_DEVICE_LOGIN', 'تسجيل دخول تاجر من جهاز/دولة جديدة.', { principalType: 'merchant', principalId: user.email }); }
+  }).catch(() => undefined);
   res.setHeader('Set-Cookie', merchantCookieHeader(token));
   res.status(200).json({ ok: true, email: user.email });
 }

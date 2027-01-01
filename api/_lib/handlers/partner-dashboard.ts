@@ -436,7 +436,10 @@ export async function pinLoginHandler(
     return;
   }
   await logSecurityEvent('PARTNER_LOGIN_SUCCESS', 'partner', partnerEmail, {});
-  void noteKnownDevice(req, 'partner', partnerEmail).catch(() => undefined);
+  void noteKnownDevice(req, 'partner', partnerEmail).then(async (v) => {
+    if (v === 'new') { const m = await import('../security-alert.ts');
+      await m.sendSecurityAlert(req, partnerEmail, 'NEW_DEVICE_LOGIN', 'تسجيل دخول شريك من جهاز/دولة جديدة.', { principalType: 'partner', principalId: partnerEmail }); }
+  }).catch(() => undefined);
   res.setHeader('Set-Cookie', partnerSessionCookieHeader(req, minted.token));
   res.status(200).json({
     ok: true,

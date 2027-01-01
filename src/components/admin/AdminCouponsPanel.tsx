@@ -34,6 +34,8 @@ import {
   X,
 } from 'lucide-react';
 import { SITE_URL } from '../../config/siteUrl';
+import { requestStepUpToken } from '../../lib/stepUpClient';
+import { StepUpModal } from '../StepUpModal';
 import { usePricingState } from '../../lib/pricingPlans';
 import { buildCsv } from '../../utils/csv';
 import {
@@ -369,6 +371,11 @@ async function couponApi<T = unknown>(path: string, init?: RequestInit): Promise
     payload = null;
   }
   const rec = asRec(payload);
+  // Step-Up: 403 STEP_UP_REQUIRED -> OTP modal -> retry once with token.
+  if (res.status === 403 && str(rec.code) === 'STEP_UP_REQUIRED' && !(init?.headers as Record<string,string> | undefined)?.['x-step-up-token']) {
+    const token = await requestStepUpToken({ action: str(rec.action), payloadHash: str(rec.payload_hash) });
+    if (token) return couponApi<T>(path, { ...init, headers: { ...(init?.headers ?? {}), 'x-step-up-token': token } });
+  }
   const serverMsg = str(rec.errorAr, rec.messageAr, rec.error_ar, rec.message_ar);
   const code = str(rec.error, rec.code).toLowerCase();
   if (!res.ok || rec.ok === false) {
@@ -822,6 +829,7 @@ export const AdminCouponsPanel: React.FC<AdminCouponsPanelProps> = ({ onToast })
 
   return (
     <section dir="rtl" className="mt-6 space-y-4" aria-label="أكواد الخصم وشركاء العمولات">
+      <StepUpModal />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-black text-[#141517]">أكواد الخصم وشركاء العمولات</h2>

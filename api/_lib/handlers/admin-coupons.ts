@@ -165,7 +165,7 @@ async function requireStepUp(ctx: AdminContext, res: ApiResponse, action: 'PAYOU
     });
     if (verdict === 'ok') return true;
     if (verdict === 'rejected') {
-      res.status(403).json(stepUpRequiredBody(action));
+      res.status(403).json(stepUpRequiredBody(action, payload));
       return false;
     }
     // 'absent' (pre-SQL): fall through to freshness gate below.
@@ -173,13 +173,13 @@ async function requireStepUp(ctx: AdminContext, res: ApiResponse, action: 'PAYOU
   // Once the OTP UI ships, STEP_UP_OTP_REQUIRED=true makes the
   // token mandatory (no header-omission fallback).
   if ((env().STEP_UP_OTP_REQUIRED || '').trim().toLowerCase() === 'true') {
-    res.status(403).json(stepUpRequiredBody(action));
+    res.status(403).json(stepUpRequiredBody(action, payload));
     return false;
   }
   const verdict = checkStepUpFreshness(ctx.claims);
   if (verdict.ok) return true;
   void sendSecurityAlert(ctx.req, ctx.actor, 'STEP_UP_REJECTED', `اترفض إجراء حساس ${action} من غير تسجيل دخول أدمن حديث.`, { action, reason: verdict.reason, payloadHash: payloadHash(action, payload) });
-  res.status(403).json(stepUpRequiredBody(action));
+  res.status(403).json(stepUpRequiredBody(action, payload));
   return false;
 }
 
