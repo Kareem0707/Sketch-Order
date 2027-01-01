@@ -146,6 +146,10 @@ export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
   const turnstileTokenRef = useRef<string | null>(null);
   const turnstileResetRef = useRef<(() => void) | null>(null);
   const [turnstileReady, setTurnstileReady] = useState(false);
+  // Fallback: if the server ever demands Turnstile from a Google
+  // identity (identity verification hiccup), mount the widget so
+  // the user can actually solve it instead of a dead-end error.
+  const [forceTurnstile, setForceTurnstile] = useState(false);
   const uploadTurnstileTokenRef = useRef<string | null>(null);
   const uploadTurnstileResetRef = useRef<(() => void) | null>(null);
   const [uploadTurnstileReady, setUploadTurnstileReady] = useState(false);
@@ -381,7 +385,7 @@ export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
       return false;
     }
     if (
-      !identity.fromGoogle &&
+      (!identity.fromGoogle || forceTurnstile) &&
       turnstileLocalBlock('support_guest_send', turnstileTokenRef.current)
     ) {
       setError(TURNSTILE_WAIT_AR);
@@ -457,7 +461,9 @@ export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
       turnstileResetRef.current?.();
       uploadTurnstileResetRef.current?.();
       if (epoch !== epochRef.current) return false;
-      setError(err instanceof Error ? err.message : 'الرسالة ما اتبعتتش — حاول تاني.');
+      const msg = err instanceof Error ? err.message : 'الرسالة ما اتبعتتش — حاول تاني.';
+      if (msg.includes('التحقق الأمني')) setForceTurnstile(true);
+      setError(msg);
       setFiles((prev) => prev.map((f) => ({ ...f, progress: null })));
       return false;
     } finally {
@@ -578,7 +584,7 @@ export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
                   <button
                     key={chip}
                     type="button"
-                    disabled={busy || (!identity.fromGoogle && !turnstileReady)}
+                    disabled={busy || ((!identity.fromGoogle || forceTurnstile) && !turnstileReady)}
                     onClick={() => {
                       if (!identityComplete && !conversation) {
                         setError('قولنا اسمك وإيميلك أو رقم موبايلك الأول، وبعدين دوس على السؤال.');
@@ -748,7 +754,7 @@ export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
             </form>
           ) : (
             <>
-              {!identity.fromGoogle && (
+              {(!identity.fromGoogle || forceTurnstile) && (
                 <div className="px-3 pt-2">
                   <TurnstileWidget
                     action="support_guest_send"
@@ -782,7 +788,7 @@ export const SupportChatWidget: React.FC<{ autoOpen?: boolean }> = ({
               placeholder="اكتب رسالتك هنا…"
               busy={busy}
               disabled={
-                (!identity.fromGoogle && !turnstileReady) ||
+                ((!identity.fromGoogle || forceTurnstile) && !turnstileReady) ||
                 (files.length > 0 && !uploadTurnstileReady)
               }
               files={files}

@@ -1440,16 +1440,49 @@ export async function loadTenantOrders(
   if (!isSupabaseConfigured || !supabase) return readLocalTenantOrders(subdomain);
   try {
     const client = supabase;
-    const read = await fetchAllPaginated<TenantOrderRow>((from, to, signal) =>
-      client
-        .from('tenant_orders')
-        .select('*')
-        .eq('tenant_subdomain', subdomain)
-        .order('created_at', { ascending: false })
-        .order('id', { ascending: false })
-        .range(from, to)
-        .abortSignal(signal),
-    );
+    // Primary (2027-01-02): owner-verified server read. Direct
+    // tenant_orders RLS reads failed for the signed-in owner while
+    // the portal store loaded ("session expired" banner); the
+    // server proves ownership from the verified JWT instead.
+    let serverRows: TenantOrderRow[] | null = null;
+    try {
+      const { data: sessionData } = await client.auth.getSession();
+      const token = sessionData.session?.access_token;
+      let credential = '';
+      try { credential = sessionStorage.getItem('sketch_google_credential') ?? ''; } catch {}
+      if (token || credential) {
+        const res = await fetch('/api/portal/stores', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            action: 'orders',
+            subdomain,
+            ...(credential ? { credential } : {}),
+          }),
+        });
+        const data = (await res.json().catch(() => null)) as {
+          ok?: unknown; orders?: unknown;
+        } | null;
+        if (res.ok && data?.ok === true && Array.isArray(data.orders)) {
+          serverRows = data.orders as TenantOrderRow[];
+        }
+      }
+    } catch { serverRows = null; }
+    const read = serverRows
+      ? { rows: serverRows, complete: true, error: null }
+      : await fetchAllPaginated<TenantOrderRow>((from, to, signal) =>
+          client
+            .from('tenant_orders')
+            .select('*')
+            .eq('tenant_subdomain', subdomain)
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
+            .range(from, to)
+            .abortSignal(signal),
+        );
     if (!read.complete && read.rows.length === 0) {
       throw new Error(read.error?.message ?? 'tenant_orders read failed');
     }

@@ -95,6 +95,12 @@ revoke all on public.user_security_state, public.step_up_challenges,
   public.step_up_tokens, public.emergency_action_tokens,
   public.user_known_devices, public.security_audit_logs,
   public.security_alert_outbox from anon, authenticated;
+-- Explicit service_role grants (2027-01-02): without these the API
+-- read of user_security_state failed and merchants were locked out.
+grant all on public.user_security_state, public.step_up_challenges,
+  public.step_up_tokens, public.emergency_action_tokens,
+  public.user_known_devices, public.security_audit_logs,
+  public.security_alert_outbox to service_role;
 revoke all on function public.consume_step_up_token(text,text,text,text,text,text) from public, anon, authenticated;
 revoke all on function public.consume_emergency_freeze_token(text) from public, anon, authenticated;
 grant execute on function public.consume_step_up_token(text,text,text,text,text,text) to service_role;

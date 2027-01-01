@@ -69,11 +69,11 @@ export default async function handler(
   const body = parseBody(req) ?? {};
   const action = str(body.action, 20);
   const subdomain = str(body.subdomain, 80).trim().toLowerCase();
-  if (action !== 'list' && action !== 'bySlug') {
+  if (action !== 'list' && action !== 'bySlug' && action !== 'orders') {
     res.status(400).json({ ok: false, errorCode: 'validation', messageAr: 'بيانات الطلب مش سليمة.' });
     return;
   }
-  if (action === 'bySlug' && !/^[a-z0-9][a-z0-9-]{0,79}$/.test(subdomain)) {
+  if ((action === 'bySlug' || action === 'orders') && !/^[a-z0-9][a-z0-9-]{0,79}$/.test(subdomain)) {
     res.status(400).json({ ok: false, errorCode: 'validation', messageAr: 'بيانات الطلب مش سليمة.' });
     return;
   }
@@ -104,7 +104,9 @@ export default async function handler(
     `owner_email.ilike.${encodeURIComponent(escapeIlike(canonical))},` +
     `owner_canonical_email.eq.${encodeURIComponent(canonical)})`;
   const slugFilter =
-    action === 'bySlug' ? `&subdomain=eq.${encodeURIComponent(subdomain)}` : '';
+    action === 'bySlug' || action === 'orders'
+      ? `&subdomain=eq.${encodeURIComponent(subdomain)}`
+      : '';
 
   const read = async (columns: string, withCanonicalColumn: boolean) =>
     supabaseRestAllPages(
@@ -145,6 +147,32 @@ export default async function handler(
 
   if (action === 'bySlug') {
     res.status(200).json({ ok: true, email, store: rows[0] ?? null });
+    return;
+  }
+  if (action === 'orders') {
+    // Owner-verified orders read (2027-01-02): direct tenant_orders
+    // RLS reads broke for the owner while the portal store itself
+    // loaded, showing "session expired". Ownership is proven above
+    // (rows[0] is this verified owner's store); a non-owner slug
+    // answers the same empty list as a missing one (no oracle).
+    if (!rows[0]) {
+      res.status(200).json({ ok: true, email, orders: [] });
+      return;
+    }
+    const ordersRead = await supabaseRestAllPages(
+      cfg,
+      `tenant_orders?select=*&tenant_subdomain=eq.${encodeURIComponent(subdomain)}`,
+      { order: 'created_at.desc,id.desc', pageSize: 200 },
+    );
+    if (!ordersRead.complete && ordersRead.rows.length === 0) {
+      res.status(502).json({
+        ok: false,
+        errorCode: 'orders_read_failed',
+        messageAr: 'تعذّر تحميل طلبات متجرك دلوقتي — جرّب تاني بعد شوية.',
+      });
+      return;
+    }
+    res.status(200).json({ ok: true, email, orders: ordersRead.rows });
     return;
   }
   res.status(200).json({ ok: true, email, stores: rows });

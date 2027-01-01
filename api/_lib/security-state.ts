@@ -38,10 +38,13 @@ export async function readUserSecurityState(
     `user_security_state?email=eq.${encodeURIComponent(key)}&select=email,sessions_valid_after,account_security_lock,payout_hold_until&limit=1`,
     {}, 4000);
   if (!res.ok) {
-    // Pre-SQL schema miss degrades (zero lockout); a transient DB
-    // error fails CLOSED as locked (Gemini review 2027-01-02).
-    if (isSchemaMiss(res.status, res.data)) return null;
-    return { email: key, sessionsValidAfterMs: Date.now(), locked: true, payoutHoldUntilMs: 0 };
+    // Zero-lockout invariant (2027-01-02 regression): a read error
+    // (missing grant, transient DB, schema miss) must NEVER lock a
+    // merchant out of My Stores / portal. Only an explicit
+    // account_security_lock=true row locks. The earlier fail-closed
+    // branch turned a missing service_role grant on the new table
+    // into a 401 on /api/user/sync for every signed-in merchant.
+    return null;
   }
   const row = Array.isArray(res.data) ? res.data[0] as Record<string, unknown> | undefined : undefined;
   if (!row) return { email: key, sessionsValidAfterMs: 0, locked: false, payoutHoldUntilMs: 0 };
