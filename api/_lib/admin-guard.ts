@@ -37,6 +37,16 @@ export async function verifyAdminDefensive(req: ApiRequest): Promise<string | nu
   }
 }
 
+/** Verified admin email + session claims (step-up freshness). */
+export async function verifyAdminWithClaims(req: ApiRequest) {
+  try {
+    const result = await verifyAdminRequest(req);
+    return result.ok ? { email: result.email, claims: result.claims } : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Uniform admin-auth failure: 401 for every unauthenticated
  * /api/admin/* call (no cookie, bad/expired/revoked cookie, owner

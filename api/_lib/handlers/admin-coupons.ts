@@ -44,8 +44,11 @@ import {
 import {
   adminAuthFailure,
   logAdminAudit,
-  verifyAdminDefensive,
+  verifyAdminWithClaims,
 } from '../admin-guard.ts';
+import { checkStepUpFreshness, payloadHash, stepUpRequiredBody } from '../step-up.ts';
+import { maskDestination, sendSecurityAlert } from '../security-alert.ts';
+import type { AdminSessionClaims } from '../admin-session.ts';
 import { canonicalizeEmail } from '../../../config/referral.ts';
 import {
   adminNotificationEmail,
@@ -105,6 +108,7 @@ const numOrNull = (v: unknown): number | null => {
 interface AdminContext {
   req: ApiRequest;
   actor: string;
+  claims: AdminSessionClaims;
   cfg: SupabaseConfig;
   body: Record<string, unknown>;
 }
@@ -120,8 +124,9 @@ async function adminContext(
     fail(res, 403, 'cross_origin', 'طلب من مصدر غير مسموح.');
     return null;
   }
-  const actor = await verifyAdminDefensive(req);
-  if (!actor) {
+  const verified = await verifyAdminWithClaims(req);
+  const actor = verified?.email;
+  if (!verified || !actor) {
     const failure = adminAuthFailure(req);
     res.status(failure.status).json(failure.body);
     return null;
@@ -131,7 +136,15 @@ async function adminContext(
     res.status(503).json(envNotConfiguredBody());
     return null;
   }
-  return { req, actor, cfg, body };
+  return { req, actor, claims: verified.claims, cfg, body };
+}
+
+function requireStepUp(ctx: AdminContext, res: ApiResponse, action: 'PAYOUT_DESTINATION_UPDATE'|'PAYOUT_WITHDRAWAL_REQUEST', payload: unknown): boolean {
+  const verdict = checkStepUpFreshness(ctx.claims);
+  if (verdict.ok) return true;
+  void sendSecurityAlert(ctx.req, ctx.actor, 'STEP_UP_REJECTED', `اترفض إجراء حساس ${action} من غير تسجيل دخول أدمن حديث.`, { action, reason: verdict.reason, payloadHash: payloadHash(action, payload) });
+  res.status(403).json(stepUpRequiredBody(action));
+  return false;
 }
 
 async function couponAnalyticsView(
@@ -321,6 +334,11 @@ async function upsert(ctx: AdminContext, res: ApiResponse): Promise<void> {
       return;
     }
   }
+  const destinationChanged = Boolean(existing.coupon) && (
+    (existing.coupon?.partnerPayoutMethod || '') !== partnerPayoutMethod ||
+    (existing.coupon?.partnerPayoutNumber || '') !== partnerPayoutNumber);
+  if ((destinationChanged || generatePin || clearPin) &&
+      !requireStepUp(ctx, res, 'PAYOUT_DESTINATION_UPDATE', { code, partnerPayoutMethod, partnerPayoutNumber, generatePin, clearPin })) return;
   const writeRow = async (payload: Record<string, unknown>) => existing.coupon
     ? supabaseRest(
         cfg,
@@ -370,6 +388,11 @@ async function upsert(ctx: AdminContext, res: ApiResponse): Promise<void> {
       created: !existing.coupon,
     },
   );
+  if (destinationChanged) {
+    await sendSecurityAlert(ctx.req, actor, 'PAYOUT_DESTINATION_CHANGED',
+      `اتغيّرت وجهة تحويل عمولة كوبون ${code} إلى ${partnerPayoutMethod || 'بدون'} ${maskDestination(partnerPayoutNumber)}.`,
+      { code, method: partnerPayoutMethod, destinationMasked: maskDestination(partnerPayoutNumber) });
+  }
   // PIN delivery (Kareem 2026-12-27): email the plaintext PIN to
   // the partner AND to admin/owner; report actual delivery, never
   // assume it. Email failure does not undo the saved coupon — the
@@ -428,6 +451,7 @@ async function upsert(ctx: AdminContext, res: ApiResponse): Promise<void> {
 
 async function payout(ctx: AdminContext, res: ApiResponse): Promise<void> {
   const { body, cfg, actor } = ctx;
+  if (!requireStepUp(ctx, res, 'PAYOUT_WITHDRAWAL_REQUEST', { code: str(body.code ?? body.promoCode, 60), amount: body.amount })) return;
   const code = str(body.code ?? body.promoCode ?? body.promo_code, 60)
     .toUpperCase()
     .replace(/\s+/g, '');
@@ -637,6 +661,9 @@ async function payout(ctx: AdminContext, res: ApiResponse): Promise<void> {
     `صرف عمولة ${amount} ج.م للكوبون ${code}`,
     { code, amount, method, remainingAfter: after.remaining },
   );
+  await sendSecurityAlert(ctx.req, actor, 'PAYOUT_RECORDED',
+    `اتسجّل صرف عمولة ${amount} ج.م لكوبون ${code} بطريقة ${method}.`,
+    { code, amount, method, remainingAfter: after.remaining });
   res.status(200).json({
     ok: true,
     payout: {

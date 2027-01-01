@@ -72,6 +72,8 @@ import {
 } from '../server.ts';
 import { verifyAdminRequest } from '../auth-verify.ts';
 import { adminAuthFailure, logAdminAudit } from '../admin-guard.ts';
+import { checkStepUpFreshness, stepUpRequiredBody } from '../step-up.ts';
+import { sendSecurityAlert } from '../security-alert.ts';
 
 /** Tables the admin frontend actually uses (see header). */
 export const ADMIN_DATA_TABLES = [
@@ -594,6 +596,11 @@ export default async function handler(
         return;
       }
     }
+    if (rpc === 'restore_backup_snapshot' && !checkStepUpFreshness(auth.claims).ok) {
+      await sendSecurityAlert(req, auth.email, 'STEP_UP_REJECTED', 'اترفضت استعادة نسخة احتياطية من غير تسجيل دخول أدمن حديث.', { action: 'BACKUP_RESTORE' });
+      res.status(403).json(stepUpRequiredBody('BACKUP_RESTORE'));
+      return;
+    }
     const outcome = await restCall(
       cfg,
       `rpc/${rpc}`,
@@ -605,6 +612,9 @@ export default async function handler(
       return;
     }
     await audit(req, auth.email, op, rpc, { op, rpc });
+    if (rpc === 'restore_backup_snapshot') {
+      await sendSecurityAlert(req, auth.email, 'BACKUP_RESTORE_EXECUTED', 'اتنفذت استعادة نسخة احتياطية من لوحة الأدمن.', { rpc });
+    }
     res.status(200).json({ ok: true, data: outcome.data });
     return;
   }
