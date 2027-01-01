@@ -18,8 +18,8 @@
 //      trusted; a Supabase bearer is NOT accepted here (spec:
 //      Google JWT or PIN).
 //   2. PIN login: Turnstile + DUAL durable rate limit (IP bucket
-//      AND identity bucket, 5 per 15 min each — enforceRateLimit's
-//      identity limit is 5, IP ceiling pinned to 5 too) + scrypt
+//      AND identity bucket, 5 per 15 min each, STRICT durable:
+//      fails closed 503 when no durable store answers) + scrypt
 //      against partner_access_code_hash, then the HMAC cookie.
 //      Generic 401 for every failure (unknown email, no PIN
 //      set, wrong PIN) so the endpoint enumerates nothing.
@@ -47,7 +47,9 @@ import {
   type SupabaseConfig,
 } from '../server.ts';
 import { canonicalizeEmail } from '../../../config/referral.ts';
-import { enforceRateLimit } from '../rate-limit.ts';
+import { createHash } from 'node:crypto';
+import { checkDurableRateLimitStrict } from '../durable-rate-limit.ts';
+import { trustedClientIp } from '../rate-limit.ts';
 import { enforceTurnstile } from '../turnstile.ts';
 import {
   aggregateCouponAnalytics,
@@ -262,35 +264,85 @@ export async function pinLoginHandler(
   // Email + PIN is the ONLY PIN path. A coupon code in the body
   // (code/promoCode/identifier) is ignored entirely — it can never
   // substitute for the agreed partner email.
-  const email = canonicalizeEmail(str(body.email ?? body.partnerEmail, 200));
+  const rawEmail = str(body.email ?? body.partnerEmail, 200).trim().toLowerCase();
+  const email = canonicalizeEmail(rawEmail);
   const pin = str(body.pin ?? body.accessCode, 20);
   // Dual rate limit BEFORE credential work: identity AND IP
   // buckets both 5/15min (ipLimit pinned), so rotating the
   // email/code half cannot buy extra PIN guesses from one IP.
-  if (
-    !(await enforceRateLimit(req, res, {
-      bucket: 'partner-pin-login',
-      limit: 5,
-      windowSec: 15 * 60,
-      ipLimit: 5,
-      identity: email || 'unknown',
-      messageAr: 'محاولات دخول كتير — استنى 15 دقيقة وحاول تاني.',
-    }))
-  ) {
+  // STRICT durable buckets, fail CLOSED (503) when no durable
+  // store answers — per-instance memory must never be the only
+  // thing between a PIN and a stuffer. IP bucket (5/15min) is
+  // counted first; the identity bucket is counted only AFTER
+  // Turnstile passes, so an unauthenticated attacker cannot lock
+  // a partner out by spraying their email without solving it.
+  const ipRate = await checkDurableRateLimitStrict(
+    `partner-pin-login:ip:${trustedClientIp(req)}`, 5, 15 * 60,
+  );
+  res.setHeader('X-RateLimit-Limit', '5');
+  if (ipRate.result.remaining >= 0) {
+    res.setHeader('X-RateLimit-Remaining', String(Math.max(0, ipRate.result.remaining)));
+  }
+  if (ipRate.result.resetAtSec > 0) {
+    res.setHeader('X-RateLimit-Reset', String(ipRate.result.resetAtSec));
+  }
+  if (!ipRate.ok) {
+    fail(res, 503, 'rate_limit_unavailable',
+      'خدمة حماية تسجيل الدخول مش متاحة دلوقتي — حاول تاني بعد شوية.');
     return;
   }
-  // Turnstile: the action union in turnstile.ts has no partner
-  // action yet (that file is outside this module); 'admin_login'
-  // is the existing credential-form action, the same reuse
-  // admin-change-password already makes. Coordinator/frontend
-  // must mint the widget token with action 'admin_login' — or add
-  // a 'partner_login' action to turnstile.ts and switch this call.
+  if (!ipRate.result.allowed) {
+    const retryAfterSec = Math.max(1, ipRate.result.retryAfterSec);
+    res.setHeader('Retry-After', String(retryAfterSec));
+    res.status(429).json({
+      ok: false,
+      errorCode: 'rate_limited',
+      messageAr: 'محاولات دخول كتير — استنى 15 دقيقة وحاول تاني.',
+      retryAfterSec,
+    });
+    return;
+  }
+  // Turnstile action partner_pin_login (frontend mints the same
+  // action in PartnerDashboardPage) before any credential work.
   if (!(await enforceTurnstile(req, res, body, 'partner_pin_login'))) return;
 
-  const generic401 = (): void =>
+  const idRate = await checkDurableRateLimitStrict(
+    `partner-pin-login:id:${email || 'unknown'}`, 5, 15 * 60,
+  );
+  if (!idRate.ok) {
+    fail(res, 503, 'rate_limit_unavailable',
+      'خدمة حماية تسجيل الدخول مش متاحة دلوقتي — حاول تاني بعد شوية.');
+    return;
+  }
+  if (!idRate.result.allowed) {
+    const retryAfterSec = Math.max(1, idRate.result.retryAfterSec);
+    res.setHeader('Retry-After', String(retryAfterSec));
+    res.status(429).json({
+      ok: false,
+      errorCode: 'rate_limited',
+      messageAr: 'محاولات دخول كتير — استنى 15 دقيقة وحاول تاني.',
+      retryAfterSec,
+    });
+    return;
+  }
+
+  // Every credential failure pays one scrypt (dummy when there is
+  // nothing real to verify) + a fixed delay, and answers the same
+  // generic 401 — unknown email, malformed PIN, no PIN set, wrong
+  // PIN and unreadable rows are indistinguishable. Audit line
+  // carries only SHA-256 hashes of email/IP, never the PIN.
+  const generic401 = async (payDummy: boolean): Promise<void> => {
+    if (payDummy) verifyPartnerPinDummy(pin);
+    const hash = (v: string): string =>
+      createHash('sha256').update(v).digest('hex').slice(0, 16);
+    console.warn(
+      `[partner-pin] result=fail email_hash=${hash(email || 'unknown')} ip_hash=${hash(trustedClientIp(req))}`,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 500));
     fail(res, 401, 'invalid_partner_credentials', 'بيانات دخول الشريك مش صحيحة.');
+  };
   if (!email || !/^\d{4,12}$/.test(pin)) {
-    generic401();
+    await generic401(true);
     return;
   }
   const cfg = getAdminSupabase();
@@ -303,17 +355,34 @@ export async function pinLoginHandler(
   // dot/plus variants of the partner still match).
   const select =
     'code,partner_name,partner_email,partner_access_code_hash,is_active';
-  const query = `admin_promo_codes?partner_email=ilike.${encodeURIComponent(email.replace(/([%_\\])/g, '\\$1'))}&select=${select}&limit=50`;
-  const read = await supabaseRest(cfg, query, {}, 8000);
+  // Stored partner_email may carry Gmail dots/+tags while `email`
+  // is canonicalized: query BOTH spellings, merge, then canonical-
+  // compare in code. Querying only the canonical form would miss
+  // a dotted stored address entirely.
+  const spellings = Array.from(new Set([email, rawEmail].filter(Boolean)));
+  const reads = await Promise.all(spellings.map((spelling) =>
+    supabaseRest(
+      cfg,
+      `admin_promo_codes?partner_email=ilike.${encodeURIComponent(spelling.replace(/([%_\\])/g, '\\$1'))}&select=${select}&limit=50`,
+      {}, 8000,
+    ),
+  ));
+  const read = reads.find((r) => r.ok) ?? reads[0] ?? { ok: false, data: null };
   if (!read.ok) {
     // Pre-SQL (partner columns absent) reads as a generic failure
     // to the caller; the schema state is an admin concern.
-    generic401();
+    await generic401(true);
     return;
   }
-  const rows = (
-    Array.isArray(read.data) ? read.data : []
-  ) as Record<string, unknown>[];
+  const seenCodes = new Set<string>();
+  const rows = reads
+    .flatMap((r) => (Array.isArray(r.data) ? r.data : []) as Record<string, unknown>[])
+    .filter((row) => {
+      const code = str(row.code, 80);
+      if (!code || seenCodes.has(code)) return false;
+      seenCodes.add(code);
+      return true;
+    });
   const candidates = rows.filter((row) => {
     // Only an explicitly active coupon's PIN may log in
     // (null/missing is_active is not active).
@@ -329,7 +398,9 @@ export async function pinLoginHandler(
     if (verifyPartnerPin(pin, row.partner_access_code_hash)) matched = row;
   }
   if (!matched) {
-    generic401();
+    // Candidates already paid real scrypt verifies; with zero
+    // candidates the dummy above paid it. Delay+audit still apply.
+    await generic401(false);
     return;
   }
   const partnerEmail = canonicalizeEmail(str(matched.partner_email, 200));

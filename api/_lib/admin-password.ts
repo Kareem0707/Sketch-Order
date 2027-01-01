@@ -46,7 +46,11 @@ export type AdminPasswordValidation =
  * Applies to NEW passwords only — login never re-validates the
  * stored credential against today's policy.
  */
-export function validateAdminPassword(password: string): AdminPasswordValidation {
+export function validateAdminPassword(rawPassword: string): AdminPasswordValidation {
+  // NFKC-normalize before every policy check (and hash/verify do
+  // the same), so visually identical passwords cannot diverge.
+  // Spaces are never stripped.
+  const password = rawPassword.normalize('NFKC');
   if (password.length < ADMIN_PASSWORD_MIN_LENGTH) {
     return {
       ok: false,
@@ -86,7 +90,8 @@ export interface AdminCredentialsRecord {
 }
 
 /** Hash as '<saltHex>:<scryptHex>' (the stored password_hash). */
-export function hashAdminPassword(password: string): string {
+export function hashAdminPassword(rawPassword: string): string {
+  const password = rawPassword.normalize('NFKC');
   const salt = randomBytes(SALT_LEN);
   const derived = scryptSync(password, salt, KEY_LEN, {
     N: SCRYPT_N,
@@ -104,9 +109,10 @@ const HEX_RE = /^[0-9a-f]+$/i;
  * bounded so a tampered admin_settings row cannot turn verify into
  * a CPU/memory denial of service.
  */
-export function verifyAdminPasswordHash(password: string, stored: unknown): boolean {
+export function verifyAdminPasswordHash(rawPassword: string, stored: unknown): boolean {
   try {
-    if (typeof stored !== 'string' || !password) return false;
+    if (typeof stored !== 'string' || !rawPassword) return false;
+    const password = rawPassword.normalize('NFKC');
     // Bound scrypt input: real credentials are <=72 bytes (admin)
     // or <=12 digits (partner PIN); a megabyte password is a CPU DoS.
     if (Buffer.byteLength(password, 'utf8') > 128) return false;
@@ -124,7 +130,21 @@ export function verifyAdminPasswordHash(password: string, stored: unknown): bool
       r: SCRYPT_R,
       p: SCRYPT_P,
     });
-    return derived.length === expected.length && timingSafeEqual(derived, expected);
+    if (derived.length === expected.length && timingSafeEqual(derived, expected)) {
+      return true;
+    }
+    // Migration: hashes minted before NFKC normalization may hold
+    // the raw form. Accept it once here; the next password change
+    // re-hashes normalized. (Partner PINs are digits: NFKC no-op.)
+    if (rawPassword !== password && Buffer.byteLength(rawPassword, 'utf8') <= 128) {
+      const legacy = scryptSync(rawPassword, salt, expected.length, {
+        N: SCRYPT_N,
+        r: SCRYPT_R,
+        p: SCRYPT_P,
+      });
+      return legacy.length === expected.length && timingSafeEqual(legacy, expected);
+    }
+    return false;
   } catch {
     return false;
   }

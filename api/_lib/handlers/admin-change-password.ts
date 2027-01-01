@@ -52,6 +52,7 @@ import {
   validateAdminPassword,
   verifyAdminPasswordHash,
 } from '../admin-password.ts';
+import { checkPasswordNotBreached } from '../breached-password.ts';
 import {
   readAdminCredentials,
   supabaseAdminPasswordSignIn,
@@ -128,7 +129,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     });
     return;
   }
-  if (currentPassword === newPassword) {
+  if (currentPassword.normalize('NFKC') === newPassword.normalize('NFKC')) {
     res.status(400).json({
       ok: false,
       errorCode: 'password_unchanged',
@@ -224,6 +225,26 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         ok: false,
         errorCode: 'current_password_wrong',
         messageAr: 'كلمة السر الحالية غلط — تغيير كلمة السر ما تمش.',
+      });
+      return;
+    }
+
+    // Breached-password rejection (HIBP k-anonymity + padding),
+    // only after session + Turnstile + current-password re-auth:
+    // never an unauthenticated oracle. HIBP_FAIL_MODE=strict also
+    // rejects when HIBP itself is unreachable.
+    const breached = await checkPasswordNotBreached(newPassword);
+    if (!breached.ok) {
+      res.status(400).json({
+        ok: false,
+        errorCode:
+          breached.reason === 'breached'
+            ? 'password_breached'
+            : 'password_breach_check_unavailable',
+        messageAr:
+          breached.reason === 'breached'
+            ? 'كلمة السر دي ظهرت في تسريبات بيانات معروفة ومش هينفع تستخدمها — اختار كلمة سر مختلفة تمامًا.'
+            : 'خدمة فحص تسريبات كلمات السر مش متاحة دلوقتي — حاول تاني بعد شوية.',
       });
       return;
     }
