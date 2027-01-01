@@ -695,6 +695,10 @@ export interface PartnerSessionClaims {
   email: string;
   /** Legacy field, always '' on new sessions; never an identity. */
   code: string;
+  /** Partner session_version at mint (absent = legacy/pre-SQL). */
+  sv?: number;
+  cc?: string;
+  ua?: string;
   iat: number;
   exp: number;
 }
@@ -715,7 +719,7 @@ function partnerSign(payloadSegment: string, secret: string): string {
 }
 
 export function mintPartnerSessionToken(
-  identity: { email: string; code: string },
+  identity: { email: string; code: string; sv?: number; cc?: string; ua?: string },
   now: number = Date.now(),
 ): { token: string; expiresAt: string } | null {
   const secret = partnerSigningSecret();
@@ -727,6 +731,9 @@ export function mintPartnerSessionToken(
     sub: 'partner',
     email: identity.email,
     code: identity.code,
+    ...(identity.sv !== undefined ? { sv: identity.sv } : {}),
+    ...(identity.cc !== undefined ? { cc: identity.cc } : {}),
+    ...(identity.ua !== undefined ? { ua: identity.ua } : {}),
     iat,
     exp: iat + PARTNER_SESSION_TTL_SEC,
   };
@@ -763,7 +770,12 @@ export function verifyPartnerSessionToken(
     // Code-only cookies minted before email+PIN became the only
     // PIN path are rejected; the code claim is never an identity.
     if (!email) return null;
-    return { sub: 'partner', email, code: '', iat: claims.iat, exp: claims.exp };
+    return {
+      sub: 'partner', email, code: '', iat: claims.iat, exp: claims.exp,
+      ...(typeof claims.sv === 'number' ? { sv: claims.sv } : {}),
+      ...(typeof claims.cc === 'string' ? { cc: claims.cc } : {}),
+      ...(typeof claims.ua === 'string' ? { ua: claims.ua } : {}),
+    };
   } catch {
     return null;
   }

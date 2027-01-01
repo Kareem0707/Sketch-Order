@@ -83,6 +83,8 @@ import {
   type AdminLoginOutcome,
 } from '../admin-guard.ts';
 import { TURNSTILE_FAILED_AR, verifyTurnstileToken } from '../turnstile.ts';
+import { bindingFor } from '../session-binding.ts';
+import { logSecurityEvent, noteKnownDevice } from '../security-state.ts';
 
 const ATTEMPT_LIMIT = 5;
 const ATTEMPT_WINDOW_SEC = 15 * 60;
@@ -139,12 +141,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
   // values overwrite them once the buckets are hit.
   setRateHeaders(res, null, null, ATTEMPT_LIMIT);
   const ip = trustedClientIp(req);
-  const ipAttemptKey = `admin-login:attempt:ip:${ip}`;
-  const globalAttemptKey = 'admin-login:attempt:global';
-  const ipFailureKey = `admin-login:fail:ip:${ip}`;
-  const globalFailureKey = 'admin-login:fail:global';
-  const ipLockKey = `admin-login:lock:ip:${ip}`;
-  const globalLockKey = 'admin-login:lock:global';
 
   const audit = async (
     method: AdminLoginMethod | null,
@@ -175,6 +171,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     : '';
   const method: AdminLoginMethod = credential ? 'google' : 'password';
   const attemptedEmail = body ? str(body.email, 200).toLowerCase() : '';
+  // Split buckets per path: password spraying can NEVER lock out
+  // the Google owner path (and vice versa).
+  const bucket = method === 'google' ? 'admin_login_google' : 'admin_login_password';
+  const ipAttemptKey = `${bucket}:attempt:ip:${ip}`;
+  const globalAttemptKey = `${bucket}:attempt:global`;
+  const ipFailureKey = `${bucket}:fail:ip:${ip}`;
+  const globalFailureKey = `${bucket}:fail:global`;
+  const ipLockKey = `${bucket}:lock:ip:${ip}`;
+  const globalLockKey = `${bucket}:lock:global`;
 
   // Record a failure in both counters; reaching FAILURE_LIMIT in
   // either scope sets that scope's hard lock. Returns the binding
@@ -310,6 +315,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
 
+    if (method === 'password' &&
+        (env().ADMIN_PASSWORD_LOGIN_ENABLED || '').trim().toLowerCase() === 'false') {
+      await logSecurityEvent('ADMIN_PASSWORD_PATH_DISABLED', 'admin', adminOwnerEmail(), {});
+      await audit(method, 'rejected', { metadata: { reason: 'password_path_disabled' } });
+      await sleep(500);
+      res.status(401).json({ ...GENERIC_401 });
+      return;
+    }
+
     const failCredentials = async (emailForAudit: string | null): Promise<void> => {
       const failure = await recordFailure();
       await audit(method, 'invalid_credentials', {
@@ -327,7 +341,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       extra: Record<string, unknown> = {},
     ): Promise<void> => {
       const version = await readAdminSessionVersion();
-      const minted = version.ok ? mintAdminSessionToken(version.version) : null;
+      const minted = version.ok ? mintAdminSessionToken(version.version, Date.now(), undefined, method === 'google' ? 'google_gate' : 'password', bindingFor(req)) : null;
       if (!minted) {
         await audit(method, 'error', {
           actorEmail: adminOwnerEmail(),
@@ -351,6 +365,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         actorEmail: adminOwnerEmail(),
         metadata: { via },
       });
+      void noteKnownDevice(req, 'admin', adminOwnerEmail()).then(async (verdict) => {
+        if (verdict === 'new') {
+          const m = await import('../security-alert.ts');
+          await m.sendSecurityAlert(req, adminOwnerEmail(), 'NEW_DEVICE_LOGIN',
+            'تسجيل دخول أدمن من جهاز/دولة جديدة.', { principalType: 'admin', principalId: adminOwnerEmail() });
+        }
+      }).catch(() => undefined);
       res.setHeader('Set-Cookie', adminSessionCookieHeaders(req, minted.token));
       res.status(200).json({
         ok: true,

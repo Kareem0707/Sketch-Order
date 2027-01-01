@@ -51,6 +51,7 @@ export interface ApiResponse {
   json: (body: unknown) => void;
   /** Array form is for Set-Cookie (one string per cookie). */
   setHeader: (name: string, value: string | string[]) => void;
+  end?: (body?: string) => void;
 }
 
 export const env = (): Record<string, string | undefined> =>
@@ -1005,6 +1006,8 @@ export async function syncCustomerRecords(
 export interface VerifiedUser {
   email: string;
   source: 'supabase' | 'google';
+  /** Token issued-at (epoch sec) for sessions_valid_after checks. */
+  iat?: number;
   sub?: string;
   name?: string;
   picture?: string;
@@ -1064,9 +1067,18 @@ async function verifySupabaseBearer(
           user.identities.some((i) => i?.provider === 'google'));
       if (!isGoogle) return null;
     }
+    let bearerIat: number | undefined;
+    try {
+      const payload = JSON.parse(Buffer.from(
+        (auth.replace(/^bearer\s+/i, '').split('.')[1] ?? '')
+          .replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')) as Record<string, unknown>;
+      const n = Number(payload.iat);
+      if (Number.isFinite(n)) bearerIat = n;
+    } catch { /* iat optional */ }
     return {
       email,
       source: 'supabase',
+      ...(bearerIat !== undefined ? { iat: bearerIat } : {}),
       sub: user.id,
       name: str(meta.full_name ?? meta.name, 120) || undefined,
       picture: str(meta.avatar_url ?? meta.picture, 500) || undefined,
@@ -1218,6 +1230,7 @@ async function verifyGoogleCredential(credential: string): Promise<VerifiedUser 
   return {
     email,
     source: 'google',
+    iat,
     sub,
     name: str(claims.name, 120) || undefined,
     picture: str(claims.picture, 500) || undefined,
@@ -1229,17 +1242,35 @@ async function verifyGoogleCredential(credential: string): Promise<VerifiedUser 
  * first (strongest), then the Google credential from the parsed body
  * or header. `body` is the already-parsed JSON object, if any.
  */
+const securityStateCache = new Map<string, { at: number; locked: boolean; validAfterMs: number }>();
 export async function verifyUser(
   req: ApiRequest,
   body?: Record<string, unknown> | null,
 ): Promise<VerifiedUser | null> {
   const viaSupabase = await verifySupabaseBearer(header(req, 'authorization'));
-  if (viaSupabase) return viaSupabase;
   const credential =
     str(body?.credential ?? body?.googleCredential ?? body?.idToken, 4000) ||
     header(req, 'x-google-credential');
-  if (credential) return verifyGoogleCredential(credential);
-  return null;
+  const user = viaSupabase ?? (credential ? await verifyGoogleCredential(credential) : null);
+  if (!user) return null;
+  // Merchant instant revocation / freeze (degradable pre-SQL: table
+  // absent -> read returns null -> allow; 10s cache bounds DB cost,
+  // revoke-all also calls Supabase global logout for immediacy).
+  try {
+    const cached = securityStateCache.get(user.email);
+    let locked = cached?.locked ?? false;
+    let validAfterMs = cached?.validAfterMs ?? 0;
+    if (!cached || Date.now() - cached.at > 10_000) {
+      const mod = await import('./security-state.ts');
+      const state = await mod.readUserSecurityState(user.email);
+      locked = state?.locked ?? false;
+      validAfterMs = state?.sessionsValidAfterMs ?? 0;
+      securityStateCache.set(user.email, { at: Date.now(), locked, validAfterMs });
+    }
+    if (locked) return null;
+    if (validAfterMs > 0 && user.iat !== undefined && user.iat * 1000 < validAfterMs) return null;
+  } catch { /* degrade: never lock merchants out on state read */ }
+  return user;
 }
 
 /**

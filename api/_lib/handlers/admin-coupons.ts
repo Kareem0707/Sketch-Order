@@ -46,7 +46,11 @@ import {
   logAdminAudit,
   verifyAdminWithClaims,
 } from '../admin-guard.ts';
-import { checkStepUpFreshness, payloadHash, stepUpRequiredBody } from '../step-up.ts';
+import { checkStepUpFreshness, consumeStepUpToken, payloadHash, stepUpRequiredBody } from '../step-up.ts';
+import { header, env } from '../server.ts';
+import {
+  bumpPartnerSessionVersion, readUserSecurityState, upsertUserSecurityState,
+} from '../security-state.ts';
 import { maskDestination, sendSecurityAlert } from '../security-alert.ts';
 import type { AdminSessionClaims } from '../admin-session.ts';
 import { canonicalizeEmail } from '../../../config/referral.ts';
@@ -139,7 +143,29 @@ async function adminContext(
   return { req, actor, claims: verified.claims, cfg, body };
 }
 
-function requireStepUp(ctx: AdminContext, res: ApiResponse, action: 'PAYOUT_DESTINATION_UPDATE'|'PAYOUT_WITHDRAWAL_REQUEST', payload: unknown): boolean {
+async function requireStepUp(ctx: AdminContext, res: ApiResponse, action: 'PAYOUT_DESTINATION_UPDATE'|'PAYOUT_WITHDRAWAL_REQUEST', payload: unknown): Promise<boolean> {
+  // OTP step-up token, when presented, must consume atomically and
+  // match action+payload+session; a bad token never falls through.
+  const presented = header(ctx.req, 'x-step-up-token').trim();
+  if (presented) {
+    const verdict = await consumeStepUpToken({
+      rawToken: presented, principalType: 'admin', principalId: ctx.actor,
+      sessionBinding: `admin:${ctx.claims.session_version}:${ctx.claims.iat}`,
+      action, payload,
+    });
+    if (verdict === 'ok') return true;
+    if (verdict === 'rejected') {
+      res.status(403).json(stepUpRequiredBody(action));
+      return false;
+    }
+    // 'absent' (pre-SQL): fall through to freshness gate below.
+  }
+  // Once the OTP UI ships, STEP_UP_OTP_REQUIRED=true makes the
+  // token mandatory (no header-omission fallback).
+  if ((env().STEP_UP_OTP_REQUIRED || '').trim().toLowerCase() === 'true') {
+    res.status(403).json(stepUpRequiredBody(action));
+    return false;
+  }
   const verdict = checkStepUpFreshness(ctx.claims);
   if (verdict.ok) return true;
   void sendSecurityAlert(ctx.req, ctx.actor, 'STEP_UP_REJECTED', `اترفض إجراء حساس ${action} من غير تسجيل دخول أدمن حديث.`, { action, reason: verdict.reason, payloadHash: payloadHash(action, payload) });
@@ -338,7 +364,7 @@ async function upsert(ctx: AdminContext, res: ApiResponse): Promise<void> {
     (existing.coupon?.partnerPayoutMethod || '') !== partnerPayoutMethod ||
     (existing.coupon?.partnerPayoutNumber || '') !== partnerPayoutNumber);
   if ((destinationChanged || generatePin || clearPin) &&
-      !requireStepUp(ctx, res, 'PAYOUT_DESTINATION_UPDATE', { code, partnerPayoutMethod, partnerPayoutNumber, generatePin, clearPin })) return;
+      !(await requireStepUp(ctx, res, 'PAYOUT_DESTINATION_UPDATE', { code, partnerPayoutMethod, partnerPayoutNumber, generatePin, clearPin }))) return;
   const writeRow = async (payload: Record<string, unknown>) => existing.coupon
     ? supabaseRest(
         cfg,
@@ -388,6 +414,19 @@ async function upsert(ctx: AdminContext, res: ApiResponse): Promise<void> {
       created: !existing.coupon,
     },
   );
+  if (destinationChanged && partnerEmail) {
+    const holdHours = Math.max(0, Number(env().PAYOUT_CHANGE_HOLD_HOURS ?? 24) || 24);
+    await upsertUserSecurityState(partnerEmail, {
+      payout_hold_until: new Date(Date.now() + holdHours * 3600 * 1000).toISOString(),
+      payout_frozen_reason: 'PAYOUT_DESTINATION_CHANGED',
+    }).catch(() => false);
+  }
+  if ((generatedPin || clearPin) && partnerEmail) {
+    await bumpPartnerSessionVersion(cfg, partnerEmail).catch(() => false);
+    await sendSecurityAlert(ctx.req, actor, 'PARTNER_PIN_ROTATED',
+      `اتغيّر PIN شريك كوبون ${code} واتلغت جلساته القديمة.`,
+      { code, principalType: 'partner', principalId: partnerEmail });
+  }
   if (destinationChanged) {
     await sendSecurityAlert(ctx.req, actor, 'PAYOUT_DESTINATION_CHANGED',
       `اتغيّرت وجهة تحويل عمولة كوبون ${code} إلى ${partnerPayoutMethod || 'بدون'} ${maskDestination(partnerPayoutNumber)}.`,
@@ -451,7 +490,7 @@ async function upsert(ctx: AdminContext, res: ApiResponse): Promise<void> {
 
 async function payout(ctx: AdminContext, res: ApiResponse): Promise<void> {
   const { body, cfg, actor } = ctx;
-  if (!requireStepUp(ctx, res, 'PAYOUT_WITHDRAWAL_REQUEST', { code: str(body.code ?? body.promoCode, 60), amount: body.amount })) return;
+  if (!(await requireStepUp(ctx, res, 'PAYOUT_WITHDRAWAL_REQUEST', { code: str(body.code ?? body.promoCode, 60), amount: body.amount }))) return;
   const code = str(body.code ?? body.promoCode ?? body.promo_code, 60)
     .toUpperCase()
     .replace(/\s+/g, '');
@@ -459,6 +498,21 @@ async function payout(ctx: AdminContext, res: ApiResponse): Promise<void> {
   if (!CODE_RE.test(code) || amount <= 0) {
     fail(res, 400, 'validation_failed', 'الكود ومبلغ الصرف (أكبر من صفر) مطلوبين.');
     return;
+  }
+  const couponForHold = await loadCouponByCode(cfg, code).catch(() => null);
+  const partnerEmailForHold = couponForHold?.coupon?.partnerEmail ?? '';
+  if (partnerEmailForHold) {
+    const state = await readUserSecurityState(partnerEmailForHold);
+    if (state?.locked) {
+      fail(res, 423, 'account_locked', 'حساب الشريك مجمّد أمنيًا — الصرف موقوف.');
+      return;
+    }
+    if (state && state.payoutHoldUntilMs > Date.now()) {
+      fail(res, 423, 'payout_hold',
+        'الصرف موقوف مؤقتًا بعد تغيير وجهة التحويل (فترة حماية).',
+        { holdUntil: new Date(state.payoutHoldUntilMs).toISOString() });
+      return;
+    }
   }
   const methodRaw = str(body.method, 40).toLowerCase() || 'other';
   const method = PAYOUT_METHODS.has(methodRaw) ? methodRaw : 'other';

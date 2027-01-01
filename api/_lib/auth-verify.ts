@@ -24,10 +24,13 @@
 import type { ApiRequest } from './server.ts';
 import {
   adminSessionCookieValue,
+  bumpAdminSessionVersion,
   isAdminSessionTokenShape,
   verifyAdminSessionTokenCurrent,
   type AdminSessionClaims,
 } from './admin-session.ts';
+import { bindingFor, isHardAnomaly } from './session-binding.ts';
+import { logSecurityEvent } from './security-state.ts';
 import { adminOwnerEmail, isAdminOwnerEmail } from './admin-owner.ts';
 
 export { isAdminOwnerEmail };
@@ -75,6 +78,17 @@ export async function verifyAdminRequest(req: ApiRequest): Promise<VerifyAdminRe
     return { ok: false, email: null, via: null, claims: null, reason: 'invalid_admin_session' };
   }
   const claims = await verifyAdminSessionTokenCurrent(cookieToken);
+  if (claims && isHardAnomaly(claims, bindingFor(req))) {
+    // Stolen-cookie replay from another country AND device family:
+    // kill every admin session, audit, alert out-of-band.
+    await bumpAdminSessionVersion().catch(() => ({ ok: false as const }));
+    await logSecurityEvent('CRITICAL_SESSION_ANOMALY_REVOKED', 'admin', owner, {});
+    void import('./security-alert.ts').then((m) =>
+      m.sendSecurityAlert(req, owner, 'CRITICAL_SESSION_ANOMALY_REVOKED',
+        'اتلغت جلسة الأدمن فورًا: الكوكي اتستخدم من دولة وجهاز مختلفين في نفس الوقت.', {}),
+    ).catch(() => undefined);
+    return { ok: false, email: null, via: null, claims: null, reason: 'invalid_admin_session' };
+  }
   if (!claims) {
     return { ok: false, email: null, via: null, claims: null, reason: 'invalid_admin_session' };
   }

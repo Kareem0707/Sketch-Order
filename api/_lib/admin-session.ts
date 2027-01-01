@@ -61,6 +61,9 @@ export interface AdminSessionClaims {
    * pre-bridge tokens — still valid until expiry/version bump.
    */
   auth_method?: AdminAuthMethod;
+  /** Anti-infostealer binding (cc country, ua family hash). */
+  cc?: string;
+  ua?: string;
 }
 
 function signingSecret(): string {
@@ -158,6 +161,7 @@ export function mintAdminSessionToken(
   now: number = Date.now(),
   secretOverride?: string,
   authMethod?: AdminAuthMethod,
+  binding?: { cc: string; ua: string },
 ): { token: string; expiresAt: string } | null {
   if (!Number.isInteger(sessionVersion) || sessionVersion < 0) return null;
   const secret = secretOverride ?? signingSecret();
@@ -169,6 +173,7 @@ export function mintAdminSessionToken(
     iat,
     exp: iat + ADMIN_SESSION_TTL_SEC,
     ...(authMethod ? { auth_method: authMethod } : {}),
+    ...(binding ? { cc: binding.cc, ua: binding.ua } : {}),
   };
   const payload = b64url(Buffer.from(JSON.stringify(claims), 'utf8'));
   return {
@@ -232,6 +237,8 @@ export function verifyAdminSessionToken(
       iat: claims.iat,
       exp: claims.exp,
       ...(authMethod ? { auth_method: authMethod } : {}),
+      ...(typeof claims.cc === 'string' ? { cc: claims.cc } : {}),
+      ...(typeof claims.ua === 'string' ? { ua: claims.ua } : {}),
     };
   } catch {
     return null;

@@ -53,6 +53,10 @@ import templateLike from './_lib/handlers/template-like.ts';
 import userSaveState from './_lib/handlers/user-save-state.ts';
 import userSync from './_lib/handlers/user-sync-route.ts';
 import { transitionSiteOrigins } from './_lib/siteUrl.ts';
+import {
+  adminRevokeAllHandler, emergencyFreezeHandler, merchantRevokeAllHandler,
+  partnerRevokeAllHandler, stepUpChallengeHandler, stepUpVerifyHandler,
+} from './_lib/handlers/security.ts';
 
 type Handler = (req: ApiRequest, res: ApiResponse) => Promise<void>;
 
@@ -66,6 +70,12 @@ export const ROUTES: Record<string, Handler> = {
   'partner/dashboard': partnerDashboard,
   'partner/pin-login': pinLoginHandler,
   'partner/logout': partnerLogoutHandler,
+  'auth/step-up/challenge': stepUpChallengeHandler,
+  'auth/step-up/verify': stepUpVerifyHandler,
+  'auth/emergency-freeze': emergencyFreezeHandler,
+  'admin/sessions/revoke-all': adminRevokeAllHandler,
+  'partner/sessions/revoke-all': partnerRevokeAllHandler,
+  'merchant/sessions/revoke-all': merchantRevokeAllHandler,
   'admin/login': adminLogin,
   'admin/logout': adminLogout,
   'admin/session': adminSession,
@@ -251,7 +261,7 @@ export default async function handler(
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader(
       'Access-Control-Allow-Headers',
-      'Content-Type, Authorization, x-google-credential, x-supabase-access-token, x-turnstile-token',
+      'Content-Type, Authorization, x-google-credential, x-supabase-access-token, x-turnstile-token, x-step-up-token',
     );
     res.setHeader(
       'Access-Control-Expose-Headers',

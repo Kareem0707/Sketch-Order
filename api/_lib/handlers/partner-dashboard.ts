@@ -47,6 +47,11 @@ import {
   type SupabaseConfig,
 } from '../server.ts';
 import { canonicalizeEmail } from '../../../config/referral.ts';
+import { bindingFor, isHardAnomaly } from '../session-binding.ts';
+import {
+  bumpPartnerSessionVersion, logSecurityEvent, noteKnownDevice,
+  readPartnerSessionVersion,
+} from '../security-state.ts';
 import { createHash } from 'node:crypto';
 import { checkDurableRateLimitStrict } from '../durable-rate-limit.ts';
 import { trustedClientIp } from '../rate-limit.ts';
@@ -81,9 +86,9 @@ const fail = (
 };
 
 interface PartnerIdentity {
-  /** Canonical partner email — always present, both proofs. */
   email: string;
   via: 'google' | 'pin';
+  claims?: { sv?: number; cc?: string; ua?: string; iat: number };
 }
 
 function ownCoupons(
@@ -211,7 +216,7 @@ async function resolveIdentity(
   const claims = verifyPartnerSessionToken(partnerSessionCookieValue(req));
   // Code-only session cookies (minted before email+PIN became the
   // only PIN path) are dead: no email claim, no dashboard.
-  if (claims && claims.email) return { email: claims.email, via: 'pin' };
+  if (claims && claims.email) return { email: claims.email, via: 'pin', claims };
   return null;
 }
 
@@ -239,6 +244,21 @@ export async function dashboardHandler(
   if (!cfg) {
     res.status(503).json(envNotConfiguredBody());
     return;
+  }
+  if (identity.via === 'pin' && identity.claims) {
+    if (isHardAnomaly(identity.claims, bindingFor(req))) {
+      await bumpPartnerSessionVersion(cfg, identity.email).catch(() => false);
+      await logSecurityEvent('CRITICAL_SESSION_ANOMALY_REVOKED', 'partner', identity.email, {});
+      res.setHeader('Set-Cookie', partnerSessionClearCookieHeader(req));
+      fail(res, 401, 'partner_session_required', 'الجلسة اتلغت لأسباب أمان — سجّل دخول تاني.');
+      return;
+    }
+    const liveSv = await readPartnerSessionVersion(cfg, identity.email);
+    if (liveSv !== null && identity.claims.sv !== undefined && identity.claims.sv !== liveSv) {
+      res.setHeader('Set-Cookie', partnerSessionClearCookieHeader(req));
+      fail(res, 401, 'partner_session_required', 'الجلسة اتلغت — سجّل دخول تاني.');
+      return;
+    }
   }
   await dashboardFor(cfg, identity, res);
 }
@@ -404,14 +424,19 @@ export async function pinLoginHandler(
     return;
   }
   const partnerEmail = canonicalizeEmail(str(matched.partner_email, 200));
+  const liveSv = await readPartnerSessionVersion(cfg, partnerEmail);
   const minted = mintPartnerSessionToken({
     email: partnerEmail,
     code: '',
+    ...(liveSv !== null ? { sv: liveSv } : {}),
+    ...bindingFor(req),
   });
   if (!minted) {
     fail(res, 503, 'partner_session_unconfigured', 'تسجيل دخول الشريك مش مهيأ على السيرفر.');
     return;
   }
+  await logSecurityEvent('PARTNER_LOGIN_SUCCESS', 'partner', partnerEmail, {});
+  void noteKnownDevice(req, 'partner', partnerEmail).catch(() => undefined);
   res.setHeader('Set-Cookie', partnerSessionCookieHeader(req, minted.token));
   res.status(200).json({
     ok: true,

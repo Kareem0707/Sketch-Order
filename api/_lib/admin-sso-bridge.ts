@@ -42,6 +42,7 @@ import {
   mintAdminSessionToken,
   readAdminSessionVersion,
 } from './admin-session.ts';
+import { bindingFor } from './session-binding.ts';
 import { verifyAdminRequest } from './auth-verify.ts';
 import { hashAuditIp, logAdminAudit } from './admin-guard.ts';
 import { trustedClientIp } from './rate-limit.ts';
@@ -253,7 +254,7 @@ export async function applySsoBridge(
 
   const version = await readAdminSessionVersion();
   const minted = version.ok
-    ? mintAdminSessionToken(version.version, Date.now(), undefined, 'google_sso')
+    ? mintAdminSessionToken(version.version, Date.now(), undefined, 'google_sso', bindingFor(req))
     : null;
   if (!minted) return null;
   res.setHeader('Set-Cookie', adminSessionCookieHeaders(req, minted.token));
