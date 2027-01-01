@@ -47,6 +47,7 @@ import {
   verifyAdminWithClaims,
 } from '../admin-guard.ts';
 import { checkStepUpFreshness, consumeStepUpToken, payloadHash, stepUpRequiredBody } from '../step-up.ts';
+import { checkDeviceProof } from '../device-proof.ts';
 import { header, env } from '../server.ts';
 import {
   bumpPartnerSessionVersion, readUserSecurityState, upsertUserSecurityState,
@@ -144,6 +145,15 @@ async function adminContext(
 }
 
 async function requireStepUp(ctx: AdminContext, res: ApiResponse, action: 'PAYOUT_DESTINATION_UPDATE'|'PAYOUT_WITHDRAWAL_REQUEST', payload: unknown): Promise<boolean> {
+  // Device proof (Part 3): enforced only when DEVICE_PROOF_REQUIRED
+  // and a device is bound; stolen-cookie replay then 401s here.
+  const proof = await checkDeviceProof(ctx.req, 'admin', ctx.actor,
+    action === 'PAYOUT_WITHDRAWAL_REQUEST' ? '/api/admin/coupons/payout' : '/api/admin/coupons/upsert', ctx.body);
+  if (!proof.ok) {
+    res.status(proof.status).json({ ok: false, errorCode: 'device_proof_mismatch', code: proof.code,
+      messageAr: 'إثبات الجهاز غير صالح — سجّل دخول من جهازك المعروف.' });
+    return false;
+  }
   // OTP step-up token, when presented, must consume atomically and
   // match action+payload+session; a bad token never falls through.
   const presented = header(ctx.req, 'x-step-up-token').trim();

@@ -31,6 +31,8 @@ import {
   envNotConfiguredBody,
   isSameOrigin,
   parseBody,
+  str,
+  supabaseRest,
   supabaseServiceConfig,
   type ApiRequest,
   type ApiResponse,
@@ -249,6 +251,21 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
       return;
     }
 
+    // Password history (Part 3): reject reuse of last 5 hashes.
+    // Degrades pre-SQL (table absent -> no rows -> allow).
+    const hist = await supabaseRest(cfg,
+      'password_history?principal_type=eq.admin&principal_id=eq.platform-admin&select=password_hash&order=created_at.desc&limit=5',
+      {}, 4000).catch(() => null);
+    if (hist?.ok && Array.isArray(hist.data)) {
+      for (const row of hist.data as Record<string, unknown>[]) {
+        if (verifyAdminPasswordHash(newPassword, str(row.password_hash, 500))) {
+          res.status(400).json({ ok: false, errorCode: 'password_reused',
+            messageAr: 'كلمة السر دي استخدمتها قبل كده — اختار واحدة جديدة تمامًا.' });
+          return;
+        }
+      }
+    }
+
     // 1) Cloud credentials: upsert + mandatory readback.
     const written = await writeAdminCredentials(cfg, newPassword);
     if (!written.ok) {
@@ -259,6 +276,16 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         }),
       );
       return;
+    }
+
+    // Record new hash in history (best-effort, pre-SQL no-op).
+    const after = await readAdminCredentials(cfg).catch(() => null);
+    if (after?.state === 'present') {
+      await supabaseRest(cfg, 'password_history', {
+        method: 'POST', headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ principal_type: 'admin', principal_id: 'platform-admin',
+          password_hash: after.record.password_hash }),
+      }, 4000).catch(() => undefined);
     }
 
     // 2) Supabase Auth user (same email): update or create.

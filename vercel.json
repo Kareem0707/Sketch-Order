@@ -585,11 +585,15 @@
         },
         {
           "key": "Strict-Transport-Security",
-          "value": "max-age=31536000; includeSubDomains"
+          "value": "max-age=31536000; includeSubDomains; preload"
         },
         {
           "key": "Cross-Origin-Opener-Policy",
           "value": "same-origin-allow-popups"
+        },
+        {
+          "key": "Accept-CH",
+          "value": "Sec-CH-UA, Sec-CH-UA-Platform, Sec-CH-UA-Mobile, Sec-CH-UA-Model"
         },
         {
           "key": "Cross-Origin-Resource-Policy",
@@ -767,6 +771,10 @@
           "value": "no-cache"
         },
         {
+          "key": "Accept-CH",
+          "value": "Sec-CH-UA, Sec-CH-UA-Platform, Sec-CH-UA-Mobile, Sec-CH-UA-Model"
+        },
+        {
           "key": "Cross-Origin-Resource-Policy",
           "value": "cross-origin"
         }
@@ -778,6 +786,10 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=604800, stale-while-revalidate=86400"
+        },
+        {
+          "key": "Accept-CH",
+          "value": "Sec-CH-UA, Sec-CH-UA-Platform, Sec-CH-UA-Mobile, Sec-CH-UA-Model"
         },
         {
           "key": "Cross-Origin-Resource-Policy",
@@ -802,6 +814,10 @@
       "source": "/og-image.png",
       "headers": [
         {
+          "key": "Accept-CH",
+          "value": "Sec-CH-UA, Sec-CH-UA-Platform, Sec-CH-UA-Mobile, Sec-CH-UA-Model"
+        },
+        {
           "key": "Cross-Origin-Resource-Policy",
           "value": "cross-origin"
         }
@@ -810,6 +826,10 @@
     {
       "source": "/og-image.webp",
       "headers": [
+        {
+          "key": "Accept-CH",
+          "value": "Sec-CH-UA, Sec-CH-UA-Platform, Sec-CH-UA-Mobile, Sec-CH-UA-Model"
+        },
         {
           "key": "Cross-Origin-Resource-Policy",
           "value": "cross-origin"
@@ -820,6 +840,10 @@
       "source": "/favicon.ico",
       "headers": [
         {
+          "key": "Accept-CH",
+          "value": "Sec-CH-UA, Sec-CH-UA-Platform, Sec-CH-UA-Mobile, Sec-CH-UA-Model"
+        },
+        {
           "key": "Cross-Origin-Resource-Policy",
           "value": "cross-origin"
         }
@@ -828,6 +852,10 @@
     {
       "source": "/favicon.png",
       "headers": [
+        {
+          "key": "Accept-CH",
+          "value": "Sec-CH-UA, Sec-CH-UA-Platform, Sec-CH-UA-Mobile, Sec-CH-UA-Model"
+        },
         {
           "key": "Cross-Origin-Resource-Policy",
           "value": "cross-origin"
@@ -838,6 +866,10 @@
       "source": "/favicon-32x32.png",
       "headers": [
         {
+          "key": "Accept-CH",
+          "value": "Sec-CH-UA, Sec-CH-UA-Platform, Sec-CH-UA-Mobile, Sec-CH-UA-Model"
+        },
+        {
           "key": "Cross-Origin-Resource-Policy",
           "value": "cross-origin"
         }
@@ -846,6 +878,10 @@
     {
       "source": "/favicon-48x48.png",
       "headers": [
+        {
+          "key": "Accept-CH",
+          "value": "Sec-CH-UA, Sec-CH-UA-Platform, Sec-CH-UA-Mobile, Sec-CH-UA-Model"
+        },
         {
           "key": "Cross-Origin-Resource-Policy",
           "value": "cross-origin"
@@ -856,6 +892,10 @@
       "source": "/apple-touch-icon.png",
       "headers": [
         {
+          "key": "Accept-CH",
+          "value": "Sec-CH-UA, Sec-CH-UA-Platform, Sec-CH-UA-Mobile, Sec-CH-UA-Model"
+        },
+        {
           "key": "Cross-Origin-Resource-Policy",
           "value": "cross-origin"
         }
@@ -864,6 +904,10 @@
     {
       "source": "/icon-192.png",
       "headers": [
+        {
+          "key": "Accept-CH",
+          "value": "Sec-CH-UA, Sec-CH-UA-Platform, Sec-CH-UA-Mobile, Sec-CH-UA-Model"
+        },
         {
           "key": "Cross-Origin-Resource-Policy",
           "value": "cross-origin"
@@ -874,6 +918,10 @@
       "source": "/icon-512.png",
       "headers": [
         {
+          "key": "Accept-CH",
+          "value": "Sec-CH-UA, Sec-CH-UA-Platform, Sec-CH-UA-Mobile, Sec-CH-UA-Model"
+        },
+        {
           "key": "Cross-Origin-Resource-Policy",
           "value": "cross-origin"
         }
@@ -883,6 +931,10 @@
       "source": "/icon-maskable-192.png",
       "headers": [
         {
+          "key": "Accept-CH",
+          "value": "Sec-CH-UA, Sec-CH-UA-Platform, Sec-CH-UA-Mobile, Sec-CH-UA-Model"
+        },
+        {
           "key": "Cross-Origin-Resource-Policy",
           "value": "cross-origin"
         }
@@ -891,6 +943,10 @@
     {
       "source": "/icon-maskable-512.png",
       "headers": [
+        {
+          "key": "Accept-CH",
+          "value": "Sec-CH-UA, Sec-CH-UA-Platform, Sec-CH-UA-Mobile, Sec-CH-UA-Model"
+        },
         {
           "key": "Cross-Origin-Resource-Policy",
           "value": "cross-origin"

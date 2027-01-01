@@ -57,6 +57,11 @@ import {
   adminRevokeAllHandler, emergencyFreezeHandler, merchantRevokeAllHandler,
   partnerRevokeAllHandler, stepUpChallengeHandler, stepUpVerifyHandler,
 } from './_lib/handlers/security.ts';
+import {
+  deviceBindHandler, merchantExchangeHandler, merchantLogoutHandler,
+  merchantRefreshHandler, passkeyAuthOptionsHandler, passkeyAuthVerifyHandler,
+  passkeyRegisterOptionsHandler, passkeyRegisterVerifyHandler, securityPostureHandler,
+} from './_lib/handlers/security-part3.ts';
 
 type Handler = (req: ApiRequest, res: ApiResponse) => Promise<void>;
 
@@ -76,6 +81,15 @@ export const ROUTES: Record<string, Handler> = {
   'admin/sessions/revoke-all': adminRevokeAllHandler,
   'partner/sessions/revoke-all': partnerRevokeAllHandler,
   'merchant/sessions/revoke-all': merchantRevokeAllHandler,
+  'auth/device/bind': deviceBindHandler,
+  'merchant/session/exchange': merchantExchangeHandler,
+  'merchant/session/refresh': merchantRefreshHandler,
+  'merchant/session/logout': merchantLogoutHandler,
+  'auth/passkey/register/options': passkeyRegisterOptionsHandler,
+  'auth/passkey/register/verify': passkeyRegisterVerifyHandler,
+  'auth/passkey/auth/options': passkeyAuthOptionsHandler,
+  'auth/passkey/auth/verify': passkeyAuthVerifyHandler,
+  'security/posture': securityPostureHandler,
   'admin/login': adminLogin,
   'admin/logout': adminLogout,
   'admin/session': adminSession,
@@ -261,7 +275,7 @@ export default async function handler(
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     res.setHeader(
       'Access-Control-Allow-Headers',
-      'Content-Type, Authorization, x-google-credential, x-supabase-access-token, x-turnstile-token, x-step-up-token',
+      'Content-Type, Authorization, x-google-credential, x-supabase-access-token, x-turnstile-token, x-step-up-token, x-device-proof, x-client-env',
     );
     res.setHeader(
       'Access-Control-Expose-Headers',
