@@ -162,15 +162,35 @@ export async function stepUpChallengeHandler(req: ApiRequest, res: ApiResponse):
     subject: 'كود التحقق الإضافي — Sketch Order',
     html: `<div dir="rtl" style="font-family:sans-serif"><p>كود التحقق لإجراء حساس (${action}):</p><h2>${code}</h2><p>صالح 5 دقائق. لو مش إنت، تجاهل الرسالة وجمّد حسابك.</p></div>`,
     text: `كود التحقق الإضافي Sketch Order: ${code} (صالح 5 دقائق)`,
+    // The only live EmailJS template is the New Order template: it
+    // renders owner/store/order/customer/items/total/links and does
+    // NOT render {{message}} or {{subject}}. Put the code in every
+    // rendered field so the delivered mail visibly contains it.
     emailJsParams: {
-      owner_name: 'Sketch Order', store_name: 'أمان', order_id: action,
-      customer_name: 'Sketch Order Security', customer_email: principal.id,
-      message: `كود التحقق: ${code}`, items: action,
-      order_link: '', portal_link: '', reply_to: principal.id,
+      owner_name: 'Sketch Order Security', store_name: 'كود التحقق الإضافي',
+      order_id: code, order_code: code,
+      customer_name: 'كود التحقق الإضافي', customer_email: principal.id,
+      customer_phone: code, customer_address: `إجراء حساس: ${action}`,
+      message: `كود التحقق: ${code}`,
+      items: `كود التحقق الإضافي: ${code}\nصالح 5 دقائق فقط.\nالإجراء: ${action}`,
+      total: code,
+      order_link: 'https://sketchorder.vercel.app/secret-admin',
+      portal_link: 'https://sketchorder.vercel.app/secret-admin',
+      reply_to: 'sketchorder.eg@gmail.com',
     },
   }).catch(() => null);
   if (!sent || !(sent.ok || sent.ownerCopyDelivered)) {
-    return fail(res, 503, 'otp_send_failed', 'معرفناش نبعت الكود — حاول تاني.');
+    // Never leave a live challenge/cooldown behind a failed send:
+    // invalidate it so the next click can retry immediately.
+    await supabaseRest(cfg, `step_up_challenges?id=eq.${challengeId}`, {
+      method: 'PATCH', headers: { Prefer: 'return=minimal' },
+      body: JSON.stringify({ consumed_at: new Date().toISOString() }),
+    }, 4000).catch(() => undefined);
+    await fbWrite(cfg, fbLastKey(principal.type, principal.id, action), { at: 0 }).catch(() => false);
+    const status = sent?.providerStatus ? ` (EmailJS ${sent.providerStatus})` : '';
+    return fail(res, 503, 'otp_send_failed', `معرفناش نبعت الكود${status} — حاول تاني.`, {
+      providerStatus: sent?.providerStatus ?? 0,
+    });
   }
   res.status(200).json({ ok: true, challengeId, action, expiresInSec: 300 });
 }

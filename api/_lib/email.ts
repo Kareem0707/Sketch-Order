@@ -69,6 +69,8 @@ export interface EmailResult {
   adminDelivered: boolean;
   ownerCopyDelivered: boolean;
   errorAr?: string;
+  providerStatus?: number;
+  providerError?: string;
   /** Exact sender path (primary EmailJS / secondary Resend copy). */
   senderPath: SenderPath;
 }
@@ -210,11 +212,11 @@ async function sendViaEmailJs(
   fromName = '',
   replyTo = '',
   budget: EmailBudget = { deadlineAt: Date.now() + 8000 },
-): Promise<boolean> {
-  if (budgetTimeoutMs(budget) <= 0 || budget.signal?.aborted) return false;
+): Promise<{ ok: boolean; status: number; error: string }> {
+  if (budgetTimeoutMs(budget) <= 0 || budget.signal?.aborted) return { ok: false, status: 0, error: 'deadline' };
   const e = env();
   const publicKey = e.EMAILJS_PUBLIC_KEY || e.VITE_EMAILJS_PUBLIC_KEY || '';
-  if (!publicKey) return false;
+  if (!publicKey) return { ok: false, status: 0, error: 'emailjs_not_configured' };
   try {
     const res = await fetchWithTimeout('https://api.emailjs.com/api/v1.0/email/send', {
       method: 'POST',
@@ -240,9 +242,13 @@ async function sendViaEmailJs(
         },
       }),
     }, budgetTimeoutMs(budget));
-    return res.ok;
-  } catch {
-    return false;
+    const detail = res.ok ? '' : (await res.text().catch(() => '')).replace(/[\u0000-\u001f\u007f]+/g, ' ').slice(0, 240);
+    if (!res.ok) console.error(JSON.stringify({ event: 'EMAILJS_SEND_FAILED', status: res.status, detail }));
+    return { ok: res.ok, status: res.status, error: detail };
+  } catch (err) {
+    const detail = err instanceof Error ? err.message.slice(0, 240) : 'network';
+    console.error(JSON.stringify({ event: 'EMAILJS_SEND_FAILED', status: 0, detail }));
+    return { ok: false, status: 0, error: detail };
   }
 }
 
@@ -331,9 +337,8 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
     //    from the sketchorder.eg@gmail.com-connected service with
     //    from_name + reply_to (customer) as template params.
     let primaryDelivered = false;
-    if (
-      await sendViaEmailJs(primary, subject, opts.emailJsParams ?? {}, fromName, replyTo, budget)
-    ) {
+    const emailJsVerdict = await sendViaEmailJs(primary, subject, opts.emailJsParams ?? {}, fromName, replyTo, budget);
+    if (emailJsVerdict.ok) {
       primaryDelivered = true;
       note('emailjs', primary);
     }
@@ -378,6 +383,8 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
       adminDelivered: primaryDelivered,
       ownerCopyDelivered,
       senderPath: senderPath(primary, replyTo),
+      providerStatus: emailJsVerdict.status,
+      providerError: emailJsVerdict.error,
       ...(primaryDelivered
         ? {}
         : {
@@ -420,7 +427,7 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
   // not reach it (the expected path for sketchorder.eg@gmail.com
   // until a Resend domain is verified).
   if (!primaryDelivered) {
-    if (await sendViaEmailJs(primary, subject, opts.emailJsParams ?? {}, fromName, replyTo, budget)) {
+    if ((await sendViaEmailJs(primary, subject, opts.emailJsParams ?? {}, fromName, replyTo, budget)).ok) {
       primaryDelivered = true;
       note('emailjs', primary);
     }
