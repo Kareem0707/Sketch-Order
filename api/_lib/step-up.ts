@@ -129,11 +129,22 @@ export async function consumeStepUpToken(input: {
     headers: { Prefer: 'return=representation' },
     body: JSON.stringify({ consumed_at: nowIso }),
   }, 5000);
-  if (!res.ok) {
-    const code = res.data && typeof res.data === 'object'
-      ? str((res.data as Record<string, unknown>).code, 20) : '';
-    return ['PGRST204', 'PGRST205', '42703', '42P01'].includes(code) || res.status === 404
-      ? 'absent' : 'rejected';
-  }
-  return Array.isArray(res.data) && res.data.length === 1 ? 'ok' : 'rejected';
+  if (res.ok && Array.isArray(res.data) && res.data.length === 1) return 'ok';
+  // Fallback token store (admin_settings) when table grants lag live.
+  const key = `step_up_token_${hash}`;
+  const read = await supabaseRest(cfg,
+    `admin_settings?key=eq.${encodeURIComponent(key)}&select=value&limit=1`, {}, 4000);
+  const row = read.ok && Array.isArray(read.data)
+    ? (read.data[0] as Record<string, unknown> | undefined)?.value as Record<string, unknown> | undefined
+    : undefined;
+  if (!row || row.consumed_at || row.principal_type !== input.principalType
+    || row.principal_id !== input.principalId
+    || row.session_binding !== input.sessionBinding
+    || row.action !== input.action || row.payload_hash !== expectedPayload
+    || Date.parse(str(row.expires_at, 60)) <= Date.now()) return 'rejected';
+  const cas = await supabaseRest(cfg,
+    `admin_settings?key=eq.${encodeURIComponent(key)}&value=eq.${encodeURIComponent(JSON.stringify(row))}`,
+    { method: 'PATCH', headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ value: { ...row, consumed_at: nowIso } }) }, 4000);
+  return cas.ok && Array.isArray(cas.data) && cas.data.length === 1 ? 'ok' : 'rejected';
 }

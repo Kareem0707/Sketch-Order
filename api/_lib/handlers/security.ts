@@ -33,6 +33,39 @@ import {
 } from '../security-state.ts';
 import { sendSecurityAlert } from '../security-alert.ts';
 
+
+// Fallback challenge/token store in admin_settings (service_role
+// already granted there) for when step_up_* table grants are not
+// yet applied live — OTP must not dead-end on a missing GRANT.
+// Keys are guarded in admin-data; values hold hashes only.
+import { createHash } from 'node:crypto';
+const fbKey = (kind: string, id: string): string => `step_up_${kind}_${id}`;
+const fbLastKey = (t: string, id: string, a: string): string =>
+  `step_up_last_${createHash('sha256').update(`${t}:${id}:${a}`).digest('hex').slice(0, 32)}`;
+type Cfg = NonNullable<ReturnType<typeof supabaseServiceConfig>>;
+async function fbRead(cfg: Cfg, key: string): Promise<Record<string, unknown> | null> {
+  const r = await supabaseRest(cfg,
+    `admin_settings?key=eq.${encodeURIComponent(key)}&select=value&limit=1`, {}, 4000);
+  const row = r.ok && Array.isArray(r.data) ? r.data[0] as Record<string, unknown> : null;
+  return row && row.value && typeof row.value === 'object'
+    ? row.value as Record<string, unknown> : null;
+}
+async function fbWrite(cfg: Cfg, key: string, value: Record<string, unknown>): Promise<boolean> {
+  const r = await supabaseRest(cfg, 'admin_settings?on_conflict=key', {
+    method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ key, value }),
+  }, 4000);
+  return r.ok;
+}
+async function fbCas(cfg: Cfg, key: string, oldV: Record<string, unknown>,
+  newV: Record<string, unknown>): Promise<boolean> {
+  const r = await supabaseRest(cfg,
+    `admin_settings?key=eq.${encodeURIComponent(key)}&value=eq.${encodeURIComponent(JSON.stringify(oldV))}`,
+    { method: 'PATCH', headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({ value: newV }) }, 4000);
+  return r.ok && Array.isArray(r.data) && r.data.length === 1;
+}
+
 const fail = (res: ApiResponse, status: number, errorCode: string, messageAr: string,
   extra: Record<string, unknown> = {}): void => {
   res.status(status).json({ ok: false, errorCode, code: errorCode.toUpperCase(), messageAr, ...extra });
@@ -83,8 +116,14 @@ export async function stepUpChallengeHandler(req: ApiRequest, res: ApiResponse):
   const recent = await supabaseRest(cfg,
     `step_up_challenges?principal_type=eq.${principal.type}&principal_id=eq.${encodeURIComponent(principal.id)}&action=eq.${action}&consumed_at=is.null&select=id,created_at&order=created_at.desc&limit=5`,
     {}, 5000);
-  if (!recent.ok) return fail(res, 503, 'step_up_unavailable', 'التحقق الإضافي مش مهيأ على السيرفر.');
-  const rows = Array.isArray(recent.data) ? recent.data as Record<string, unknown>[] : [];
+  const rows = recent.ok && Array.isArray(recent.data) ? recent.data as Record<string, unknown>[] : [];
+  if (!recent.ok) {
+    const last = await fbRead(cfg, fbLastKey(principal.type, principal.id, action));
+    const lastAtFb = last ? Number(last.at) || 0 : 0;
+    if (lastAtFb && Date.now() - lastAtFb < 60_000) {
+      return fail(res, 429, 'otp_cooldown', 'استنى دقيقة قبل طلب كود جديد.', { retryAfterSec: 60 });
+    }
+  }
   const lastAt = rows.length ? Date.parse(str(rows[0]?.created_at, 60)) : 0;
   if (lastAt && Date.now() - lastAt < 60_000) {
     return fail(res, 429, 'otp_cooldown', 'استنى دقيقة قبل طلب كود جديد.', { retryAfterSec: 60 });
@@ -107,7 +146,16 @@ export async function stepUpChallengeHandler(req: ApiRequest, res: ApiResponse):
       expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
     }),
   }, 5000);
-  if (!insert.ok) return fail(res, 503, 'step_up_unavailable', 'التحقق الإضافي مش مهيأ على السيرفر.');
+  if (!insert.ok) {
+    const okFb = await fbWrite(cfg, fbKey('challenge', challengeId), {
+      principal_type: principal.type, principal_id: principal.id,
+      session_binding: principal.binding, action, payload_hash: payloadDigest,
+      code_hash: otpHash(principal.id, challengeId, code), attempts: 0,
+      expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(), consumed_at: null,
+    });
+    if (!okFb) return fail(res, 503, 'step_up_unavailable', 'التحقق الإضافي مش مهيأ على السيرفر.');
+    await fbWrite(cfg, fbLastKey(principal.type, principal.id, action), { at: Date.now() });
+  }
   // OTP only to the server-verified principal email, never body email.
   const sent = await sendNotificationEmail({
     to: principal.id, copyToOwner: false,
@@ -143,8 +191,17 @@ export async function stepUpVerifyHandler(req: ApiRequest, res: ApiResponse): Pr
   const read = await supabaseRest(cfg,
     `step_up_challenges?id=eq.${encodeURIComponent(challengeId)}&principal_type=eq.${principal.type}&principal_id=eq.${encodeURIComponent(principal.id)}&session_binding=eq.${encodeURIComponent(principal.binding)}&consumed_at=is.null&select=id,action,payload_hash,code_hash,attempts,expires_at&limit=1`,
     {}, 5000);
-  const row = read.ok && Array.isArray(read.data)
+  let row = read.ok && Array.isArray(read.data)
     ? read.data[0] as Record<string, unknown> | undefined : undefined;
+  let fbRow: Record<string, unknown> | null = null;
+  if (!row) {
+    fbRow = await fbRead(cfg, fbKey('challenge', challengeId));
+    if (fbRow && fbRow.principal_type === principal.type
+      && fbRow.principal_id === principal.id
+      && fbRow.session_binding === principal.binding && !fbRow.consumed_at) {
+      row = fbRow;
+    } else fbRow = null;
+  }
   if (!row || Date.parse(str(row.expires_at, 60)) <= Date.now()) {
     return fail(res, 403, 'step_up_rejected', 'الكود مش صحيح أو منتهي.');
   }
@@ -158,7 +215,11 @@ export async function stepUpVerifyHandler(req: ApiRequest, res: ApiResponse): Pr
       body: JSON.stringify({ attempts: attempts + 1 }),
     }, 5000);
   if (!bump.ok || !Array.isArray(bump.data) || bump.data.length !== 1) {
-    return fail(res, 403, 'step_up_rejected', 'الكود مش صحيح أو منتهي.');
+    if (!fbRow || !(await fbCas(cfg, fbKey('challenge', challengeId), fbRow,
+      { ...fbRow, attempts: attempts + 1 }))) {
+      return fail(res, 403, 'step_up_rejected', 'الكود مش صحيح أو منتهي.');
+    }
+    fbRow = { ...fbRow, attempts: attempts + 1 };
   }
   if (!constantTimeHexEqual(otpHash(principal.id, challengeId, code), str(row.code_hash, 200))) {
     if (attempts + 1 >= 3) {
@@ -178,7 +239,10 @@ export async function stepUpVerifyHandler(req: ApiRequest, res: ApiResponse): Pr
       body: JSON.stringify({ consumed_at: new Date().toISOString() }),
     }, 5000);
   if (!consume.ok || !Array.isArray(consume.data) || consume.data.length !== 1) {
-    return fail(res, 403, 'step_up_rejected', 'الكود اتستخدم قبل كده.');
+    if (!fbRow || !(await fbCas(cfg, fbKey('challenge', challengeId), fbRow,
+      { ...fbRow, consumed_at: new Date().toISOString() }))) {
+      return fail(res, 403, 'step_up_rejected', 'الكود اتستخدم قبل كده.');
+    }
   }
   const raw = newStepUpToken();
   const insert = await supabaseRest(cfg, 'step_up_tokens', {
@@ -190,7 +254,15 @@ export async function stepUpVerifyHandler(req: ApiRequest, res: ApiResponse): Pr
       expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
     }),
   }, 5000);
-  if (!insert.ok) return fail(res, 503, 'step_up_unavailable', 'التحقق الإضافي مش مهيأ على السيرفر.');
+  if (!insert.ok) {
+    const okFb = await fbWrite(cfg, fbKey('token', stepUpTokenHash(raw)), {
+      principal_type: principal.type, principal_id: principal.id,
+      session_binding: principal.binding, action: str(row.action, 60),
+      payload_hash: str(row.payload_hash, 200),
+      expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(), consumed_at: null,
+    });
+    if (!okFb) return fail(res, 503, 'step_up_unavailable', 'التحقق الإضافي مش مهيأ على السيرفر.');
+  }
   res.status(200).json({ ok: true, stepUpToken: raw, expiresInSec: 300 });
 }
 

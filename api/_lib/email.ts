@@ -119,11 +119,10 @@ export function senderPath(primaryTo: string, replyTo = ''): SenderPath {
 
 /** In sender-path order: EmailJS primary, Resend secondary. */
 export function configuredProviders(): EmailProvider[] {
+  // Kareem (repeated): ALL mail sends via sketchorder.eg@gmail.com
+  // (EmailJS service) only — Resend/onboarding@resend.dev never sends.
   const e = env();
-  const list: EmailProvider[] = [];
-  if (e.EMAILJS_PUBLIC_KEY || e.VITE_EMAILJS_PUBLIC_KEY) list.push('emailjs');
-  if (e.RESEND_API_KEY) list.push('resend');
-  return list;
+  return e.EMAILJS_PUBLIC_KEY || e.VITE_EMAILJS_PUBLIC_KEY ? ['emailjs'] : [];
 }
 
 export function adminNotificationEmail(): string {
@@ -293,7 +292,7 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
   const primary = (opts.to && EMAIL_RE.test(opts.to) ? opts.to : adminNotificationEmail())
     .toLowerCase();
   const ownerCopy = ownerCopyEmail();
-  const copyToOwner = opts.copyToOwner ?? primary === adminNotificationEmail().toLowerCase();
+  const copyToOwner = false; // EmailJS-only sender rule (see above)
   const replyTo = opts.replyTo && EMAIL_RE.test(opts.replyTo) ? opts.replyTo : '';
   const deliveredTo: string[] = [];
   const channels: EmailProvider[] = [];
@@ -327,7 +326,7 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
     deadlineAt: opts.deadlineAt ?? Date.now() + 12_000,
   };
 
-  if ((opts.delivery ?? 'emailjs-primary') === 'emailjs-primary') {
+  if (true) { // EmailJS-only: legacy Resend chain below is unreachable
     // 1. PRIMARY: EmailJS to the admin notification email, sent
     //    from the sketchorder.eg@gmail.com-connected service with
     //    from_name + reply_to (customer) as template params.
@@ -359,7 +358,7 @@ export async function sendNotificationEmail(opts: SendEmailOptions): Promise<Ema
       }
     }
     // Domain verified + EmailJS missed: Resend may reach primary.
-    if (!primaryDelivered && resendDomainVerified()) {
+    if (false && !primaryDelivered && resendDomainVerified()) {
       if (
         await sendViaResend(
           primary, subject, opts.html, opts.text, replyTo, opts.attachments, fromName, budget,

@@ -132,6 +132,8 @@ const BUCKET_ALLOWLIST = new Set([
 ]);
 
 /** admin_settings keys that must never cross this gateway. */
+const isSecuritySettingKey = (k: string): boolean =>
+  SECURITY_SETTING_KEYS.has(k) || k.startsWith('step_up_');
 const SECURITY_SETTING_KEYS = new Set([
   'admin_credentials',
   'admin_session_version',
@@ -285,7 +287,7 @@ function settingsMutationAllowed(
 ): boolean {
   if (values) {
     for (const row of values) {
-      if (typeof row.key === 'string' && SECURITY_SETTING_KEYS.has(row.key)) {
+      if (typeof row.key === 'string' && isSecuritySettingKey(row.key)) {
         return false;
       }
     }
@@ -296,7 +298,7 @@ function settingsMutationAllowed(
     const keys = Array.isArray(keyFilter.value)
       ? keyFilter.value
       : [keyFilter.value];
-    if (keys.some((k) => typeof k !== 'string' || SECURITY_SETTING_KEYS.has(k))) {
+    if (keys.some((k) => typeof k !== 'string' || isSecuritySettingKey(k))) {
       return false;
     }
   }
@@ -754,7 +756,7 @@ export default async function handler(
     data = (data as Row[]).map((row) => {
       if (!isRecord(row)) return row;
       const out = { ...row };
-      if (typeof out.key === 'string' && SECURITY_SETTING_KEYS.has(out.key)) {
+      if (typeof out.key === 'string' && isSecuritySettingKey(out.key)) {
         if ('value' in out) out.value = { redacted: true };
       }
       if (stripKeyAfter) delete out.key;
