@@ -7,7 +7,7 @@ import type { ApiRequest, ApiResponse } from './_lib/server.ts';
 import adminChangePassword from './_lib/handlers/admin-change-password.ts';
 import authRoles from './_lib/handlers/auth-roles.ts';
 import authExchangeSession from './_lib/handlers/auth-exchange-session.ts';
-import { analyticsHandler, upsertHandler, payoutHandler } from './_lib/handlers/admin-coupons.ts';
+import { analyticsHandler, upsertHandler, payoutHandler, uploadPayoutReferenceHandler } from './_lib/handlers/admin-coupons.ts';
 import partnerDashboard, { pinLoginHandler, partnerLogoutHandler } from './_lib/handlers/partner-dashboard.ts';
 import adminLogin from './_lib/handlers/admin-login.ts';
 import adminLogout from './_lib/handlers/admin-logout.ts';
@@ -72,6 +72,7 @@ export const ROUTES: Record<string, Handler> = {
   'admin/coupons/analytics': analyticsHandler,
   'admin/coupons/upsert': upsertHandler,
   'admin/coupons/payout': payoutHandler,
+  'admin/coupons/upload-payout-reference': uploadPayoutReferenceHandler,
   'partner/dashboard': partnerDashboard,
   'partner/pin-login': pinLoginHandler,
   'partner/logout': partnerLogoutHandler,

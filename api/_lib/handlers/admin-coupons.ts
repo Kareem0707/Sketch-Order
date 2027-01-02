@@ -791,6 +791,12 @@ export async function payoutHandler(req: ApiRequest, res: ApiResponse): Promise<
   if (ctx) await payout(ctx, res);
 }
 
+export async function uploadPayoutReferenceHandler(req: ApiRequest, res: ApiResponse): Promise<void> {
+  const body = parseBody(req) ?? {};
+  const ctx = await adminContext(req, res, body);
+  if (ctx) await uploadPayoutReference(ctx, res);
+}
+
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
   const method = (req.method ?? 'GET').toUpperCase();
   if (method === 'GET') {

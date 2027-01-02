@@ -257,7 +257,20 @@ export const getStoreLink = (subdomain: string) =>
  */
 function canonicalizeUrl(): void {
   try {
-    const { hash, search, pathname } = window.location;
+    const { hash, pathname } = window.location;
+    let { search } = window.location;
+    // Expired OAuth callbacks land as ?error=...&error_code=... on
+    // clean routes (e.g. /secret-admin). Strip only those params so
+    // the admin gate renders cleanly; other params are preserved.
+    const oauthParams = new URLSearchParams(search);
+    if (oauthParams.has('error') || oauthParams.has('error_code') || oauthParams.has('error_description')) {
+      oauthParams.delete('error');
+      oauthParams.delete('error_code');
+      oauthParams.delete('error_description');
+      const rest = oauthParams.toString();
+      search = rest ? `?${rest}` : '';
+      window.history.replaceState(window.history.state, '', pathname + search + hash);
+    }
     const fromHash = legacyHashToCleanUrl(hash, search, pathname);
     if (fromHash) {
       if (fromHash !== pathname + search) {
